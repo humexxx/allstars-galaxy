@@ -107,7 +107,7 @@ export function PerformanceChart({
         <AreaChart
           accessibilityLayer
           data={filteredData}
-          margin={{ left: 0, right: 48, top: 8, bottom: 0 }}
+          margin={{ left: 0, right: 0, top: 8, bottom: 0 }}
         >
           {/* A wash that fades to nothing at the baseline: a flat fill under
               a tall area was a slab of colour, and the line got lost on it. */}

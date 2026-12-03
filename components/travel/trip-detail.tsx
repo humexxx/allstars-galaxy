@@ -359,10 +359,10 @@ export function TripDetail({
                   326px banner, and the row they shared with the total and the
                   faces had no width left — the manage-travellers button was
                   wrapping onto a line of its own. */}
-              {/* Labelled and in a row only from `lg`: at tablet width the
-                  sidebar leaves the banner ~450px, and the pill plus three
-                  labelled buttons ran the delete button off its right edge. */}
-              <div className="flex shrink-0 flex-col gap-2 lg:flex-row">
+              {/* Labelled and in a row from `md`: a tablet's banner is as wide
+                  as a laptop's beside the sidebar. On a phone the pill plus
+                  three labelled buttons ran the delete button off its edge. */}
+              <div className="flex shrink-0 flex-col gap-2 md:flex-row">
                 {/* Sharing sits with the trip, not in a card down the page:
                     it is something you do to the whole thing, and which
                     traveller is selected changes what the link will show. */}
@@ -378,7 +378,7 @@ export function TripDetail({
                   aria-label="Share this trip"
                 >
                   <Share2 />
-                  <span className="hidden lg:inline">Share</span>
+                  <span className="hidden md:inline">Share</span>
                 </Button>
                 <Button
                   size="sm"
@@ -388,7 +388,7 @@ export function TripDetail({
                   aria-label="Edit this trip"
                 >
                   <Pencil />
-                  <span className="hidden lg:inline">Edit</span>
+                  <span className="hidden md:inline">Edit</span>
                 </Button>
                 <Button
                   size="sm"
@@ -494,6 +494,7 @@ export function TripDetail({
             to the itinerary's height and there is nothing left to stick. */}
         <div className="flex min-w-0 flex-col gap-6 lg:sticky lg:top-6 lg:self-start">
           <TripPayments
+            onManageTravellers={() => setMembersOpen(true)}
             tripId={trip.id}
             currency={trip.currency}
             travellers={shares.map((s) => ({

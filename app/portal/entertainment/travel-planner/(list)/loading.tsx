@@ -13,7 +13,7 @@ export default function TravelPlannerLoading() {
       <PageHeaderSkeleton actions={2} description={false} />
       <div className="flex flex-col gap-3">
         <Skeleton className="my-0.5 h-3 w-20" />
-        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+        <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
           {Array.from({ length: 3 }).map((_, i) => (
             <Card key={i} className="pt-0">
               <Skeleton className="aspect-video w-full rounded-none" />

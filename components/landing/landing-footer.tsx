@@ -37,8 +37,8 @@ export function LandingFooter({ signupsOpen }: { signupsOpen: boolean }) {
   return (
     <footer className="border-t bg-background">
       <div className="mx-auto w-full max-w-7xl px-6 py-16 sm:px-8">
-        <div className="grid gap-12 md:grid-cols-6">
-          <div className="md:col-span-2">
+        <div className="grid grid-cols-2 gap-x-8 gap-y-10 sm:grid-cols-3 lg:grid-cols-7">
+          <div className="col-span-full lg:col-span-2">
             <Link href="/" className="inline-flex items-center gap-2.5 text-foreground">
               <GalaxyLogo />
               <span className="text-base font-semibold tracking-tight">Allstars Galaxy</span>

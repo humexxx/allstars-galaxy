@@ -389,7 +389,7 @@ export default function PortfolioClientPage({ data }: { data: PortfolioData }) {
   const chartSeries = data.chartData;
 
   const performanceChart =
-    chartSeries.length > 0 ? (
+    chartSeries.some((point) => point.value !== 0) ? (
       <PerformanceChart
         data={chartSeries}
         cashFlows={data.cashFlows}

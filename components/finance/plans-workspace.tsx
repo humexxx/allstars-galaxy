@@ -255,9 +255,9 @@ export function PlansWorkspace({
       {/* min-w-0 on both grid children: grid items default to min-width:auto,
           so recharts' measured svg would inflate the column past the viewport
           on mobile instead of shrinking. The chart card sets the row height
-          on lg and the rail fills it (see the rail card). */}
-      <div className="grid gap-4 lg:grid-cols-3">
-        <Card className="min-w-0 lg:col-span-2">
+          from xl and the rail fills it (see the rail card). */}
+      <div className="grid gap-4 xl:grid-cols-3">
+        <Card className="min-w-0 xl:col-span-2">
           <CardHeader className="flex flex-wrap items-start justify-between gap-3">
             <CardTitle as="h2" className="sr-only">
               Projection comparison
@@ -344,11 +344,12 @@ export function PlansWorkspace({
           </CardContent>
         </Card>
 
-        {/* h-0 + min-h-full on lg: the rail takes the chart card's height
+        {/* h-0 + min-h-full from xl (beside the app sidebar a 1024px screen left
+            the rail 234px, its plan names cut to five letters): the rail takes the chart card's height
             instead of setting the row's — with many plans it stretched the
             chart card into a tall empty band under the plot. The list
             scrolls inside it instead. */}
-        <Card className="min-w-0 lg:h-0 lg:min-h-full">
+        <Card className="min-w-0 xl:h-0 xl:min-h-full">
           <CardHeader>
             <Eyebrow asChild>
               <h2 ref={listHeadingRef} tabIndex={-1} className="outline-none">
@@ -359,7 +360,7 @@ export function PlansWorkspace({
               Tick plans to chart them; a plan’s dot sets its line colour.
             </CardDescription>
           </CardHeader>
-          <CardContent className="lg:min-h-0 lg:overflow-y-auto">
+          <CardContent className="xl:min-h-0 xl:overflow-y-auto">
             <ul className="flex flex-col gap-2">
               {plans.length === 0 && (
                 <li>

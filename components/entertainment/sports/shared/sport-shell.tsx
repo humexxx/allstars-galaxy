@@ -158,7 +158,7 @@ export function SportShell({
           </DropdownMenuContent>
         </DropdownMenu>
       ) : (
-        <span className="block truncate">{title}</span>
+        <span className="line-clamp-2 sm:line-clamp-1">{title}</span>
       )}
     </Heading>
   );

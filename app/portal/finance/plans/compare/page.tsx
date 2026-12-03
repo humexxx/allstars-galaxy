@@ -40,7 +40,7 @@ export default async function ComparePlansPage() {
           description="Create another plan to start comparing scenarios."
           action={
             <Button asChild>
-              <Link href="/portal/finance/plans">Back to plans</Link>
+              <Link href="/portal/finance/plans/new">New plan</Link>
             </Button>
           }
         />

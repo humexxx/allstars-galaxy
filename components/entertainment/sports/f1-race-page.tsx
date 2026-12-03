@@ -188,7 +188,7 @@ export function F1RacePage({
                 )}
 
                 {hasMarks && (
-                  <dl className="grid grid-cols-3 gap-2">
+                  <dl className={cn("grid gap-2", race.sprintWinner ? "grid-cols-3" : "grid-cols-2")}>
                     {race.pole && <Mark label="Pole" code={race.pole.code} detail={race.pole.time} />}
                     {race.fastestLap && (
                       <Mark

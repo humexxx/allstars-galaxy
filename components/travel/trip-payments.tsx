@@ -81,6 +81,7 @@ export function TripPayments({
   travellers,
   contributions,
   selected,
+  onManageTravellers,
 }: {
   tripId: string;
   currency: string;
@@ -88,6 +89,8 @@ export function TripPayments({
   contributions: TripContribution[];
   /** Traveller in focus, or null for everybody. */
   selected: string | null;
+  /** Opens the travellers' list: the way out of a trip with nobody on it. */
+  onManageTravellers?: () => void;
 }) {
   const [openId, setOpenId] = useState<string | null>(null);
   const [adding, setAdding] = useState(false);
@@ -174,6 +177,13 @@ export function TripPayments({
             icon={Users}
             title="No travellers yet"
             description="A payment has to come from somebody — add the people going first."
+            action={
+              onManageTravellers && (
+                <Button variant="outline" size="sm" onClick={onManageTravellers}>
+                  Add travellers
+                </Button>
+              )
+            }
           />
         ) : (
           <>

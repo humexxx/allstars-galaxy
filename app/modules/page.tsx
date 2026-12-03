@@ -36,7 +36,7 @@ export default function ModulesPage(): React.ReactElement {
       <SkipLink />
       <LandingNav signupsOpen={signupsOpen} />
       <main id="main-content" tabIndex={-1} className="outline-none">
-        <section className="mx-auto max-w-6xl px-6 pt-20 pb-6 sm:pt-28">
+        <section className="mx-auto max-w-6xl px-6 pt-20 pb-6 sm:px-8 sm:pt-28">
           <Eyebrow>Modules</Eyebrow>
           <Heading level="display" as="h1" className="mt-3 max-w-3xl">
             Everything in the galaxy.
@@ -65,7 +65,7 @@ export default function ModulesPage(): React.ReactElement {
                   const { icon: Icon, title, description, highlights } = module;
                   const vignette = MODULE_TILES[module.name]?.vignette;
                   return (
-                    <li key={title} className="grid gap-6 rounded-3xl bg-card p-6 sm:p-8 lg:grid-cols-2 lg:gap-10">
+                    <li key={title} className="grid gap-6 rounded-3xl bg-card p-6 sm:p-8 md:grid-cols-2 md:gap-8 lg:gap-10">
                       <div className="flex flex-col gap-4">
                         <div className="flex items-center gap-3">
                           <span className="grid size-10 shrink-0 place-items-center rounded-full bg-background">
@@ -96,7 +96,7 @@ export default function ModulesPage(): React.ReactElement {
                         )}
                       </div>
                       {vignette && (
-                        <div className="flex items-center rounded-2xl bg-background p-5 sm:p-8">
+                        <div className="flex items-center rounded-2xl bg-background p-5 sm:p-8 md:self-center">
                           <div className="w-full">{vignette}</div>
                         </div>
                       )}

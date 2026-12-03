@@ -19,7 +19,9 @@ type OverviewSplitProps = {
 /**
  * An Overview tab's two columns (football, the NBA, the NFL, F1, padel and
  * tennis): every match (F1's races, the tournament on now) on the left and the
- * table beside them from `@4xl`, stacked below that.
+ * table beside them from `@2xl` (a tablet: stacked there, the table sat
+ * under every match, a phone's three columns stretched across the screen),
+ * a third of the row from `@4xl`. Stacked below that.
  *
  * The table opens on a label set like a day heading, so its card starts level
  * with the first match card and the two columns read as one layout.
@@ -38,14 +40,15 @@ export function OverviewSplit({
   const tableRef = useRef<HTMLElement>(null);
   const tall = useTallerThanRoom(tableRef, Boolean(table));
   return (
-    <div className={cn("grid items-start gap-6", table && "@4xl:grid-cols-[2fr_1fr]")}>
+    <div className={cn("grid items-start gap-6", table && "@2xl:grid-cols-[3fr_2fr] @4xl:grid-cols-[2fr_1fr]")}>
       {matches}
       {table ? (
         <section
           ref={tableRef}
           className={cn(
-            "flex min-w-0 flex-col gap-2 @4xl:sticky",
-            tall ? "@4xl:bottom-6 @4xl:self-end" : "@4xl:top-12"
+            "flex min-w-0 flex-col gap-2 @2xl:sticky",
+            // Under the header as well below `md`, where the document scrolls.
+            tall ? "@2xl:bottom-6 @2xl:self-end" : "@2xl:top-26 md:@2xl:top-12"
           )}
         >
           {/* The size, padding and gap of a day heading in MatchesByDate. */}
@@ -61,7 +64,7 @@ export function OverviewSplit({
 
 /**
  * Whether a sticky element is taller than the scrollport leaves below its
- * `top`. Below `@4xl` the table is not sticky, so never.
+ * `top`. Below `@2xl` the table is not sticky, so never.
  */
 function useTallerThanRoom(ref: RefObject<HTMLElement | null>, mounted: boolean): boolean {
   const [tall, setTall] = useState(false);

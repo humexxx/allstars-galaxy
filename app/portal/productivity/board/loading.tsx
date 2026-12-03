@@ -42,7 +42,7 @@ export default function BoardLoading() {
       </div>
       <div className="-mx-1 flex min-h-0 flex-1 gap-3 overflow-hidden px-1 pb-2" aria-hidden="true">
         {Array.from({ length: 3 }).map((_, col) => (
-          <div key={col} className="flex min-w-72 flex-1 flex-col rounded-xl border bg-muted/30">
+          <div key={col} className="flex min-w-72 flex-1 flex-col rounded-xl border bg-muted/30 md:min-w-56">
             {/* The height of the real header row: py-3 around 32px buttons. */}
             <div className="h-14 shrink-0" />
             <div className="flex flex-col gap-2 px-2 pb-2">

@@ -84,8 +84,8 @@ export function LandingHero({ signupsOpen }: { signupsOpen: boolean }): React.Re
             <span className="text-lg font-semibold tracking-tight sm:text-xl">Good evening</span>
             <span className="text-xs text-muted-foreground">Sample numbers</span>
           </div>
-          <div className="grid gap-3 md:grid-cols-6 sm:gap-4">
-            <Tile className="md:col-span-4" icon={TrendingUp} title="Net worth">
+          <div className="grid gap-3 sm:grid-cols-2 sm:gap-4 lg:grid-cols-6">
+            <Tile className="sm:col-span-2 lg:col-span-4" icon={TrendingUp} title="Net worth">
               <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
                 <Mono className="text-3xl font-semibold text-success sm:text-4xl">$284,150</Mono>
                 <Badge variant="success" className="font-mono">
@@ -99,7 +99,7 @@ export function LandingHero({ signupsOpen }: { signupsOpen: boolean }): React.Re
                 <span>Forecast</span>
               </div>
             </Tile>
-            <Tile className="md:col-span-2" icon={Kanban} title="Today's board">
+            <Tile className="lg:col-span-2" icon={Kanban} title="Today's board">
               <BoardVignette />
               <div className="mt-4 h-1.5 overflow-hidden rounded-full bg-muted">
                 <div className="h-full w-1/4 rounded-full bg-primary" />
@@ -108,14 +108,14 @@ export function LandingHero({ signupsOpen }: { signupsOpen: boolean }): React.Re
                 1 of 4 done
               </Text>
             </Tile>
-            <Tile className="md:col-span-2" icon={ChartCandlestick} title="Trading · December">
+            <Tile className="lg:col-span-2" icon={ChartCandlestick} title="Trading · December">
               <div className="flex items-baseline gap-2">
                 <Mono className="text-xl font-semibold text-success">+$5,188</Mono>
                 <span className="text-xs text-muted-foreground">80% green days</span>
               </div>
               <TradingVignette className="mt-3" />
             </Tile>
-            <Tile className="md:col-span-2" icon={Plane} title="Lisbon · in 12 days">
+            <Tile className="lg:col-span-2" icon={Plane} title="Lisbon · in 12 days">
               <TripVignette />
               <div className="mt-3 flex items-center justify-between text-xs">
                 <span className="flex items-center gap-1.5 text-muted-foreground">
@@ -124,7 +124,7 @@ export function LandingHero({ signupsOpen }: { signupsOpen: boolean }): React.Re
                 <Mono className="text-sm font-semibold">$1,985</Mono>
               </div>
             </Tile>
-            <Tile className="md:col-span-2" icon={Trophy} title="Champions League">
+            <Tile className="lg:col-span-2" icon={Trophy} title="Champions League">
               <BracketVignette />
               <Text variant="small" className="mt-3">
                 Final · Sat 1:00 PM

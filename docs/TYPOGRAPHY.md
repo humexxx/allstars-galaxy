@@ -120,22 +120,20 @@ import { Text } from "@/components/ui/typography";
 
 ### Eyebrows — use `<Eyebrow>`
 
-Small uppercase labels above section headings (e.g., the "FINANCE",
-"PRODUCTIVITY" labels on the landing page).
+Small muted labels above a section or a figure (the "Finance", "Productivity"
+labels on the landing page, "Net worth" over a KPI). Sentence case, as the
+flat tonal look reads: no uppercase, no letter-spacing.
 
 ```tsx
 <Eyebrow>Finance</Eyebrow>
 <Heading level="h2">Track your portfolio</Heading>
 ```
 
-Equivalent classes: `text-xs font-semibold uppercase tracking-[0.18em] text-muted-foreground`.
+Equivalent classes: `text-xs font-medium text-muted-foreground`.
 
 `<Eyebrow>` is also the **KPI label** everywhere (stat cards, dashboard tiles).
-Dense rails (standings, landing mock tiles) use `size="sm"` (10px) — never a
-`className="text-2xs"` override. On a phone `size="sm"` is 12px with
-`tracking-wider` instead of 0.18em, which makes the label as wide as it was at
-10px: a rail sized for one line of it still holds one. The figure under it is `<Mono>` with
-`text-xl font-semibold sm:text-2xl` (`Mono` already sets `tabular-nums`).
+`size="sm"` is kept for its callers and is the same 12px: sentence case does
+not read at 10px.
 
 ### Page headers — use `<PageHeader>`
 

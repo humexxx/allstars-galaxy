@@ -201,24 +201,22 @@ to another offset.
   `space-y-*` and is fine to leave until it is touched — a half-converted
   file is worse than a consistent old one.
 
-## Surfaces & radius (the night-observatory look)
+## Surfaces & radius (the flat tonal look)
 
-- **One radius token.** `--radius` is 16px, so `rounded-md` (buttons, fields,
-  menu items) is 14px, `rounded-lg` (menus, tab tracks) 16px, `rounded-xl`
-  (cards) 20px and `rounded-2xl` (dialogs, bottom sheets) 24px. Never write a
-  pixel radius; pick the step that names the surface.
-- **Tinted surfaces.** Every neutral carries a little indigo: the page is
-  `--background` (porcelain by day, indigo-black at night), cards, fields,
-  dialogs and menus are `--card` / `--popover`, and the one accent is the
-  brand's orbit cyan (`--primary`). Anything that must read as "on top of the
-  page" uses those, not `bg-background` — inside a card `bg-background` paints
-  the page colour. A card's edge is `ring-border` plus `--card-shadow` (a
-  lift by day, a top highlight at night); do not add another shadow.
-- **The sky.** The portal shell carries `.portal-sky` (globals.css): two faint
-  glows and, at night, a star field on a fixed layer behind everything, with a
-  shooting star now and then (none under reduced motion). So the shell's panes
-  are transparent — `SidebarInset` and the desktop sidebar — and a new
-  full-height pane must be too, or it hides the sky.
+- **One radius token, and pills.** `--radius` is 12px, so `rounded-md`
+  (fields, menu items) is 10px, `rounded-lg` (menus) 12px, `rounded-xl` (cards)
+  16px and `rounded-2xl` (dialogs, bottom sheets) 20px. Buttons, tabs, toggle
+  groups, chips and the sidebar's items are pills (`rounded-full`) whatever the
+  token. Never write a pixel radius; pick the step that names the surface.
+- **Tone, not edges.** The look follows Google's AI surfaces: the page is the
+  plain `--background` (white by day, slate at night), and a card or panel is a
+  step of tone on it (`--card`, `--sidebar`) with no ring and no shadow. A
+  border is for what sits INSIDE a card (a nested panel, a field, an outline
+  button). The one accent is blue (`--primary`); at night a filled control is
+  the pale blue with navy text (`--primary-fill` / `--primary-foreground`).
+- **The shell.** The sidebar is a panel the full height of the window with the
+  brand at its head; the header sits over the content column only. Every page
+  stands on the backdrop grid (`portal-grid`), faded at its edges.
 - **Press feedback.** `Button` dims and shrinks a touch on `:active`; do not add
   a second hover-only affordance on top of it.
 - **Control height is 40px** (`h-10`) for `Button`, `Input`, `SelectTrigger`

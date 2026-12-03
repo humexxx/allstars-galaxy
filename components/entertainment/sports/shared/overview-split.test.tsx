@@ -87,7 +87,7 @@ describe("OverviewSplit", () => {
     expect(day.parentElement!.parentElement!.firstElementChild).toBe(day.parentElement);
     expect(tableSection().firstElementChild).toBe(label);
     expect(screen.getByRole("heading", { level: 2, name: "Standings" })).toBe(label);
-    for (const cls of ["text-2xs", "py-1"]) {
+    for (const cls of ["text-xs", "py-1"]) {
       expect(heading).toHaveClass(cls);
       expect(label).toHaveClass(cls);
     }

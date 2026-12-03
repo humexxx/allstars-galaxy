@@ -33,7 +33,7 @@ describe("F1View", () => {
     render(<F1View data={F1_DATA} />);
     const heading = screen.getByRole("heading", { name: "Next race" });
     const label = screen.getByText("Standings");
-    for (const cls of ["text-2xs", "py-1"]) {
+    for (const cls of ["text-xs", "py-1"]) {
       expect(heading).toHaveClass(cls);
       expect(label).toHaveClass(cls);
     }

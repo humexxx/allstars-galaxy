@@ -109,7 +109,8 @@ export function AppHeader({
         // 20px mark — under the 24px minimum tap target. The negative margin
         // cancels the padding, so the hit area grows to 36px without moving
         // the mark; from sm up the box is exactly what it was.
-        className="-m-2 flex shrink-0 items-center gap-2 rounded-md p-2 transition-opacity hover:opacity-80 sm:m-0 sm:p-0"
+        // From `lg` the sidebar is always there and carries the brand.
+        className="-m-2 flex shrink-0 items-center gap-2 rounded-md p-2 transition-opacity hover:opacity-80 sm:m-0 sm:p-0 lg:hidden"
       >
         <Logo className="size-5" decorative />
         <span className="hidden text-sm font-semibold tracking-tight sm:inline">

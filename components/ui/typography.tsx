@@ -139,15 +139,14 @@ function Text({
 }
 
 const eyebrowVariants = cva(
-  "font-semibold uppercase tracking-[0.18em] text-muted-foreground",
+  "font-medium text-muted-foreground",
   {
     variants: {
       size: {
         default: "text-xs",
-        // Dense rails (KPI tiles, bracket labels) — the 10px step. On a phone
-        // `text-2xs` is 12px, and the tighter tracking keeps the label as wide
-        // as it was at 10px, so a rail sized for one line still holds one.
-        sm: "text-2xs max-sm:tracking-wider",
+        // Kept for its callers: sentence case does not read at 10px, so the
+        // dense step is the same 12px.
+        sm: "text-xs",
       },
     },
     defaultVariants: { size: "default" },

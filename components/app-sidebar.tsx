@@ -11,6 +11,7 @@ import {
   SidebarGroup,
   SidebarGroupContent,
   SidebarGroupLabel,
+  SidebarHeader,
   SidebarMenu,
   SidebarMenuButton,
   SidebarMenuItem,
@@ -20,6 +21,7 @@ import { visibleSections, isNavLeafActive } from "@/components/portal/nav-config
 import type { AppModule } from "@/lib/access/modules"
 import type { UserRole } from "@/types/user"
 import { Mono } from "@/components/ui/typography"
+import { Logo } from "@/components/logo"
 
 export function AppSidebar({
   role,
@@ -52,18 +54,21 @@ export function AppSidebar({
   const isActive = (href: string) => isNavLeafActive(pathname, href)
 
   return (
-    // The `top-14` / matching height override pin the sidebar below the sticky
-    // AppHeader (see app-header.tsx). Keep this in sync with the header's
-    // `h-14` if you change either.
-    // The hairline on its right runs beside the nav and fades out towards
-    // both ends, as on the shadcn docs: a rule beside the links, not a wall
-    // from the header down.
-    <Sidebar
-      collapsible="offExamples"
-      className="top-14 h-[calc(100svh-3.5rem)] [&_[data-slot=sidebar-inner]]:bg-transparent after:absolute after:top-18 after:right-0 after:bottom-6 after:w-px after:bg-sidebar-border after:mask-y-from-75%"
-      {...props}
-    >
-      <SidebarContent className="gap-0 px-2 pt-18">
+    // A panel the full height of the window, a step of tone off the page,
+    // with the brand at its head: the header covers the content only.
+    <Sidebar collapsible="offExamples" {...props}>
+      <SidebarHeader className="h-14 justify-center px-4">
+        <Link
+          href="/portal"
+          onClick={handleNavClick}
+          aria-label="Allstars Galaxy"
+          className="flex items-center gap-2 rounded-md transition-opacity hover:opacity-80"
+        >
+          <Logo className="size-5" decorative />
+          <span className="text-sm font-semibold tracking-tight">Allstars Galaxy</span>
+        </Link>
+      </SidebarHeader>
+      <SidebarContent className="gap-0 px-2 pt-2">
         {/* A real landmark: the sidebar IS the app's primary navigation, and
             since the header's duplicate nav was dropped this was the only
             place left to carry it — the portal had no <nav> at all. */}
@@ -73,7 +78,7 @@ export function AppSidebar({
             {section.label && (
               // Docs-style section heading: muted + light, so the section
               // titles recede and the page links read as the primary text.
-              <SidebarGroupLabel className="font-mono text-2xs tracking-widest text-muted-foreground uppercase">
+              <SidebarGroupLabel className="px-3 text-xs text-muted-foreground">
                 {section.label}
               </SidebarGroupLabel>
             )}
@@ -88,20 +93,18 @@ export function AppSidebar({
                         <SidebarMenuButton
                           disabled
                           title={item.locked ? "Not enabled for your account" : undefined}
-                          className="w-fit cursor-not-allowed opacity-60"
+                          className="cursor-not-allowed opacity-60"
                         >
                           <item.icon aria-hidden="true" />
                           {item.title}
                         </SidebarMenuButton>
                       ) : (
-                        // Body/`<p>` size (text-sm, the portal's default body
-                        // size); full-strength text idle, accent fill + medium
-                        // weight when active. `w-fit` so the hover/active fill
-                        // hugs the label instead of spanning the whole sidebar.
+                        // A full-width pill: idle at full strength, the
+                        // tonal fill and medium weight when active.
                         <SidebarMenuButton
                           asChild
                           isActive={active}
-                          className="w-fit max-w-full text-sidebar-foreground data-active:text-sidebar-accent-foreground [&_svg]:text-muted-foreground data-active:[&_svg]:text-sidebar-primary"
+                          className="text-sidebar-foreground data-active:text-sidebar-accent-foreground [&_svg]:text-muted-foreground data-active:[&_svg]:text-sidebar-accent-foreground"
                         >
                           <Link href={item.url} onClick={handleNavClick}>
                             <item.icon aria-hidden="true" />

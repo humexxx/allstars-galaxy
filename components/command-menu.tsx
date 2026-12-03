@@ -81,13 +81,13 @@ export function CommandMenu({
         className={cn(
           // Icon-only square on phones (sized for touch), full search field
           // from sm up where the pointer is a mouse.
-          "relative size-9 justify-center rounded-md bg-muted/50 px-0 text-sm font-normal text-muted-foreground shadow-none",
-          "sm:h-8 sm:w-44 sm:justify-start sm:px-3 md:w-56 lg:w-64"
+          "relative size-9 justify-center rounded-full border-transparent bg-muted px-0 text-sm font-normal text-muted-foreground shadow-none dark:border-transparent dark:bg-muted",
+          "sm:h-9 sm:w-48 sm:justify-start sm:px-4 md:w-64 lg:w-80"
         )}
       >
         <SearchIcon className="sm:hidden" />
         <span className="hidden sm:inline-flex">Search…</span>
-        <Kbd className="absolute top-1/2 right-1.5 hidden -translate-y-1/2 border bg-background sm:inline-flex">
+        <Kbd className="absolute top-1/2 right-2.5 hidden -translate-y-1/2 border bg-background sm:inline-flex">
           ⌘K
         </Kbd>
       </Button>

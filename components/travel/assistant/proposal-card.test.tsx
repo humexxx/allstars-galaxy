@@ -62,4 +62,34 @@ describe("ProposalCard", () => {
     expect(el).toHaveClass("opacity-60");
     expect(screen.getByText("Discarded")).toBeInTheDocument();
   });
+
+  it("shows a day put in a new order as one numbered list, not as removals and additions", () => {
+    const proposal: TravelProposal = {
+      ...PROPOSAL,
+      lines: [
+        {
+          action: "change",
+          subject: "order",
+          tripTitle: "Charlotte",
+          title: "Saturday, Jan 16",
+          detail: "New order",
+          order: [
+            { id: "b", title: "Busch Gardens", category: "activity", moved: true },
+            { id: "a", title: "Rental car", category: "transport", moved: true },
+            { id: "c", title: "Drive to the port", category: "transport", moved: false },
+          ],
+        },
+      ],
+    };
+    render(<ProposalCard proposal={proposal} state="open" canUndo={false} onApply={vi.fn()} onCancel={vi.fn()} onUndo={vi.fn()} />);
+    const el = document.querySelector<HTMLElement>('[data-slot="proposal-card"]')!;
+
+    expect(el).toHaveTextContent("1 day reordered");
+    expect(el).not.toHaveTextContent(/removal|new\b/);
+    expect(Array.from(el.querySelectorAll("ol li")).map((li) => li.textContent)).toEqual([
+      "1Busch Gardens (moved)",
+      "2Rental car (moved)",
+      "3Drive to the port",
+    ]);
+  });
 });

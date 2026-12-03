@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { Check, MapPin, Minus, Pencil, Plus, Undo2, UserRound } from "lucide-react";
+import { ArrowUpDown, Check, MapPin, Minus, Pencil, Plus, Undo2, UserRound } from "lucide-react";
 
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -24,6 +24,9 @@ const TALLY = [
   { action: "change", one: "change", many: "changes", tone: "text-primary" },
   { action: "remove", one: "removal", many: "removals", tone: "text-destructive" },
 ] as const;
+
+/** A day put in a new order is its own kind of line: nothing is added, changed or removed. */
+const isOrder = (line: TravelChangeLine): boolean => line.subject === "order";
 
 /**
  * What the assistant wants to do, for the user to approve.
@@ -54,9 +57,17 @@ export function ProposalCard({
   const lines = applied ?? proposal.lines;
   const settled = state === "cancelled" || state === "undone";
   const waiting = state === "open" || state === "applying";
-  const tally = TALLY.map((t) => ({ ...t, count: lines.filter((l) => l.action === t.action).length })).filter(
-    (t) => t.count > 0
-  );
+  const reordered = lines.filter(isOrder).length;
+  const tally = [
+    ...TALLY.map((t) => ({
+      key: t.action as string,
+      tone: t.tone as string,
+      count: lines.filter((l) => l.action === t.action && !isOrder(l)).length,
+      one: t.one as string,
+      many: t.many as string,
+    })),
+    { key: "order", tone: "text-primary", count: reordered, one: "day reordered", many: "days reordered" },
+  ].filter((t) => t.count > 0);
 
   return (
     // The entrance is the wrapper's: the card's own animation is the hairline,
@@ -78,7 +89,7 @@ export function ProposalCard({
           <Text weight="medium">{proposal.set.summary}</Text>
           <Text variant="small" className="tabular-nums">
             {tally.map((t, i) => (
-              <span key={t.action}>
+              <span key={t.key}>
                 {i > 0 && " · "}
                 <span className={t.tone}>
                   {t.count} {t.count === 1 ? t.one : t.many}
@@ -93,7 +104,10 @@ export function ProposalCard({
       <ChangeTimeline lines={lines} />
 
       <ul className="flex flex-col gap-2">
-        {lines.map((line, i) => (
+        {lines.map((line, i) =>
+          isOrder(line) ? (
+            <OrderLine key={i} line={line} index={i} linked={state === "applied"} />
+          ) : (
           <li key={i} style={stagger(i + 1)} className="assistant-rise flex items-start gap-2.5">
             <LineIcon line={line} />
             <div className="flex min-w-0 flex-col">
@@ -115,7 +129,8 @@ export function ProposalCard({
               </Text>
             </div>
           </li>
-        ))}
+          )
+        )}
       </ul>
 
       {error && (
@@ -126,7 +141,9 @@ export function ProposalCard({
 
       {(state === "open" || state === "applying") && (
         <div className="flex justify-end gap-2">
-          <Button size="sm" variant="ghost" onClick={onCancel} disabled={state === "applying"}>
+          {/* Outlined, as Cancel is beside every Save in the app: bare text
+              next to the filled Apply read as a label, not its other half. */}
+          <Button size="sm" variant="outline" onClick={onCancel} disabled={state === "applying"}>
             Discard
           </Button>
           <Button size="sm" onClick={onApply} disabled={state === "applying"}>
@@ -150,6 +167,55 @@ export function ProposalCard({
       )}
     </div>
     </div>
+  );
+}
+
+/**
+ * A day's new order: the day, then its items numbered as they will read.
+ *
+ * Not a removal and an addition per item, which is what moving one used to
+ * look like — six lines, three of them crossed out, for a plan that kept
+ * everything. The ones that changed place are the ones in ink.
+ */
+function OrderLine({ line, index, linked }: { line: TravelChangeLine; index: number; linked: boolean }) {
+  return (
+    <li style={stagger(index + 1)} className="assistant-rise flex items-start gap-2.5">
+      <span className="grid size-7 shrink-0 place-items-center rounded-md bg-primary/10 text-primary">
+        <ArrowUpDown aria-hidden className="size-4" />
+      </span>
+      <div className="flex min-w-0 flex-1 flex-col gap-1">
+        <div className="flex min-w-0 flex-col">
+          <span className="text-sm">
+            <span className="sr-only">Reorder: </span>
+            {linked && line.tripId ? (
+              <Link
+                href={`/portal/entertainment/travel-planner/${line.tripId}`}
+                className="underline-offset-4 hover:underline"
+              >
+                {line.title}
+              </Link>
+            ) : (
+              line.title
+            )}
+          </span>
+          <Text variant="small">{[line.tripTitle, line.detail].filter(Boolean).join(" · ")}</Text>
+        </div>
+        <ol className="flex flex-col gap-0.5">
+          {(line.order ?? []).map((row, place) => (
+            <li
+              key={row.id}
+              className={cn("flex min-w-0 items-baseline gap-2 text-xs", !row.moved && "text-muted-foreground")}
+            >
+              <span aria-hidden className="w-4 shrink-0 text-right tabular-nums text-muted-foreground">
+                {place + 1}
+              </span>
+              <span className={cn("truncate", row.moved && "font-medium")}>{row.title}</span>
+              {row.moved && <span className="sr-only"> (moved)</span>}
+            </li>
+          ))}
+        </ol>
+      </div>
+    </li>
   );
 }
 

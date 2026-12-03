@@ -1,6 +1,6 @@
 import "server-only";
 
-import { and, eq, inArray, isNull, max } from "drizzle-orm";
+import { and, asc, eq, inArray, isNull, max, sql } from "drizzle-orm";
 import type { z } from "zod";
 
 import { db } from "@/db";
@@ -17,7 +17,7 @@ import {
   tripShares,
 } from "@/db/schema";
 import { readUndo, signUndo } from "@/lib/travel/assistant/undo-token";
-import { moneyRange } from "@/lib/travel/format";
+import { dayGroupLabel, moneyRange } from "@/lib/travel/format";
 import { allowsPriceUnit, deriveTitle, itemFields, spansDays } from "@/lib/travel/item-fields";
 import { nextTripColor } from "@/lib/travel/trip-colors";
 import { formatDayRange } from "@/lib/utils/date";
@@ -46,6 +46,7 @@ import {
   loadTripWithRelations,
   listUserTrips,
   setItemMembers,
+  setItemOrder,
   tripRowValues,
   type Tx,
 } from "./travel-service";
@@ -119,6 +120,7 @@ type UndoOp =
       appliedAt?: string;
     }
   | { kind: "reinsert_item"; snapshot: ItemSnapshot }
+  | { kind: "restore_order"; tripId: string; places: { id: string; sortOrder: number }[] }
   | { kind: "delete_member"; tripId: string; memberId: string }
   | { kind: "restore_member"; member: MemberRow; applied?: MemberFields }
   | {
@@ -282,6 +284,15 @@ function previewOf(
     if (!line.entityId) continue;
     marks[line.entityId] = line.action;
     if (line.fields) fields[line.entityId] = line.fields;
+  }
+  // After the rows' own marks: a row both edited and moved is a change that
+  // also moved, and one only moved is marked for that alone.
+  for (const line of own) {
+    for (const row of line.order ?? []) {
+      if (!row.moved || marks[row.id] === "add" || marks[row.id] === "remove") continue;
+      marks[row.id] = "change";
+      fields[row.id] = [...(fields[row.id] ?? []), "order"];
+    }
   }
   const gone = (id: string): boolean => marks[id] === "remove";
   const changed = (id: string): boolean => marks[id] === "change";
@@ -486,6 +497,61 @@ async function runChanges(tx: Tx, userId: string, set: TravelChangeSetData): Pro
           tripId: trip.id,
           entityId: snapshot.item.id,
           before: itemSpan(snapshot.item),
+        });
+        break;
+      }
+
+      case "reorder_day": {
+        const trip = await ownedTrip(tx, userId, change.tripId, where);
+        const named = await tx
+          .select({ id: tripItems.id, scheduledOn: tripItems.scheduledOn })
+          .from(tripItems)
+          .where(and(eq(tripItems.tripId, trip.id), inArray(tripItems.id, change.itemIds)));
+        if (named.length !== change.itemIds.length) {
+          throw new TravelChangeError(`${where}: an item is not on this trip`);
+        }
+        const dayOf = named[0].scheduledOn;
+        if (named.some((i) => i.scheduledOn !== dayOf)) {
+          throw new TravelChangeError(`${where}: the items are on different days; reorder one day at a time`);
+        }
+        // The whole day as it reads now. The model may name only the rows it
+        // is moving: those are re-dealt into the places they held between them.
+        const day = await tx
+          .select()
+          .from(tripItems)
+          .where(
+            and(
+              eq(tripItems.tripId, trip.id),
+              dayOf === null ? isNull(tripItems.scheduledOn) : eq(tripItems.scheduledOn, dayOf)
+            )
+          )
+          .orderBy(asc(tripItems.sortOrder), asc(tripItems.createdAt));
+        const listed = new Set(change.itemIds);
+        let slot = 0;
+        const byId = new Map(day.map((i) => [i.id, i]));
+        const next = day.map((i) => (listed.has(i.id) ? byId.get(change.itemIds[slot++])! : i));
+        if (next.every((item, i) => item.id === day[i].id)) {
+          throw new TravelChangeError(`${where}: the day is already in that order`);
+        }
+        await setItemOrder(tx, trip.id, next.map((i) => i.id));
+        undo.push({
+          kind: "restore_order",
+          tripId: trip.id,
+          places: day.map((i) => ({ id: i.id, sortOrder: i.sortOrder })),
+        });
+        lines.push({
+          action: "change",
+          subject: "order",
+          tripTitle: trip.title,
+          title: dayOf ? dayGroupLabel(dayOf, null) : "Unscheduled",
+          detail: "New order",
+          tripId: trip.id,
+          order: next.map((item, i) => ({
+            id: item.id,
+            title: item.title,
+            category: item.category,
+            moved: item.id !== day[i].id,
+          })),
         });
         break;
       }
@@ -872,6 +938,25 @@ async function runUndo(tx: Tx, userId: string, op: UndoOp): Promise<void> {
       await tx.delete(tripItemAttendees).where(eq(tripItemAttendees.itemId, id));
       await insertAll(tx, tripItemPayers, op.payers);
       await insertAll(tx, tripItemAttendees, op.attendees);
+      return;
+    }
+
+    case "restore_order": {
+      // Gone with its trip already is as undone as it gets; an item deleted
+      // since simply matches nothing.
+      const [trip] = await tx
+        .select({ id: trips.id })
+        .from(trips)
+        .where(and(eq(trips.id, op.tripId), eq(trips.userId, userId)));
+      if (!trip || op.places.length === 0) return;
+      const places = sql.join(
+        op.places.map((p) => sql`when ${tripItems.id} = ${p.id} then ${p.sortOrder}::real`),
+        sql` `
+      );
+      await tx
+        .update(tripItems)
+        .set({ sortOrder: sql`case ${places} else ${tripItems.sortOrder} end` })
+        .where(and(eq(tripItems.tripId, trip.id), inArray(tripItems.id, op.places.map((p) => p.id))));
       return;
     }
 

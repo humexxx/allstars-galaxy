@@ -304,6 +304,101 @@ describe("travellers and photos", () => {
   });
 });
 
+describe("reorder_day", () => {
+  const A = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
+  const B = "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb";
+  const C = "cccccccc-cccc-4ccc-8ccc-cccccccccccc";
+  const day = [
+    itemRow({ id: A, title: "Rental car", category: "transport", sortOrder: 0, endsOn: null }),
+    itemRow({ id: B, title: "Busch Gardens", sortOrder: 0, endsOn: null }),
+    itemRow({ id: C, title: "Drive to the port", category: "transport", sortOrder: 0, endsOn: null }),
+  ];
+  const named = (ids: string[]) => ids.map((id) => ({ id, scheduledOn: "2027-01-18" }));
+
+  it("renumbers the day in one update and reports one line, nothing added or removed", async () => {
+    selects.push([], [tripRow()], named([B, A, C]), day);
+
+    const applied = await applyTravelChanges(USER, {
+      summary: "Park first",
+      changes: [{ op: "reorder_day", tripId: TRIP, itemIds: [B, A, C] }],
+    });
+
+    expect(calls.update).toHaveLength(1);
+    expect(calls.insert).toHaveLength(0);
+    expect(calls.delete).toHaveLength(0);
+    expect(applied.lines).toEqual([
+      expect.objectContaining({
+        action: "change",
+        subject: "order",
+        title: "Monday, Jan 18",
+        order: [
+          expect.objectContaining({ id: B, title: "Busch Gardens", moved: true }),
+          expect.objectContaining({ id: A, title: "Rental car", moved: true }),
+          expect.objectContaining({ id: C, moved: false }),
+        ],
+      }),
+    ]);
+    expect(readUndo(applied.undoToken!, USER)).toEqual([
+      { kind: "restore_order", tripId: TRIP, places: day.map((i) => ({ id: i.id, sortOrder: 0 })) },
+    ]);
+  });
+
+  it("re-deals only the rows it names into the places they held", async () => {
+    selects.push([], [tripRow()], named([C, A]), day);
+
+    const applied = await applyTravelChanges(USER, {
+      summary: "Swap the drives",
+      changes: [{ op: "reorder_day", tripId: TRIP, itemIds: [C, A] }],
+    });
+
+    expect(applied.lines[0].order?.map((r) => r.id)).toEqual([C, B, A]);
+  });
+
+  it("refuses items from different days", async () => {
+    selects.push([], [tripRow()], [
+      { id: A, scheduledOn: "2027-01-18" },
+      { id: B, scheduledOn: "2027-01-19" },
+    ]);
+
+    await expect(
+      applyTravelChanges(USER, { summary: "x", changes: [{ op: "reorder_day", tripId: TRIP, itemIds: [A, B] }] })
+    ).rejects.toThrow(/different days/);
+    expect(calls.update).toHaveLength(0);
+  });
+
+  it("refuses an order the day already has, rather than show a change that is none", async () => {
+    selects.push([], [tripRow()], named([A, B, C]), day);
+
+    await expect(
+      applyTravelChanges(USER, { summary: "x", changes: [{ op: "reorder_day", tripId: TRIP, itemIds: [A, B, C] }] })
+    ).rejects.toThrow(/already in that order/);
+  });
+
+  it("marks on the page only the rows that changed place", async () => {
+    selects.push([], [tripRow()], named([B, A, C]), day);
+
+    const { previews } = await previewTravelChanges(USER, {
+      summary: "Park first",
+      changes: [{ op: "reorder_day", tripId: TRIP, itemIds: [B, A, C] }],
+    });
+
+    expect(previews[0].marks).toEqual({ [A]: "change", [B]: "change" });
+    expect(previews[0].fields).toEqual({ [A]: ["order"], [B]: ["order"] });
+  });
+
+  it("puts the old places back on undo", async () => {
+    const token = signUndo(USER, [
+      { kind: "restore_order", tripId: TRIP, places: [{ id: A, sortOrder: 0 }, { id: B, sortOrder: 1 }] },
+    ])!;
+    selects.push([{ id: TRIP }]);
+
+    await undoTravelChanges(USER, token);
+
+    expect(calls.update).toHaveLength(1);
+    expect(calls.update[0].table).toBe(tripItems);
+  });
+});
+
 describe("previewTravelChanges", () => {
   it("returns what would happen and keeps none of it", async () => {
     selects.push([], [tripRow()]);

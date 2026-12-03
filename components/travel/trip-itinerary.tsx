@@ -439,7 +439,15 @@ function ItemRow({
             >
               {item.title}
             </span>
-            {pending && <PendingBadge mark={pending.mark} className="mt-1" />}
+            {pending && (
+              <PendingBadge
+                mark={pending.mark}
+                // Only its place changes: "Changes" would send the reader
+                // looking for an edit that is not there.
+                label={pending.fields.length === 1 && pending.fields[0] === "order" ? "Moved" : undefined}
+                className="mt-1"
+              />
+            )}
             {moved("title") && (
               <span className="block text-xs font-normal text-muted-foreground line-through">
                 {before!.title}

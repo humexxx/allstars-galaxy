@@ -16,7 +16,8 @@ export type TravelDaySpan = { from: string; to: string };
 /** One row of a proposal card, or of the receipt once it is applied. */
 export type TravelChangeLine = {
   action: "add" | "change" | "remove";
-  subject: "trip" | "item" | "member" | "photo" | "payment";
+  /** "order" is one day's items put in a new sequence: nothing added or removed. */
+  subject: "trip" | "item" | "member" | "photo" | "payment" | "order";
   /** The trip the line belongs to; for a trip line, the trip itself. */
   tripTitle: string;
   title: string;
@@ -34,6 +35,8 @@ export type TravelChangeLine = {
   /** Its days before and after the change, for the card's timeline. */
   before?: TravelDaySpan | null;
   after?: TravelDaySpan | null;
+  /** An order line: the day's items as they will read, first to last. */
+  order?: { id: string; title: string; category: TripItemCategory; moved: boolean }[];
   /** A photo line's picture. */
   imageUrl?: string;
 };

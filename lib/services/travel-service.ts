@@ -526,14 +526,19 @@ export async function reorderTripItems(
   data: ReorderTripItemsData
 ): Promise<void> {
   await ensureTripOwnership(tripId, userId);
+  await setItemOrder(db, tripId, data.itemIds);
+}
+
+/** `itemIds` numbered in the order given; the caller has checked the trip. */
+export async function setItemOrder(exec: typeof db | Tx, tripId: string, itemIds: string[]): Promise<void> {
   const places = sql.join(
-    data.itemIds.map((id, i) => sql`when ${tripItems.id} = ${id} then ${i}::real`),
+    itemIds.map((id, i) => sql`when ${tripItems.id} = ${id} then ${i}::real`),
     sql` `
   );
-  await db
+  await exec
     .update(tripItems)
     .set({ sortOrder: sql`case ${places} else ${tripItems.sortOrder} end` })
-    .where(and(eq(tripItems.tripId, tripId), inArray(tripItems.id, data.itemIds)));
+    .where(and(eq(tripItems.tripId, tripId), inArray(tripItems.id, itemIds)));
 }
 
 export async function deleteTripItem(

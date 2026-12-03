@@ -99,7 +99,7 @@ const travelTools = toolbox<TravelToolContext, TravelAssistantEvent>(
     defineTool({
       name: "propose_changes",
       description:
-        "Propose creating, changing or deleting trips, items, members, photos and payments. The user sees the changes on the trip's page and applies or discards them; nothing is written until they apply. Changes run in order, so a create_trip can be followed by add_item, add_member, add_photo or add_payment entries that name its ref.",
+        "Propose creating, changing or deleting trips, items, members, photos and payments, or putting a day's items in a new order (reorder_day). The user sees the changes on the trip's page and applies or discards them; nothing is written until they apply. Changes run in order, so a create_trip can be followed by add_item, add_member, add_photo or add_payment entries that name its ref.",
       input: travelChangeSetSchema,
       // A whole trip's plan is a large input; stream it as it is written.
       eagerInput: true,

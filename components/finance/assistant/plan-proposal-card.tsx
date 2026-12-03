@@ -90,7 +90,9 @@ export function PlanProposalCard({
 
       {(state === "open" || state === "applying") && (
         <div className="flex justify-end gap-2">
-          <Button size="sm" variant="ghost" onClick={onCancel} disabled={state === "applying"}>
+          {/* Outlined, as Cancel is beside every Save in the app: bare text
+              next to the filled Apply read as a label, not its other half. */}
+          <Button size="sm" variant="outline" onClick={onCancel} disabled={state === "applying"}>
             Discard
           </Button>
           <Button size="sm" onClick={onApply} disabled={state === "applying"}>

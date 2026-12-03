@@ -170,6 +170,19 @@ const deleteItemChange = z.object({
   itemId: idSchema,
 });
 
+const reorderDayChange = z.object({
+  op: z.literal("reorder_day"),
+  tripId: idSchema,
+  itemIds: z
+    .array(idSchema)
+    .min(2)
+    .max(200)
+    .refine((ids) => new Set(ids).size === ids.length, "An item is listed twice")
+    .describe(
+      "Items that share one day (the same scheduledOn), in the order they should read on that day, first to last. The only way to change the order: never delete and re-add items to move them"
+    ),
+});
+
 const tripTarget = {
   tripId: idSchema.optional().describe("An existing trip"),
   tripRef: z.string().optional().describe("Or the ref of a trip created earlier in this proposal"),
@@ -234,6 +247,7 @@ export const travelChangeSchema = z.discriminatedUnion("op", [
   addItemChange,
   updateItemChange,
   deleteItemChange,
+  reorderDayChange,
   addMemberChange,
   updateMemberChange,
   removeMemberChange,

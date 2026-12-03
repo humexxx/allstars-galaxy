@@ -45,4 +45,15 @@ describe("travelChangeSetSchema", () => {
     });
     expect(parsed.changes[0]).toMatchObject({ item: { price: "450.00", priceMax: "512.50" } });
   });
+
+  it("takes a day's new order as one change, and refuses an item listed twice", () => {
+    const A = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
+    const B = "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb";
+    const set = (itemIds: string[]) =>
+      travelChangeSetSchema.safeParse({ summary: "Park first", changes: [{ op: "reorder_day", tripId: TRIP, itemIds }] });
+
+    expect(set([B, A]).success).toBe(true);
+    expect(set([A, A]).success).toBe(false);
+    expect(set([A]).success).toBe(false);
+  });
 });

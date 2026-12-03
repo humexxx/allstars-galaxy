@@ -15,16 +15,22 @@ const AFTER_TONE = {
   remove: "bg-destructive",
 } as const;
 
+const sameDays = (a?: TravelDaySpan | null, b?: TravelDaySpan | null): boolean =>
+  Boolean(a && b && a.from === b.from && a.to === b.to);
+
 /**
  * The proposal drawn on a strip of days: where each thing sits before (a
  * dashed outline) and after (a solid bar). A trip that moves a week, or a
  * cruise swapped ahead of a hotel, reads at a glance — the list under it
  * says the same in words.
  *
- * Only lines with days take part; a proposal that moves nothing draws nothing.
+ * Only lines whose days change take part; a proposal that moves nothing draws nothing.
  */
 export function ChangeTimeline({ lines }: { lines: TravelChangeLine[] }) {
-  const rows = lines.filter((l) => l.before || l.after);
+  // Only what the proposal puts on different days: a renamed trip or a new
+  // price sits exactly where it sat, and a full bar over its own outline says
+  // nothing a reader can use.
+  const rows = lines.filter((l) => (l.before || l.after) && !sameDays(l.before, l.after));
   if (rows.length === 0) return null;
 
   // The trip's own days set the strip, so one new day shows where in the

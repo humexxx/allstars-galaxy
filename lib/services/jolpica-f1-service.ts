@@ -15,7 +15,7 @@ import type {
   F1SessionKind,
 } from "@/types/sports";
 import { getF1DriverPortraits, teamLogo } from "./espn-f1-standings-service";
-import { cachedFeed, rateLimiter, upstreamSignal } from "./upstream";
+import { cachedFeed, rateLimiter, upstreamSignal, USER_AGENT } from "./upstream";
 
 const JOLPICA_BASE_URL = "https://api.jolpi.ca/ergast/f1";
 const REVALIDATE_SECONDS = 300;
@@ -320,7 +320,11 @@ async function fetchJolpica<T>(path: string, revalidate = REVALIDATE_SECONDS): P
   // same budget, so a read still ends inside it however many calls it makes.
   const signal = upstreamSignal();
   await jolpicaSlot();
-  const res = await fetch(`${JOLPICA_BASE_URL}${path}`, { signal, next: { revalidate } });
+  const res = await fetch(`${JOLPICA_BASE_URL}${path}`, {
+    signal,
+    headers: { "User-Agent": USER_AGENT },
+    next: { revalidate },
+  });
   if (!res.ok) throw new Error(`Jolpica ${res.status} on ${path}`);
   return (await res.json()) as T;
 }

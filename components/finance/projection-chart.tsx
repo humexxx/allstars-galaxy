@@ -64,7 +64,10 @@ const TRADING = dashboardSeries("trading").color;
 // recharts types `animationEasing` as the named curves only, but its
 // animator (react-smooth) takes any t → progress function.
 type Easing = "ease-out";
-const asEasing = (fn: (t: number) => number): Easing => fn as unknown as Easing;
+// Floored at 0: the split curves land a hair below it at the start
+// (-1.3e-9), and the area's reveal clip took that as a width, which an SVG
+// <rect> refuses with a console error on every load.
+const asEasing = (fn: (t: number) => number): Easing => ((t: number): number => Math.max(0, fn(t))) as unknown as Easing;
 
 /**
  * Where a series' fade starts, as a share of the chart's height: at the

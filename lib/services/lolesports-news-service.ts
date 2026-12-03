@@ -1,7 +1,7 @@
 import "server-only";
 
 import type { NewsStory } from "@/types/sports";
-import { cachedFeed, upstreamSignal } from "./upstream";
+import { cachedFeed, upstreamSignal, USER_AGENT } from "./upstream";
 
 /**
  * League of Legends' news: Riot's own lolesports.com news page (its
@@ -11,7 +11,6 @@ import { cachedFeed, upstreamSignal } from "./upstream";
  */
 const NEWS_URL = "https://lolesports.com/en-US/news";
 const SITE = "https://lolesports.com/en-US";
-const USER_AGENT = "AllstarsGalaxy/1.0 (personal sports dashboard)";
 const REVALIDATE_SECONDS = 3600;
 const LIMIT = 24;
 

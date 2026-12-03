@@ -10,6 +10,10 @@ vi.mock("@/lib/services/impersonation", () => ({
   logImpersonatedMutation: vi.fn(),
 }));
 
+vi.mock("@/lib/services/espn-highlights-service", () => ({
+  getGameHighlights: vi.fn(),
+}));
+
 vi.mock("@/lib/services/sports-service", () => ({
   setSportFavorite: vi.fn(),
   setSportCompetition: vi.fn(),
@@ -21,6 +25,7 @@ import {
   logImpersonatedMutation,
   requireEffectiveContext,
 } from "@/lib/services/impersonation";
+import { getGameHighlights } from "@/lib/services/espn-highlights-service";
 import {
   setSportCompetition,
   setSportFavorite,
@@ -28,6 +33,7 @@ import {
 } from "@/lib/services/sports-service";
 
 import {
+  getGameHighlightsAction,
   setSportCompetitionAction,
   setSportFavoriteAction,
   setSportTeamFilterAction,
@@ -317,5 +323,31 @@ describe("setSportTeamFilterAction", () => {
     await setSportTeamFilterAction({ sportId: "nfl", competition: "nfl", teamIds: ["kc"] });
 
     expect(setSportTeamFilter).toHaveBeenCalledWith(IMPERSONATED, { sportId: "nfl", competition: "nfl" }, ["kc"]);
+  });
+});
+
+describe("getGameHighlightsAction", () => {
+  const game = {
+    sport: "nba",
+    gameId: "77",
+    kickoff: "2026-12-02T00:00Z",
+    home: "Indiana Pacers",
+    away: "Cleveland Cavaliers",
+  } as const;
+
+  it("reads a game's clips for a signed-in reader", async () => {
+    const clips = [{ id: "a", headline: "Game Highlights" }];
+    vi.mocked(getGameHighlights).mockResolvedValue(clips);
+
+    expect(await getGameHighlightsAction(game)).toEqual({ success: true, data: clips });
+    expect(getGameHighlights).toHaveBeenCalledWith(game);
+  });
+
+  it("refuses a sport without clips, an id that is not one, and a date that is not one", async () => {
+    for (const bad of [{ sport: "football" }, { gameId: "../summary" }, { kickoff: "yesterday" }]) {
+      const result = await getGameHighlightsAction({ ...game, ...bad } as never);
+      expect(result).toEqual({ success: false, error: "Invalid input" });
+    }
+    expect(getGameHighlights).not.toHaveBeenCalled();
   });
 });

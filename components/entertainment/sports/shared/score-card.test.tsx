@@ -1,10 +1,13 @@
 // @vitest-environment jsdom
 import { render, screen, within } from "@testing-library/react";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
+
+vi.mock("@/app/actions/sports", () => ({ getGameHighlightsAction: vi.fn() }));
 
 import { ReaderTimeZoneProvider } from "@/components/reader-time-zone";
 import type { Match, Team } from "@/types/sports";
 
+import { HighlightsSport } from "./game-highlights";
 import { ScoreCard } from "./score-card";
 
 const teams = new Map<string, Team>([
@@ -112,5 +115,35 @@ describe("ScoreCard", () => {
       rerender(<ScoreCard match={{ ...fixture, status: "ft", homeScore: 101, awayScore: 99 }} teams={teams} />);
       expect(screen.queryByTitle("On NBC, Peacock")).toBeNull();
     });
+  });
+});
+
+describe("ScoreCard highlights", () => {
+  const game = (status: Match["status"]): Match => ({
+    id: "1",
+    homeTeamId: "germany",
+    awayTeamId: "paraguay",
+    homeScore: status === "scheduled" ? null : 2,
+    awayScore: status === "scheduled" ? null : 1,
+    kickoff: "2026-06-20T18:00:00Z",
+    status,
+  });
+  const card = (status: Match["status"], sport: "nba" | null): void => {
+    render(
+      <HighlightsSport.Provider value={sport}>
+        <ScoreCard match={game(status)} teams={teams} />
+      </HighlightsSport.Provider>
+    );
+  };
+
+  it("offers a finished game's highlights only in a sport that has them", () => {
+    card("ft", "nba");
+    expect(screen.getByRole("button", { name: "Watch highlights: Germany vs Paraguay" })).toBeInTheDocument();
+  });
+
+  it("offers none for a game still to play, or outside those sports", () => {
+    card("scheduled", "nba");
+    card("ft", null);
+    expect(screen.queryByRole("button", { name: /Watch highlights/ })).not.toBeInTheDocument();
   });
 });

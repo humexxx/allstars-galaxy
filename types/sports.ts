@@ -1195,3 +1195,21 @@ export type NbaCup = {
   /** Group nights still to play. */
   groupNightsLeft: number;
 };
+
+/** The sports whose finished games ESPN publishes highlight clips for. */
+export const HIGHLIGHT_SPORTS = ["nba", "nfl", "mlb", "nhl"] as const satisfies readonly SportId[];
+
+export type HighlightSport = (typeof HIGHLIGHT_SPORTS)[number];
+
+/** One clip of a finished game, as ESPN publishes it. */
+export type GameHighlight = {
+  id: string;
+  headline: string;
+  seconds?: number;
+  thumbnailUrl?: string;
+  /** An HLS playlist (Safari plays it as is) and the same clip as an MP4. */
+  streamUrl?: string;
+  videoUrl?: string;
+  /** The clip's page on espn.com. */
+  pageUrl?: string;
+};

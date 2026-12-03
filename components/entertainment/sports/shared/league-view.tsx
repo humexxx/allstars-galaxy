@@ -7,9 +7,11 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { isBracketDrawn } from "@/lib/sports/bracket";
 import { cn } from "@/lib/utils";
 import type { BracketRound, Match, NewsStory, SportId, Team } from "@/types/sports";
+import { HIGHLIGHT_SPORTS } from "@/types/sports";
 
 import { ChampionCard } from "./champion-card";
 import { KnockoutBracket } from "./knockout-bracket";
+import { HighlightsSport } from "./game-highlights";
 import { MatchesByDate } from "./matches-by-date";
 import { TeamNewsTab } from "./news-list";
 import { OverviewSplit } from "./overview-split";
@@ -106,6 +108,7 @@ export function LeagueView({
       >
         <TabsContent value="overview" className={cn(lead && "flex flex-col gap-6")}>
           {lead}
+          <HighlightsSport.Provider value={HIGHLIGHT_SPORTS.find((s) => s === sportId) ?? null}>
           <TeamPicksProvider matches={games}>
             <OverviewSplit
               matches={
@@ -117,6 +120,7 @@ export function LeagueView({
               tableLabel="Standings"
             />
           </TeamPicksProvider>
+          </HighlightsSport.Provider>
         </TabsContent>
 
         {hasPlayoffs && (

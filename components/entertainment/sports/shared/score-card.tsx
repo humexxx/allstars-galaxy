@@ -6,6 +6,7 @@ import { Eyebrow, Mono } from "@/components/ui/typography";
 import { cn } from "@/lib/utils";
 import type { Match, Team } from "@/types/sports";
 
+import { GameHighlightsButton } from "./game-highlights";
 import { TeamBadge } from "./team-badge";
 import { TeamPick } from "./team-pick";
 import { useMatchTime } from "./time-zone-context";
@@ -21,6 +22,8 @@ type ScoreCardProps = {
   hideStage?: boolean;
   className?: string;
 };
+
+const FINISHED = new Set<Match["status"]>(["ft", "aet", "pen"]);
 
 /** The status code, or null for a fixture (which shows its date instead). */
 function formatStatus(match: Match): string | null {
@@ -153,6 +156,8 @@ export function ScoreCard({
         {(scheduled || isLive) && match.broadcasts?.length ? (
           <Channels names={match.broadcasts} />
         ) : null}
+        {/* Nothing outside a league whose games have clips (`HighlightsSport`). */}
+        {FINISHED.has(match.status) && <GameHighlightsButton match={match} home={home} away={away} />}
       </div>
     </Root>
   );

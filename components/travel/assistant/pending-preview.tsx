@@ -84,7 +84,10 @@ export function usePendingMark(id: string): PendingRow | null {
 export function pendingRowClass(mark: TravelMark | undefined): string {
   if (!mark) return "";
   return cn(
-    "assistant-pending-in ring-1 ring-inset",
+    // A card of its own, with air around it: flush against the next one, two
+    // changes read as one box with a line through it. And without the row's
+    // hairline, which ran across the top of the outline and nicked its corners.
+    "assistant-pending-in my-1 rounded-lg ring-1 ring-inset before:hidden",
     mark === "remove"
       ? "bg-destructive/5 ring-destructive/40 [--sheen:var(--destructive)] dark:bg-destructive/10"
       : "bg-primary/5 ring-primary/40 dark:bg-primary/10"

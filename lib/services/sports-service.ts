@@ -1265,6 +1265,8 @@ function side(team: Team | undefined, id: string, score: number | null, winner: 
 }
 
 function cardMatch(match: Match, teams: Map<string, Team>): DashboardMatch {
+  const homeTeam = teams.get(match.homeTeamId);
+  const awayTeam = teams.get(match.awayTeamId);
   const started = match.status !== "scheduled";
   const home = started ? match.homeScore : null;
   const away = started ? match.awayScore : null;
@@ -1276,12 +1278,13 @@ function cardMatch(match: Match, teams: Map<string, Team>): DashboardMatch {
     decided && (away > home || (home === away && (match.penalties?.away ?? 0) > (match.penalties?.home ?? 0)));
   return {
     id: match.id,
-    home: side(teams.get(match.homeTeamId), match.homeTeamId, home, homeAhead),
-    away: side(teams.get(match.awayTeamId), match.awayTeamId, away, awayAhead),
+    home: side(homeTeam, match.homeTeamId, home, homeAhead),
+    away: side(awayTeam, match.awayTeamId, away, awayAhead),
     status: matchTone(match),
     startsAt: match.kickoff,
     label: match.stageLabel,
     minute: match.status === "live" ? match.minute : undefined,
+    ...(decided && homeTeam && awayTeam && { fullNames: [homeTeam.name, awayTeam.name] as [string, string] }),
   };
 }
 

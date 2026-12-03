@@ -1,6 +1,6 @@
 import { z } from "zod";
 
-import { FOOTBALL_COMPETITION_IDS, HIGHLIGHT_SPORTS, SPORT_COMPETITIONS, SPORT_IDS } from "@/types/sports";
+import { FOOTBALL_COMPETITION_IDS, HIGHLIGHT_FOOTBALL_LEAGUES, HIGHLIGHT_SPORTS, SPORT_COMPETITIONS, SPORT_IDS } from "@/types/sports";
 
 // Rejects unknown sport keys before they reach the service / DB.
 export const sportIdSchema = z.enum(SPORT_IDS);
@@ -67,14 +67,19 @@ export const setSportTeamFilterSchema = z.discriminatedUnion("sportId", [
 export type SetSportTeamFilterData = z.infer<typeof setSportTeamFilterSchema>;
 
 // A finished game to read the highlight clips of. The names only pick the
-// game out of its day's scoreboard (the NBA's ids are another provider's).
-export const gameHighlightsSchema = z.object({
-  sport: z.enum(HIGHLIGHT_SPORTS),
+// game out of its day's scoreboard (the NBA's ids and most of football's are
+// another provider's).
+const highlightGameFields = {
   gameId: z.string().regex(/^[\w-]{1,40}$/),
   // ESPN writes an instant without seconds ("2026-10-27T00:00Z"), which `datetime()` refuses.
   kickoff: z.string().max(40).refine((value) => !Number.isNaN(Date.parse(value))),
   home: z.string().trim().min(1).max(60),
   away: z.string().trim().min(1).max(60),
-});
+};
+
+export const gameHighlightsSchema = z.union([
+  z.object({ sport: z.enum(HIGHLIGHT_SPORTS), ...highlightGameFields }),
+  z.object({ sport: z.literal("football"), league: z.enum(HIGHLIGHT_FOOTBALL_LEAGUES), ...highlightGameFields }),
+]);
 
 export type GameHighlightsData = z.infer<typeof gameHighlightsSchema>;

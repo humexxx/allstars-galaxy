@@ -157,7 +157,17 @@ export function ScoreCard({
           <Channels names={match.broadcasts} />
         ) : null}
         {/* Nothing outside a league whose games have clips (`HighlightsSport`). */}
-        {FINISHED.has(match.status) && <GameHighlightsButton match={match} home={home} away={away} />}
+        {FINISHED.has(match.status) && (
+          <GameHighlightsButton
+            game={{
+              id: match.id,
+              kickoff: match.kickoff,
+              home: home.name,
+              away: away.name,
+              title: `${home.shortName} vs ${away.shortName}`,
+            }}
+          />
+        )}
       </div>
     </Root>
   );

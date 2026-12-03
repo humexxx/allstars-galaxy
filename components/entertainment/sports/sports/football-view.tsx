@@ -11,13 +11,16 @@ import type {
   FootballGroupStandings,
   FootballLeagueData,
   FootballLeagueId,
+  HighlightSource,
   Match,
   NewsStory,
   Team,
 } from "@/types/sports";
+import { HIGHLIGHT_FOOTBALL_LEAGUES } from "@/types/sports";
 
 import { KnockoutBracket } from "../shared/knockout-bracket";
 import { useTeamsMap } from "../shared/league-view";
+import { HighlightsSport } from "../shared/game-highlights";
 import { MatchesByDate } from "../shared/matches-by-date";
 import { TeamNewsTab } from "../shared/news-list";
 import { OverviewSplit } from "../shared/overview-split";
@@ -95,6 +98,11 @@ function LeagueView({
   initialTab?: string;
 }): React.ReactElement {
   const leagueId = league.league.id;
+  // La Liga and MLS only: ESPN publishes no clips for the other competitions.
+  const highlights = useMemo((): HighlightSource | null => {
+    const withClips = HIGHLIGHT_FOOTBALL_LEAGUES.find((id) => id === leagueId);
+    return withClips ? { sport: "football", league: withClips } : null;
+  }, [leagueId]);
 
   const teamsMap = useTeamsMap(league.teams);
 
@@ -135,6 +143,7 @@ function LeagueView({
             tab of its own only repeated it with more columns. A club tapped
             in either narrows the matches to its own, in every competition. */}
         <TabsContent value="overview">
+          <HighlightsSport.Provider value={highlights}>
           <TeamPicksProvider matches={league.matches}>
             <OverviewSplit
               matches={<LeagueMatches matches={league.matches} teams={teamsMap} clubs={clubs} />}
@@ -161,6 +170,7 @@ function LeagueView({
               }
             />
           </TeamPicksProvider>
+          </HighlightsSport.Provider>
         </TabsContent>
 
         {league.league.hasKnockout && league.knockout && (

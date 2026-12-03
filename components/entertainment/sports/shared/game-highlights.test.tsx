@@ -2,7 +2,6 @@
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-import type { Match, Team } from "@/types/sports";
 
 const getGameHighlightsAction = vi.fn();
 vi.mock("@/app/actions/sports", () => ({
@@ -11,23 +10,18 @@ vi.mock("@/app/actions/sports", () => ({
 
 import { GameHighlightsButton, HighlightsSport } from "./game-highlights";
 
-const team = (id: string, name: string): Team => ({ id, name, shortName: name.split(" ").at(-1)!, code: id });
-const home = team("IND", "Indiana Pacers");
-const away = team("CLE", "Cleveland Cavaliers");
-const match: Match = {
+const game = {
   id: "77",
-  homeTeamId: "IND",
-  awayTeamId: "CLE",
-  homeScore: 110,
-  awayScore: 104,
   kickoff: "2026-12-02T00:00:00Z",
-  status: "ft",
+  home: "Indiana Pacers",
+  away: "Cleveland Cavaliers",
+  title: "Pacers vs Cavaliers",
 };
 
 const button = (sport: "nba" | null) =>
   render(
-    <HighlightsSport.Provider value={sport}>
-      <GameHighlightsButton match={match} home={home} away={away} />
+    <HighlightsSport.Provider value={sport && { sport }}>
+      <GameHighlightsButton game={game} />
     </HighlightsSport.Provider>
   );
 
@@ -76,5 +70,14 @@ describe("GameHighlightsButton", () => {
     button("nba");
     fireEvent.click(screen.getByRole("button", { name: /Watch highlights/ }));
     await waitFor(() => expect(screen.getByRole("alert")).toHaveTextContent("could not be loaded"));
+  });
+
+  it("sends football's league with the game, from a card that names it itself", async () => {
+    getGameHighlightsAction.mockResolvedValue({ success: true, data: [] });
+    render(<GameHighlightsButton game={game} source={{ sport: "football", league: "la-liga" }} />);
+    fireEvent.click(screen.getByRole("button", { name: /Watch highlights/ }));
+    await waitFor(() =>
+      expect(getGameHighlightsAction).toHaveBeenCalledWith(expect.objectContaining({ sport: "football", league: "la-liga" }))
+    );
   });
 });

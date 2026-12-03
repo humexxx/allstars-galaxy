@@ -9,13 +9,16 @@ import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, Di
 import { Skeleton } from "@/components/ui/skeleton";
 import { Mono, Text } from "@/components/ui/typography";
 import { cn } from "@/lib/utils";
-import type { GameHighlight, HighlightSport, Match, Team } from "@/types/sports";
+import type { GameHighlight, HighlightSource } from "@/types/sports";
 
 /**
- * The sport whose finished games have clips to watch, set by a league's view;
- * null (football, LoL) and a score card shows no button.
+ * Where the finished games under it have clips to watch, set by a league's
+ * view; null (most of football, LoL) and a score card shows no button.
  */
-export const HighlightsSport = createContext<HighlightSport | null>(null);
+export const HighlightsSport = createContext<HighlightSource | null>(null);
+
+/** The game to watch: its feed's id, its start and the two sides by their full names. */
+export type WatchableGame = { id: string; kickoff: string; home: string; away: string; title: string };
 
 type Clips = { status: "idle" | "loading" } | { status: "failed" } | { status: "ready"; clips: GameHighlight[] };
 
@@ -30,30 +33,32 @@ function clipLength(seconds: number): string {
  * with the page would be dozens nobody watches.
  */
 export function GameHighlightsButton({
-  match,
-  home,
-  away,
+  game,
+  source: given,
+  className,
 }: {
-  match: Match;
-  home: Team;
-  away: Team;
+  game: WatchableGame;
+  /** The league, where no view above sets it (a dashboard card). */
+  source?: HighlightSource;
+  className?: string;
 }): React.ReactElement | null {
-  const sport = useContext(HighlightsSport);
+  const context = useContext(HighlightsSport);
+  const source = given ?? context;
   const [state, setState] = useState<Clips>({ status: "idle" });
   const [picked, setPicked] = useState<string | null>(null);
   const [, startLoad] = useTransition();
-  if (!sport) return null;
+  if (!source) return null;
 
   const load = (): void => {
     if (state.status === "loading" || state.status === "ready") return;
     setState({ status: "loading" });
     startLoad(async () => {
       const result = await getGameHighlightsAction({
-        sport,
-        gameId: match.id,
-        kickoff: match.kickoff,
-        home: home.name,
-        away: away.name,
+        ...source,
+        gameId: game.id,
+        kickoff: game.kickoff,
+        home: game.home,
+        away: game.away,
       });
       setState(result.success ? { status: "ready", clips: result.data } : { status: "failed" });
     });
@@ -61,19 +66,18 @@ export function GameHighlightsButton({
 
   const clips = state.status === "ready" ? state.clips : [];
   const playing = clips.find((c) => c.id === picked) ?? clips[0];
-  const game = `${home.shortName} vs ${away.shortName}`;
 
   return (
     <Dialog onOpenChange={(open) => (open ? load() : setPicked(null))}>
       <DialogTrigger asChild>
-        <Button variant="outline" size="xs" aria-label={`Watch highlights: ${game}`}>
+        <Button variant="outline" size="xs" className={className} aria-label={`Watch highlights: ${game.title}`}>
           <Play aria-hidden className="fill-current" />
           Watch
         </Button>
       </DialogTrigger>
       <DialogContent className="sm:max-w-2xl">
         <DialogHeader>
-          <DialogTitle>{game}</DialogTitle>
+          <DialogTitle>{game.title}</DialogTitle>
           <DialogDescription>Highlights from ESPN</DialogDescription>
         </DialogHeader>
 

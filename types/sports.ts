@@ -45,6 +45,8 @@ export type DashboardMatch = {
   label?: string;
   /** Football's live minute. */
   minute?: number;
+  /** The two sides by their full names, home first: what a game's highlights are looked up by. */
+  fullNames?: [string, string];
 };
 
 export type DashboardTableRow = {
@@ -1210,6 +1212,18 @@ export type NbaCup = {
 export const HIGHLIGHT_SPORTS = ["nba", "nfl", "mlb", "nhl"] as const satisfies readonly SportId[];
 
 export type HighlightSport = (typeof HIGHLIGHT_SPORTS)[number];
+
+/**
+ * Football's leagues with clips: the two ESPN holds the pictures of. It
+ * publishes none for the Champions League, the Premier League, Serie A,
+ * Ligue 1, the Bundesliga, Costa Rica or Concacaf's cups.
+ */
+export const HIGHLIGHT_FOOTBALL_LEAGUES = ["la-liga", "mls"] as const satisfies readonly FootballLeagueId[];
+
+export type HighlightFootballLeague = (typeof HIGHLIGHT_FOOTBALL_LEAGUES)[number];
+
+/** Where a game's clips are read from: a US league, or one of football's. */
+export type HighlightSource = { sport: HighlightSport } | { sport: "football"; league: HighlightFootballLeague };
 
 /** One clip of a finished game, as ESPN publishes it. */
 export type GameHighlight = {

@@ -54,14 +54,24 @@ describe("espn highlights", () => {
     expect(easternDay("2026-12-02T03:00:00Z")).toBe("2026-12-01");
   });
 
-  it("finds the NBA game on the day's scoreboard by its two clubs, whoever is home", () => {
-    const events = [
-      { id: "1", competitors: [{ displayName: "Indiana Pacers" }, { displayName: "Cleveland Cavaliers" }] },
-      { id: "2", competitors: [{ displayName: "Portland Trail Blazers" }, { displayName: "LA Clippers" }] },
+  it("finds the game on the day's scoreboard by its two clubs, whoever is home and however each feed spells them", () => {
+    const nba = [
+      { id: "1", names: ["Indiana Pacers", "Cleveland Cavaliers"] },
+      { id: "2", names: ["Portland Trail Blazers", "LA Clippers"] },
     ];
-    const game = { sport: "nba" as const, gameId: "99", kickoff: "2026-12-02T00:00:00Z" };
-    expect(eventOf(events, { ...game, home: "Cleveland Cavaliers", away: "Indiana Pacers" })).toBe("1");
-    expect(eventOf(events, { ...game, home: "LA Clippers", away: "Portland Trail Blazers" })).toBe("2");
-    expect(eventOf(events, { ...game, home: "Boston Celtics", away: "Indiana Pacers" })).toBeUndefined();
+    expect(eventOf(nba, { home: "Cleveland Cavaliers", away: "Indiana Pacers" })).toBe("1");
+    expect(eventOf(nba, { home: "Clippers", away: "Trail Blazers" })).toBe("2");
+    expect(eventOf(nba, { home: "Boston Celtics", away: "Indiana Pacers" })).toBeUndefined();
+
+    // football-data's names against ESPN's, three Madrid-or-Real clubs on one day.
+    const laLiga = [
+      { id: "10", names: ["Real Sociedad", "Real Madrid"] },
+      { id: "11", names: ["Barcelona", "Atlético Madrid"] },
+      { id: "12", names: ["Real Betis", "Rayo Vallecano"] },
+    ];
+    expect(eventOf(laLiga, { home: "Real Sociedad de Fútbol", away: "Real Madrid CF" })).toBe("10");
+    expect(eventOf(laLiga, { home: "FC Barcelona", away: "Club Atlético de Madrid" })).toBe("11");
+    expect(eventOf(laLiga, { home: "Real Betis Balompié", away: "Rayo Vallecano de Madrid" })).toBe("12");
+    expect(eventOf(laLiga, { home: "Sevilla FC", away: "Real Madrid CF" })).toBeUndefined();
   });
 });

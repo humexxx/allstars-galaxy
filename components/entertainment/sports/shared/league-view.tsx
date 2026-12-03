@@ -91,6 +91,12 @@ export function LeagueView({
           ? "bracket"
           : "overview";
 
+  // One object for the life of the view: a new one each render would re-render every card under it.
+  const highlights = useMemo(() => {
+    const sport = HIGHLIGHT_SPORTS.find((s) => s === sportId);
+    return sport ? { sport } : null;
+  }, [sportId]);
+
   return (
     <Tabs defaultValue={opening} className="gap-6">
       <SportShell
@@ -108,7 +114,7 @@ export function LeagueView({
       >
         <TabsContent value="overview" className={cn(lead && "flex flex-col gap-6")}>
           {lead}
-          <HighlightsSport.Provider value={HIGHLIGHT_SPORTS.find((s) => s === sportId) ?? null}>
+          <HighlightsSport.Provider value={highlights}>
           <TeamPicksProvider matches={games}>
             <OverviewSplit
               matches={

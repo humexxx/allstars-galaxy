@@ -343,8 +343,22 @@ describe("getGameHighlightsAction", () => {
     expect(getGameHighlights).toHaveBeenCalledWith(game);
   });
 
+  it("reads a La Liga game's, by its league", async () => {
+    vi.mocked(getGameHighlights).mockResolvedValue([]);
+    const liga = { ...game, sport: "football", league: "la-liga" } as const;
+    expect(await getGameHighlightsAction(liga)).toEqual({ success: true, data: [] });
+    expect(getGameHighlights).toHaveBeenCalledWith(liga);
+  });
+
   it("refuses a sport without clips, an id that is not one, and a date that is not one", async () => {
-    for (const bad of [{ sport: "football" }, { gameId: "../summary" }, { kickoff: "yesterday" }]) {
+    // Football only on a league ESPN has clips for.
+    for (const bad of [
+      { sport: "football" },
+      { sport: "football", league: "premier-league" },
+      { sport: "lol" },
+      { gameId: "../summary" },
+      { kickoff: "yesterday" },
+    ]) {
       const result = await getGameHighlightsAction({ ...game, ...bad } as never);
       expect(result).toEqual({ success: false, error: "Invalid input" });
     }

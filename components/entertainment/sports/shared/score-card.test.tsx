@@ -130,7 +130,7 @@ describe("ScoreCard highlights", () => {
   });
   const card = (status: Match["status"], sport: "nba" | null): void => {
     render(
-      <HighlightsSport.Provider value={sport}>
+      <HighlightsSport.Provider value={sport && { sport }}>
         <ScoreCard match={game(status)} teams={teams} />
       </HighlightsSport.Provider>
     );

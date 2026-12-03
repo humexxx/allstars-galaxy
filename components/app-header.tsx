@@ -112,10 +112,10 @@ export function AppHeader({
       <AreaTabs sections={sections} className="hidden md:flex" />
 
       {/* Takes the room between the tabs and the utilities; while
-          impersonating it says who, at its start, beside the tabs. */}
+          impersonating it says who, at its end, beside the way out. */}
       {/* `min-w-0` down the chain so a long name truncates on a phone instead
           of pushing the header 200–300px past the screen edge. */}
-      <div className="flex min-w-0 flex-1 items-center gap-2">
+      <div className="flex min-w-0 flex-1 items-center justify-end gap-2">
         {isImpersonating && (
           <div className="flex min-w-0 items-center gap-2">
             <Badge variant="warning" className="shrink-0">

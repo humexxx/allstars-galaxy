@@ -10,9 +10,7 @@ import { DashboardConfirmationHost } from "@/components/finance/dashboard-confir
 import { DashboardSportCards } from "@/components/entertainment/sports/dashboard-sport-cards";
 import { DashboardTravelCard } from "@/components/travel/dashboard-travel-card";
 import { DashboardProductivityCard } from "@/components/productivity/dashboard-productivity-card";
-import { Heading } from "@/components/ui/typography";
-import { requireEffectiveContext, type EffectiveContext } from "@/lib/services/impersonation";
-import { getRequestTimeZone } from "@/lib/utils/request-today";
+import { requireEffectiveContext } from "@/lib/services/impersonation";
 import { getDisabledModules } from "@/lib/services/module-access-service";
 
 export const metadata: Metadata = {
@@ -21,19 +19,6 @@ export const metadata: Metadata = {
 };
 
 export const dynamic = "force-dynamic";
-
-function firstName(ctx: EffectiveContext): string | null {
-  const full = ctx.impersonatedUser
-    ? ctx.impersonatedUser.fullName
-    : (ctx.realUser.user_metadata.full_name as string | undefined);
-  return full?.trim().split(/\s+/)[0] || null;
-}
-
-function greeting(timeZone: string, name: string | null, now: Date = new Date()): string {
-  const hour = Number(new Intl.DateTimeFormat("en-US", { hour: "numeric", hourCycle: "h23", timeZone }).format(now));
-  const part = hour < 5 ? "Good evening" : hour < 12 ? "Good morning" : hour < 18 ? "Good afternoon" : "Good evening";
-  return name ? `${part}, ${name}` : part;
-}
 
 /**
  * Every card resolves its own data, and the sports ones wait on third-party
@@ -49,9 +34,9 @@ export default async function PortalPage() {
   return (
     <PortalPageContainer>
       <section className={DASHBOARD_SECTION}>
-        {/* One line, the page's h1: who it is for and what part of the day
-            it is, in the reader's own zone. */}
-        <Heading level="title" as="h1">{greeting(await getRequestTimeZone(), firstName(ctx))}</Heading>
+        {/* The greeting is in the header (`AppHeader`), so the cards start at
+            the top of the page. The outline still needs its h1. */}
+        <h1 className="sr-only">Dashboard</h1>
         <div className={DASHBOARD_GRID}>
           {!off.has("plans") && (
             <Suspense fallback={<DashboardCardSkeleton rail={5} />}>

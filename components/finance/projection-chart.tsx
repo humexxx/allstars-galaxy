@@ -625,7 +625,10 @@ export const ProjectionChart = memo(function ProjectionChart({
           <TodayPulseDot key={key} cx={cx} cy={cy} color={lineColor} />
         );
       }
-      return <circle key={key} cx={cx} cy={cy} r={4} fill={lineColor} />;
+      // A clean line: only where it stands today and where it ends carry
+      // a mark. A dot on every month turned the trend into a string of beads.
+      const isEnd = isFutureSeries && payload?.idx === data.length - 1;
+      return isEnd ? <circle key={key} cx={cx} cy={cy} r={4} fill={lineColor} /> : <g key={key} />;
     };
     return Dot;
   };
@@ -707,11 +710,14 @@ export const ProjectionChart = memo(function ProjectionChart({
           <defs>
             {(
               [
-                ["net", lineColor, 0.28, data.map((r) => r.rawValue)],
-                ["portfolio", PORTFOLIO, 0.18, data.map((r) => r.portfolioRaw)],
-                ["trading", TRADING, 0.16, data.map((r) => r.tradingPast ?? r.tradingFuture)],
-                ["debt", DEBT, 0.16, data.map((r) => r.debtPast ?? r.debtFuture)],
-                ["owed", OWED, 0.16, data.map((r) => r.owedPast ?? r.owedFuture)],
+                // Net worth is the chart's subject and the only wash that
+                // reads; the parts are lines with a breath of colour under
+                // them, or four tinted areas pile into mud.
+                ["net", lineColor, 0.22, data.map((r) => r.rawValue)],
+                ["portfolio", PORTFOLIO, 0.06, data.map((r) => r.portfolioRaw)],
+                ["trading", TRADING, 0.06, data.map((r) => r.tradingPast ?? r.tradingFuture)],
+                ["debt", DEBT, 0.06, data.map((r) => r.debtPast ?? r.debtFuture)],
+                ["owed", OWED, 0.06, data.map((r) => r.owedPast ?? r.owedFuture)],
               ] as const
             ).map(([key, colour, opacity, values]) => (
               <linearGradient
@@ -731,7 +737,7 @@ export const ProjectionChart = memo(function ProjectionChart({
           {/* Horizontal-only grid (vertical={false}) matches the shadcn
               Line-Label example — the vertical milestone markers below carry
               the x-axis storytelling, so we don't double up. */}
-          <CartesianGrid vertical={false} strokeOpacity={0.25} />
+          <CartesianGrid vertical={false} strokeOpacity={0.15} />
           <XAxis
             dataKey="idx"
             type="number"
@@ -934,29 +940,8 @@ export const ProjectionChart = memo(function ProjectionChart({
             />
           )}
 
-          {/* Past — solid line + filled dots. The boundary point (today) renders
-              a pulsing marker. Labels are reserved for milestone crossings above,
-              so the dots stay clean. */}
-          {/* A soft glow under net worth — the dashboard card's highlight on
-              the number the chart is about. An Area without fill, so it is
-              revealed exactly as the net-worth area above it is. */}
-          {(["past", "future"] as const).map((half) => (
-            <Area
-              key={`glow-${half}`}
-              dataKey={half === "past" ? "pastValue" : "futureValue"}
-              type="monotone"
-              stroke={lineColor}
-              strokeWidth={8}
-              strokeOpacity={0.18}
-              fill="none"
-              {...draw(half, lineBegin)}
-              connectNulls={false}
-              dot={false}
-              activeDot={false}
-              legendType="none"
-              tooltipType="none"
-            />
-          ))}
+          {/* Past — a solid line, unmarked but for today's pulsing point. Labels
+              are reserved for the milestone crossings above. */}
           <Area
             dataKey="pastValue"
             name="Net worth"
@@ -967,7 +952,7 @@ export const ProjectionChart = memo(function ProjectionChart({
             {...draw("past", lineBegin)}
             connectNulls={false}
             dot={renderDot(false)}
-            activeDot={{ r: 6 }}
+            activeDot={{ r: 5 }}
           />
 
           {/* Future — dashed, same colour so the line still reads as one trend.
@@ -983,7 +968,7 @@ export const ProjectionChart = memo(function ProjectionChart({
             {...draw("future", lineBegin)}
             connectNulls={false}
             dot={renderDot(true)}
-            activeDot={{ r: 6 }}
+            activeDot={{ r: 5 }}
           />
         </ComposedChart>
       </ChartContainer>
@@ -1451,7 +1436,7 @@ export function ComparePlansChart({
             const order = seriesByPlan.findIndex((s) => s.key === key);
             const shared = {
               type: "monotone" as const,
-              strokeWidth: dimmed ? 1.5 : emphasised ? 3 : 2,
+              strokeWidth: dimmed ? 1.5 : emphasised ? 2.5 : 1.5,
               strokeOpacity: dimmed ? 0.22 : 1,
               dot: false as const,
               connectNulls: false,
@@ -1477,28 +1462,10 @@ export function ComparePlansChart({
               ...shared,
               ...drawIn("future", planBegin(order)),
             };
-            // A wide, faint copy under the emphasised line — the dashboard's
-            // net worth highlight — undashed, so the glow reads as one band.
-            const glow = (half: "Past" | "Future") => (
-              <Line
-                key={`${key}${half}Glow`}
-                dataKey={`${key}${half}`}
-                type="monotone"
-                stroke={`var(--color-${key}Past)`}
-                strokeWidth={8}
-                strokeOpacity={0.18}
-                strokeLinecap="round"
-                dot={false}
-                activeDot={false}
-                legendType="none"
-                connectNulls={false}
-                {...drawIn(half === "Past" ? "past" : "future", half === "Past" ? STAGGER_MS : planBegin(order))}
-              />
-            );
-            // Every plan an area; the emphasised one glows as well.
+            // Every plan an area; the emphasised one is the fuller wash and the
+            // heavier line. No halo: a clean line reads better than a glowing one.
             const fill = `url(#${fillId}-${key})`;
             return [
-              ...(emphasised ? [glow("Past"), glow("Future")] : []),
               <Area key={`${key}Past`} {...past} fill={fill} />,
               <Area key={`${key}Future`} {...future} fill={fill} />,
             ];

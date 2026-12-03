@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { usePathname } from "next/navigation";
 import { toast } from "sonner";
 import { useMemo, useTransition } from "react";
 import { UserCog, X } from "lucide-react";
@@ -27,6 +28,9 @@ type ImpersonatedUser = {
 };
 
 type AppHeaderProps = {
+  /** "Good evening, Jason", worked out on the server in the reader's zone: the
+   *  dashboard's title, shown here so its cards start at the top of the page. */
+  greeting?: string;
   realUser: SessionUser;
   impersonatedUser: ImpersonatedUser | null;
   /** Effective role from the server context (DB-backed). Drives whether the
@@ -42,6 +46,7 @@ type AppHeaderProps = {
 // but the impersonation notice. The sidebar holds the map and the search.
 // Header height is 56px (`h-14`), the same as the sidebar's own head.
 export function AppHeader({
+  greeting,
   realUser,
   impersonatedUser,
   role,
@@ -53,6 +58,8 @@ export function AppHeader({
   // the dashboard's "now" figures) follows their calendar, not UTC's.
   useTimeZoneCookie();
   const isImpersonating = isImpersonatingProp ?? impersonatedUser !== null;
+  const pathname = usePathname();
+  const showGreeting = Boolean(greeting) && pathname === "/portal";
   const { state } = useSidebar();
   const sidebarAway = state === "collapsed";
   const sections = useMemo(
@@ -102,13 +109,21 @@ export function AppHeader({
         <Link
           href="/portal"
           aria-label="Allstars Galaxy"
-          className="flex shrink-0 items-center gap-2 rounded-md p-2 transition-opacity hover:opacity-80 md:hidden"
+          // On the dashboard the greeting takes this room on a phone: the
+          // brand is the page you are already on.
+          className={cn(
+            "flex shrink-0 items-center gap-2 rounded-md p-2 transition-opacity hover:opacity-80 md:hidden",
+            showGreeting && "hidden"
+          )}
         >
           <Logo className="size-5" decorative />
         </Link>
       </div>
 
       <AreaTabs sections={sections} className="hidden md:flex" />
+      {showGreeting && (
+        <p className="min-w-0 truncate text-lg font-semibold tracking-tight sm:text-xl">{greeting}</p>
+      )}
 
       {/* Takes the room between the tabs and the utilities; while
           impersonating it says who, at its end, beside the way out. */}

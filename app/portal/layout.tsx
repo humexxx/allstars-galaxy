@@ -1,5 +1,6 @@
 import { redirect } from "next/navigation";
 import { AppHeader } from "@/components/app-header";
+import { firstName, greeting } from "@/lib/utils/greeting";
 import { SkipLink } from "@/components/skip-link";
 import { SidebarInset, SidebarProvider } from "@/components/ui/sidebar";
 import { AppSidebar } from "@/components/app-sidebar";
@@ -73,6 +74,14 @@ export default async function PortalLayout({
                 sidebar's width instead of scrolling inside its own card. */}
               <SidebarInset className="min-h-0 min-w-0 bg-transparent">
                 <AppHeader
+                  greeting={greeting(
+                    timeZone,
+                    firstName(
+                      ctx.impersonatedUser
+                        ? ctx.impersonatedUser.fullName
+                        : (ctx.realUser.user_metadata.full_name as string | undefined)
+                    )
+                  )}
                   realUser={ctx.realUser}
                   impersonatedUser={ctx.impersonatedUser}
                   role={ctx.realRole ?? "user"}

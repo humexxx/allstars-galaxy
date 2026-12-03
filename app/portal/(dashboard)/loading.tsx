@@ -2,7 +2,6 @@ import { DashboardSportCardSkeleton } from "@/components/entertainment/sports/da
 import { DashboardCardSkeleton } from "@/components/portal/dashboard-card-skeleton"
 import { DASHBOARD_GRID, DASHBOARD_SECTION } from "@/components/portal/dashboard-layout"
 import { PortalPageContainer } from "@/components/portal/page-container"
-import { Skeleton } from "@/components/ui/skeleton"
 
 /**
  * The dashboard's fallback: exactly what `page.tsx` draws while its cards
@@ -22,7 +21,6 @@ export default function DashboardLoading() {
         <span className="sr-only" role="status">
           Loading…
         </span>
-        <Skeleton className="h-8 w-64 max-w-full sm:h-9" />
         <div className={DASHBOARD_GRID}>
           <DashboardCardSkeleton rail={5} />
           <DashboardCardSkeleton board />

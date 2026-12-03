@@ -1,7 +1,7 @@
 "use client";
 
 import { Area, AreaChart, CartesianGrid, XAxis, YAxis } from "recharts";
-import { useMemo, useState } from "react";
+import { useId, useMemo, useState } from "react";
 import { subDays } from "date-fns";
 
 import { ChartContainer, ChartTooltip, ChartTooltipContent } from "@/components/ui/chart";
@@ -42,6 +42,7 @@ export function PerformanceChart({
   hideValues = false,
 }: PerformanceChartProps & { hideValues?: boolean }) {
   const timeZone = useReaderTimeZone();
+  const gradientId = `performance-${useId().replace(/:/g, "")}`;
   const [timeRange, setTimeRange] = useState<Range>("All");
 
   const filteredData = useMemo(() => {
@@ -108,12 +109,15 @@ export function PerformanceChart({
           data={filteredData}
           margin={{ left: 0, right: 48, top: 8, bottom: 0 }}
         >
-          <CartesianGrid
-            vertical={false}
-            stroke="var(--border)"
-            strokeDasharray="3 3"
-            strokeOpacity={0.4}
-          />
+          {/* A wash that fades to nothing at the baseline: a flat fill under
+              a tall area was a slab of colour, and the line got lost on it. */}
+          <defs>
+            <linearGradient id={gradientId} x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0%" stopColor="var(--color-value)" stopOpacity={0.22} />
+              <stop offset="100%" stopColor="var(--color-value)" stopOpacity={0} />
+            </linearGradient>
+          </defs>
+          <CartesianGrid vertical={false} stroke="var(--border)" strokeOpacity={0.6} />
           <XAxis
             dataKey="date"
             tickLine={false}
@@ -157,8 +161,7 @@ export function PerformanceChart({
           <Area
             dataKey="value"
             type="monotone"
-            fill="var(--color-value)"
-            fillOpacity={0.15}
+            fill={`url(#${gradientId})`}
             stroke="var(--color-value)"
             strokeWidth={2}
             activeDot={{ r: 4, strokeWidth: 2, fill: "var(--background)" }}

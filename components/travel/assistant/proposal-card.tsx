@@ -125,13 +125,13 @@ export function ProposalCard({
       )}
 
       {(state === "open" || state === "applying") && (
-        <div className="flex gap-2">
+        <div className="flex justify-end gap-2">
+          <Button size="sm" variant="ghost" onClick={onCancel} disabled={state === "applying"}>
+            Discard
+          </Button>
           <Button size="sm" onClick={onApply} disabled={state === "applying"}>
             {state === "applying" ? <Spinner /> : <Check />}
             Apply
-          </Button>
-          <Button size="sm" variant="ghost" onClick={onCancel} disabled={state === "applying"}>
-            Discard
           </Button>
         </div>
       )}
@@ -140,7 +140,7 @@ export function ProposalCard({
         <Button
           size="sm"
           variant="outline"
-          className="self-start"
+          className="self-end"
           onClick={onUndo}
           disabled={state === "undoing"}
         >

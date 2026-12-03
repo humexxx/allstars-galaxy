@@ -990,6 +990,8 @@ describe("footballCard", () => {
       home: { score: 0, winner: false },
       away: { score: 0, winner: false },
       decided: false,
+      // Each game goes with the tie, so the card can print them beside the aggregate.
+      legs: [{ home: 0, away: 0 }, { home: null, away: null }],
     });
     expect(tie([{ homeScore: 2, awayScore: 1 }])).toMatchObject({ home: { score: 2 }, away: { score: 1 } });
     expect(tie([{ homeScore: null, awayScore: null }])).toMatchObject({ home: { score: null }, away: { score: null } });

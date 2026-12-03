@@ -741,6 +741,11 @@ function teamBracket(
           away: entrant(m.awayTeamId, m.aggregateAway ?? m.awayScore ?? goalsSoFar(m, "awayScore"), Boolean(m.awayTeamId) && m.winnerTeamId === m.awayTeamId),
           decided: Boolean(m.winnerTeamId),
           playedAt: m.date,
+          // Home and away: each game beside the aggregate, or two legs read as one score.
+          ...(m.legs?.length && {
+            legs: m.legs.map((leg) => ({ home: leg.homeScore, away: leg.awayScore, playedAt: leg.date })),
+            ...(m.penalties && { penalties: m.penalties }),
+          }),
         })),
     }))
     .filter((round) => round.ties.length > 0)

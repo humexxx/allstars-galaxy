@@ -13,6 +13,9 @@ import type { MatchTimeFormat } from "./shared/match-time";
  * columns carry no heading (three columns ending in one tie read as a bracket
  * without one); each tie's tooltip says the round, the day it was played and
  * the two sides by their full names, and its accessible name the first two.
+ * A home-and-away tie prints each leg before the aggregate, under "1 2 Agg",
+ * and its tooltip is the same table with the legs' days: one number a side
+ * hid that there were two games, and whether the second was played.
  */
 export function DashboardBracket({
   bracket,
@@ -42,7 +45,9 @@ export function DashboardBracket({
             <ul role="list" aria-label={round.label} className="flex h-full flex-col justify-around gap-1">
               {round.ties.map((tie) => {
                 const when = tie.playedAt ? `${round.label} · ${format.shortDay(tie.playedAt)}` : round.label;
-                return <BracketTie key={tie.id} tie={tie} when={when} />;
+                // The legs' days are written here, in the reader's zone: the tie is a client component.
+                const legDays = tie.legs?.map((leg, i) => (leg.playedAt ? format.shortDay(leg.playedAt) : `Leg ${i + 1}`));
+                return <BracketTie key={tie.id} tie={tie} when={legDays ? round.label : when} legDays={legDays} />;
               })}
             </ul>
           </li>

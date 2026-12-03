@@ -100,9 +100,19 @@ export type DashboardBracket = {
       decided: boolean;
       /** When it was played, an instant or a calendar day, for the tie's tooltip. */
       playedAt?: string;
+      /**
+       * A home-and-away tie's games, each from the tie's first side; null
+       * scores for one still to play. The sides' own `score` is then the
+       * aggregate, and the tie prints each leg before it.
+       */
+      legs?: DashboardBracketLeg[];
+      /** The shoot-out that settled a tie level on aggregate. */
+      penalties?: { home: number; away: number };
     }[];
   }[];
 };
+
+export type DashboardBracketLeg = { home: number | null; away: number | null; playedAt?: string };
 
 /**
  * A side of a bracket tie. A team shows its crest. A player or a pair sets

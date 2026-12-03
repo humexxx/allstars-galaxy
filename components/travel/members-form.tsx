@@ -5,14 +5,6 @@ import { Percent, Plus, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import {
   InputGroup,
@@ -64,8 +56,11 @@ const blankRow = (): Row => ({
  * over", which is what most trips want and what nobody should have to type.
  * Email is optional and goes nowhere yet — it is here so the list is complete
  * when sending does arrive.
+ *
+ * A panel, not a dialog of its own: it is the Travellers tab of the trip's
+ * Edit dialog, with everything else that changes the trip.
  */
-export function MembersDialog({
+export function MembersForm({
   tripId,
   members,
   currency,
@@ -75,7 +70,7 @@ export function MembersDialog({
   members: MemberDraft[];
   currency: string;
   onClose: () => void;
-}) {
+}): React.ReactElement {
   const [isPending, startTransition] = useTransition();
   const [rows, setRows] = useState<Row[]>(() =>
     members.length > 0
@@ -126,17 +121,12 @@ export function MembersDialog({
     equalCut === null ? "—" : String(Math.round(equalCut * 10) / 10);
 
   return (
-    <Dialog open onOpenChange={(o) => !o && onClose()}>
-      <DialogContent className="sm:max-w-2xl">
-        <DialogHeader>
-          <DialogTitle>Travellers</DialogTitle>
-          <DialogDescription>
+    <div className="flex flex-col gap-6">
+        <div className="flex flex-col gap-3">
+          <Text variant="small">
             Who is going. Leave a share blank to split the rest equally; a discount comes off
             everything that person pays.
-          </DialogDescription>
-        </DialogHeader>
-
-        <div className="flex flex-col gap-3">
+          </Text>
           <div className="hidden gap-2 sm:grid sm:grid-cols-[1fr_1fr_6rem_6rem_2.5rem]">
             {/* Column headings, not field labels: a Label with no control
                 to point at announces as a label for nothing. */}
@@ -239,17 +229,16 @@ export function MembersDialog({
           </Text>
         </div>
 
-        <DialogFooter>
-          <Button variant="outline" onClick={onClose} disabled={isPending}>
+        <div className="flex justify-end gap-2">
+          <Button type="button" variant="outline" onClick={onClose} disabled={isPending}>
             Cancel
           </Button>
-          <Button onClick={save} disabled={isPending || fixedTotal > 100}>
+          <Button type="button" onClick={save} disabled={isPending || fixedTotal > 100}>
             {isPending && <Spinner />}
-            {isPending ? "Saving…" : "Save"}
+            {isPending ? "Saving…" : "Save travellers"}
           </Button>
-        </DialogFooter>
-      </DialogContent>
-    </Dialog>
+        </div>
+    </div>
   );
 }
 

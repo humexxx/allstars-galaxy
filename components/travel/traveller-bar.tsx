@@ -1,8 +1,5 @@
 "use client";
 
-import { Plus, Users } from "lucide-react";
-
-import { Button } from "@/components/ui/button";
 import {
   Tooltip,
   TooltipContent,
@@ -52,6 +49,9 @@ function initials(name: string): string {
  * The pill is a fixed size. Switching from "you pay" to "Bruno Fabián pays"
  * changes the caption's length, and letting the box breathe with it made the
  * whole banner twitch every time a face was clicked.
+ *
+ * Adding and removing people is not here: it is the Travellers tab of Edit,
+ * with everything else that changes the trip.
  */
 export function TravellerBar({
   travellers,
@@ -62,7 +62,6 @@ export function TravellerBar({
   currency,
   selected,
   onSelect,
-  onManage,
 }: {
   travellers: TravellerView[];
   total: number;
@@ -76,7 +75,6 @@ export function TravellerBar({
   /** Traveller whose share is showing, or null for the whole trip. */
   selected: string | null;
   onSelect: (id: string | null) => void;
-  onManage: () => void;
 }) {
   const active = travellers.find((t) => t.id === selected) ?? null;
 
@@ -194,32 +192,6 @@ export function TravellerBar({
           ))}
         </div>
       )}
-
-      <Tooltip>
-        <TooltipTrigger asChild>
-          <Button
-            size="sm"
-            variant="ghost"
-            aria-label="Manage travellers"
-            className="bg-black/60 px-2 text-white/90 ring-1 ring-white/20 hover:bg-black/75 hover:text-white"
-            onClick={onManage}
-          >
-            {travellers.length === 0 ? (
-              <>
-                <Plus /> Add travellers
-              </>
-            ) : (
-              <>
-                {/* Named from a tablet up: as a bare icon beside the faces
-                    it read as one more face, and adding or removing somebody
-                    looked impossible. */}
-                <Users /> <span className="hidden md:inline">Travellers</span>
-              </>
-            )}
-          </Button>
-        </TooltipTrigger>
-        <TooltipContent side="bottom">Manage travellers</TooltipContent>
-      </Tooltip>
     </div>
   );
 }

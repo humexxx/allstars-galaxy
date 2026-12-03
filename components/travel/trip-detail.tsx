@@ -36,6 +36,7 @@ import {
 } from "@/components/ui/alert-dialog";
 import { Heading, Mono } from "@/components/ui/typography";
 import { Skeleton } from "@/components/ui/skeleton";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Spinner } from "@/components/ui/spinner";
 
 import { deleteTripAction } from "@/app/actions/travel";
@@ -62,6 +63,7 @@ import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 
 /** Which reading of the plan is on screen. */
 type TripView = "list" | "calendar";
+type EditTab = "details" | "travellers";
 import { bannerSlides, type BannerSlide } from "@/lib/travel/banner-slides";
 import { BannerDots, BannerSlides, useBannerCarousel } from "./banner-photos";
 import { TripPayments } from "./trip-payments";
@@ -91,9 +93,9 @@ const BannerPhotosDialog = dynamic(() =>
  */
 const ON_PHOTO = "bg-black/60 text-white ring-1 ring-white/20 backdrop-blur-sm hover:bg-black/75 hover:text-white dark:hover:bg-black/75";
 
-const MembersDialog = dynamic(
-  () => import("@/components/travel/members-dialog").then((m) => ({
-    default: m.MembersDialog,
+const MembersForm = dynamic(
+  () => import("@/components/travel/members-form").then((m) => ({
+    default: m.MembersForm,
   }))
 );
 import { splitTrip } from "@/lib/travel/split";
@@ -125,7 +127,6 @@ export function TripDetail({
   const tripFields = preview?.fields[saved.id] ?? [];
   // A trip with nobody on it is still planned for one.
   const partySize = Math.max(1, trip.members.length);
-  const [membersOpen, setMembersOpen] = useState(false);
   /** Whose money the page is showing. Null is the trip itself. Lives here
    *  rather than in the banner because it re-costs the itinerary too. */
   const [selected, setSelected] = useState<string | null>(null);
@@ -215,7 +216,8 @@ export function TripDetail({
     );
   }, [shares, trip.items]);
 
-  const [editOpen, setEditOpen] = useState(false);
+  // Which tab of Edit is open, or null while it is closed.
+  const [editTab, setEditTab] = useState<EditTab | null>(null);
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [isDeleting, startDelete] = useTransition();
 
@@ -378,7 +380,6 @@ export function TripDetail({
               currency={trip.currency}
               selected={selected}
               onSelect={setSelected}
-              onManage={() => setMembersOpen(true)}
             />
               {/* A column on a phone. Side by side they took a third of a
                   326px banner, and the row they shared with the total and the
@@ -409,7 +410,7 @@ export function TripDetail({
                   size="sm"
                   variant="ghost"
                   className={ON_PHOTO}
-                  onClick={() => setEditOpen(true)}
+                  onClick={() => setEditTab("details")}
                   aria-label="Edit this trip"
                 >
                   <Pencil />
@@ -519,7 +520,7 @@ export function TripDetail({
             to the itinerary's height and there is nothing left to stick. */}
         <div className="flex min-w-0 flex-col gap-6 lg:sticky lg:top-6 lg:self-start">
           <TripPayments
-            onManageTravellers={() => setMembersOpen(true)}
+            onManageTravellers={() => setEditTab("travellers")}
             tripId={trip.id}
             currency={trip.currency}
             travellers={shares.map((s) => ({
@@ -536,22 +537,6 @@ export function TripDetail({
       </div>
 
       {photosOpen && <BannerPhotosDialog trip={saved} onClose={() => setPhotosOpen(false)} />}
-
-      {membersOpen && (
-        <MembersDialog
-          tripId={trip.id}
-          currency={trip.currency}
-          members={trip.members.map((m) => ({
-            id: m.id,
-            name: m.name,
-            email: m.email ?? "",
-            sharePercent: m.sharePercent === null ? "" : String(m.sharePercent),
-            discountPercent: m.discountPercent ? String(m.discountPercent) : "",
-            discountable: discountable.get(m.id),
-          }))}
-          onClose={() => setMembersOpen(false)}
-        />
-      )}
 
       <Dialog open={shareOpen} onOpenChange={setShareOpen}>
         <DialogContent className="sm:max-w-lg">
@@ -571,21 +556,56 @@ export function TripDetail({
         </DialogContent>
       </Dialog>
 
-      <Dialog open={editOpen} onOpenChange={setEditOpen}>
+      <Dialog open={editTab !== null} onOpenChange={(open) => !open && setEditTab(null)}>
         <DialogContent className="sm:max-w-3xl">
           <DialogHeader>
             <DialogTitle>Edit trip</DialogTitle>
             <DialogDescription>
-              Update the basics, dates, or cover photo. Items and photos stay where they are.
+              The basics, dates and cover, and who is going. Items and photos stay where they are.
             </DialogDescription>
           </DialogHeader>
-          <Suspense>
-            <TripForm
-              trip={trip}
-              onCancel={() => setEditOpen(false)}
-              onSaved={() => setEditOpen(false)}
-            />
-          </Suspense>
+          {/* Both panels stay mounted (`forceMount`), or a look at the other
+              tab would throw away what was typed in this one. Each saves its
+              own: they are two different writes. */}
+          <Tabs
+            value={editTab ?? "details"}
+            onValueChange={(tab) => setEditTab(tab as EditTab)}
+            className="min-w-0 gap-4"
+          >
+            <TabsList>
+              <TabsTrigger value="details">Details</TabsTrigger>
+              <TabsTrigger value="travellers">
+                Travellers
+                {trip.members.length > 0 && (
+                  <span className="text-muted-foreground tabular-nums">{trip.members.length}</span>
+                )}
+              </TabsTrigger>
+            </TabsList>
+            <TabsContent value="details" forceMount className="data-[state=inactive]:hidden">
+              <Suspense>
+                <TripForm
+                  trip={trip}
+                  onCancel={() => setEditTab(null)}
+                  onSaved={() => setEditTab(null)}
+                />
+              </Suspense>
+            </TabsContent>
+            <TabsContent value="travellers" forceMount className="data-[state=inactive]:hidden">
+              <MembersForm
+                tripId={trip.id}
+                currency={trip.currency}
+                members={trip.members.map((m) => ({
+                  id: m.id,
+                  name: m.name,
+                  email: m.email ?? "",
+                  sharePercent: m.sharePercent === null ? "" : String(m.sharePercent),
+                  discountPercent: m.discountPercent ? String(m.discountPercent) : "",
+                  discountable: discountable.get(m.id),
+                }))}
+                onClose={() => setEditTab(null)}
+              />
+            </TabsContent>
+          </Tabs>
         </DialogContent>
       </Dialog>
 

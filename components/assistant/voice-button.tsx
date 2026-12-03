@@ -1,10 +1,9 @@
 "use client";
 
-import { useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { useEffect, useImperativeHandle, useRef, useState, useSyncExternalStore, type Ref } from "react";
 import { Mic, Square } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
-import { cn } from "@/lib/utils";
 
 /** The slice of the Web Speech API this uses; Safari only has the prefixed one. */
 type Recognition = {
@@ -16,6 +15,7 @@ type Recognition = {
   onerror: ((event: { error: string }) => void) | null;
   start: () => void;
   stop: () => void;
+  abort: () => void;
 };
 type RecognitionClass = new () => Recognition;
 
@@ -43,6 +43,54 @@ function storedLanguage(): string {
   return navigator.languages?.some((l) => l.startsWith("es")) ? "es-419" : "en-US";
 }
 
+export type VoiceLanguage = {
+  /** Whether this browser can dictate at all (Firefox cannot). */
+  supported: boolean;
+  code: string;
+  /** "ES" or "EN". */
+  label: string;
+  name: string;
+  /** The language a press of the switch moves to. */
+  otherName: string;
+  toggle: () => void;
+};
+
+const NAMES: Record<string, string> = { "es-419": "Spanish", "en-US": "English" };
+
+/**
+ * The language dictation listens in, and the switch for it.
+ *
+ * A choice, never detected: speech recognition has to be told the language
+ * before it hears a word, and listens for that one only. It starts on the
+ * browser's own language and remembers what was picked.
+ */
+export function useVoiceLanguage(): VoiceLanguage {
+  const supported = useSyncExternalStore(noop, () => recognitionClass() !== null, () => false);
+  const [picked, setPicked] = useState<string | null>(null);
+  const code = picked ?? (supported ? storedLanguage() : "es-419");
+  const other = code === "es-419" ? "en-US" : "es-419";
+  return {
+    supported,
+    code,
+    label: LANGUAGES.find((l) => l.code === code)?.label ?? "ES",
+    name: NAMES[code],
+    otherName: NAMES[other],
+    toggle: () => {
+      setPicked(other);
+      try {
+        window.localStorage.setItem(LANG_KEY, other);
+      } catch {
+        // Remembered for this page only.
+      }
+    },
+  };
+}
+
+export type VoiceHandle = {
+  /** Stop listening and drop whatever was still being recognised. */
+  cancel: () => void;
+};
+
 const BARS = 5;
 
 /**
@@ -54,24 +102,36 @@ const BARS = 5;
  * Absent in browsers without speech recognition (Firefox).
  */
 export function VoiceButton({
+  language,
   onStart,
   onTranscript,
   disabled,
+  ref,
 }: {
+  language: VoiceLanguage;
+  /** For the composer: sending a message ends the dictation that wrote it. */
+  ref?: Ref<VoiceHandle>;
   /** Listening begins: the moment to remember what was already typed. */
   onStart?: () => void;
   /** The words so far, replacing what this session of listening said before. */
   onTranscript: (text: string) => void;
   disabled?: boolean;
 }) {
-  const supported = useSyncExternalStore(noop, () => recognitionClass() !== null, () => false);
-  const [lang, setLang] = useState<string | null>(null);
   const [listening, setListening] = useState(false);
   const [levels, setLevels] = useState<number[]>(() => Array(BARS).fill(0));
   const recognition = useRef<Recognition | null>(null);
   const stopMeter = useRef<(() => void) | null>(null);
 
-  const language = lang ?? (supported ? storedLanguage() : "es-419");
+  useImperativeHandle(ref, () => ({
+    cancel: () => {
+      const rec = recognition.current;
+      if (!rec) return;
+      // Deaf first: stopping still delivers the last words, and they would
+      // land in the box the message has just left.
+      rec.onresult = null;
+      rec.abort();
+    },
+  }));
 
   useEffect(
     () => () => {
@@ -117,7 +177,7 @@ export function VoiceButton({
     const Class = recognitionClass();
     if (!Class) return;
     const rec = new Class();
-    rec.lang = language;
+    rec.lang = language.code;
     rec.continuous = true;
     rec.interimResults = true;
     rec.onresult = (event) => {
@@ -141,17 +201,7 @@ export function VoiceButton({
     recognition.current?.stop();
   }
 
-  function toggleLanguage(): void {
-    const next = language === "es-419" ? "en-US" : "es-419";
-    setLang(next);
-    try {
-      window.localStorage.setItem(LANG_KEY, next);
-    } catch {
-      // Remembered for this page only.
-    }
-  }
-
-  if (!supported) return null;
+  if (!language.supported) return null;
 
   if (listening) {
     return (
@@ -178,28 +228,16 @@ export function VoiceButton({
   }
 
   return (
-    <div className="flex items-center">
-      <Button
-        type="button"
-        size="icon"
-        variant="ghost"
-        onClick={start}
-        disabled={disabled}
-        aria-label={`Dictate (${language === "es-419" ? "Spanish" : "English"})`}
-        className="rounded-full"
-      >
-        <Mic />
-      </Button>
-      <button
-        type="button"
-        onClick={toggleLanguage}
-        aria-label="Dictation language"
-        className={cn(
-          "rounded-md px-1 text-2xs font-semibold text-muted-foreground transition-colors hover:text-foreground"
-        )}
-      >
-        {LANGUAGES.find((l) => l.code === language)?.label}
-      </button>
-    </div>
+    <Button
+      type="button"
+      size="icon"
+      variant="ghost"
+      onClick={start}
+      disabled={disabled}
+      aria-label={`Dictate (${language.name})`}
+      className="rounded-full"
+    >
+      <Mic />
+    </Button>
   );
 }

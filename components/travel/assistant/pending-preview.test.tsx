@@ -69,6 +69,26 @@ describe("a previewed proposal on the itinerary", () => {
     expect(subtotal).toHaveTextContent("$120");
   });
 
+  it("says what was done while an applied proposal settles into the page", () => {
+    Element.prototype.scrollIntoView = vi.fn();
+    const proposal = { id: "p1", previews: [preview], settling: true } as unknown as PendingProposal;
+    render(
+      <PendingProposalProvider value={proposal}>
+        <PendingMarks preview={preview}>
+          <TripItinerary trip={trip([PARK, DINNER])} />
+        </PendingMarks>
+      </PendingProposalProvider>
+    );
+
+    const row = (title: string): HTMLElement => screen.getByText(title).closest("li")!;
+    expect(within(row("Islands of Adventure")).getByText("Added")).toBeInTheDocument();
+    expect(within(row("Toothsome")).getByText("Updated")).toBeInTheDocument();
+    expect(within(row("Swamp tour")).getByText("Removed")).toBeInTheDocument();
+    expect(row("Swamp tour")).toHaveAttribute("data-pending-row", "remove");
+    expect(screen.getByText("3 applied")).toBeInTheDocument();
+    expect(screen.queryByText("3 pending")).not.toBeInTheDocument();
+  });
+
   it("brings the first pending row into view when a proposal lands", () => {
     const scroll = vi.fn();
     Element.prototype.scrollIntoView = scroll;

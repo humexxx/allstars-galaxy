@@ -298,6 +298,7 @@ function PaymentRow({
         type="button"
         onClick={onOpen}
         style={pending ? pendingDelay(index) : undefined}
+        data-pending-row={pending?.mark}
         className={cn(
           "flex w-full cursor-pointer flex-col gap-0.5 rounded-md px-2 py-2.5 text-left transition-colors hover:bg-muted/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
           pendingRowClass(pending?.mark),

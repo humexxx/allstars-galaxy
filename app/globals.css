@@ -460,6 +460,129 @@ body {
   }
 }
 
+/* An applied proposal settling into the page: the outline turns to "done" and
+   lets go, so the row ends exactly as the saved trip draws it. The shadow list
+   mirrors Tailwind's five ring layers, or the inset ring would jump, not fade. */
+@keyframes assistant-settle {
+  18%,
+  58% {
+    box-shadow:
+      0 0 #0000,
+      0 0 #0000,
+      0 0 #0000,
+      inset 0 0 0 1px color-mix(in oklch, var(--success) 65%, transparent),
+      0 0 #0000;
+    background-color: color-mix(in oklch, var(--success) 10%, transparent);
+  }
+  to {
+    box-shadow:
+      0 0 #0000,
+      0 0 #0000,
+      0 0 #0000,
+      inset 0 0 0 1px transparent,
+      0 0 #0000;
+    background-color: transparent;
+    margin-block: 0;
+  }
+}
+@keyframes assistant-settle-sheen {
+  from {
+    background-position: 150% 0;
+  }
+  to {
+    background-position: -50% 0;
+  }
+}
+@keyframes assistant-settled {
+  from {
+    opacity: 0;
+    transform: scale(0.6);
+  }
+  10% {
+    opacity: 1;
+    transform: scale(1.12);
+  }
+  16%,
+  72% {
+    opacity: 1;
+    transform: scale(1);
+    height: 1.25rem;
+  }
+  /* It gives its line back as it goes, or the row would jump when it is gone. */
+  to {
+    opacity: 0;
+    height: 0;
+    margin-block: 0;
+    padding-block: 0;
+    border-width: 0;
+  }
+}
+@keyframes assistant-was-out {
+  from {
+    max-height: 1.5rem;
+  }
+  to {
+    max-height: 0;
+    opacity: 0;
+    transform: translateY(-0.25rem);
+  }
+}
+@keyframes assistant-now-in {
+  14%,
+  58% {
+    background-color: var(--success);
+    color: var(--success-foreground);
+  }
+  22% {
+    transform: scale(1.06);
+  }
+  to {
+    background-color: transparent;
+    color: var(--now-ink, var(--foreground));
+    padding-inline: 0;
+  }
+}
+@keyframes assistant-fresh {
+  18%,
+  55% {
+    color: var(--success);
+  }
+}
+
+/* The applied badge: it lands, holds, and leaves with the outline. */
+@utility assistant-settled {
+  animation: assistant-settled 1500ms var(--ease-emphasized) both;
+  @media (prefers-reduced-motion: reduce) {
+    animation: none;
+  }
+}
+/* The value a proposal replaces: once applied, it folds away. */
+@utility assistant-was {
+  @media (prefers-reduced-motion: no-preference) {
+    :root[data-assistant-settling] & {
+      overflow: hidden;
+      animation: assistant-was-out 420ms var(--ease-emphasized) both;
+    }
+  }
+}
+/* The value a proposal brings, on its highlight: once applied it turns to
+   "done" and the highlight drains away, leaving plain text. */
+@utility assistant-now {
+  @media (prefers-reduced-motion: no-preference) {
+    :root[data-assistant-settling] & {
+      animation: assistant-now-in 1500ms ease-in-out both;
+    }
+  }
+}
+/* A renamed thing: the new name catches the light once as it is saved. */
+@utility assistant-fresh {
+  @media (prefers-reduced-motion: no-preference) {
+    :root[data-assistant-settling] & {
+      animation: assistant-fresh 1300ms ease-in-out both;
+    }
+  }
+}
+
 @utility assistant-rise {
   animation: assistant-rise 400ms var(--ease-emphasized) both;
   @media (prefers-reduced-motion: reduce) {
@@ -553,5 +676,13 @@ body {
   @media (prefers-reduced-motion: reduce) {
     animation: none;
     background-image: none;
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    :root[data-assistant-settling] &:not([data-pending-row="remove"]) {
+      --sheen: var(--success);
+      animation:
+        assistant-settle 1300ms ease-in-out both,
+        assistant-settle-sheen 900ms ease-out both;
+    }
   }
 }

@@ -1,6 +1,7 @@
 "use client";
 
 import { createContext, useContext, useEffect, type ReactNode } from "react";
+import { Check } from "lucide-react";
 
 import { Badge } from "@/components/ui/badge";
 import { cn } from "@/lib/utils";
@@ -22,9 +23,17 @@ export type PendingProposal = {
   /** How many rows it touches, for the review bar. */
   count: number;
   applying: boolean;
+  /**
+   * Applied a moment ago: the preview stays on the page for `SETTLE_MS` while
+   * its marks turn into the saved thing, instead of blinking out.
+   */
+  settling: boolean;
   apply: () => void;
   discard: () => void;
 };
+
+/** How long an applied proposal takes to settle into the page. */
+export const SETTLE_MS = 1600;
 
 const ProposalContext = createContext<PendingProposal | null>(null);
 export const PendingProposalProvider = ProposalContext.Provider;
@@ -47,7 +56,29 @@ const MarksContext = createContext<TripPreview | null>(null);
  * change at the bottom of a long itinerary is otherwise easy to miss.
  */
 export function PendingMarks({ preview, children }: { preview: TripPreview | null; children: ReactNode }) {
-  const proposalId = useContext(ProposalContext)?.id;
+  const proposal = useContext(ProposalContext);
+  const proposalId = proposal?.id;
+  const settling = proposal?.settling ?? false;
+  // What the proposal removed closes up as it is applied. Measured, because a
+  // row with photos and a row without are nowhere near the same height.
+  useEffect(() => {
+    if (!settling) return;
+    const leaving = [...document.querySelectorAll<HTMLElement>('[data-pending-row="remove"]')].flatMap((el) => {
+      if (typeof el.animate !== "function") return [];
+      const { height, marginTop, marginBottom, paddingTop, paddingBottom, opacity } = getComputedStyle(el);
+      el.style.overflow = "hidden";
+      return [
+        el.animate(
+          [
+            { height, marginTop, marginBottom, paddingTop, paddingBottom, opacity },
+            { height: "0px", marginTop: "0px", marginBottom: "0px", paddingTop: "0px", paddingBottom: "0px", opacity: 0 },
+          ],
+          { duration: 520, delay: 180, easing: "cubic-bezier(0.2, 0, 0, 1)", fill: "forwards" }
+        ),
+      ];
+    });
+    return () => leaving.forEach((a) => a.cancel());
+  }, [settling]);
   const tripId = preview?.tripId;
   useEffect(() => {
     if (!proposalId || !tripId) return;
@@ -100,6 +131,7 @@ export function pendingDelay(index: number): { animationDelay: string } {
 }
 
 const LABEL: Record<TravelMark, string> = { add: "New", change: "Changes", remove: "Removing" };
+const SETTLED: Record<TravelMark, string> = { add: "Added", change: "Updated", remove: "Removed" };
 
 export function PendingBadge({
   mark,
@@ -111,6 +143,16 @@ export function PendingBadge({
   label?: string;
   className?: string;
 }) {
+  const settling = useContext(ProposalContext)?.settling ?? false;
+  // Applied: what was waiting says it is done, then bows out with the outline.
+  if (settling && mark !== "remove") {
+    return (
+      <Badge data-pending={mark} variant="success" className={cn("assistant-settled gap-1 text-2xs", className)}>
+        <Check aria-hidden className="size-3" />
+        {label ?? SETTLED[mark]}
+      </Badge>
+    );
+  }
   return (
     <Badge
       data-pending={mark}
@@ -124,7 +166,7 @@ export function PendingBadge({
           mark === "remove" ? "bg-destructive" : "bg-primary"
         )}
       />
-      {label ?? LABEL[mark]}
+      {label ?? (settling ? SETTLED : LABEL)[mark]}
     </Badge>
   );
 }

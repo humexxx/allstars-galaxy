@@ -71,6 +71,7 @@ import {
   PendingBadge,
   PendingMarks,
   reviveTrip,
+  usePendingProposal,
   useTripPreview,
 } from "./assistant/pending-preview";
 import { cn } from "@/lib/utils";
@@ -118,6 +119,7 @@ export function TripDetail({
   // A proposal from the assistant waiting on this trip: the page draws the
   // trip as it would be, and every row the proposal touches lights up.
   const preview = useTripPreview(saved.id);
+  const settling = usePendingProposal()?.settling ?? false;
   const trip = useMemo(
     () => (preview?.trip ? reviveTrip(preview.trip) : saved),
     [preview, saved]
@@ -328,7 +330,8 @@ export function TripDetail({
           "-mx-4 overflow-hidden border-y sm:mx-0 sm:rounded-xl sm:border",
           tripMark === "add" && "animate-in fade-in zoom-in-95 duration-500",
           (tripMark === "add" || tripMark === "change") &&
-            "ring-2 ring-primary ring-offset-2 ring-offset-background",
+            "ring-2 ring-offset-2 ring-offset-background transition-shadow duration-500",
+          (tripMark === "add" || tripMark === "change") && (settling ? "ring-success" : "ring-primary"),
           deleting && "opacity-60 ring-2 ring-destructive ring-offset-2 ring-offset-background grayscale"
         )}
       >
@@ -471,7 +474,7 @@ export function TripDetail({
                 {trip.title}
               </Heading>
               {tripFields.includes("title") && preview?.before && (
-                <span className="text-sm text-white/70 line-through">{preview.before.title}</span>
+                <span className="assistant-was text-sm text-white/70 line-through">{preview.before.title}</span>
               )}
               <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-sm text-white/90">
                 {trip.destination && (
@@ -484,14 +487,14 @@ export function TripDetail({
                   <Mono
                     className={cn(
                       (tripFields.includes("startDate") || tripFields.includes("endDate")) &&
-                        "rounded bg-primary-fill px-1 text-primary-foreground"
+                        "assistant-now rounded bg-primary-fill px-1 text-primary-foreground [--now-ink:white]"
                     )}
                   >
                     {formatDateRange(trip.startDate, trip.endDate)}
                   </Mono>
                   {(tripFields.includes("startDate") || tripFields.includes("endDate")) &&
                     preview?.before && (
-                      <Mono className="text-white/60 line-through">
+                      <Mono className="assistant-was text-white/60 line-through">
                         {formatDateRange(preview.before.startDate, preview.before.endDate)}
                       </Mono>
                     )}

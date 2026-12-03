@@ -23,6 +23,7 @@ import {
   Minus,
   ExternalLink,
   Plus,
+  Check,
 } from "lucide-react";
 import { toast } from "sonner";
 
@@ -69,6 +70,7 @@ import {
   pendingDelay,
   pendingRowClass,
   usePendingMark,
+  usePendingProposal,
   usePendingTrip,
 } from "@/components/travel/assistant/pending-preview";
 export type { ItineraryViewer };
@@ -173,6 +175,7 @@ export function TripItinerary({
   // A previewed proposal's removals stay on the page, crossed out, where
   // they were — and out of every total.
   const pending = usePendingTrip();
+  const settling = usePendingProposal()?.settling ?? false;
   const removed = useMemo(() => pending?.removed.items ?? [], [pending]);
   const ghostIds = useMemo(() => new Set(removed.map((i) => i.id)), [removed]);
   /** Only what the selected traveller is part of; the whole plan otherwise. */
@@ -219,11 +222,17 @@ export function TripItinerary({
                 {items.length - ghostIds.size}
               </Badge>
             )}
-            {pendingCount > 0 && (
-              <Badge variant="info" className="text-2xs font-normal">
-                {pendingCount} pending
-              </Badge>
-            )}
+            {pendingCount > 0 &&
+              (settling ? (
+                <Badge variant="success" className="assistant-settled gap-1 text-2xs font-normal">
+                  <Check aria-hidden className="size-3" />
+                  {pendingCount} applied
+                </Badge>
+              ) : (
+                <Badge variant="info" className="text-2xs font-normal">
+                  {pendingCount} pending
+                </Badge>
+              ))}
           </span>
           {/* Every price below is one person's, and a reader who missed the
               click upstairs would otherwise read them as the trip's. */}
@@ -419,6 +428,7 @@ function ItemRow({
         // Lifted off the list while it travels, on a surface of its own.
         isDragging && "z-10 bg-card shadow-lg ring-1 ring-border before:hidden hover:bg-card"
       )}
+      data-pending-row={pending?.mark}
       style={{
         ...(pending ? pendingDelay(index) : undefined),
         // Up and down only: a day is one column.
@@ -477,6 +487,7 @@ function ItemRow({
             <span
               className={cn(
                 "line-clamp-2 break-words",
+                moved("title") && "assistant-fresh",
                 pending?.mark === "remove" && "line-through decoration-destructive"
               )}
             >
@@ -493,7 +504,7 @@ function ItemRow({
             )}
             {photosOnly && <PendingBadge mark="change" label={photos.label} className="mt-1" />}
             {moved("title") && (
-              <span className="block text-xs font-normal text-muted-foreground line-through">
+              <span className="assistant-was block text-xs font-normal text-muted-foreground line-through">
                 {before!.title}
               </span>
             )}
@@ -504,13 +515,13 @@ function ItemRow({
                 className={cn(
                   "block whitespace-nowrap text-xs font-medium",
                   (moved("price") || moved("priceMax") || moved("priceUnit")) &&
-                    "rounded bg-primary-fill px-1 text-primary-foreground"
+                    "assistant-now rounded bg-primary-fill px-1 text-primary-foreground"
                 )}
               >
                 {moneyRange(mine.low, mine.high, currency)}
               </Mono>
               {(moved("price") || moved("priceMax") || moved("priceUnit")) && before!.price && (
-                <Mono className="block whitespace-nowrap text-2xs text-muted-foreground line-through">
+                <Mono className="assistant-was block whitespace-nowrap text-2xs text-muted-foreground line-through">
                   {(() => {
                     const was = readerCost(before!, partySize, viewer);
                     return moneyRange(was.low, was.high, currency);

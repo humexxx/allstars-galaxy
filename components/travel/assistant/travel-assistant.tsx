@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { useParams, usePathname, useRouter } from "next/navigation";
 import { Paperclip, X } from "lucide-react";
 import { toast } from "sonner";
@@ -30,7 +30,7 @@ import type {
 type TravelAssistantContent = Exclude<TravelAssistantMessage["content"], string>[number];
 
 import { TripPhoto } from "../trip-photo";
-import { PendingProposalProvider, type PendingProposal } from "./pending-preview";
+import { PendingProposalProvider, SETTLE_MS, type PendingProposal } from "./pending-preview";
 import { PendingReviewBar } from "./pending-review-bar";
 import { ProposalCard, type ProposalState } from "./proposal-card";
 
@@ -86,6 +86,15 @@ export function TravelAssistant({ children }: { children?: ReactNode }) {
   const fileInput = useRef<HTMLInputElement>(null);
   /** The proposal this message brought, opened on the page once the answer is in. */
   const proposed = useRef<TravelProposal | null>(null);
+  /** The proposal applied a moment ago, while its marks settle into the page. */
+  const [settling, setSettling] = useState<string | null>(null);
+  const settleTimer = useRef<number | undefined>(undefined);
+  // On the root, so every pending mark on any page can answer it from CSS.
+  useEffect(() => {
+    document.documentElement.toggleAttribute("data-assistant-settling", settling !== null);
+    return () => document.documentElement.removeAttribute("data-assistant-settling");
+  }, [settling]);
+  useEffect(() => () => window.clearTimeout(settleTimer.current), []);
 
   const chat = useAssistantChat<TravelAssistantEvent, ProposalEntry>({
     endpoint: "/api/travel/assistant",
@@ -168,6 +177,18 @@ export function TravelAssistant({ children }: { children?: ReactNode }) {
     }
   }
 
+  /**
+   * Holds an applied proposal's preview on the page for a beat, so the change
+   * is seen happening. Skipped for anyone who asked for less motion: for them
+   * the page simply becomes the saved trip, as before.
+   */
+  function settle(entryId: string): void {
+    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    setSettling(entryId);
+    window.clearTimeout(settleTimer.current);
+    settleTimer.current = window.setTimeout(() => setSettling(null), SETTLE_MS);
+  }
+
   async function apply(entry: ProposalEntry): Promise<void> {
     update(entry.id, { state: "applying", error: undefined });
     // A dropped connection rejects instead of answering; the card must not stay "applying".
@@ -188,6 +209,8 @@ export function TravelAssistant({ children }: { children?: ReactNode }) {
     if (createdTrips[0]?.tripId) router.push(`${TRAVEL}/${createdTrips[0].tripId}`);
     else if (lines.some((l) => l.subject === "trip" && l.action === "remove" && pathname.endsWith(l.entityId ?? "-")))
       router.push(TRAVEL);
+    // Staying on the page: the change is shown landing on it.
+    else settle(entry.id);
     toast.success("Changes applied", {
       action: undoToken
         ? { label: "Undo", onClick: () => void undo({ ...entry, state: "applied", applied: lines, undoToken }) }
@@ -203,6 +226,7 @@ export function TravelAssistant({ children }: { children?: ReactNode }) {
 
   async function undo(entry: ProposalEntry): Promise<void> {
     if (!entry.undoToken) return;
+    setSettling(null);
     update(entry.id, { state: "undoing", error: undefined });
     const result = await undoTravelChangesAction(entry.undoToken).catch(() => OFFLINE);
     if (!result.success) {
@@ -224,15 +248,21 @@ export function TravelAssistant({ children }: { children?: ReactNode }) {
   const waiting = entries.findLast(
     (e): e is ProposalEntry => e.kind === "proposal" && (e.state === "open" || e.state === "applying")
   );
-  const pending: PendingProposal | null = waiting
+  // Just applied: its preview stays up while the marks settle into the page.
+  const settled = waiting
+    ? undefined
+    : entries.find((e): e is ProposalEntry => e.kind === "proposal" && e.id === settling && e.state === "applied");
+  const shown = waiting ?? settled;
+  const pending: PendingProposal | null = shown
     ? {
-        id: waiting.id,
-        summary: waiting.proposal.set.summary,
-        previews: waiting.proposal.previews,
-        count: waiting.proposal.lines.length,
-        applying: waiting.state === "applying",
-        apply: () => void apply(waiting),
-        discard: () => cancel(waiting),
+        id: shown.id,
+        summary: shown.proposal.set.summary,
+        previews: shown.proposal.previews,
+        count: shown.proposal.lines.length,
+        applying: shown.state === "applying",
+        settling: shown === settled,
+        apply: () => (waiting ? void apply(waiting) : undefined),
+        discard: () => (waiting ? cancel(waiting) : undefined),
       }
     : null;
 

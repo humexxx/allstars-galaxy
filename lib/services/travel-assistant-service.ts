@@ -42,6 +42,7 @@ import type { TripItemCategory } from "@/types/travel";
 import {
   getTripWithRelations,
   itemRowValues,
+  nextItemOrder,
   loadTripWithRelations,
   listUserTrips,
   setItemMembers,
@@ -400,7 +401,7 @@ async function runChanges(tx: Tx, userId: string, set: TravelChangeSetData): Pro
         const data = itemData(valid(tripItemSchema, item0, where), where, true);
         const [item] = await tx
           .insert(tripItems)
-          .values({ tripId, ...itemRowValues(data), sortOrder: 0 })
+          .values({ tripId, ...itemRowValues(data), sortOrder: nextItemOrder(tripId) })
           .returning();
         await memberLists(tx, tripId, item.id, data, where);
         undo.push({ kind: "delete_item", tripId, itemId: item.id });

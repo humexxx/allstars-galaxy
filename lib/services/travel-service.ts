@@ -3,7 +3,7 @@ import "server-only";
 import { randomBytes } from "node:crypto";
 import { cache } from "react";
 
-import { and, asc, desc, eq, inArray, isNotNull, isNull, notInArray } from "drizzle-orm";
+import { and, asc, desc, eq, inArray, isNotNull, isNull, notInArray, sql, type SQL } from "drizzle-orm";
 
 import { db } from "@/db";
 import { itemCost, tripCost } from "@/lib/travel/pricing";
@@ -59,6 +59,7 @@ import type {
   UpdateTripItemData,
   UpdateTripShareExpiryData,
   MoveTripItemData,
+  ReorderTripItemsData,
 } from "@/schemas/travel";
 
 import {
@@ -140,6 +141,17 @@ export function tripRowValues(
     currency: data.currency,
     color: data.color,
   };
+}
+
+/**
+ * A new item's place: after everything already on the trip.
+ *
+ * Order only reads within a day, so the trip's highest is far enough — and it
+ * is one expression inside the insert, not a read before it. At the old flat
+ * 0 a new item landed above a day somebody had just put in order.
+ */
+export function nextItemOrder(tripId: string): SQL<number> {
+  return sql<number>`(select coalesce(max(sort_order), -1) + 1 from trip_items where trip_id = ${tripId})`;
 }
 
 /** An item's columns from validated input; see `tripRowValues`. */
@@ -444,7 +456,7 @@ export async function addTripItem(
   return db.transaction(async (tx) => {
   const [row] = await tx
     .insert(tripItems)
-    .values({ tripId, ...itemRowValues(data), sortOrder: data.sortOrder ?? 0 })
+    .values({ tripId, ...itemRowValues(data), sortOrder: data.sortOrder ?? nextItemOrder(tripId) })
     .returning();
   // A brand-new row has nothing to clear, so only a named list is worth a
   // round trip here. On update it is unconditional — clearing is meaningful.
@@ -499,6 +511,29 @@ export async function moveTripItem(
     .returning();
   if (!row) throw new Error("Item not found on this trip");
   return row;
+}
+
+/**
+ * One day's items, in the order given.
+ *
+ * A single statement: half a day renumbered is an order nobody chose. Ids that
+ * are not this trip's match nothing, so a list from a stale page cannot reach
+ * into another trip.
+ */
+export async function reorderTripItems(
+  userId: string,
+  tripId: string,
+  data: ReorderTripItemsData
+): Promise<void> {
+  await ensureTripOwnership(tripId, userId);
+  const places = sql.join(
+    data.itemIds.map((id, i) => sql`when ${tripItems.id} = ${id} then ${i}::real`),
+    sql` `
+  );
+  await db
+    .update(tripItems)
+    .set({ sortOrder: sql`case ${places} else ${tripItems.sortOrder} end` })
+    .where(and(eq(tripItems.tripId, tripId), inArray(tripItems.id, data.itemIds)));
 }
 
 export async function deleteTripItem(

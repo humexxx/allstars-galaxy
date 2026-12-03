@@ -514,6 +514,7 @@ from `new Date()` and hydration-failed every evening west of UTC.
   cells and would otherwise swallow the drop. The glyph is `hidden sm:block`,
   so there is no dragging on a phone — HTML5 drag has no touch story, and the
   list view is the editing surface there.
+- **A day's items are in the order the user put them.** In the itinerary each row's category icon is a drag handle (mouse, touch, or keyboard: Space, arrows, Space) on any day with more than one item; `reorderTripItemsAction` / `reorderTripItems` (`reorderTripItemsSchema`) renumbers that day's `trip_items.sort_order` in one update, and the loaders already read by it, so the calendar and share links follow. The order shows optimistically. With one traveller picked, the rows off the page keep their slots (`lib/travel/reorder.ts`). A new item takes `nextItemOrder`, after everything on the trip. No handles while an assistant proposal is on show.
 - **`moveTripItemAction` sends only the dates.** The calendar renders from a
   snapshot; echoing every field back would overwrite a title or a price edited
   elsewhere since that snapshot with whatever the browser still believed.

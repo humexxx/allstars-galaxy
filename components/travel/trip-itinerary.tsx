@@ -1,11 +1,31 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useMemo, useOptimistic, useState, useTransition } from "react";
 import {
+  DndContext,
+  KeyboardSensor,
+  PointerSensor,
+  closestCenter,
+  useSensor,
+  useSensors,
+  type DragEndEvent,
+} from "@dnd-kit/core";
+import {
+  SortableContext,
+  sortableKeyboardCoordinates,
+  useSortable,
+  verticalListSortingStrategy,
+} from "@dnd-kit/sortable";
+import { CSS } from "@dnd-kit/utilities";
+import {
+  GripVertical,
   ListOrdered,
   ExternalLink,
   Plus,
 } from "lucide-react";
+import { toast } from "sonner";
+
+import { reorderTripItemsAction } from "@/app/actions/travel";
 
 import { Button } from "@/components/ui/button";
 import {
@@ -34,6 +54,7 @@ import { ActivityVideo } from "@/components/travel/activity-video";
 import { ItemItinerary } from "@/components/travel/item-itinerary";
 import { UnitArithmetic } from "@/components/travel/unit-arithmetic";
 import { itemCost } from "@/lib/travel/pricing";
+import { reorderDay, withDayOrder } from "@/lib/travel/reorder";
 import { formatShortDay } from "@/lib/utils/date";
 import { CategoryIcon, categoryMeta } from "@/components/travel/category";
 import { ItemForm } from "@/components/travel/item-form";
@@ -117,6 +138,15 @@ export function TripItinerary({
   viewer = null,
 }: TripItineraryProps) {
   const [adding, setAdding] = useState(false);
+  // The order the reader just dragged a day into, shown until the server's
+  // comes back: a row that snapped back for a round trip read as a refusal.
+  const [ordered, setOrdered] = useOptimistic(trip.items);
+  const [, startReorder] = useTransition();
+  const sensors = useSensors(
+    // A few pixels of travel first, or every press on the handle is a drag.
+    useSensor(PointerSensor, { activationConstraint: { distance: 4 } }),
+    useSensor(KeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates })
+  );
   // A previewed proposal's removals stay on the page, crossed out, where
   // they were — and out of every total.
   const pending = usePendingTrip();
@@ -124,8 +154,8 @@ export function TripItinerary({
   const ghostIds = useMemo(() => new Set(removed.map((i) => i.id)), [removed]);
   /** Only what the selected traveller is part of; the whole plan otherwise. */
   const items = useMemo(
-    () => viewerItems([...trip.items, ...removed], viewer),
-    [trip.items, removed, viewer]
+    () => viewerItems([...ordered, ...removed], viewer),
+    [ordered, removed, viewer]
   );
   const groups = useMemo(
     () => groupByDay(items, partySize, viewer, ghostIds),
@@ -135,6 +165,18 @@ export function TripItinerary({
     ? items.filter((i) => pending.marks[i.id]).length
     : 0;
   let row = 0;
+
+  const dropInDay = (dayKey: string, shown: string[], event: DragEndEvent): void => {
+    if (!event.over) return;
+    const day = ordered.filter((i) => (i.scheduledOn ?? NO_DATE_KEY) === dayKey).map((i) => i.id);
+    const order = reorderDay(day, shown, String(event.active.id), String(event.over.id));
+    if (!order) return;
+    startReorder(async () => {
+      setOrdered(withDayOrder(ordered, order));
+      const res = await reorderTripItemsAction(trip.id, { itemIds: order });
+      if (!res.success) toast.error(res.error);
+    });
+  };
 
   return (
     <Card>
@@ -183,7 +225,13 @@ export function TripItinerary({
           />
         )}
 
-        {groups.map((group) => (
+        {groups.map((group) => {
+          // What can be put in order: the day's real rows, when there is more
+          // than one. Not while a proposal is on show — its crossed-out and
+          // incoming rows are not places anything can be dropped.
+          const shown = group.items.filter((i) => !ghostIds.has(i.id)).map((i) => i.id);
+          const sortable = !pending && shown.length > 1;
+          return (
           <section key={group.key} className="flex flex-col gap-2">
             {/* Nothing is reserved at the right of a row any more — the row
                 itself is the control — so the subtotal and the prices it adds
@@ -200,22 +248,33 @@ export function TripItinerary({
                 top border on a rounded box bends up at both ends — every
                 separator read as the bottom edge of a floating card. The
                 hairline is each row's own, inset to the text. */}
-            <ul className="-mx-2 flex flex-col">
-              {group.items.map((item) => (
-                <ItemRow
-                  key={item.id}
-                  index={pending?.marks[item.id] ? row++ : 0}
-                  tripId={trip.id}
-                  item={item}
-                  currency={trip.currency}
-                  partySize={partySize}
-                  viewer={viewer}
-                  travellers={trip.members}
-                />
-              ))}
-            </ul>
+            <DndContext
+              id={`itinerary-${group.key}`}
+              sensors={sensors}
+              collisionDetection={closestCenter}
+              onDragEnd={(event) => dropInDay(group.key, shown, event)}
+            >
+              <SortableContext items={shown} strategy={verticalListSortingStrategy} disabled={!sortable}>
+                <ul className="-mx-2 flex flex-col">
+                  {group.items.map((item) => (
+                    <ItemRow
+                      key={item.id}
+                      index={pending?.marks[item.id] ? row++ : 0}
+                      tripId={trip.id}
+                      item={item}
+                      currency={trip.currency}
+                      partySize={partySize}
+                      viewer={viewer}
+                      travellers={trip.members}
+                      sortable={sortable}
+                    />
+                  ))}
+                </ul>
+              </SortableContext>
+            </DndContext>
           </section>
-        ))}
+          );
+        })}
       </CardContent>
 
       {/* One form, one place it appears — adding and editing are the same
@@ -250,7 +309,10 @@ function ItemRow({
   partySize,
   viewer,
   travellers,
+  sortable,
 }: {
+  /** Whether its day has an order to change: its icon is then the handle. */
+  sortable: boolean;
   /** Its place among the previewed rows, so they come in one after another. */
   index: number;
   tripId: string;
@@ -262,6 +324,8 @@ function ItemRow({
   travellers: TripMemberView[];
 }) {
   const [editing, setEditing] = useState(false);
+  const { attributes, listeners, setNodeRef, setActivatorNodeRef, transform, transition, isDragging } =
+    useSortable({ id: item.id, disabled: !sortable });
   const pending = usePendingMark(item.id);
   const before = pending?.mark === "change" ? pending.before : undefined;
   const moved = (field: string): boolean => Boolean(before && pending?.fields.includes(field));
@@ -302,17 +366,55 @@ function ItemRow({
   return (
     <>
     <li
+      ref={setNodeRef}
       // Padded, not just spaced: the row is a target now, and a hover
       // tint that stops at the text reads as a highlight rather than a row.
       className={cn(
         "group relative flex cursor-pointer items-start gap-3 rounded-md px-2 py-3 transition-colors before:pointer-events-none before:absolute before:inset-x-2 before:top-0 before:h-px before:bg-border first:before:hidden hover:bg-muted/40",
         pendingRowClass(pending?.mark),
-        pending?.mark === "remove" && "opacity-70"
+        pending?.mark === "remove" && "opacity-70",
+        // Lifted off the list while it travels, on a surface of its own.
+        isDragging && "z-10 bg-card shadow-lg ring-1 ring-border before:hidden hover:bg-card"
       )}
-      style={pending ? pendingDelay(index) : undefined}
+      style={{
+        ...(pending ? pendingDelay(index) : undefined),
+        // Up and down only: a day is one column.
+        transform: CSS.Translate.toString(transform && { ...transform, x: 0 }),
+        transition,
+      }}
       onClick={openEditor}
     >
-      <CategoryIcon category={item.category} />
+      {sortable ? (
+        // The icon is the handle. A grip of its own cost every row a column
+        // of width on a phone, and stood empty on the days with one item.
+        <button
+          type="button"
+          ref={setActivatorNodeRef}
+          {...attributes}
+          {...listeners}
+          aria-label={`Reorder ${item.title}`}
+          title="Drag to reorder"
+          className="group/handle relative shrink-0 cursor-grab touch-none rounded-md outline-none focus-visible:ring-2 focus-visible:ring-ring active:cursor-grabbing pointer-coarse:after:absolute pointer-coarse:after:-inset-2"
+        >
+          <CategoryIcon category={item.category} />
+          {/* With a mouse the grip takes the icon's place as the row lights
+              up; a finger has no hover, so there it is a mark on the corner. */}
+          <span
+            aria-hidden
+            className="absolute inset-0 grid place-items-center rounded-md bg-muted text-muted-foreground opacity-0 transition-opacity group-focus-visible/handle:opacity-100 pointer-fine:group-hover:opacity-100"
+          >
+            <GripVertical className="size-4" />
+          </span>
+          <span
+            aria-hidden
+            className="absolute -right-1 -bottom-1 hidden size-3.5 place-items-center rounded-full bg-card text-muted-foreground ring-1 ring-border pointer-coarse:grid"
+          >
+            <GripVertical className="size-2.5" />
+          </span>
+        </button>
+      ) : (
+        <CategoryIcon category={item.category} />
+      )}
       {/* A grid, not a title row with the price inside it: a priced stay
           prints two lines of figures, and as part of the title's row they
           pushed the category line a whole line away from the title it

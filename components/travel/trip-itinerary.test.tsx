@@ -10,6 +10,7 @@ vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh: vi.fn() }) }));
 vi.mock("@/app/actions/travel", () => ({
   addTripItemAction: vi.fn(),
   deleteTripItemAction: vi.fn(),
+  reorderTripItemsAction: vi.fn(),
   updateTripItemAction: vi.fn(),
 }));
 
@@ -132,7 +133,7 @@ describe("price column alignment", () => {
     // card's edge, which is the whole complaint this answers.
     const { container } = render(<TripItinerary trip={trip(FRIDAY)} partySize={2} />);
 
-    expect(container.querySelector("span[aria-hidden]")).toBeNull();
+    expect(container.querySelector("li > span[aria-hidden]")).toBeNull();
     expect(screen.queryByLabelText(/^Actions for/)).not.toBeInTheDocument();
     expect(screen.queryByLabelText("Delete item")).not.toBeInTheDocument();
   });
@@ -168,5 +169,27 @@ describe("price column alignment", () => {
     render(<TripItinerary trip={trip(FRIDAY)} partySize={2} />);
 
     expect(screen.getByText("$600 ~ $800").className).toContain("whitespace-nowrap");
+  });
+});
+
+describe("putting a day in order", () => {
+  it("makes each row's icon a handle when the day has more than one item", () => {
+    render(<TripItinerary trip={trip(FRIDAY)} partySize={2} />);
+
+    expect(screen.getAllByRole("button", { name: /^Reorder / })).toHaveLength(FRIDAY.length);
+  });
+
+  it("offers no handle on a day with one item: there is no order to change", () => {
+    render(<TripItinerary trip={trip([FRIDAY[0]])} partySize={2} />);
+
+    expect(screen.queryByRole("button", { name: /^Reorder / })).toBeNull();
+  });
+
+  it("does not open the item when its handle is clicked", () => {
+    render(<TripItinerary trip={trip(FRIDAY)} partySize={2} />);
+
+    fireEvent.click(screen.getAllByRole("button", { name: /^Reorder / })[0]);
+
+    expect(screen.queryByRole("button", { name: /delete/i })).toBeNull();
   });
 });

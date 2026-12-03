@@ -20,6 +20,7 @@ import {
   updateTripItem,
   updateTripShareExpiry,
   moveTripItem,
+  reorderTripItems,
   setTripItemStops,
   setTripMembers,
   addTripContribution,
@@ -34,6 +35,7 @@ import {
   tripPhotoSchema,
   updateTripItemSchema,
   moveTripItemSchema,
+  reorderTripItemsSchema,
   updateTripSchema,
   updateTripShareExpirySchema,
   type CreateTripInput,
@@ -44,6 +46,7 @@ import {
   type UpdateTripInput,
   type UpdateTripItemInput,
   type MoveTripItemData,
+  type ReorderTripItemsData,
   setItemStopsSchema,
   type SetItemStopsData,
   setTripMembersSchema,
@@ -200,6 +203,30 @@ export async function moveTripItemAction(
     });
     revalidateTrip(idParsed.data, { dashboard: true });
     return { success: true, data: row };
+  });
+}
+
+/** One day's items put in the order the user dragged them into. */
+export async function reorderTripItemsAction(
+  tripId: string,
+  input: ReorderTripItemsData
+): Promise<ActionResult> {
+  return safe("travel", async () => {
+    const ctx = await requireModuleContext("travel");
+    const idParsed = idSchema.safeParse(tripId);
+    const parsed = reorderTripItemsSchema.safeParse(input);
+    if (!idParsed.success || !parsed.success) {
+      return { success: false, error: "Invalid input" };
+    }
+    await reorderTripItems(ctx.effectiveUserId, idParsed.data, parsed.data);
+    await logImpersonatedMutation({
+      action: "tripItem.reorder",
+      entityTable: "trips",
+      entityId: idParsed.data,
+      metadata: { itemIds: parsed.data.itemIds },
+    });
+    revalidateTrip(idParsed.data, { dashboard: false });
+    return { success: true };
   });
 }
 

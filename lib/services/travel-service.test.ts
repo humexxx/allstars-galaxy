@@ -105,6 +105,7 @@ import {
   createTripShare,
   deleteTrip,
   deleteTripItem,
+  reorderTripItems,
   deleteTripPhoto,
   deleteTripShare,
   getDashboardTravelSummary,
@@ -393,6 +394,24 @@ describe("updateTripItem", () => {
 
     expect(out).toEqual(updated);
     expect(dbMock.update).toHaveBeenCalledOnce();
+  });
+});
+
+describe("reorderTripItems", () => {
+  it("renumbers the day in one update, after the ownership check", async () => {
+    queueSelect([{ userId: USER_ID }]);
+    queueUpdate([]);
+
+    await reorderTripItems(USER_ID, TRIP_ID, { itemIds: ["i-2", "i-1"] });
+
+    expect(dbMock.update).toHaveBeenCalledOnce();
+  });
+
+  it("writes nothing on somebody else's trip", async () => {
+    queueSelect([{ userId: "someone-else" }]);
+
+    await expect(reorderTripItems(USER_ID, TRIP_ID, { itemIds: ["i-1"] })).rejects.toThrow();
+    expect(dbMock.update).not.toHaveBeenCalled();
   });
 });
 

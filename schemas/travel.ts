@@ -153,6 +153,18 @@ export const moveTripItemSchema = z
   })
   .superRefine(endsAfterStart);
 
+/**
+ * One day's items in the order they should read. Only the ids: the order is
+ * the whole message, and the day is whichever one they already sit on.
+ */
+export const reorderTripItemsSchema = z.object({
+  itemIds: z
+    .array(idSchema)
+    .min(1)
+    .max(200)
+    .refine((ids) => new Set(ids).size === ids.length, "An item is listed twice"),
+});
+
 // ---------- photos ----------
 
 export const tripPhotoSchema = z.object({
@@ -246,6 +258,7 @@ export type TripItemInput = z.input<typeof tripItemSchema>;
 export type UpdateTripItemData = z.infer<typeof updateTripItemSchema>;
 export type UpdateTripItemInput = z.input<typeof updateTripItemSchema>;
 export type MoveTripItemData = z.infer<typeof moveTripItemSchema>;
+export type ReorderTripItemsData = z.infer<typeof reorderTripItemsSchema>;
 export type TripPhotoData = z.infer<typeof tripPhotoSchema>;
 export type TripPhotoInput = z.input<typeof tripPhotoSchema>;
 export type CreateTripShareData = z.infer<typeof createTripShareSchema>;

@@ -36,10 +36,11 @@ import {
 } from "@/lib/travel/calendar";
 import { cn } from "@/lib/utils";
 import { formatDay, formatDayRange, formatMonthLong } from "@/lib/utils/date";
-import type { TravelMap, Trip } from "@/types/travel";
+import type { Trip } from "@/types/travel";
 
 import { TripPhoto } from "./trip-photo";
-import { TripsMap } from "./trips-map";
+import { TravelMapView } from "./map/map-view";
+import { useTravelMap } from "./map/use-travel-map";
 
 type TripsOverviewProps = {
   trips: Trip[];
@@ -49,8 +50,6 @@ type TripsOverviewProps = {
    * side of midnight, and React threw the page's markup away over it.
    */
   today: string;
-  /** The trips placed on the world, for the Map view. */
-  map: TravelMap;
 };
 
 const NEW_TRIP_PATH = "/portal/entertainment/travel-planner/new";
@@ -128,7 +127,10 @@ function NewTripButton({ className }: { className?: string }) {
  * month. The switch sits in the header row, next to the title, rather than on
  * a row of its own above the content.
  */
-export function TripsOverview({ trips, today, map }: TripsOverviewProps) {
+export function TripsOverview({ trips, today }: TripsOverviewProps) {
+  const [view, setView] = useState("list");
+  // Asked for on the Map's first opening and kept, so coming back to it is instant.
+  const map = useTravelMap(view === "map");
   const { upcoming, past } = useMemo(() => partition(trips, today), [trips, today]);
 
   if (trips.length === 0) {
@@ -149,7 +151,7 @@ export function TripsOverview({ trips, today, map }: TripsOverviewProps) {
   return (
     // `flex-1` down to the calendar, which fills what the shell leaves of the
     // window. The list just sits at the top of the same box.
-    <Tabs defaultValue="list" className="flex flex-1 flex-col gap-6">
+    <Tabs value={view} onValueChange={setView} className="flex flex-1 flex-col gap-6">
       <PageHeader
         title={TITLE}
         actions={
@@ -196,7 +198,7 @@ export function TripsOverview({ trips, today, map }: TripsOverviewProps) {
       </TabsContent>
 
       <TabsContent value="map" className="flex flex-col">
-        <TripsMap map={map} />
+        <TravelMapView state={map} />
       </TabsContent>
     </Tabs>
   );

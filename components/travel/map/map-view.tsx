@@ -1,0 +1,32 @@
+"use client";
+
+import dynamic from "next/dynamic";
+
+import { Skeleton } from "@/components/ui/skeleton";
+import { Text } from "@/components/ui/typography";
+import { MAP_HEIGHT, MAP_WIDTH } from "@/lib/travel/map-size";
+
+import type { TravelMapState } from "./use-travel-map";
+
+/** The map's own shape while it loads: the same box, so nothing jumps when it arrives. */
+function MapSkeleton(): React.ReactElement {
+  return (
+    <div role="status" aria-label="Loading the map">
+      <Skeleton className="w-full rounded-xl" style={{ aspectRatio: `${MAP_WIDTH} / ${MAP_HEIGHT}` }} />
+    </div>
+  );
+}
+
+// The projection and the TopoJSON reader are only worth their weight to somebody who opens the map.
+const TripsMap = dynamic(() => import("./trips-map").then((m) => m.TripsMap), { ssr: false, loading: MapSkeleton });
+
+export function TravelMapView({ state }: { state: TravelMapState }): React.ReactElement {
+  if (state.status === "error") {
+    return (
+      <Text variant="small" role="alert">
+        {state.error}
+      </Text>
+    );
+  }
+  return state.status === "ready" ? <TripsMap map={state.map} /> : <MapSkeleton />;
+}

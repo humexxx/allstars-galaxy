@@ -13,9 +13,21 @@ export function tripState(trip: Pick<Trip, "startDate" | "endDate">, today: stri
 }
 
 /** A country counts as visited once a trip there has begun; until then it is only planned. */
-export function areaState(states: TravelMapTripState[]): "visited" | "upcoming" | null {
+export type AreaState = "visited" | "upcoming" | null;
+
+export function areaState(states: TravelMapTripState[]): AreaState {
   if (states.length === 0) return null;
   return states.some((state) => state !== "upcoming") ? "visited" : "upcoming";
+}
+
+function groupBy<T, V>(rows: T[], key: (row: T) => string, value: (row: T) => V): Map<string, V[]> {
+  const groups = new Map<string, V[]>();
+  for (const row of rows) {
+    const group = groups.get(key(row));
+    if (group) group.push(value(row));
+    else groups.set(key(row), [value(row)]);
+  }
+  return groups;
 }
 
 /**
@@ -29,10 +41,8 @@ export function buildTravelMap(
   stops: Array<{ tripId: string; place: string }>,
   today: string
 ): TravelMap {
-  const itemsOf = new Map<string, MapItem[]>();
-  for (const item of items) itemsOf.set(item.tripId, [...(itemsOf.get(item.tripId) ?? []), item]);
-  const stopsOf = new Map<string, string[]>();
-  for (const stop of stops) stopsOf.set(stop.tripId, [...(stopsOf.get(stop.tripId) ?? []), stop.place]);
+  const itemsOf = groupBy(items, (item) => item.tripId, (item) => item);
+  const stopsOf = groupBy(stops, (stop) => stop.tripId, (stop) => stop.place);
   const legsOf = (tripId: string): Array<{ from: string | null; to: string | null }> =>
     (itemsOf.get(tripId) ?? []).filter((i) => i.fromCode || i.toCode).map((i) => ({ from: i.fromCode, to: i.toCode }));
 

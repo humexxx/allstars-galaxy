@@ -1,6 +1,10 @@
 // @vitest-environment jsdom
-import { render, screen } from "@testing-library/react";
-import { describe, expect, it } from "vitest";
+import { fireEvent, render, screen } from "@testing-library/react";
+import { describe, expect, it, vi } from "vitest";
+
+const getTravelMapAction = vi.fn(async () => ({ success: true, data: { trips: {}, countries: {}, regions: {}, unplaced: [] } }));
+vi.mock("@/app/actions/travel", () => ({ getTravelMapAction: () => getTravelMapAction() }));
+vi.mock("./map/trips-map", () => ({ TripsMap: () => <div>the map</div> }));
 
 import type { Trip } from "@/types/travel";
 
@@ -128,7 +132,7 @@ describe("TripsCalendar", () => {
 
 describe("TripsOverview", () => {
   it("puts the List / Calendar switch and the one New trip in the header", () => {
-    render(<TripsOverview trips={[CHARLOTTE, ORLANDO]} today="2027-01-05" map={{ trips: {}, countries: {}, regions: {}, unplaced: [] }} />);
+    render(<TripsOverview trips={[CHARLOTTE, ORLANDO]} today="2027-01-05" />);
     const header = screen.getByRole("banner");
     expect(header).toHaveTextContent("Travel Planner");
     expect(header).toContainElement(screen.getByRole("tab", { name: "Calendar" }));
@@ -136,8 +140,21 @@ describe("TripsOverview", () => {
     expect(screen.getAllByRole("link", { name: "New trip" })).toHaveLength(1);
   });
 
+  it("asks for the map only when its tab is opened, and once however often it is", async () => {
+    render(<TripsOverview trips={[CHARLOTTE, ORLANDO]} today="2027-01-05" />);
+    expect(getTravelMapAction).not.toHaveBeenCalled();
+    // Radix's tabs change on mouse down, not on click.
+    const open = (name: string): boolean => fireEvent.mouseDown(screen.getByRole("tab", { name }), { button: 0 });
+    open("Map");
+    expect(await screen.findByText("the map")).toBeInTheDocument();
+    open("List");
+    open("Map");
+    expect(await screen.findByText("the map")).toBeInTheDocument();
+    expect(getTravelMapAction).toHaveBeenCalledOnce();
+  });
+
   it("offers New trip once when there are no trips yet", () => {
-    render(<TripsOverview trips={[]} today="2027-01-05" map={{ trips: {}, countries: {}, regions: {}, unplaced: [] }} />);
+    render(<TripsOverview trips={[]} today="2027-01-05" />);
     expect(screen.getByText("No trips yet")).toBeInTheDocument();
     expect(screen.queryByRole("tab")).toBeNull();
     expect(screen.getAllByRole("link", { name: "New trip" })).toHaveLength(1);

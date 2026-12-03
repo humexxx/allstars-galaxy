@@ -1,0 +1,221 @@
+// @vitest-environment jsdom
+import { act, fireEvent, render, screen, within } from "@testing-library/react";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+
+import type { TravelMap, TravelMapTrip } from "@/types/travel";
+
+import { TripsMap } from "./trips-map";
+
+const square = (lon: number, lat: number, size: number): number[][] => [
+  [lon, lat],
+  [lon, lat + size],
+  [lon + size, lat + size],
+  [lon + size, lat],
+  [lon, lat],
+];
+const layer = (name: string, shapes: Array<[id: string, name: string, at: [number, number], regions?: 1]>) => ({
+  type: "Topology",
+  arcs: shapes.map(([, , [lon, lat]]) => square(lon, lat, 6)),
+  objects: {
+    [name]: {
+      type: "GeometryCollection",
+      geometries: shapes.map(([id, label, , regions], i) => ({
+        type: "Polygon",
+        id,
+        arcs: [[i]],
+        properties: { name: label, ...(regions && { regions }) },
+      })),
+    },
+  },
+});
+
+const FILES: Record<string, unknown> = {
+  "/geo/world.json": layer("countries", [
+    ["PT", "Portugal", [-9, 37], 1],
+    ["US", "United States of America", [-100, 35], 1],
+    ["IS", "Iceland", [-22, 63]],
+    ["BR", "Brazil", [-55, -15], 1],
+  ]),
+  "/geo/admin1/US.json": layer("regions", [
+    ["US-FL", "Florida", [-85, 26]],
+    ["US-NC", "North Carolina", [-82, 34]],
+    ["US-TX", "Texas", [-102, 28]],
+  ]),
+};
+
+const trip = (id: string, title: string, state: TravelMapTrip["state"], over: Partial<TravelMapTrip> = {}): TravelMapTrip => ({
+  id,
+  title,
+  startDate: "2027-01-12",
+  endDate: "2027-01-16",
+  state,
+  color: "var(--chart-1)",
+  regions: [],
+  highlights: [],
+  more: 0,
+  ...over,
+});
+
+const MAP: TravelMap = {
+  trips: {
+    lisbon: trip("lisbon", "Lisbon in autumn", "past", {
+      startDate: "2026-10-26",
+      endDate: "2026-10-30",
+      highlights: [{ title: "Belém tower", category: "activity", on: "2026-10-27" }],
+      more: 3,
+    }),
+    charlotte: trip("charlotte", "Charlotte & Snowboard", "upcoming", { regions: ["US-NC", "US-FL"] }),
+    iceland: trip("iceland", "Northern lights", "upcoming"),
+  },
+  countries: {
+    PT: { name: "Portugal", tripIds: ["lisbon"] },
+    US: { name: "United States of America", tripIds: ["charlotte"] },
+    IS: { name: "Iceland", tripIds: ["iceland"] },
+  },
+  regions: {
+    "US-NC": { name: "North Carolina", tripIds: ["charlotte"] },
+    "US-FL": { name: "Florida", tripIds: ["charlotte"] },
+  },
+  unplaced: [
+    { tripId: "iceland", title: "Northern lights", text: "Alpe d'Huez" },
+    { tripId: "charlotte", title: "Charlotte & Snowboard", text: "Alpe d'Huez" },
+  ],
+};
+
+const fetchMock = vi.fn(async (url: string) =>
+  url in FILES ? { ok: true, json: async () => FILES[url] } : { ok: false, status: 404, json: async () => ({}) }
+);
+
+beforeEach(() => {
+  vi.stubGlobal("fetch", fetchMock);
+  // jsdom lays nothing out: the map's box is given the size of its drawing.
+  vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockReturnValue({ left: 0, top: 0, width: 960, height: 470 } as DOMRect);
+});
+
+afterEach(() => {
+  vi.unstubAllGlobals();
+  vi.restoreAllMocks();
+  fetchMock.mockClear();
+});
+
+const draw = async (map: TravelMap = MAP): Promise<HTMLElement> => {
+  const { container } = render(<TripsMap map={map} />);
+  await screen.findByRole("group", { name: "Map of the world" });
+  await act(async () => {});
+  return container;
+};
+const country = (container: HTMLElement, code: string): Element => container.querySelector(`[data-country=${code}]`)!;
+
+describe("TripsMap", () => {
+  it("fills a country by its trips: visited once one has begun, upcoming while planned, neither without", async () => {
+    const container = await draw();
+    expect(country(container, "PT")).toHaveAttribute("data-state", "visited");
+    expect(country(container, "US")).toHaveAttribute("data-state", "upcoming");
+    expect(country(container, "BR")).not.toHaveAttribute("data-state");
+    expect(screen.getByRole("button", { name: "Portugal: visited, 1 trip" })).toBe(country(container, "PT"));
+    // The legend counts each.
+    const legend = container.querySelector("ul")!;
+    expect(legend).toHaveTextContent("Visited1");
+    expect(legend).toHaveTextContent("Upcoming2");
+  });
+
+  it("tells a country's trips and the start of the itinerary when the pointer rests on it", async () => {
+    const container = await draw();
+    fireEvent.pointerMove(country(container, "PT"), { clientX: 400, clientY: 200, pointerType: "mouse" });
+    const tip = screen.getByRole("tooltip");
+    expect(tip).toHaveTextContent("Portugal");
+    expect(tip).toHaveTextContent("Lisbon in autumn");
+    expect(tip).toHaveTextContent("Oct 26 – 30, 2026");
+    expect(tip).toHaveTextContent("Belém tower");
+    expect(tip).toHaveTextContent("and 3 more on the itinerary");
+    expect(tip).toHaveTextContent("Click to see its regions");
+
+    fireEvent.pointerMove(country(container, "BR"), { clientX: 300, clientY: 300, pointerType: "mouse" });
+    expect(screen.getByRole("tooltip")).toHaveTextContent("No trips here yet");
+
+    fireEvent.pointerLeave(screen.getByRole("group", { name: "Map of the world" }));
+    expect(screen.queryByRole("tooltip")).toBeNull();
+  });
+
+  it("opens no tooltip under a finger, and one for the keyboard's focus", async () => {
+    const container = await draw();
+    fireEvent.pointerMove(country(container, "PT"), { clientX: 400, clientY: 200, pointerType: "touch" });
+    expect(screen.queryByRole("tooltip")).toBeNull();
+    fireEvent.focus(country(container, "IS"));
+    expect(screen.getByRole("tooltip")).toHaveTextContent("Northern lights");
+    fireEvent.blur(country(container, "IS"));
+    expect(screen.queryByRole("tooltip")).toBeNull();
+  });
+
+  it("opens a country into its regions, filled the same way, with its trips under the map", async () => {
+    const container = await draw();
+    fireEvent.click(country(container, "US"));
+    await screen.findByRole("group", { name: "Map of United States of America" });
+    await act(async () => {});
+
+    expect(fetchMock).toHaveBeenCalledWith("/geo/admin1/US.json");
+    expect(container.querySelector("[data-region=US-NC]")).toHaveAttribute("data-state", "upcoming");
+    expect(container.querySelector("[data-region=US-TX]")).not.toHaveAttribute("data-state");
+    // The country gives way to its regions.
+    expect(country(container, "US")).toHaveClass("opacity-0");
+
+    const link = screen.getByRole("link", { name: /Charlotte & Snowboard/ });
+    expect(link).toHaveAttribute("href", "/portal/entertainment/travel-planner/charlotte");
+    expect(link).toHaveTextContent("Upcoming · Jan 12 – 16, 2027");
+    expect(link).toHaveTextContent("North Carolina · Florida");
+
+    fireEvent.pointerMove(container.querySelector("[data-region=US-FL]")!, { clientX: 500, clientY: 300, pointerType: "mouse" });
+    expect(screen.getByRole("tooltip")).toHaveTextContent("Florida");
+    expect(screen.getByRole("tooltip")).not.toHaveTextContent("Click to see its regions");
+  });
+
+  it("steps back to the world from the button, from Escape and from the sea", async () => {
+    const container = await draw();
+    const back = [
+      () => fireEvent.click(screen.getByRole("button", { name: "World" })),
+      () => fireEvent.keyDown(window, { key: "Escape" }),
+      () => fireEvent.click(container.querySelector("rect")!),
+    ];
+    for (const leave of back) {
+      fireEvent.click(country(container, "US"));
+      await screen.findByRole("group", { name: "Map of United States of America" });
+      leave();
+      expect(screen.getByRole("group", { name: "Map of the world" })).toBeInTheDocument();
+    }
+  });
+
+  it("opens a country from the keyboard, and one without regions asks for none", async () => {
+    const container = await draw();
+    fireEvent.keyDown(country(container, "IS"), { key: "Enter" });
+    await screen.findByRole("group", { name: "Map of Iceland" });
+    await act(async () => {});
+    expect(fetchMock).not.toHaveBeenCalledWith("/geo/admin1/IS.json");
+    expect(screen.getByRole("heading", { name: /Iceland/ })).toBeInTheDocument();
+  });
+
+  it("lists the countries under the world by state, each a way in, and what could not be placed once", async () => {
+    await draw();
+    const visited = screen.getByRole("heading", { name: "Visited" }).closest("section")!;
+    expect(within(visited).getAllByRole("button").map((b) => b.textContent)).toEqual(["🇵🇹Portugal, 1 trip"]);
+    const upcoming = screen.getByRole("heading", { name: "Upcoming" }).closest("section")!;
+    expect(within(upcoming).getAllByRole("button")).toHaveLength(2);
+    expect(screen.getByText(/Not on the map: Alpe d'Huez\. Add/)).toBeInTheDocument();
+
+    fireEvent.click(within(upcoming).getByRole("button", { name: /Iceland/ }));
+    expect(await screen.findByRole("group", { name: "Map of Iceland" })).toBeInTheDocument();
+  });
+
+  it("says how to get on the map when no trip is placed", async () => {
+    await draw({ trips: {}, countries: {}, regions: {}, unplaced: [] });
+    expect(screen.getByText(/None of your trips is on the map yet/)).toBeInTheDocument();
+  });
+
+  it("says the map could not be drawn when its shapes do not arrive", async () => {
+    // A fresh module: the world's shapes are otherwise already held from the tests above.
+    vi.resetModules();
+    fetchMock.mockResolvedValueOnce({ ok: false, status: 503, json: async () => ({}) });
+    const { TripsMap: Fresh } = await import("./trips-map");
+    render(<Fresh map={MAP} />);
+    expect(await screen.findByText(/The map could not be drawn/)).toBeInTheDocument();
+  });
+});

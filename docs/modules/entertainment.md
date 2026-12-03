@@ -1,7 +1,7 @@
 # Entertainment
 
 > **Status:** In progress (travel shipped + dashboard card; sports UI shipped, favourites end-to-end on DB; LoL, F1, football, World Cup, padel, tennis, NBA and NFL wired to free live providers)
-> **Last reviewed:** 2026-12-02
+> **Last reviewed:** 2026-12-03
 
 ## Overview
 Two sub-modules: Travel Planner (trips, items, photos, public sharing) and
@@ -15,7 +15,7 @@ for the NBA) and falls
 back to its fixture only when its feed has never answered.
 
 ## Routes
-- `/portal/entertainment/travel-planner` — list of trips (authenticated)
+- `/portal/entertainment/travel-planner` — the trips as a List, a Calendar or a Map (authenticated)
 - `/portal/entertainment/travel-planner/new` — create trip
 - `/portal/entertainment/travel-planner/[id]` — trip detail + editor
 - `/portal/entertainment/travel-planner/preview` — a trip the assistant's open proposal would create, drawn from the preview before it exists (client-only: a reload has nothing to show)
@@ -39,6 +39,10 @@ back to its fixture only when its feed has never answered.
   expired link but never a revoked one. Every action returns
   `ActionResult<X>`; trip, item and member mutations also revalidate `/portal`
   (the dashboard travel card) through `revalidateTrip()`
+  `getTravelMapAction()` → `ActionResult<TravelMap>` is the one read: the
+  trips placed on the world, asked for when the Map view first opens. It takes
+  no input (so no schema) — whose trips and which day is today are the
+  session's and the request's
 - `airports.ts` — `searchAirportsAction` → `ActionResult<Airport[]>`; the query
   is checked with `airportQuerySchema` and a bad one returns no results
 - `sports.ts` — `setSportFavoriteAction` toggles a sport favourite for the current user (`ActionResult`); `setSportCompetitionAction({ sportId, competition })` sets the championship a favourite's dashboard card shows (null: the card's own pick) — `requireEffectiveContext()`, `setSportCompetitionSchema`, "Add this sport to your favorites first" when it is not one, then `refresh()` re-renders the dashboard rather than revalidating `/portal` (see *Notes*; the hub takes its league from the URL); `setSportTeamFilterAction({ sportId, competition, teamIds })` remembers the teams a sports-page match list is narrowed to (`setSportTeamFilterSchema`, `requireEffectiveContext()`, logged as `sportTeamFilter.set`), then `refresh()` for the same reason; `getGameHighlightsAction({ sport, gameId, kickoff, home, away })` reads a finished game's highlight clips (`gameHighlightsSchema`: one of the four US leagues, or football with one of its two leagues that have clips, a plain id, a parseable instant, two names) — a read, but an action, so the clips cost a request only when a player is opened
@@ -96,6 +100,14 @@ back to its fixture only when its feed has never answered.
 
 - `travel-assistant-service.ts` — the assistant's reads (`listAssistantTrips`, `getAssistantTrip`) and its one write path, `runChanges`: `previewTravelChanges` runs it in a transaction it rolls back, `applyTravelChanges` commits it, `undoTravelChanges` replays the signed inverse (see *Notes*). `travel-service.ts` exports `tripRowValues` / `itemRowValues` / `setItemMembers` so the forms and the assistant save the same way, and `loadTripWithRelations(exec, …)` (what `getTripWithRelations` caches) so a preview can read the trip inside its own transaction
 
+- `travel-map-service.ts` — `getTravelMap(userId, today)` → `TravelMap`: three
+  reads (the user's trips, their items in travel order, their cruises' stops)
+  handed to `buildTravelMap`. **Nothing about a place is stored**: countries
+  and regions are read from what a trip already says, so no table or column
+  was added and a trip moves on the map the moment its destination, a stop or
+  a flight is edited. The place index (80,000 names) is built once a server
+  instance, on the first map asked for, and not at all for a user with no trips
+
 ## Schemas — `/schemas/`
 - `travel.ts` — `createTripSchema`, `updateTripSchema`, `tripItemBaseSchema` →
   `tripItemSchema` / `updateTripItemSchema` (both carry the `endsAfterStart`
@@ -123,6 +135,11 @@ back to its fixture only when its feed has never answered.
   plus `DashboardTravelSummary` / `DashboardTravelFeaturedTrip` /
   `DashboardTravelTripState`, `CalendarTrip` (the planner's month) and
   `SharedCalendarTrip` (a share link's month: dates, names and figures only)
+  — and the map's: `TravelMap` (`trips`, `countries` by ISO alpha-2, `regions`
+  by ISO 3166-2, `unplaced`), `TravelMapArea` (a name and its trip ids,
+  earliest first), `TravelMapTrip` (dates, colour, `state`, the regions it
+  touches, its itinerary's first four `highlights` and how many `more`),
+  `TravelMapTripState` (`past` / `current` / `upcoming`)
 - `sports.ts` — `NewsStory` (a News tab's story from any wire: `href` and `external` — our own page for F1's stored wire, the source for ESPN's — `image`, `at` as ISO, `kind` story / recap / video, `about`), `SPORT_IDS` (the one list `SportId` derives from), `SPORT_COMPETITIONS` (what each sport's dashboard card can be set to, football and LoL only: `FOOTBALL_COMPETITION_IDS`, which `FootballLeagueId` derives from, and `LOL_REGIONS`, which `LolRegion` derives from — `LOL_LEAGUE_REGIONS` (`LolLeagueRegion`, `isLolLeague`: the four leagues, whose splits are read on demand) plus the international events), `DashboardSportCard.competitions?` (`DashboardCompetitions`: `value`, `automatic?`, `options`, `waiting?` — a stored choice the card cannot show today), `FavoriteSport` (`sportId` + `competition`), `F1StandingRow` / `F1DashboardStandings`, `F1DriverPortrait` (ESPN's pictures for the F1 feed; `F1Driver.imageUrl` / `flagUrl`, `F1Constructor.logoUrl`), `F1Race.circuitId` (Jolpica's track key, which finds the race's outline), `F1Race.startsAt` (the start as an instant; `date` is the UTC day, see *Notes*), `country`, `sprint`, `sessions` (`F1Session`: an `F1SessionKind` and an instant), `winner` (`F1RaceWinner`), `podiumGaps`, `pole` / `fastestLap` (`F1LapMark`), `sprintWinner` and, on the dashboard's race only, `lastYear` (`F1PastWinner`); `F1RaceClassification` (`F1ClassificationRow[]`), `F1DashboardHighlight` (`season`, `race`, `liveSession?`, `nextSession?`, `nextSessionIn?`), `F1NewsArticle`, and the full domain shapes for matches, standings, brackets, F1/NBA/NFL/LoL specifics, plus `F1SessionResultRow` / `F1SessionResult` / `F1WeekendResults` (a weekend's finished sessions, OpenF1's order), `UserSportsPreference`, `UserSportsTeamFilter`, `TeamFilterList` (a football league, or the NBA's / NFL's one list) and `SavedTeamFilter` (`list` + `teamIds`). `SportId` no longer includes `worldcup` (the World Cup is a football competition; `?sport=worldcup` links land on it); `FootballLeagueId` includes `world-cup`; `DashboardSportCard` / `DashboardMatch` / `DashboardTable` shape every sport's dashboard card (`following?`: the games its lead box steps through after `featured`; `matches`: a list under the lead, LoL's); `FootballLeagueData.groups?: FootballGroupStandings[]` carries per-group cup tables; `Match.penalties` holds a shoot-out outside the score; `LolRegion` includes `worlds` / `msi` / `first-stand`; `LolSplit.swiss` is a `SwissStage` (`SwissPool` / `SwissMatch` / `SwissExit`); `LolSplit.international?` / `LolSplit.champion?` (`LolChampion`: `teamId` + the `final` as a `BracketMatch`) and `LolData.upcoming?` (`LolUpcoming`: region, name, a `YYYY-MM-DD` start); `NbaChampion` (season label, `teamId`, `summary`), `NbaData.champion?` / `NbaData.tipOff?` (both only until the opener; the tip-off an instant, or a calendar day); `DashboardSportCard.note?` (`{ title, text?, when?: { label, startsAt } }`, printed in place of the tables) and `DashboardTable.unranked?` (a list, not a ranking: no position column); `RacquetTournament.tier?` / `imageUrl?` / `venue?` / `prize?` / `defendingChampion?` (its `bracket` shipped only for the featured and current tournament), `RacquetCalendarEntry` + `RacquetData.calendar?`, `RacquetDraw` (`rounds`, `players`, `champion?`, `runnerUp?`, `resultsHidden?`), `RacquetSport` (`padel | tennis`), `DrawVariant` (`player | pair`: singles players with a flag, or padel's pairs) and `DrawState` (pending / error / unavailable / ready with its draw; no loading state, since a tournament's page reads its draw on the server and the hub's `useRacquetDraws` keeps its own); `BracketMatch.legs[]` carry `homeTiebreak` / `awayTiebreak`, `BracketMatch.outcome?` is `walkover | retired`, and `BracketMatch.penalties?` is a one-leg match's shoot-out, kept apart from the score it settled
 
 - `sports-assistant.ts` — `SportsAssistantMessage`, `SportsAssistantEvent` (text, status, navigate, refresh, turn, error)
@@ -160,6 +177,33 @@ back to its fixture only when its feed has never answered.
   form before it loads, in the form's own grid (fields beside the cover picker
   from `md`, swatches, notes, buttons); the route's `loading.tsx` and the
   page's Suspense fallback both draw it
+- `components/travel/map/` — the **Map** view, the third tab. `TripsOverview`
+  holds the tab and `useTravelMap(wanted)` (`use-travel-map.ts`), which calls
+  `getTravelMapAction` on the Map's first opening and keeps the answer, so the
+  list and the calendar never pay for it and coming back is instant.
+  `map-view.tsx` — `TravelMapView`: the map's own box as a skeleton while it
+  loads, an alert when it cannot, and `TripsMap` through `next/dynamic` (d3-geo
+  and topojson-client stay out of the page's bundle). `trips-map.tsx` —
+  `TripsMap`, the state: the country opened, what the pointer rests on, the
+  zoom. One SVG on one projection (Equal Earth, Antarctica left out); opening a
+  country is a CSS transform on the group (`viewOf` / `countryView`, 700 ms,
+  none under reduced motion) and its regions fade in over it, drawn with the
+  same projection so they land exactly on it. `map-layers.tsx` — `CountryLayer`
+  and `RegionLayer`, both `memo`'d and handed only stable handlers: the tooltip
+  follows the pointer without redrawing 240 paths a frame. A country with trips
+  is a focusable button ("Portugal: visited, 1 trip"); focus opens the same
+  tooltip at its centre, Enter opens it, Escape / "World" / a click on the sea
+  step back. `area-summary.tsx` — `AreaSummary`, the tooltip: the place, its
+  state, up to three trips (`byRelevance`: under way, then planned, then the
+  latest past) and the first trip's itinerary highlights. `map-panels.tsx` —
+  `WorldPanel` (the countries by state as buttons — how a phone, where nothing
+  hovers, and a keyboard get in — and the "Not on the map: …" line) and
+  `CountryPanel` (the country's trips as links, with the regions each touches
+  there). `use-map-shapes.ts` — `useMapShapes(url)`: a shapes file fetched and
+  projected once a page, its answer tagged with its url so one country's
+  regions are never drawn over the next. `map-style.ts` — the two states'
+  labels and colours: visited `--chart-1`, upcoming `--chart-2`, the palette's
+  first two slots in order
 - `components/travel/trip-calendar.tsx` — the month view behind the List /
   Calendar tabs; bars laid over the day grid by `lib/travel/calendar.ts`.
   `TripCalendar` (planner, editable) and `SharedTripCalendar` (share links,
@@ -253,6 +297,21 @@ from `new Date()` and hydration-failed every evening west of UTC.
 - `lib/travel/*.test.ts` — Vitest, pure: `calendar` (week packing, lane caps,
   which items really span days, trips' bars across week rows), `pricing`,
   `split`, `item-fields`, `format`, `airports`, `video`, `share-expiry` (each choice's instant in the reader's zone)
+- `lib/travel/places.test.ts`, `map.test.ts`, `map-geometry.test.ts` — Vitest,
+  pure, against the real gazetteer: a city with its state or country, the
+  larger namesake unless the trip touches the other's country, airport codes,
+  a region inside a phrase, Spanish country names, what is not a place; a
+  trip's places without its origins or home; trip and area states, the map's
+  shape, highlights and `unplaced`; a country framed by its mainland, the zoom
+  that holds a frame, the far region that widens it
+- `lib/services/travel-map-service.test.ts` — Vitest, mocks `@/db`; one read
+  and nothing else for a user with no trips, three for the rest
+- `components/travel/map/trips-map.test.tsx`, `map-view.test.tsx` — Vitest
+  (jsdom), a four-country world served by a stubbed `fetch`: fills by state,
+  the tooltip under the pointer and under focus and never under a finger, a
+  country opened into its regions with its trips below, the three ways back,
+  the countries' list, the unplaced line, a map that failed; the map asked for
+  once and only when wanted, and its answer kept
 - `schemas/travel.test.ts` — Vitest; backwards date ranges, airport queries, a share expiry in the past or missing
 - `lib/services/travel-service.test.ts` — Vitest, mocks `@/db`; covers the CRUD,
   the query count for `getTripWithRelations`, the scoped-share guards, what
@@ -700,6 +759,35 @@ from `new Date()` and hydration-failed every evening west of UTC.
   round trip per keystroke for data that changes once a year and nobody edits.
   It lives in `lib/travel/data/airports.ts`, generated by
   `scripts/build-airports.mjs` from https://github.com/mwgg/Airports (MIT).
+- **The map reads places, it does not store them.** A trip's places are its
+  destination line split on `·`, ` - `, `/`, `|`, `→` (`splitPlaces`), its
+  cruises' stops, and where its flights land. Each is resolved by
+  `resolvePlace` (`lib/travel/places.ts`): an IATA code (alone or in brackets)
+  first, then the name before the first comma as a region or a city — narrowed
+  by what follows the comma, a country or a state — then a region or a country
+  inside a longer phrase ("North Carolina mountains"), then whatever followed
+  the comma. Of two namesakes the larger wins, unless the trip is already
+  known to touch the other's country (`near`: "San José" is Costa Rica's on a
+  trip that flies to SJO). Country names are read in English and Spanish.
+  What cannot be found is listed under the map rather than guessed; adding a
+  city or a country to the destination places it.
+- **Where a trip sets out from is not a visit.** A leg end first seen as a
+  departure is an origin (`tripOrigins`), and the airport most trips leave
+  from is home (`homeOrigin`) — which is also where the last flight lands, so
+  it is left out as a destination too. A country is **visited** once a trip
+  there has begun and **upcoming** while every trip there is still planned
+  (`areaState`).
+- **The map's data is generated**, by `node scripts/build-geo.mjs` (needs
+  network and `unzip`; mapshaper through `npx`): `public/geo/world.json`
+  (Natural Earth 1:50m countries, 320 KB), `public/geo/admin1/<CC>.json` (a
+  country's states / provinces from Natural Earth 1:10m, simplified to 12%,
+  2.2 MB over 211 files, each fetched when its country is opened) and
+  `lib/travel/data/gazetteer.ts` (countries, 4,579 regions, 70,153 GeoNames
+  cities of 5,000 people or more, 7,917 airports; server only, one string for
+  `JSON.parse` so the compiler does not infer 80,000 tuples). A city or an
+  airport gets its region from the shape its coordinates fall in, so the three
+  sources never have to agree on a name. Natural Earth is public domain,
+  GeoNames CC BY 4.0, mwgg/Airports MIT.
 - **Whatever is typed is the value.** Suggestions only fill it in faster; a
   small airfield or a bus terminal must still save. That is also why the column
   is free text and there is no FK to an airports table.

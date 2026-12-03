@@ -3,8 +3,9 @@ import type { Feature, FeatureCollection, Geometry, MultiPolygon, Polygon } from
 import { feature } from "topojson-client";
 import type { GeometryCollection, Topology } from "topojson-specification";
 
-export const MAP_WIDTH = 960;
-export const MAP_HEIGHT = 470;
+import { MAP_HEIGHT, MAP_WIDTH } from "./map-size";
+
+export { MAP_HEIGHT, MAP_WIDTH };
 
 export type MapShape = {
   id: string;

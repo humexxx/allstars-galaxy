@@ -5,6 +5,7 @@ import { revalidatePath } from "next/cache";
 import { safe, type ActionResult } from "@/lib/actions/safe";
 import { logImpersonatedMutation } from "@/lib/services/impersonation";
 import { requireModuleContext } from "@/lib/services/module-access-service";
+import { getTravelMap } from "@/lib/services/travel-map-service";
 import {
   addTripItem,
   addTripPhoto,
@@ -53,7 +54,8 @@ import {
   type TripContributionData,
   type UpdateTripContributionData,
 } from "@/schemas/travel";
-import type { Trip, TripContribution, TripItem, TripPhoto, TripShare } from "@/types/travel";
+import { getRequestTodayIso } from "@/lib/utils/request-today";
+import type { TravelMap, Trip, TripContribution, TripItem, TripPhoto, TripShare } from "@/types/travel";
 
 const TRIP_LIST_PATH = "/portal/entertainment/travel-planner";
 /** The dashboard's travel card: trip dates, item count, estimate, party size. */
@@ -536,5 +538,18 @@ export async function deleteTripContributionAction(
     });
     revalidateTrip(ids.data.tripId, { dashboard: false });
     return { success: true };
+  });
+}
+
+/**
+ * The reader's trips placed on the world, read when the Map view is opened. A
+ * read, but an action: placing them is work the list and the calendar never
+ * need. It takes no input — whose trips, and which day is today, are the
+ * session's and the request's to say.
+ */
+export async function getTravelMapAction(): Promise<ActionResult<TravelMap>> {
+  return safe("travel", async () => {
+    const ctx = await requireModuleContext("travel");
+    return { success: true, data: await getTravelMap(ctx.effectiveUserId, await getRequestTodayIso()) };
   });
 }

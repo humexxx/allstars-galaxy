@@ -20,6 +20,7 @@ import { CSS } from "@dnd-kit/utilities";
 import {
   GripVertical,
   ListOrdered,
+  Minus,
   ExternalLink,
   Plus,
 } from "lucide-react";
@@ -42,7 +43,9 @@ import type {
   TripItemWithStops,
   TripWithRelations,
   TripMemberView,
+  TripPhoto as TripPhotoRow,
 } from "@/types/travel";
+import type { TripPreview } from "@/types/travel-assistant";
 
 import { formatDiscount } from "@/lib/travel/discount";
 import {
@@ -123,6 +126,26 @@ function groupByDay(
   });
 }
 
+/**
+ * The pictures a previewed proposal adds to an item or takes off it.
+ *
+ * A photo is a row of its own, so the item it sits on carries no mark: drawn
+ * as it would be, two new pictures looked like two pictures that had always
+ * been there, and nothing on the page said what Apply was about to do.
+ */
+function photoChanges(
+  item: TripItemWithStops,
+  preview: TripPreview
+): { added: Set<string>; removed: TripPhotoRow[]; count: number; label: string } {
+  const added = new Set(item.photos.filter((p) => preview.marks[p.id] === "add").map((p) => p.id));
+  const removed = preview.removed.photos.filter((p) => p.itemId === item.id);
+  const said = [
+    added.size > 0 && `${added.size} new ${added.size === 1 ? "photo" : "photos"}`,
+    removed.length > 0 && `${removed.length} ${removed.length === 1 ? "photo" : "photos"} removed`,
+  ].filter(Boolean);
+  return { added, removed, count: added.size + removed.length, label: said.join(" · ") };
+}
+
 type TripItineraryProps = {
   trip: TripWithRelations;
   /** Travellers the per-person prices apply to. Defaults to one until the
@@ -162,7 +185,7 @@ export function TripItinerary({
     [items, partySize, viewer, ghostIds]
   );
   const pendingCount = pending
-    ? items.filter((i) => pending.marks[i.id]).length
+    ? items.filter((i) => pending.marks[i.id] || photoChanges(i, pending).count > 0).length
     : 0;
   let row = 0;
 
@@ -301,6 +324,22 @@ export function TripItinerary({
   );
 }
 
+/** The corner of a picture a proposal adds or removes. Inside it: the frame clips. */
+function PhotoMark({ mark }: { mark: "add" | "remove" }): React.ReactElement {
+  const Icon = mark === "add" ? Plus : Minus;
+  return (
+    <span
+      className={cn(
+        "absolute top-1 right-1 grid size-4 place-items-center rounded-full text-white",
+        mark === "add" ? "bg-primary-fill text-primary-foreground" : "bg-destructive"
+      )}
+    >
+      <Icon aria-hidden className="size-3" />
+      <span className="sr-only">{mark === "add" ? "New photo" : "Photo being removed"}</span>
+    </span>
+  );
+}
+
 function ItemRow({
   index,
   tripId,
@@ -327,6 +366,10 @@ function ItemRow({
   const { attributes, listeners, setNodeRef, setActivatorNodeRef, transform, transition, isDragging } =
     useSortable({ id: item.id, disabled: !sortable });
   const pending = usePendingMark(item.id);
+  const preview = usePendingTrip();
+  const photos = preview ? photoChanges(item, preview) : null;
+  // Untouched itself, but its pictures are changing: the row says so.
+  const photosOnly = !pending && photos !== null && photos.count > 0;
   const before = pending?.mark === "change" ? pending.before : undefined;
   const moved = (field: string): boolean => Boolean(before && pending?.fields.includes(field));
   const meta = categoryMeta(item.category);
@@ -371,7 +414,7 @@ function ItemRow({
       // tint that stops at the text reads as a highlight rather than a row.
       className={cn(
         "group relative flex cursor-pointer items-start gap-3 rounded-md px-2 py-3 transition-colors before:pointer-events-none before:absolute before:inset-x-2 before:top-0 before:h-px before:bg-border first:before:hidden hover:bg-muted/40",
-        pendingRowClass(pending?.mark),
+        pendingRowClass(pending?.mark ?? (photosOnly ? "change" : undefined)),
         pending?.mark === "remove" && "opacity-70",
         // Lifted off the list while it travels, on a surface of its own.
         isDragging && "z-10 bg-card shadow-lg ring-1 ring-border before:hidden hover:bg-card"
@@ -448,6 +491,7 @@ function ItemRow({
                 className="mt-1"
               />
             )}
+            {photosOnly && <PendingBadge mark="change" label={photos.label} className="mt-1" />}
             {moved("title") && (
               <span className="block text-xs font-normal text-muted-foreground line-through">
                 {before!.title}
@@ -541,18 +585,37 @@ function ItemRow({
         {item.stops && item.stops.length > 0 && (
           <ItemItinerary stops={item.stops} />
         )}
-        {item.photos.length > 0 && (
+        {(item.photos.length > 0 || (photos?.removed.length ?? 0) > 0) && (
           <div className="relative -mx-1 flex snap-x gap-2 overflow-x-auto px-1 pb-1 pt-1">
-            {item.photos.map((photo, i) => (
+            {item.photos.map((photo, i) => {
+              const added = photos?.added.has(photo.id) ?? false;
+              return (
+                <div
+                  key={photo.id}
+                  className={cn(
+                    "relative aspect-square w-20 shrink-0 snap-start overflow-hidden rounded-md border bg-muted",
+                    added && "animate-in zoom-in-90 fade-in border-primary ring-2 ring-primary duration-500"
+                  )}
+                >
+                  <TripPhoto
+                    src={photo.url}
+                    alt={photo.caption ?? `${item.title} photo ${i + 1}`}
+                    sizes="80px"
+                  />
+                  {added && <PhotoMark mark="add" />}
+                </div>
+              );
+            })}
+            {/* Going: still where it was, dimmed, until the proposal is applied. */}
+            {photos?.removed.map((photo) => (
               <div
                 key={photo.id}
-                className="relative aspect-square w-20 shrink-0 snap-start overflow-hidden rounded-md border bg-muted"
+                className="relative aspect-square w-20 shrink-0 snap-start overflow-hidden rounded-md border border-destructive bg-muted ring-2 ring-destructive"
               >
-                <TripPhoto
-                  src={photo.url}
-                  alt={photo.caption ?? `${item.title} photo ${i + 1}`}
-                  sizes="80px"
-                />
+                <span className="absolute inset-0 opacity-40">
+                  <TripPhoto src={photo.url} alt={photo.caption ?? `${item.title} photo, being removed`} sizes="80px" />
+                </span>
+                <PhotoMark mark="remove" />
               </div>
             ))}
           </div>

@@ -41,7 +41,7 @@ export const LANDING_MODULES: LandingModule[] = [
       "Every position priced from market data — value, cost basis and all-time return in one view. The investment methods you follow sit one tab over, and the full history exports to CSV.",
     icon: Wallet,
     status: "live",
-    href: "/portal/portfolio",
+    href: "/portal/finance/portfolio",
   },
   {
     area: "Finance",
@@ -51,7 +51,7 @@ export const LANDING_MODULES: LandingModule[] = [
       "Model income, expenses and debts, then confirm each month against what really happened — the chart keeps your real history apart from the forecast. Compare scenarios side by side.",
     icon: TrendingUp,
     status: "live",
-    href: "/portal/plans",
+    href: "/portal/finance/plans",
   },
   {
     area: "Finance",
@@ -61,7 +61,7 @@ export const LANDING_MODULES: LandingModule[] = [
       "Log every trade and see it on a calendar of green and red days, with the equity curve, win rate and profit factor behind it. Your plans grow the account at its own recent pace.",
     icon: ChartCandlestick,
     status: "live",
-    href: "/portal/trading",
+    href: "/portal/finance/trading",
   },
   {
     area: "Productivity",

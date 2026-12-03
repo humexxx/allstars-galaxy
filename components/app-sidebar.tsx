@@ -15,6 +15,7 @@ import {
   SidebarMenu,
   SidebarMenuButton,
   SidebarMenuItem,
+  SidebarTrigger,
   useSidebar,
 } from "@/components/ui/sidebar"
 import { visibleSections, isNavLeafActive } from "@/components/portal/nav-config"
@@ -22,6 +23,11 @@ import type { AppModule } from "@/lib/access/modules"
 import type { UserRole } from "@/types/user"
 import { Mono } from "@/components/ui/typography"
 import { Logo } from "@/components/logo"
+import { OPEN_COMMAND_MENU } from "@/components/command-menu"
+import { Kbd } from "@/components/ui/kbd"
+import { Search, Settings } from "lucide-react"
+
+const SETTINGS_PATH = "/portal/settings"
 
 export function AppSidebar({
   role,
@@ -57,7 +63,7 @@ export function AppSidebar({
     // A panel the full height of the window, a step of tone off the page,
     // with the brand at its head: the header covers the content only.
     <Sidebar collapsible="offExamples" {...props}>
-      <SidebarHeader className="h-14 justify-center px-4">
+      <SidebarHeader className="h-14 flex-row items-center justify-between pr-2 pl-4">
         <Link
           href="/portal"
           onClick={handleNavClick}
@@ -67,7 +73,23 @@ export function AppSidebar({
           <Logo className="size-5" decorative />
           <span className="text-sm font-semibold tracking-tight">Allstars Galaxy</span>
         </Link>
+        {/* Folds the panel away; the header then carries the way back. */}
+        <SidebarTrigger className="hidden size-8 text-muted-foreground lg:inline-flex" />
       </SidebarHeader>
+      <div className="px-2 pb-1">
+        <button
+          type="button"
+          onClick={() => {
+            handleNavClick()
+            window.dispatchEvent(new Event(OPEN_COMMAND_MENU))
+          }}
+          className="flex h-9 w-full cursor-pointer items-center gap-2 rounded-full bg-sidebar-accent/60 px-3 text-sm text-muted-foreground outline-none transition-colors hover:bg-sidebar-accent hover:text-sidebar-accent-foreground focus-visible:ring-2 focus-visible:ring-sidebar-ring"
+        >
+          <Search aria-hidden="true" className="size-4" />
+          <span className="flex-1 text-left">Search</span>
+          <Kbd className="hidden border bg-sidebar lg:inline-flex">⌘K</Kbd>
+        </button>
+      </div>
       <SidebarContent className="gap-0 px-2 pt-2">
         {/* A real landmark: the sidebar IS the app's primary navigation, and
             since the header's duplicate nav was dropped this was the only
@@ -126,8 +148,22 @@ export function AppSidebar({
           you need to know what you are actually looking at. Injected from
           package.json at build time (see next.config.ts), so every release
           rebuild surfaces the new number without anyone editing a string. */}
-      <SidebarFooter>
-        <Mono className="px-2 text-2xs text-muted-foreground">
+      <SidebarFooter className="gap-1 px-2">
+        <SidebarMenu>
+          <SidebarMenuItem>
+            <SidebarMenuButton
+              asChild
+              isActive={isActive(SETTINGS_PATH)}
+              className="text-sidebar-foreground data-active:text-sidebar-accent-foreground [&_svg]:text-muted-foreground data-active:[&_svg]:text-sidebar-accent-foreground"
+            >
+              <Link href={SETTINGS_PATH} onClick={handleNavClick}>
+                <Settings aria-hidden="true" />
+                Settings
+              </Link>
+            </SidebarMenuButton>
+          </SidebarMenuItem>
+        </SidebarMenu>
+        <Mono className="px-3 text-2xs text-muted-foreground">
           v{process.env.NEXT_PUBLIC_APP_VERSION ?? "dev"}
         </Mono>
       </SidebarFooter>

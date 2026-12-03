@@ -48,7 +48,7 @@ describe("plans assistant tools", () => {
 
   it("opens a plan's page", async () => {
     const { result, events } = await run("open_plan", { planId: PLAN });
-    expect(events).toContainEqual({ type: "navigate", href: `/portal/plans/${PLAN}` });
+    expect(events).toContainEqual({ type: "navigate", href: `/portal/finance/plans/${PLAN}` });
     expect(result.content).toBe('The user now has "Main" open.');
   });
 

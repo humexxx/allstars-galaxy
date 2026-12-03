@@ -72,7 +72,7 @@ describe("createManualSnapshotAction", () => {
       date,
       "manual",
     );
-    expect(revalidatePath).toHaveBeenCalledWith("/portal/portfolio");
+    expect(revalidatePath).toHaveBeenCalledWith("/portal/finance/portfolio");
     expect(revalidatePath).toHaveBeenCalledTimes(1);
   });
 
@@ -106,7 +106,7 @@ describe("createManualSnapshotAction", () => {
       date,
       "admin_enforce",
     );
-    expect(revalidatePath).toHaveBeenCalledWith("/portal/portfolio");
+    expect(revalidatePath).toHaveBeenCalledWith("/portal/finance/portfolio");
   });
 
   it("refuses a month that was already compounded and takes no snapshot", async () => {
@@ -225,7 +225,7 @@ describe("deleteManualSnapshotsAction", () => {
     expect(result).toEqual({ success: true, data: { portfoliosProcessed: 4 } });
     expect(requireAdminCached).toHaveBeenCalledTimes(1);
     expect(deleteManualSnapshotsForAllPortfolios).toHaveBeenCalledTimes(1);
-    expect(revalidatePath).toHaveBeenCalledWith("/portal/portfolio");
+    expect(revalidatePath).toHaveBeenCalledWith("/portal/finance/portfolio");
     expect(revalidatePath).toHaveBeenCalledTimes(1);
   });
 

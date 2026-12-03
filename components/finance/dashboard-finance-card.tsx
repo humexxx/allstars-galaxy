@@ -89,7 +89,7 @@ export async function DashboardFinanceCard({ userId }: DashboardFinanceCardProps
           </CardDescription>
           <CardAction>
             <Button asChild>
-              <Link href="/portal/plans/new">
+              <Link href="/portal/finance/plans/new">
                 <PlusCircle />
                 Create plan
               </Link>
@@ -177,7 +177,7 @@ export async function DashboardFinanceCard({ userId }: DashboardFinanceCardProps
             amount: fig.investments,
             note: portfolioNote,
             wide: portfolioNote !== undefined,
-            href: "/portal/portfolio",
+            href: "/portal/finance/portfolio",
           },
         ]
       : []),
@@ -187,7 +187,7 @@ export async function DashboardFinanceCard({ userId }: DashboardFinanceCardProps
             series: dashboardSeries("trading"),
             label: "Trading",
             amount: fig.trading,
-            href: "/portal/trading",
+            href: "/portal/finance/trading",
           },
         ]
       : []),
@@ -228,7 +228,7 @@ export async function DashboardFinanceCard({ userId }: DashboardFinanceCardProps
         </CardTitle>
         <CardAction>
           <Button variant="outline" size="sm" asChild>
-            <Link href={`/portal/plans/${featured.id}`}>
+            <Link href={`/portal/finance/plans/${featured.id}`}>
               Open
               <ArrowRight />
             </Link>

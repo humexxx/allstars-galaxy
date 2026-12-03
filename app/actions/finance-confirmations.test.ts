@@ -71,7 +71,7 @@ describe("saveConfirmationAction", () => {
       // Saved against the reader's own calendar day, not the server's UTC one.
       READER_TODAY,
     );
-    expect(revalidatePath).toHaveBeenCalledWith(`/portal/plans/${PLAN_ID}`);
+    expect(revalidatePath).toHaveBeenCalledWith(`/portal/finance/plans/${PLAN_ID}`);
     // The dashboard hosts the prompt and the calibrated card.
     expect(revalidatePath).toHaveBeenCalledWith("/portal");
     expect(revalidatePath).toHaveBeenCalledTimes(2);
@@ -94,7 +94,7 @@ describe("saveConfirmationAction", () => {
       expect.objectContaining({ planId: PLAN_ID, notes: null }),
       READER_TODAY,
     );
-    expect(revalidatePath).toHaveBeenCalledWith(`/portal/plans/${PLAN_ID}`);
+    expect(revalidatePath).toHaveBeenCalledWith(`/portal/finance/plans/${PLAN_ID}`);
   });
 
   it("rejects when planId is not a UUID", async () => {

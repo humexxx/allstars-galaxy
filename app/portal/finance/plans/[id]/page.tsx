@@ -181,7 +181,7 @@ export default async function PlanDetailPage({ params, searchParams }: PageProps
         description={
           plan.description ?? "Add income, expenses and debts to refine the projection."
         }
-        backHref="/portal/plans"
+        backHref="/portal/finance/plans"
         confirmationDue={confirmationDue}
         lastConfirmedDay={lastConfirmedDay}
         trading={trading}

@@ -364,7 +364,7 @@ export function PlansWorkspace({
               {plans.length === 0 && (
                 <li>
                   <Link
-                    href="/portal/plans/new"
+                    href="/portal/finance/plans/new"
                     className="flex items-center gap-2.5 rounded-lg border border-dashed p-2.5 text-sm text-muted-foreground transition-colors hover:bg-muted/40 hover:text-foreground"
                   >
                     <Plus className="size-4" aria-hidden />
@@ -395,7 +395,7 @@ export function PlansWorkspace({
                     />
                     <PlanColorPicker plan={plan} pinned={pinnedId === plan.id} />
                     <Link
-                      href={`/portal/plans/${plan.id}`}
+                      href={`/portal/finance/plans/${plan.id}`}
                       className="min-w-0 flex-1"
                     >
                       <div className="flex items-center gap-1.5">

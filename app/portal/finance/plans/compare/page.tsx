@@ -19,7 +19,7 @@ export const metadata: Metadata = {
 
 export const dynamic = "force-dynamic";
 
-const BACK = { href: "/portal/plans", label: "Plans" };
+const BACK = { href: "/portal/finance/plans", label: "Plans" };
 
 export default async function ComparePlansPage() {
   const ctx = await requireModulePage("plans");
@@ -40,7 +40,7 @@ export default async function ComparePlansPage() {
           description="Create another plan to start comparing scenarios."
           action={
             <Button asChild>
-              <Link href="/portal/plans">Back to plans</Link>
+              <Link href="/portal/finance/plans">Back to plans</Link>
             </Button>
           }
         />

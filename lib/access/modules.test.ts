@@ -13,9 +13,9 @@ describe("app modules", () => {
   });
 
   it("finds a page's module from any address under it", () => {
-    expect(moduleOfPath("/portal/plans/abc?view=table")).toBe("plans");
+    expect(moduleOfPath("/portal/finance/plans/abc?view=table")).toBe("plans");
     expect(moduleOfPath("/portal/entertainment/sports/f1/3")).toBe("sports");
-    expect(moduleOfPath("/portal/trading")).toBe("trading");
+    expect(moduleOfPath("/portal/finance/trading")).toBe("trading");
     expect(moduleOfPath("/portal/wellness/calories")).toBe("wellness");
     expect(moduleOfPath("/portal")).toBeNull();
     expect(moduleOfPath("/portal/plansx")).toBeNull();
@@ -28,7 +28,7 @@ describe("app modules", () => {
 
   it("keeps a turned-off module in the nav, greyed out", () => {
     const finance = visibleSections("user", false, ["trading"]).find((s) => s.label === "Finance")!;
-    expect(finance.items.find((i) => i.url === "/portal/trading")).toMatchObject({ disabled: true, locked: true });
-    expect(finance.items.find((i) => i.url === "/portal/plans")?.disabled).toBeUndefined();
+    expect(finance.items.find((i) => i.url === "/portal/finance/trading")).toMatchObject({ disabled: true, locked: true });
+    expect(finance.items.find((i) => i.url === "/portal/finance/plans")?.disabled).toBeUndefined();
   });
 });

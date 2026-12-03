@@ -79,7 +79,7 @@ mx-auto flex w-full max-w-7xl flex-1 flex-col gap-6 px-4 py-6 sm:px-8 sm:py-8 lg
 - **Vertical:** `py-6 sm:py-8` (24 → 32px top/bottom).
 - **Section rhythm:** `gap-6` (24px) between direct children.
 - **Width:** `max-w-7xl` (1280px) on **every** portal route — the width
-  `/portal/plans` was laid out in — so the column never jumps between modules.
+  `/portal/finance/plans` was laid out in — so the column never jumps between modules.
   The component takes no width prop. A block that needs a shorter measure (a
   form, a paragraph) caps itself inside the container; the page never does.
 
@@ -96,7 +96,7 @@ don't leave a single unprefixed value that phones inherit (see the
 ### Where to render it
 
 **Each route renders its own container.** It used to sit in
-`app/portal/layout.tsx` and sniff `usePathname()` to widen `/portal/plans`,
+`app/portal/layout.tsx` and sniff `usePathname()` to widen `/portal/finance/plans`,
 which buried a list of special-cased routes inside the shared shell and forced
 the whole container to be a client component. Now:
 
@@ -123,7 +123,7 @@ change one, change the others (the separator's `top-18` follows the breathing):
 | Sidebar nav row height / gap | `h-8` / `gap-0.5` | [`app-sidebar.tsx`](../components/app-sidebar.tsx) |
 | Sidebar width | `--sidebar-width: 12rem` (192px; shadcn's default is 16rem) | [`app/portal/layout.tsx`](../app/portal/layout.tsx) |
 | Sidebar separator | 1px `bg-sidebar-border` hairline, `top-18` to `bottom-6`, faded over its outer quarter at each end (`mask-y-from-75%`) | [`app-sidebar.tsx`](../components/app-sidebar.tsx) |
-| Plan panel (xl) | `h-[max(40rem,calc(100svh-11.5rem))]`: the screen less the header (3.5rem), the page's top padding + plan header row + gap (6rem) and its bottom padding (2rem) | [`plan-editor.tsx`](../components/finance/plan-editor.tsx), [`plans/[id]/loading.tsx`](../app/portal/plans/[id]/loading.tsx); the trading journal reuses it ([`trading-journal-view.tsx`](../components/finance/trading/trading-journal-view.tsx), [`trading/loading.tsx`](../app/portal/trading/loading.tsx)) |
+| Plan panel (xl) | `h-[max(40rem,calc(100svh-11.5rem))]`: the screen less the header (3.5rem), the page's top padding + plan header row + gap (6rem) and its bottom padding (2rem) | [`plan-editor.tsx`](../components/finance/plan-editor.tsx), [`plans/[id]/loading.tsx`](../app/portal/finance/plans/[id]/loading.tsx); the trading journal reuses it ([`trading-journal-view.tsx`](../components/finance/trading/trading-journal-view.tsx), [`trading/loading.tsx`](../app/portal/finance/trading/loading.tsx)) |
 
 The header has **no bottom border** — the shell reads as one flat surface (the
 shadcn-docs look). The sidebar is set off by a **hairline that starts where the
@@ -215,8 +215,11 @@ to another offset.
   button). The one accent is blue (`--primary`); at night a filled control is
   the pale blue with navy text (`--primary-fill` / `--primary-foreground`).
 - **The shell.** The sidebar is a panel the full height of the window with the
-  brand at its head; the header sits over the content column only. Every page
-  stands on the backdrop grid (`portal-grid`), faded at its edges.
+  brand, the fold control and Search at its head and Settings at its foot;
+  folded, it is away and the header carries the way back. The header sits over
+  the content column only: the current area's pages as plain words on the left
+  (`AreaTabs`), search, theme and the account on the right. The page is plain:
+  no backdrop.
 - **Press feedback.** `Button` dims and shrinks a touch on `:active`; do not add
   a second hover-only affordance on top of it.
 - **Control height is 40px** (`h-10`) for `Button`, `Input`, `SelectTrigger`

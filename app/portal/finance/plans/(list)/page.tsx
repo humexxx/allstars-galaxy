@@ -48,7 +48,7 @@ export default async function FinancePlansPage() {
         title="Finance Plans"
         actions={
           <Button asChild>
-            <Link href="/portal/plans/new">
+            <Link href="/portal/finance/plans/new">
               <Plus />
               New plan
             </Link>

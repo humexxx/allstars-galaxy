@@ -89,7 +89,7 @@ describe("navigate", () => {
 
   it("opens another part of the portal from the sidebar's own list", async () => {
     await expect(resolveDestination({ kind: "page", page: "plans" }, admin)).resolves.toEqual({
-      href: "/portal/plans",
+      href: "/portal/finance/plans",
       label: "Plans",
     });
     await expect(resolveDestination({ kind: "page", page: "settings" }, admin)).resolves.toMatchObject({

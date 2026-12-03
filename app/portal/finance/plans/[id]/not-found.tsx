@@ -14,7 +14,7 @@ export default function PlanNotFound() {
       description="This finance plan doesn’t exist or you don’t have access to it."
       action={
         <Button asChild>
-          <Link href="/portal/plans">Back to plans</Link>
+          <Link href="/portal/finance/plans">Back to plans</Link>
         </Button>
       }
     />

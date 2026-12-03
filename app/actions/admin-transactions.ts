@@ -30,7 +30,7 @@ export async function approveTransaction(
     await createApprovalSnapshot(portfolioId, transactionDate);
 
     revalidatePath("/portal/admin/transactions");
-    revalidatePath("/portal/portfolio");
+    revalidatePath("/portal/finance/portfolio");
 
     return { success: true };
   });

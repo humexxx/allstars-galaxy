@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { toast } from "sonner";
-import { useTransition } from "react";
+import { useMemo, useTransition } from "react";
 import { UserCog, X } from "lucide-react";
 import type { SessionUser } from "@/lib/auth/session-header";
 
@@ -10,7 +10,9 @@ import { Logo } from "@/components/logo";
 import { ModeToggle } from "@/components/mode-toggle";
 import type { AppModule } from "@/lib/access/modules";
 import { CommandMenu } from "@/components/command-menu";
-import { SidebarTrigger } from "@/components/ui/sidebar";
+import { SidebarTrigger, useSidebar } from "@/components/ui/sidebar";
+import { AreaTabs } from "@/components/portal/area-tabs";
+import { visibleSections } from "@/components/portal/nav-config";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { NavUser } from "./nav-user";
@@ -36,14 +38,10 @@ type AppHeaderProps = {
   disabledModules?: readonly AppModule[];
 };
 
-// The section links that used to sit here were the sidebar's own groups
-// repeated a second time, three inches away and always visible. One list of
-// places to go is enough; the header keeps the things the sidebar has no room
-// for — search, theme, account, and the impersonation banner.
-//
-// Header height is 56px (`h-14`). The sidebar offsets itself by the same
-// amount via `top-14 h-[calc(100svh-3.5rem)]` in app-sidebar.tsx — keep them
-// in sync if you adjust this.
+// Laid out as Google's AI surfaces are: the pages of the current area as plain
+// words on the left, the account's few controls on the right, nothing between
+// but the impersonation notice. The sidebar holds the map and the search.
+// Header height is 56px (`h-14`), the same as the sidebar's own head.
 export function AppHeader({
   realUser,
   impersonatedUser,
@@ -56,6 +54,12 @@ export function AppHeader({
   // the dashboard's "now" figures) follows their calendar, not UTC's.
   useTimeZoneCookie();
   const isImpersonating = isImpersonatingProp ?? impersonatedUser !== null;
+  const { state } = useSidebar();
+  const sidebarAway = state === "collapsed";
+  const sections = useMemo(
+    () => visibleSections(role, isImpersonating, disabledModules ?? []),
+    [role, isImpersonating, disabledModules]
+  );
 
   const userData = {
     name:
@@ -83,40 +87,29 @@ export function AppHeader({
   return (
     <header
       className={cn(
-        "sticky top-0 z-40 flex h-14 shrink-0 items-center gap-3 px-3 sm:gap-4 sm:px-6",
-        // Frosted bar like the shadcn docs site — flat, no bottom divider, with
-        // a solid fallback where backdrop-filter isn't supported. Only from
-        // `md`: on a phone the document scrolls under the bar, and a page's
-        // title and controls (the sport picker) showed through it as a smear.
-        // The only time we frame it is while impersonating, to keep that
-        // state obvious.
+        "sticky top-0 z-40 flex h-14 shrink-0 items-center gap-2 px-3 sm:px-6 lg:px-10",
+        // Flat, the page's own colour, no divider: only impersonating frames
+        // it, to keep that state obvious.
         isImpersonating
           ? "border-b border-warning/30 bg-warning/10"
-          : "bg-background md:bg-background/95 md:backdrop-blur md:supports-[backdrop-filter]:bg-background/60"
+          : "bg-background"
       )}
     >
-      {/* Trigger only under `lg` — phones and tablets — where it opens the
-          sidebar sheet. From `lg` the sidebar is always visible (like the
-          shadcn docs), so no collapse control is shown. */}
-      <SidebarTrigger className="size-9 shrink-0 lg:hidden" />
+      {/* The way back to the sidebar where it is away: a sheet under `lg`, and
+          from `lg` only once the reader has folded it. The brand rides with
+          it, since the sidebar that carries it is gone. */}
+      <div className={cn("flex shrink-0 items-center gap-2", !sidebarAway && "lg:hidden")}>
+        <SidebarTrigger className="size-9 shrink-0" />
+        <Link
+          href="/portal"
+          aria-label="Allstars Galaxy"
+          className="flex shrink-0 items-center gap-2 rounded-md p-2 transition-opacity hover:opacity-80 md:hidden"
+        >
+          <Logo className="size-5" decorative />
+        </Link>
+      </div>
 
-      {/* Brand: compact mark + wordmark, the first inline element of one flat
-          strip (no separators, no "zone" wrapper) — matches shadcn's header. */}
-      <Link
-        href="/portal"
-        aria-label="Allstars Galaxy"
-        // Below sm the wordmark is hidden, so the link would collapse to the
-        // 20px mark — under the 24px minimum tap target. The negative margin
-        // cancels the padding, so the hit area grows to 36px without moving
-        // the mark; from sm up the box is exactly what it was.
-        // From `lg` the sidebar is always there and carries the brand.
-        className="-m-2 flex shrink-0 items-center gap-2 rounded-md p-2 transition-opacity hover:opacity-80 sm:m-0 sm:p-0 lg:hidden"
-      >
-        <Logo className="size-5" decorative />
-        <span className="hidden text-sm font-semibold tracking-tight sm:inline">
-          Allstars Galaxy
-        </span>
-      </Link>
+      <AreaTabs sections={sections} className="hidden md:flex" />
 
       {/* Flexible spacer pushes utilities to the far right; the impersonation
           banner sits centred when active. */}
@@ -141,7 +134,7 @@ export function AppHeader({
         )}
       </div>
 
-      <div className="flex shrink-0 items-center gap-2">
+      <div className="flex shrink-0 items-center gap-1">
         {isImpersonating && (
           <Button
             variant="outline"
@@ -157,7 +150,10 @@ export function AppHeader({
             </span>
           </Button>
         )}
-        <CommandMenu role={role} isImpersonating={isImpersonating} disabledModules={disabledModules} />
+        {/* The sidebar has the Search row while it is there. */}
+        <div className={cn(!sidebarAway && "lg:hidden")}>
+          <CommandMenu role={role} isImpersonating={isImpersonating} disabledModules={disabledModules} />
+        </div>
         <ModeToggle />
         <NavUser user={userData} />
       </div>

@@ -7,9 +7,9 @@
  * added here later is on for everyone until an admin says otherwise.
  */
 export const APP_MODULES = [
-  { key: "plans", label: "Plans", area: "Finance", url: "/portal/plans" },
-  { key: "portfolio", label: "Portfolio", area: "Finance", url: "/portal/portfolio" },
-  { key: "trading", label: "Trading Journal", area: "Finance", url: "/portal/trading" },
+  { key: "plans", label: "Plans", area: "Finance", url: "/portal/finance/plans" },
+  { key: "portfolio", label: "Portfolio", area: "Finance", url: "/portal/finance/portfolio" },
+  { key: "trading", label: "Trading Journal", area: "Finance", url: "/portal/finance/trading" },
   { key: "board", label: "Board", area: "Productivity", url: "/portal/productivity/board" },
   { key: "road-paths", label: "Road Paths", area: "Productivity", url: "/portal/productivity/road-paths" },
   { key: "travel", label: "Travel Planner", area: "Entertainment", url: "/portal/entertainment/travel-planner" },

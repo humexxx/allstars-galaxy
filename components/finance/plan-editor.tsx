@@ -496,7 +496,7 @@ export function PlanEditor({
       const result = await createScenarioAction(plan.id, `${plan.name} (scenario)`);
       if (result.success) {
         toast.success("Scenario created");
-        router.push(`/portal/plans/${result.data.id}`);
+        router.push(`/portal/finance/plans/${result.data.id}`);
       }
       return result;
     });
@@ -1130,7 +1130,7 @@ function PortfolioCard({
           </h2>
         </Eyebrow>
         <Button variant="ghost" size="xs" asChild>
-          <Link href="/portal/portfolio">
+          <Link href="/portal/finance/portfolio">
             Open
             <ArrowRight />
           </Link>
@@ -1198,7 +1198,7 @@ function TradingCard({
           </h2>
         </Eyebrow>
         <Button variant="ghost" size="xs" asChild>
-          <Link href="/portal/trading">
+          <Link href="/portal/finance/trading">
             Journal
             <ArrowRight />
           </Link>

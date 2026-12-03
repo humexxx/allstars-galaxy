@@ -35,7 +35,7 @@ const SUGGESTIONS = [
   "Make a copy of this plan that puts 30% of the leftover into Safe Investment",
 ];
 
-const PLANS = "/portal/plans";
+const PLANS = "/portal/finance/plans";
 
 /**
  * The plans assistant: a corner button on every Plans page that opens a

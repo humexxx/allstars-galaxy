@@ -103,7 +103,7 @@ export function LandingHero({ signupsOpen }: { signupsOpen: boolean }) {
               </span>
             </div>
 
-            {/* KPIs mirror PortfolioKpiGrid on /portal/portfolio
+            {/* KPIs mirror PortfolioKpiGrid on /portal/finance/portfolio
                 (components/portal/portfolio-client.tsx) — same labels and
                 sublabels. Numbers are illustrative. */}
             <div className="grid grid-cols-2 gap-3 text-left sm:gap-4 lg:grid-cols-4">

@@ -54,9 +54,9 @@ export const PORTAL_NAV: NavSection[] = [
   {
     label: "Finance",
     items: [
-      { title: "Plans", url: "/portal/plans", icon: ChartSpline },
-      { title: "Portfolio", url: "/portal/portfolio", icon: PieChart },
-      { title: "Trading Journal", url: "/portal/trading", icon: CandlestickChart },
+      { title: "Plans", url: "/portal/finance/plans", icon: ChartSpline },
+      { title: "Portfolio", url: "/portal/finance/portfolio", icon: PieChart },
+      { title: "Trading Journal", url: "/portal/finance/trading", icon: CandlestickChart },
     ],
   },
   {
@@ -118,7 +118,7 @@ export function visibleSections(
 /**
  * Active state for a sidebar leaf link. The dashboard root matches exactly so it
  * doesn't light up on every sub-route; every other link also matches its
- * sub-routes — e.g. `/portal/plans` stays active on `/portal/plans/[id]`.
+ * sub-routes — e.g. `/portal/finance/plans` stays active on `/portal/finance/plans/[id]`.
  */
 export function isNavLeafActive(pathname: string, url: string): boolean {
   if (url === "/portal") return pathname === "/portal";

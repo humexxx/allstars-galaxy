@@ -231,7 +231,7 @@ export function PlanForm({
       toast.success(plan ? "Plan saved" : "Plan created");
       // The action revalidated the plans segment; the push alone lands on
       // fresh data.
-      router.push(`/portal/plans/${result.data.id}`);
+      router.push(`/portal/finance/plans/${result.data.id}`);
     } else {
       toast.error(result.error);
     }

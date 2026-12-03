@@ -52,7 +52,7 @@ export async function refreshPricesAction(): Promise<ActionResult<PriceRefreshOu
       entityTable: "price_quotes",
       after: { fetched: result.fetched, skipped: result.skipped },
     });
-    revalidatePath("/portal/portfolio");
+    revalidatePath("/portal/finance/portfolio");
     return {
       success: true,
       data: {

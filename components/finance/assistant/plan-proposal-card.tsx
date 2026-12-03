@@ -105,7 +105,7 @@ export function PlanProposalCard({
 /** Where a receipt's plan lives: its own id, or the id Apply gave a new one. */
 function planHref(effect: PlanEffect, created: { id: string; name: string }[] = []): string | undefined {
   const id = effect.planId ?? created.find((p) => p.name === effect.planName)?.id;
-  return id ? `/portal/plans/${id}` : undefined;
+  return id ? `/portal/finance/plans/${id}` : undefined;
 }
 
 function groupByPlan(lines: PlanChangeLine[]): [string, PlanChangeLine[]][] {

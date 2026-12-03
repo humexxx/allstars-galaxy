@@ -14,7 +14,7 @@ export default function PlansError({
       error={error}
       reset={reset}
       title="Couldn't load Plans"
-      backHref="/portal/plans"
+      backHref="/portal/finance/plans"
       backLabel="Back to Plans"
     />
   );

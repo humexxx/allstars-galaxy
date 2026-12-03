@@ -1,7 +1,7 @@
 import { Eyebrow, Heading, Mono, Text } from "@/components/ui/typography";
 
 // Three-step "How it works" — anchored in what the app actually does today.
-// Step 1 maps to /portal/portfolio (add accounts), step 2 to /portal/plans
+// Step 1 maps to /portal/finance/portfolio (add accounts), step 2 to /portal/finance/plans
 // (codify), step 3 to road paths, the board and the dashboard (watch progress).
 const STEPS = [
   {

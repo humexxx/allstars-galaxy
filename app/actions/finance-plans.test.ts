@@ -126,7 +126,7 @@ describe("createPlanAction", () => {
       expect.any(Date)
     );
     expect(logImpersonatedMutation).toHaveBeenCalled();
-    expect(revalidatePath).toHaveBeenCalledWith("/portal/plans", "layout");
+    expect(revalidatePath).toHaveBeenCalledWith("/portal/finance/plans", "layout");
   });
 
   it("returns Invalid input and skips the service when name is missing", async () => {
@@ -169,7 +169,7 @@ describe("updatePlanAction", () => {
     expect(result).toEqual({ success: true, data: plan });
     expect(updatePlan).toHaveBeenCalledWith(USER_ID, expect.objectContaining({ id: PLAN_ID }), null);
     expect(logImpersonatedMutation).toHaveBeenCalled();
-    expect(revalidatePath).toHaveBeenCalledWith("/portal/plans", "layout");
+    expect(revalidatePath).toHaveBeenCalledWith("/portal/finance/plans", "layout");
     expect(revalidatePath).toHaveBeenCalledWith("/portal");
   });
 
@@ -253,7 +253,7 @@ describe("deletePlanAction", () => {
     expect(result).toEqual({ success: true });
     expect(deletePlan).toHaveBeenCalledWith(USER_ID, PLAN_ID);
     expect(logImpersonatedMutation).toHaveBeenCalled();
-    expect(revalidatePath).toHaveBeenCalledWith("/portal/plans", "layout");
+    expect(revalidatePath).toHaveBeenCalledWith("/portal/finance/plans", "layout");
   });
 
   it("returns Invalid id and skips the service when planId is not a UUID", async () => {
@@ -278,7 +278,7 @@ describe("clonePlanAction", () => {
     expect(result).toEqual({ success: true, data: plan });
     expect(clonePlanWithLineIds).toHaveBeenCalledWith(USER_ID, PLAN_ID, "Clone", { asScenario: undefined });
     expect(logImpersonatedMutation).toHaveBeenCalled();
-    expect(revalidatePath).toHaveBeenCalledWith("/portal/plans", "layout");
+    expect(revalidatePath).toHaveBeenCalledWith("/portal/finance/plans", "layout");
   });
 
   it("rejects invalid id", async () => {
@@ -326,7 +326,7 @@ describe("addPlanDebtAction", () => {
       null
     );
     expect(logImpersonatedMutation).toHaveBeenCalled();
-    expect(revalidatePath).toHaveBeenCalledWith("/portal/plans", "layout");
+    expect(revalidatePath).toHaveBeenCalledWith("/portal/finance/plans", "layout");
   });
 
   it("rejects fixed-payment debt with interest>0 and payment=0", async () => {
@@ -391,7 +391,7 @@ describe("updatePlanDebtAction", () => {
       null
     );
     expect(logImpersonatedMutation).toHaveBeenCalled();
-    expect(revalidatePath).toHaveBeenCalledWith("/portal/plans", "layout");
+    expect(revalidatePath).toHaveBeenCalledWith("/portal/finance/plans", "layout");
   });
 
   it("rejects fixed-payment debt with interest>0 and payment=0", async () => {
@@ -454,7 +454,7 @@ describe("addPlanIncomeAction", () => {
     expect(addIncome).toHaveBeenCalledWith(USER_ID, PLAN_ID, expect.objectContaining({ name: "Salary" }));
     expect(logImpersonatedMutation).toHaveBeenCalled();
     // Lines move every projection: the list, compare, editor and dashboard.
-    expect(revalidatePath).toHaveBeenCalledWith("/portal/plans", "layout");
+    expect(revalidatePath).toHaveBeenCalledWith("/portal/finance/plans", "layout");
     expect(revalidatePath).toHaveBeenCalledWith("/portal");
     expect(revalidatePath).toHaveBeenCalledTimes(2);
     // The dashboard draws the day the plan changed.
@@ -489,7 +489,7 @@ describe("deletePlanIncomeAction", () => {
 
     expect(result).toEqual({ success: true });
     expect(deleteIncome).toHaveBeenCalledWith(USER_ID, PLAN_ID, ROW_ID);
-    expect(revalidatePath).toHaveBeenCalledWith("/portal/plans", "layout");
+    expect(revalidatePath).toHaveBeenCalledWith("/portal/finance/plans", "layout");
   });
 
   it("rejects when planId is not a UUID", async () => {
@@ -529,7 +529,7 @@ describe("upsertLineOverrideAction", () => {
       expect.objectContaining({ parentId: ROW_ID, action: "skip" })
     );
     expect(logImpersonatedMutation).toHaveBeenCalled();
-    expect(revalidatePath).toHaveBeenCalledWith("/portal/plans", "layout");
+    expect(revalidatePath).toHaveBeenCalledWith("/portal/finance/plans", "layout");
   });
 });
 
@@ -554,6 +554,6 @@ describe("deleteLineOverrideAction", () => {
       expect.objectContaining({ parentId: ROW_ID })
     );
     expect(logImpersonatedMutation).toHaveBeenCalled();
-    expect(revalidatePath).toHaveBeenCalledWith("/portal/plans", "layout");
+    expect(revalidatePath).toHaveBeenCalledWith("/portal/finance/plans", "layout");
   });
 });

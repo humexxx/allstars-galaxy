@@ -16,13 +16,13 @@ describe("parsePlanView", () => {
 });
 
 describe("hrefWithPlanView", () => {
-  const base = "http://localhost:3000/portal/plans/abc";
+  const base = "http://localhost:3000/portal/finance/plans/abc";
 
   it("sets the view and keeps other params", () => {
-    expect(hrefWithPlanView(`${base}?x=1`, "table")).toBe("/portal/plans/abc?x=1&view=table");
+    expect(hrefWithPlanView(`${base}?x=1`, "table")).toBe("/portal/finance/plans/abc?x=1&view=table");
   });
 
   it("drops the param for the default view", () => {
-    expect(hrefWithPlanView(`${base}?view=calendar`, "chart")).toBe("/portal/plans/abc");
+    expect(hrefWithPlanView(`${base}?view=calendar`, "chart")).toBe("/portal/finance/plans/abc");
   });
 });

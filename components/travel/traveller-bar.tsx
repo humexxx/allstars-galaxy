@@ -21,6 +21,9 @@ export type TravellerView = {
    *  person an estimate too. */
   owedLow: number;
   owedHigh: number;
+  /** What their discounts took off, already out of what they owe. */
+  savedLow?: number;
+  savedHigh?: number;
   /** The signed-in owner. Marked rather than left for the reader to work out
    *  which pair of initials is theirs. */
   isYou?: boolean;
@@ -171,6 +174,11 @@ export function TravellerBar({
                 <span className="block opacity-80">
                   {moneyRange(t.owedLow, t.owedHigh, currency)}
                 </span>
+                {(t.savedHigh ?? 0) > 0 && (
+                  <span className="block opacity-80">
+                    saves {moneyRange(t.savedLow ?? 0, t.savedHigh ?? 0, currency)}
+                  </span>
+                )}
               </TooltipContent>
             </Tooltip>
             </PendingFace>
@@ -201,7 +209,12 @@ export function TravellerBar({
                 <Plus /> Add travellers
               </>
             ) : (
-              <Users />
+              <>
+                {/* Named from a tablet up: as a bare icon beside the faces
+                    it read as one more face, and adding or removing somebody
+                    looked impossible. */}
+                <Users /> <span className="hidden md:inline">Travellers</span>
+              </>
             )}
           </Button>
         </TooltipTrigger>

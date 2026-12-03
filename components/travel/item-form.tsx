@@ -2,7 +2,7 @@
 
 import { useState, useTransition } from "react";
 import Image from "next/image";
-import { ListOrdered, Trash2 } from "lucide-react";
+import { ListOrdered, Percent, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
@@ -49,6 +49,15 @@ import { AirportPicker } from "@/components/travel/airport-picker";
 import { ItineraryEditor } from "@/components/travel/itinerary-editor";
 import { PhotoPicker } from "@/components/travel/photo-picker";
 import { CATEGORIES, categoryMeta, CategoryIcon } from "@/components/travel/category";
+import { DiscountField } from "@/components/travel/discount-field";
+import {
+  formatDiscount,
+  itemPayers,
+  paidFromPercent,
+  parsePercent,
+  type PayingTraveller,
+} from "@/lib/travel/discount";
+import { moneyRange } from "@/lib/travel/format";
 
 type FormErrors = Partial<Record<"title" | "price" | "priceMax" | "endsOn", string>>;
 
@@ -65,7 +74,7 @@ const PRICE_UNIT_LABELS: Record<TripPriceUnit, string> = {
  * calendar from a bar — and reaching into the itinerary for it would drag the
  * whole list along with it.
  */
-type Traveller = { id: string; name: string };
+type Traveller = PayingTraveller;
 
 /** "Ana and Alejandra", or "Jason, Ana and Alejandra". */
 function names(ids: string[], travellers: Traveller[]): string {
@@ -150,7 +159,7 @@ export function ItemForm({
   /** Drives the symbol shown inside the amount fields. */
   currency: string;
   /** Who is on the trip, so this item can name who is covering it. */
-  travellers?: { id: string; name: string }[];
+  travellers?: Traveller[];
   onDone: () => void;
 }) {
   const [isPending, startTransition] = useTransition();
@@ -188,7 +197,24 @@ export function ItemForm({
   const [payerIds, setPayerIds] = useState<string[]>(item?.payerIds ?? []);
   /** Empty means everybody is on it, which is also the common case. */
   const [attendeeIds, setAttendeeIds] = useState<string[]>(item?.attendeeIds ?? []);
+  /** A discount on this item per traveller, as typed percentages. */
+  const [discounts, setDiscounts] = useState<Record<string, string>>(() =>
+    Object.fromEntries(Object.entries(item?.discounts ?? {}).map(([id, pct]) => [id, String(pct)]))
+  );
+  const [discountsOpen, setDiscountsOpen] = useState(
+    () => Object.keys(item?.discounts ?? {}).length > 0
+  );
   const [errors, setErrors] = useState<FormErrors>({});
+
+  const payers = itemPayers(travellers, {
+    price,
+    priceMax,
+    priceUnit,
+    scheduledOn: scheduledOn || null,
+    endsOn: showEnd ? endsOn || null : null,
+    payerIds,
+    attendeeIds,
+  });
 
   /** Saved photos and picked-but-unsaved ones, shown as one strip. */
   const shownPhotos = [
@@ -275,6 +301,12 @@ export function ItemForm({
         notes: notes.trim() || null,
         payerIds,
         attendeeIds,
+        // Only for somebody who pays it: a discount typed for a traveller
+        // since taken off the item has nothing to come off.
+        discounts: payers.flatMap((t) => {
+          const percent = parsePercent(discounts[t.id] ?? "");
+          return percent === null ? [] : [{ memberId: t.id, percent }];
+        }),
       };
       const res = item
         ? await updateTripItemAction(tripId, { id: item.id, ...payload })
@@ -580,6 +612,77 @@ export function ItemForm({
           />
         </div>
       )}
+
+      {payers.length > 0 &&
+        (discountsOpen ? (
+          <FieldSet className="gap-1">
+            <FieldLegend variant="label" className="mb-1 text-xs">
+              Discounts
+            </FieldLegend>
+            <ul className="flex flex-col gap-2">
+              {payers.map((t) => {
+                const typed = parsePercent(discounts[t.id] ?? "");
+                const inherited = t.discountPercent || null;
+                const percent = typed ?? inherited ?? 0;
+                // One figure to measure a paid amount against, or no amount box.
+                const exact = t.full && t.full.low > 0 && t.full.high === t.full.low ? t.full.low : null;
+                return (
+                  <li key={t.id} className="grid items-center gap-x-3 gap-y-1 sm:grid-cols-[minmax(0,1fr)_minmax(0,1.6fr)]">
+                    <span className="flex min-w-0 flex-col">
+                      <span className="truncate text-sm">{t.name}</span>
+                      {t.full && (
+                        <Text variant="small" className="tabular-nums">
+                          {percent > 0 ? (
+                            <>
+                              <span className="line-through">
+                                {moneyRange(t.full.low, t.full.high, currency)}
+                              </span>{" "}
+                              <span className="text-success">
+                                {moneyRange(
+                                  paidFromPercent(t.full.low, percent),
+                                  paidFromPercent(t.full.high, percent),
+                                  currency
+                                )}
+                              </span>
+                            </>
+                          ) : (
+                            moneyRange(t.full.low, t.full.high, currency)
+                          )}
+                          {typed === null && inherited && ` · ${formatDiscount(inherited)} on the whole trip`}
+                        </Text>
+                      )}
+                    </span>
+                    <DiscountField
+                      value={discounts[t.id] ?? ""}
+                      onChange={(value) => setDiscounts((prev) => ({ ...prev, [t.id]: value }))}
+                      full={exact}
+                      currency={currency}
+                      who={t.name}
+                      placeholder={inherited ? formatDiscount(inherited).slice(0, -1) : "0"}
+                    />
+                  </li>
+                );
+              })}
+            </ul>
+            <Text variant="small">
+              {price.trim() === ""
+                ? "Add a price to work a discount out from what was really paid."
+                : priceMax.trim() !== ""
+                  ? "Type a percentage. With one price instead of a range, you can type what was really paid."
+                  : "Type a percentage, or what they really paid and the percentage works itself out."}
+            </Text>
+          </FieldSet>
+        ) : (
+          <Button
+            type="button"
+            size="sm"
+            variant="ghost"
+            className="self-start"
+            onClick={() => setDiscountsOpen(true)}
+          >
+            <Percent /> Add a discount
+          </Button>
+        ))}
 
       {/* The picker is hidden on a category that has nothing to photograph,
           but photos already attached still have to be reachable — an item

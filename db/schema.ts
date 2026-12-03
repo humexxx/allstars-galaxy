@@ -297,11 +297,19 @@ export const tripMembers = pgTable(
     /** Share of the trip's cost, 0-100. NULL = split the remainder equally,
      *  which is what most trips want and what nobody should have to type. */
     sharePercent: numeric("share_percent", { precision: 6, scale: 3 }),
+    /** Taken off everything this traveller pays, 0-100. NULL = none. Six
+     *  decimals because it is often worked back from the amount really paid,
+     *  and three lost cents on a four-figure fare. */
+    discountPercent: numeric("discount_percent", { precision: 9, scale: 6 }),
     sortOrder: real("sort_order").notNull().default(0),
     createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
   },
   (t) => [
     index("trip_members_trip_id_idx").on(t.tripId),
+    check(
+      "trip_members_discount_chk",
+      sql`${t.discountPercent} IS NULL OR (${t.discountPercent} >= 0 AND ${t.discountPercent} <= 100)`
+    ),
     check(
       "trip_members_share_chk",
       sql`${t.sharePercent} IS NULL OR (${t.sharePercent} >= 0 AND ${t.sharePercent} <= 100)`
@@ -363,6 +371,33 @@ export const tripItemPayers = pgTable(
   (t) => [
     index("trip_item_payers_item_id_idx").on(t.itemId),
     uniqueIndex("trip_item_payers_item_member_uq").on(t.itemId, t.memberId),
+  ]
+).enableRLS();
+
+/**
+ * One traveller's discount on ONE item.
+ *
+ * A row wins over the traveller's trip-wide `discount_percent`, the way an
+ * item's payers win over the trip's split — so 0 is a real value here: full
+ * price on this item for somebody discounted everywhere else.
+ */
+export const tripItemDiscounts = pgTable(
+  "trip_item_discounts",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    itemId: uuid("item_id")
+      .notNull()
+      .references(() => tripItems.id, { onDelete: "cascade" }),
+    memberId: uuid("member_id")
+      .notNull()
+      .references(() => tripMembers.id, { onDelete: "cascade" }),
+    percent: numeric("percent", { precision: 9, scale: 6 }).notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+  },
+  (t) => [
+    index("trip_item_discounts_item_id_idx").on(t.itemId),
+    uniqueIndex("trip_item_discounts_item_member_uq").on(t.itemId, t.memberId),
+    check("trip_item_discounts_percent_chk", sql`${t.percent} >= 0 AND ${t.percent} <= 100`),
   ]
 ).enableRLS();
 

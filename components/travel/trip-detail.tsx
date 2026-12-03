@@ -182,15 +182,38 @@ export function TripDetail({
           endsOn: i.endsOn,
           payerIds: i.payerIds,
           attendeeIds: i.attendeeIds,
+          discounts: i.discounts,
         })),
         trip.members.map((m) => ({
           id: m.id,
           name: m.name,
           sharePercent: m.sharePercent,
+          discountPercent: m.discountPercent,
         }))
       ),
     [trip.items, trip.members]
   );
+
+  /**
+   * What each traveller pays before their trip-wide discount, over the items
+   * it reaches: one with its own discount for them is left out, since the
+   * trip-wide one does not apply there.
+   */
+  const discountable = useMemo(() => {
+    const own = new Map(trip.items.map((i) => [i.id, i.discounts ?? {}]));
+    return new Map(
+      shares.map((s) => {
+        let low = 0;
+        let high = 0;
+        for (const line of s.lines) {
+          if (s.memberId in (own.get(line.itemId) ?? {})) continue;
+          low += line.low + (line.saved?.low ?? 0);
+          high += line.high + (line.saved?.high ?? 0);
+        }
+        return [s.memberId, { low, high }];
+      })
+    );
+  }, [shares, trip.items]);
 
   const [editOpen, setEditOpen] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState(false);
@@ -230,7 +253,7 @@ export function TripDetail({
       memberId: share.memberId,
       name: share.name,
       isYou: share.memberId === youId,
-      lines: new Map(share.lines.map((l) => [l.itemId, { low: l.low, high: l.high }])),
+      lines: new Map(share.lines.map((l) => [l.itemId, { low: l.low, high: l.high, saved: l.saved }])),
     };
   }, [selected, shares, youId]);
 
@@ -339,6 +362,8 @@ export function TripDetail({
                 name: s.name,
                 owedLow: s.owedLow,
                 owedHigh: s.owedHigh,
+                savedLow: s.savedLow,
+                savedHigh: s.savedHigh,
                 isYou: s.memberId === youId,
               }))}
               total={estimate.low}
@@ -515,11 +540,14 @@ export function TripDetail({
       {membersOpen && (
         <MembersDialog
           tripId={trip.id}
+          currency={trip.currency}
           members={trip.members.map((m) => ({
             id: m.id,
             name: m.name,
             email: m.email ?? "",
             sharePercent: m.sharePercent === null ? "" : String(m.sharePercent),
+            discountPercent: m.discountPercent ? String(m.discountPercent) : "",
+            discountable: discountable.get(m.id),
           }))}
           onClose={() => setMembersOpen(false)}
         />

@@ -21,8 +21,10 @@ import { EmptyState } from "@/components/ui/empty-state";
 import type {
   TripItemWithStops,
   TripWithRelations,
+  TripMemberView,
 } from "@/types/travel";
 
+import { formatDiscount } from "@/lib/travel/discount";
 import {
   dayGroupLabel,
   moneyRange,
@@ -208,7 +210,7 @@ export function TripItinerary({
                   currency={trip.currency}
                   partySize={partySize}
                   viewer={viewer}
-                  travellers={trip.members.map((m) => ({ id: m.id, name: m.name }))}
+                  travellers={trip.members}
                 />
               ))}
             </ul>
@@ -231,7 +233,7 @@ export function TripItinerary({
             tripId={trip.id}
             defaultDate={trip.startDate}
             currency={trip.currency}
-            travellers={trip.members.map((m) => ({ id: m.id, name: m.name }))}
+            travellers={trip.members}
             onDone={() => setAdding(false)}
           />
         </DialogContent>
@@ -257,7 +259,7 @@ function ItemRow({
   /** How many people the per-person prices apply to. */
   partySize: number;
   viewer: ItineraryViewer | null;
-  travellers: { id: string; name: string }[];
+  travellers: TripMemberView[];
 }) {
   const [editing, setEditing] = useState(false);
   const pending = usePendingMark(item.id);
@@ -268,6 +270,16 @@ function ItemRow({
   // The row leads with whatever the day subtotal is adding up, or the two
   // disagree on screen and neither can be checked against the other.
   const mine = readerCost(item, partySize, viewer);
+  // What a discount took off the figure the row leads with: one traveller's,
+  // at their rate, or everybody's added up — which has no single rate.
+  const viewerSaved = viewer?.lines.get(item.id)?.saved;
+  const discount = viewer
+    ? viewerSaved && viewerSaved.high > 0
+      ? viewerSaved
+      : null
+    : cost.saved.high > 0
+      ? { percent: null, ...cost.saved }
+      : null;
 
   /**
    * The row is the target, the way the payments list is.
@@ -349,6 +361,12 @@ function ItemRow({
                     const was = readerCost(before!, partySize, viewer);
                     return moneyRange(was.low, was.high, currency);
                   })()}
+                </Mono>
+              )}
+              {discount && (
+                <Mono className="block whitespace-nowrap text-2xs text-success">
+                  {discount.percent === null ? "" : `${formatDiscount(discount.percent)} off · `}
+                  saves {moneyRange(discount.low, discount.high, currency)}
                 </Mono>
               )}
               {viewer ? (

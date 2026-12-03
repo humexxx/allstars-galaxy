@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, useTransition } from "react";
-import { Plus, Trash2 } from "lucide-react";
+import { Percent, Plus, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
@@ -20,8 +20,12 @@ import {
   InputGroupInput,
   InputGroupText,
 } from "@/components/ui/input-group";
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Spinner } from "@/components/ui/spinner";
 import { Text } from "@/components/ui/typography";
+import { DiscountField } from "@/components/travel/discount-field";
+import { formatDiscount, paidFromPercent, parsePercent } from "@/lib/travel/discount";
+import { moneyRange } from "@/lib/travel/format";
 import { cn } from "@/lib/utils";
 import { formatPercent } from "@/lib/utils/format";
 import { setTripMembersAction } from "@/app/actions/travel";
@@ -31,6 +35,14 @@ export type MemberDraft = {
   name: string;
   email: string;
   sharePercent: string;
+  /** Off everything they pay, in percent; empty for none. */
+  discountPercent: string;
+  /**
+   * What they pay before that discount, for the items it applies to — the
+   * figure "what they really paid" is measured against. Absent on a traveller
+   * not saved yet.
+   */
+  discountable?: { low: number; high: number };
 };
 
 /** A draft plus a stable React key: index keys moved typed text and focus
@@ -42,6 +54,7 @@ const blankRow = (): Row => ({
   name: "",
   email: "",
   sharePercent: "",
+  discountPercent: "",
 });
 
 /**
@@ -55,10 +68,12 @@ const blankRow = (): Row => ({
 export function MembersDialog({
   tripId,
   members,
+  currency,
   onClose,
 }: {
   tripId: string;
   members: MemberDraft[];
+  currency: string;
   onClose: () => void;
 }) {
   const [isPending, startTransition] = useTransition();
@@ -80,6 +95,7 @@ export function MembersDialog({
           name: r.name.trim(),
           email: r.email.trim() || null,
           sharePercent: r.sharePercent.trim() === "" ? null : Number(r.sharePercent),
+          discountPercent: parsePercent(r.discountPercent) || null,
         })),
       });
       if (res.success) {
@@ -111,21 +127,23 @@ export function MembersDialog({
 
   return (
     <Dialog open onOpenChange={(o) => !o && onClose()}>
-      <DialogContent className="sm:max-w-xl">
+      <DialogContent className="sm:max-w-2xl">
         <DialogHeader>
           <DialogTitle>Travellers</DialogTitle>
           <DialogDescription>
-            Who is going. Leave a share blank to split the rest equally.
+            Who is going. Leave a share blank to split the rest equally; a discount comes off
+            everything that person pays.
           </DialogDescription>
         </DialogHeader>
 
         <div className="flex flex-col gap-3">
-          <div className="hidden gap-2 sm:grid sm:grid-cols-[1fr_1fr_6rem_2.5rem]">
+          <div className="hidden gap-2 sm:grid sm:grid-cols-[1fr_1fr_6rem_6rem_2.5rem]">
             {/* Column headings, not field labels: a Label with no control
                 to point at announces as a label for nothing. */}
             <Text variant="small" weight="medium">Name</Text>
             <Text variant="small" weight="medium">Email (optional)</Text>
             <Text variant="small" weight="medium">Share</Text>
+            <Text variant="small" weight="medium">Discount</Text>
             <span />
           </div>
 
@@ -136,7 +154,7 @@ export function MembersDialog({
           {rows.map((row, i) => (
             <div
               key={row.key}
-              className="grid grid-cols-[minmax(0,1fr)_6rem_2.5rem] gap-2 border-b pb-3 last:border-b-0 last:pb-0 sm:grid-cols-[1fr_1fr_6rem_2.5rem] sm:border-b-0 sm:pb-0"
+              className="grid grid-cols-[minmax(0,1fr)_minmax(0,1fr)_2.5rem] gap-2 border-b pb-3 last:border-b-0 last:pb-0 sm:grid-cols-[1fr_1fr_6rem_6rem_2.5rem] sm:border-b-0 sm:pb-0"
             >
               <Input
                 aria-label={`Name of traveller ${i + 1}`}
@@ -151,9 +169,13 @@ export function MembersDialog({
                 value={row.email}
                 onChange={(e) => update(i, { email: e.target.value })}
                 placeholder="Email (optional)"
-                className="col-start-1 row-start-2 sm:col-start-2 sm:row-start-1"
+                className="col-span-3 row-start-2 sm:col-span-1 sm:col-start-2 sm:row-start-1"
               />
-              <InputGroup className="col-start-2 row-start-2 sm:col-start-3 sm:row-start-1">
+              <InputGroup className="col-start-1 row-start-3 sm:col-start-3 sm:row-start-1">
+                {/* The phone has no column headings, so the box names itself. */}
+                <InputGroupAddon className="sm:hidden">
+                  <InputGroupText>Share</InputGroupText>
+                </InputGroupAddon>
                 <InputGroupInput
                   aria-label={`Share for traveller ${i + 1}, in percent`}
                   inputMode="decimal"
@@ -166,11 +188,17 @@ export function MembersDialog({
                   <InputGroupText>%</InputGroupText>
                 </InputGroupAddon>
               </InputGroup>
+              <TripDiscount
+                row={row}
+                index={i}
+                currency={currency}
+                onChange={(discountPercent) => update(i, { discountPercent })}
+              />
               <Button
                 type="button"
                 size="icon"
                 variant="ghost"
-                className="col-start-3 row-start-1 self-center text-destructive sm:col-start-4"
+                className="col-start-3 row-start-1 self-center text-destructive sm:col-start-5"
                 aria-label={`Remove ${row.name.trim() || `traveller ${i + 1}`}`}
                 disabled={rows.length === 1}
                 onClick={() => setRows((prev) => prev.filter((r) => r.key !== row.key))}
@@ -207,7 +235,7 @@ export function MembersDialog({
 
           <Text className="text-2xs text-muted-foreground">
             Removing somebody also removes them as a payer on any activity they
-            were covering.
+            were covering. A discount on one item is set on that item.
           </Text>
         </div>
 
@@ -222,5 +250,74 @@ export function MembersDialog({
         </DialogFooter>
       </DialogContent>
     </Dialog>
+  );
+}
+
+/**
+ * One traveller's discount on the whole trip: a button that says what it is,
+ * opening the two boxes that set it.
+ *
+ * Behind a button because the row is already four fields wide, and because
+ * the amount box needs a sentence beside it — what the figure is measured
+ * against — that a table cell has no room for.
+ */
+function TripDiscount({
+  row,
+  index,
+  currency,
+  onChange,
+}: {
+  row: Row;
+  index: number;
+  currency: string;
+  onChange: (value: string) => void;
+}): React.ReactElement {
+  const who = row.name.trim() || `traveller ${index + 1}`;
+  const percent = parsePercent(row.discountPercent);
+  const base = row.discountable;
+  // One figure to measure against, or the amount box has nothing to say.
+  const full = base && base.low > 0 && base.high === base.low ? base.low : null;
+
+  return (
+    <Popover>
+      <PopoverTrigger asChild>
+        <Button
+          type="button"
+          variant="outline"
+          aria-label={
+            percent ? `Discount for ${who}: ${formatDiscount(percent)}` : `Add a discount for ${who}`
+          }
+          className={cn(
+            "col-start-2 row-start-3 justify-between px-3 font-normal tabular-nums sm:col-start-4 sm:row-start-1",
+            !percent && "text-muted-foreground"
+          )}
+        >
+          <span className="sm:hidden">Discount</span>
+          {percent ? formatDiscount(percent) : <Percent />}
+        </Button>
+      </PopoverTrigger>
+      <PopoverContent align="end" className="flex w-80 flex-col gap-3">
+        <div className="flex flex-col gap-1">
+          <Text weight="medium">Discount for {who}</Text>
+          <Text variant="small">
+            Off everything they pay on this trip. Type the percentage
+            {full !== null && ", or what they really pay and it works itself out"}.
+          </Text>
+        </div>
+        <DiscountField value={row.discountPercent} onChange={onChange} full={full} currency={currency} who={who} />
+        {base && base.high > 0 && (
+          <Text variant="small" role="status">
+            {percent
+              ? `${moneyRange(paidFromPercent(base.low, percent), paidFromPercent(base.high, percent), currency)} instead of ${moneyRange(base.low, base.high, currency)}.`
+              : `${moneyRange(base.low, base.high, currency)} without a discount.`}
+          </Text>
+        )}
+        {percent !== null && (
+          <Button type="button" size="sm" variant="ghost" className="self-start" onClick={() => onChange("")}>
+            Remove discount
+          </Button>
+        )}
+      </PopoverContent>
+    </Popover>
   );
 }

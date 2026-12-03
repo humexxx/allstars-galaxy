@@ -284,6 +284,8 @@ back to its fixture only when its feed has never answered.
 - `trip_item_stops` — a cruise's day-by-day ports
 - `trip_item_attendees` — who an item is FOR, when it is not the whole party
 - `trip_item_payers` — who covers one item, when it is not the whole party
+- `trip_item_discounts` — one traveller's discount on one item, in percent;
+  wins over `trip_members.discount_percent`, their discount on the whole trip
 - `user_sports_preferences` — favourited sports per user; UNIQUE(user_id, sport_id) backs the toggle semantics; `competition` (nullable text, migration 0055) is the championship that favourite's dashboard card shows, null for the card's own pick, and goes with the row when the sport is unfavourited
 - `user_sports_team_filters` — the teams a reader narrowed a sports-page match list to, one row per (user_id, sport_id, competition) (UNIQUE): `competition` is the football league id, or `nba` / `nfl`; `team_ids` is a `text[]` in the order picked; every team is no row. RLS on, no grants (migration 0056); cascades with the user
 - `f1_news` — the stored F1 wire, one row per provider article, ordered by `first_seen_at` since the provider sends no publication date (see *Notes*)
@@ -657,6 +659,19 @@ from `new Date()` and hydration-failed every evening west of UTC.
   together — `splitTrip` returns `owedLow`/`owedHigh`, never a single `owed`.
   The one field was the bug: each reader downstream presented it as the answer,
   and a $600–$800 flight showed up as a settled $600.
+- **A discount is a traveller's, and it comes off the total.**
+  `trip_members.discount_percent` covers everything they pay; a row in
+  `trip_item_discounts` covers one item and wins, so 0 there means full price.
+  Nobody else picks up the difference. `splitTrip` applies it to that
+  person's part, and `withSavings` (`lib/travel/split.ts`) hangs what it took
+  off on each item as `saved`, which `itemCost` subtracts — so the banner, a
+  day's subtotal, the calendar, the dashboard card and a share link read one
+  figure. The forms take a percentage or the amount really paid
+  (`DiscountField`, `lib/travel/discount.ts`); only the percentage is stored,
+  to six decimals so the amount comes back to the cent. Saving an item
+  without `discounts` leaves them alone (the calendar and the assistant do);
+  an empty list clears them. A whole-trip total reads the travellers only
+  when the trip has a discount.
 - **An item may name its own payers** (`trip_item_payers`, edited from the
   *Who pays for this* row in the item form). An empty list is the common case
   and means "however the trip divides" — naming nobody is not the same as

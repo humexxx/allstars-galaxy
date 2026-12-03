@@ -49,6 +49,13 @@ export type TripItemWithStops = TripItem & {
    * wrong.
    */
   attendeeIds: string[];
+  /**
+   * A traveller's discount on this item, by member id, 0-100. It wins over
+   * their trip-wide one, so 0 means full price here.
+   */
+  discounts?: Record<string, number>;
+  /** What the discounts take off this item in all; see `withSavings`. */
+  saved?: { low: number; high: number };
   /** Photos attached to this item rather than to the trip's banner. */
   photos: TripPhoto[];
 };
@@ -59,6 +66,8 @@ export type TripMemberView = {
   email: string | null;
   /** Null means "an equal cut of what the fixed shares leave over". */
   sharePercent: number | null;
+  /** Taken off everything this traveller pays, 0-100. */
+  discountPercent?: number | null;
 };
 
 export type TripWithRelations = Trip & {

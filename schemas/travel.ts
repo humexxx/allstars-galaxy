@@ -64,11 +64,24 @@ export const updateTripSchema = z
 
 // ---------- trip items ----------
 
+/** 0-100, to the six decimals the column keeps. */
+const percentSchema = z.coerce
+  .number()
+  .min(0, "A discount cannot be below 0%")
+  .max(100, "A discount cannot be above 100%")
+  .transform((n) => Math.round(n * 1e6) / 1e6);
+
 export const tripItemBaseSchema = z.object({
   /** Members covering this item. Empty (or absent) = the trip's own split. */
   payerIds: z.array(idSchema).optional(),
   /** Members this item is for. Empty (or absent) = everybody on the trip. */
   attendeeIds: z.array(idSchema).optional(),
+  /**
+   * Discounts on this item, one per traveller. Absent leaves the stored ones
+   * alone (the calendar and the assistant save items without knowing them);
+   * an empty list clears them.
+   */
+  discounts: z.array(z.object({ memberId: idSchema, percent: percentSchema })).max(50).optional(),
   title: z.string().min(1).max(200),
   category: tripItemCategorySchema.default("activity"),
   link: z.url().max(2000).nullable().optional(),
@@ -295,6 +308,8 @@ export const setTripMembersSchema = z.object({
         name: z.string().trim().min(1, "A traveller needs a name").max(120),
         email: z.string().trim().email("That is not an email").max(200).nullable().optional(),
         sharePercent: z.coerce.number().min(0).max(100).nullable().optional(),
+        /** Absent leaves the stored discount alone; null clears it. */
+        discountPercent: percentSchema.nullable().optional(),
       })
     )
     .max(50)

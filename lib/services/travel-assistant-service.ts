@@ -7,6 +7,7 @@ import { db } from "@/db";
 import {
   tripContributions,
   tripItemAttendees,
+  tripItemDiscounts,
   tripItemPayers,
   tripItems,
   tripItemStops,
@@ -71,12 +72,15 @@ type ShareRow = typeof tripShares.$inferSelect;
 type ContributionRow = typeof tripContributions.$inferSelect;
 type MemberLinkRow = typeof tripItemPayers.$inferSelect;
 type AttendeeRow = typeof tripItemAttendees.$inferSelect;
+/** Optional wherever it is kept: a receipt signed before discounts existed has none. */
+type DiscountRow = typeof tripItemDiscounts.$inferSelect;
 
 type ItemSnapshot = {
   item: ItemRow;
   stops: (typeof tripItemStops.$inferSelect)[];
   attendees: AttendeeRow[];
   payers: MemberLinkRow[];
+  discounts?: DiscountRow[];
   photos: (typeof tripPhotos.$inferSelect)[];
 };
 
@@ -87,6 +91,7 @@ type TripSnapshot = {
   stops: (typeof tripItemStops.$inferSelect)[];
   attendees: AttendeeRow[];
   payers: MemberLinkRow[];
+  discounts?: DiscountRow[];
   photos: (typeof tripPhotos.$inferSelect)[];
   shares: (typeof tripShares.$inferSelect)[];
   contributions: (typeof tripContributions.$inferSelect)[];
@@ -120,6 +125,7 @@ type UndoOp =
       member: MemberRow;
       attendees: AttendeeRow[];
       payers: MemberLinkRow[];
+      discounts?: DiscountRow[];
       contributions: ContributionRow[];
       /** Links scoped to them, as they were before removing them revoked them. */
       shares: Pick<ShareRow, "id" | "revokedAt">[];
@@ -557,7 +563,7 @@ async function runChanges(tx: Tx, userId: string, set: TravelChangeSetData): Pro
       case "remove_member": {
         const trip = await ownedTrip(tx, userId, change.tripId, where);
         const member = await tripMember(tx, trip.id, change.memberId, where);
-        const [attendees, payers, contributions, shares] = await Promise.all([
+        const [attendees, payers, contributions, shares, discounts] = await Promise.all([
           tx.select().from(tripItemAttendees).where(eq(tripItemAttendees.memberId, member.id)),
           tx.select().from(tripItemPayers).where(eq(tripItemPayers.memberId, member.id)),
           tx.select().from(tripContributions).where(eq(tripContributions.memberId, member.id)),
@@ -565,6 +571,7 @@ async function runChanges(tx: Tx, userId: string, set: TravelChangeSetData): Pro
             .select({ id: tripShares.id, revokedAt: tripShares.revokedAt })
             .from(tripShares)
             .where(eq(tripShares.memberId, member.id)),
+          tx.select().from(tripItemDiscounts).where(eq(tripItemDiscounts.memberId, member.id)),
         ]);
         // As setTripMembers does: the FK nulls a link's member, and a null
         // scope is the WHOLE trip. A link made to show one person their bill
@@ -574,7 +581,7 @@ async function runChanges(tx: Tx, userId: string, set: TravelChangeSetData): Pro
           .set({ revokedAt: new Date() })
           .where(and(eq(tripShares.memberId, member.id), isNull(tripShares.revokedAt)));
         await tx.delete(tripMembers).where(and(eq(tripMembers.id, member.id), eq(tripMembers.tripId, trip.id)));
-        undo.push({ kind: "reinsert_member", member, attendees, payers, contributions, shares });
+        undo.push({ kind: "reinsert_member", member, attendees, payers, discounts, contributions, shares });
         lines.push({
           action: "remove",
           subject: "member",
@@ -803,6 +810,7 @@ async function runUndo(tx: Tx, userId: string, op: UndoOp): Promise<void> {
       await insertAll(tx, tripItemStops, s.stops);
       await insertAll(tx, tripItemAttendees, s.attendees);
       await insertAll(tx, tripItemPayers, s.payers);
+      await insertAll(tx, tripItemDiscounts, s.discounts ?? []);
       await insertAll(tx, tripPhotos, s.photos);
       await insertAll(tx, tripShares, s.shares);
       await insertAll(tx, tripContributions, s.contributions);
@@ -873,6 +881,7 @@ async function runUndo(tx: Tx, userId: string, op: UndoOp): Promise<void> {
       await insertAll(tx, tripItemStops, s.stops);
       await insertAll(tx, tripItemAttendees, s.attendees);
       await insertAll(tx, tripItemPayers, s.payers);
+      await insertAll(tx, tripItemDiscounts, s.discounts ?? []);
       await insertAll(tx, tripPhotos, s.photos);
       return;
     }
@@ -909,6 +918,7 @@ async function runUndo(tx: Tx, userId: string, op: UndoOp): Promise<void> {
       await tx.insert(tripMembers).values(revive(op.member));
       await insertAll(tx, tripItemAttendees, op.attendees);
       await insertAll(tx, tripItemPayers, op.payers);
+      await insertAll(tx, tripItemDiscounts, op.discounts ?? []);
       await insertAll(tx, tripContributions, op.contributions);
       for (const share of op.shares) {
         await tx
@@ -1164,11 +1174,12 @@ async function itemLinks(tx: Tx, itemId: string): Promise<[MemberLinkRow[], Atte
 async function snapshotItem(tx: Tx, tripId: string, itemId: string, where: string): Promise<ItemSnapshot> {
   const item = await tripItem(tx, tripId, itemId, where);
   const [payers, attendees] = await itemLinks(tx, item.id);
-  const [stops, photos] = await Promise.all([
+  const [stops, photos, discounts] = await Promise.all([
     tx.select().from(tripItemStops).where(eq(tripItemStops.itemId, item.id)),
     tx.select().from(tripPhotos).where(eq(tripPhotos.itemId, item.id)),
+    tx.select().from(tripItemDiscounts).where(eq(tripItemDiscounts.itemId, item.id)),
   ]);
-  return { item, stops, attendees, payers, photos };
+  return { item, stops, attendees, payers, discounts, photos };
 }
 
 async function snapshotTrip(tx: Tx, userId: string, tripId: string, where: string): Promise<TripSnapshot> {
@@ -1181,14 +1192,15 @@ async function snapshotTrip(tx: Tx, userId: string, tripId: string, where: strin
     tx.select().from(tripContributions).where(eq(tripContributions.tripId, trip.id)),
   ]);
   const itemIds = items.map((i) => i.id);
-  const [stops, attendees, payers] = itemIds.length
+  const [stops, attendees, payers, discounts] = itemIds.length
     ? await Promise.all([
         tx.select().from(tripItemStops).where(inArray(tripItemStops.itemId, itemIds)),
         tx.select().from(tripItemAttendees).where(inArray(tripItemAttendees.itemId, itemIds)),
         tx.select().from(tripItemPayers).where(inArray(tripItemPayers.itemId, itemIds)),
+        tx.select().from(tripItemDiscounts).where(inArray(tripItemDiscounts.itemId, itemIds)),
       ])
-    : [[], [], []];
-  return { trip, members, items, stops, attendees, payers, photos, shares, contributions };
+    : [[], [], [], []];
+  return { trip, members, items, stops, attendees, payers, discounts, photos, shares, contributions };
 }
 
 /** Rows come back from the signed receipt as JSON: timestamps are strings again. */
@@ -1210,6 +1222,7 @@ async function insertAll(
     | typeof tripItemStops
     | typeof tripItemAttendees
     | typeof tripItemPayers
+    | typeof tripItemDiscounts
     | typeof tripPhotos
     | typeof tripShares
     | typeof tripContributions,

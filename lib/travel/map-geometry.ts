@@ -74,6 +74,30 @@ export const WORLD_VIEW: MapView = { x: 0, y: 0, k: 1 };
 
 const MAX_ZOOM = 60;
 
+/** Keeps the map over its whole frame: never smaller than it, never dragged off it. */
+export function clampView({ x, y, k }: MapView): MapView {
+  const zoom = Math.min(MAX_ZOOM, Math.max(1, k));
+  return {
+    k: zoom,
+    x: Math.min(0, Math.max(MAP_WIDTH * (1 - zoom), x)),
+    y: Math.min(0, Math.max(MAP_HEIGHT * (1 - zoom), y)),
+  };
+}
+
+/** A view zoomed by `factor`, what is at the middle of the frame staying there. */
+export function zoomView(view: MapView, factor: number): MapView {
+  const k = Math.min(MAX_ZOOM, Math.max(1, view.k * factor));
+  const scale = k / view.k;
+  return clampView({
+    k,
+    x: MAP_WIDTH / 2 - (MAP_WIDTH / 2 - view.x) * scale,
+    y: MAP_HEIGHT / 2 - (MAP_HEIGHT / 2 - view.y) * scale,
+  });
+}
+
+export const canZoomIn = (view: MapView): boolean => view.k < MAX_ZOOM - 1e-6;
+export const canZoomOut = (view: MapView): boolean => view.k > 1 + 1e-6;
+
 /** The transform that fills the map with a frame, a margin around it. */
 export function viewOf(frames: Array<MapShape["frame"]>, margin = 0.12): MapView {
   if (frames.length === 0) return WORLD_VIEW;

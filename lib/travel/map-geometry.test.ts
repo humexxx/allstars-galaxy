@@ -1,7 +1,19 @@
 import type { Topology } from "topojson-specification";
 import { describe, expect, it } from "vitest";
 
-import { countryView, MAP_HEIGHT, MAP_WIDTH, shapesOf, viewOf, WORLD_VIEW, type MapShape } from "./map-geometry";
+import {
+  canZoomIn,
+  canZoomOut,
+  clampView,
+  countryView,
+  MAP_HEIGHT,
+  MAP_WIDTH,
+  shapesOf,
+  viewOf,
+  WORLD_VIEW,
+  zoomView,
+  type MapShape,
+} from "./map-geometry";
 
 /** A square of `size` degrees with its south-west corner at [lon, lat], as a closed ring. */
 const square = (lon: number, lat: number, size: number): number[][] => [
@@ -89,5 +101,28 @@ describe("countryView", () => {
     const view = countryView(country, regions, new Set(["US-HI"]));
     expect(view.k).toBeLessThan(viewOf([country.frame]).k);
     expect(50 * view.k + view.x).toBeGreaterThanOrEqual(0);
+  });
+});
+
+describe("zooming by hand", () => {
+  it("keeps the middle of the frame where it is", () => {
+    const view = zoomView(WORLD_VIEW, 2);
+    expect(view.k).toBe(2);
+    // The world's centre, scaled and moved, is still the frame's centre.
+    expect((MAP_WIDTH / 2) * view.k + view.x).toBeCloseTo(MAP_WIDTH / 2);
+    expect((MAP_HEIGHT / 2) * view.k + view.y).toBeCloseTo(MAP_HEIGHT / 2);
+  });
+
+  it("never goes smaller than the world, and comes back to it exactly", () => {
+    expect(zoomView(WORLD_VIEW, 0.5)).toEqual(WORLD_VIEW);
+    expect(zoomView(zoomView(WORLD_VIEW, 1.6), 1 / 1.6).k).toBeCloseTo(1);
+    expect(canZoomOut(WORLD_VIEW)).toBe(false);
+    expect(canZoomIn(WORLD_VIEW)).toBe(true);
+    expect(canZoomIn(zoomView(WORLD_VIEW, 1000))).toBe(false);
+  });
+
+  it("does not let a drag pull the map off its frame", () => {
+    expect(clampView({ k: 2, x: 500, y: 500 })).toEqual({ k: 2, x: 0, y: 0 });
+    expect(clampView({ k: 2, x: -99999, y: -99999 })).toEqual({ k: 2, x: -MAP_WIDTH, y: -MAP_HEIGHT });
   });
 });

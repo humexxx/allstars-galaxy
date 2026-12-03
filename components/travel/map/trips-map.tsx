@@ -1,13 +1,25 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { ArrowLeft } from "lucide-react";
+import { ArrowLeft, Minus, Plus, RotateCcw } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 import { Mono, Text } from "@/components/ui/typography";
 import { countryFlag } from "@/lib/travel/airports";
 import { areaState } from "@/lib/travel/map";
-import { countryView, MAP_HEIGHT, MAP_WIDTH, viewOf, WORLD_VIEW, type MapShape } from "@/lib/travel/map-geometry";
+import {
+  canZoomIn,
+  canZoomOut,
+  clampView,
+  countryView,
+  MAP_HEIGHT,
+  MAP_WIDTH,
+  viewOf,
+  WORLD_VIEW,
+  zoomView,
+  type MapShape,
+  type MapView,
+} from "@/lib/travel/map-geometry";
 import { cn } from "@/lib/utils";
 import type { TravelMap, TravelMapArea } from "@/types/travel";
 
@@ -18,6 +30,13 @@ import { MAP_STATES, STATE_DOT, STATE_LABEL } from "./map-style";
 import { regionShapes, useMapShapes, WORLD_SHAPES } from "./use-map-shapes";
 
 type Hover = { kind: AreaKind; id: string; x: number; y: number };
+
+/** One press of a zoom button. */
+const ZOOM_STEP = 1.6;
+/** How far a press may travel and still be a click on a country. */
+const DRAG_SLOP = 5;
+
+type Drag = { pointer: number; x: number; y: number; from: MapView; moved: boolean };
 
 function infoOf(areas: Record<string, TravelMapArea>, map: TravelMap): Record<string, AreaInfo> {
   const info: Record<string, AreaInfo> = {};
@@ -51,11 +70,75 @@ export function TripsMap({ map }: { map: TravelMap }): React.ReactElement {
     if (!regions) return viewOf([country.frame]);
     return countryView(country, regions, new Set(Object.keys(regionAreas)));
   }, [country, regions, regionAreas]);
+  // Where the reader took the map by hand, good only for the view it started
+  // from: opening or leaving a country frames that country again.
+  const [manual, setManual] = useState<{ base: MapView; view: MapView } | null>(null);
+  const shown = manual && manual.base === view ? manual.view : view;
+  const moved = shown !== view;
+  const [dragging, setDragging] = useState(false);
+  const drag = useRef<Drag | null>(null);
+  /** A drag ends in a click on whatever is under the pointer; that one is not a choice. */
+  const swallowClick = useRef(false);
+  const svg = useRef<SVGSVGElement>(null);
+
   // Read by the layers' handlers, which must stay the same functions between renders.
-  const viewRef = useRef(view);
+  const viewRef = useRef(shown);
+  const baseRef = useRef(view);
   useEffect(() => {
-    viewRef.current = view;
-  }, [view]);
+    viewRef.current = shown;
+    baseRef.current = view;
+  }, [shown, view]);
+
+  const zoom = useCallback((factor: number): void => {
+    setHover(null);
+    setManual({ base: baseRef.current, view: zoomView(viewRef.current, factor) });
+  }, []);
+
+  // A pinch on a trackpad arrives as a wheel with Ctrl held. Plain scrolling is
+  // left to the page: a map that eats the wheel traps the reader on it.
+  useEffect(() => {
+    const el = svg.current;
+    if (!el) return;
+    const onWheel = (event: WheelEvent): void => {
+      if (!event.ctrlKey && !event.metaKey) return;
+      event.preventDefault();
+      zoom(Math.exp(-event.deltaY * 0.01));
+    };
+    el.addEventListener("wheel", onWheel, { passive: false });
+    return () => el.removeEventListener("wheel", onWheel);
+  }, [zoom]);
+
+  const onPointerDown = (event: React.PointerEvent): void => {
+    if (event.button !== 0 || shown.k <= 1) return;
+    drag.current = { pointer: event.pointerId, x: event.clientX, y: event.clientY, from: shown, moved: false };
+  };
+  const onPointerMove = (event: React.PointerEvent<SVGSVGElement>): void => {
+    const held = drag.current;
+    const rect = box.current?.getBoundingClientRect();
+    if (!held || held.pointer !== event.pointerId || !rect) return;
+    const dx = event.clientX - held.x;
+    const dy = event.clientY - held.y;
+    if (!held.moved) {
+      if (Math.hypot(dx, dy) < DRAG_SLOP) return;
+      held.moved = true;
+      setDragging(true);
+      setHover(null);
+      event.currentTarget.setPointerCapture?.(event.pointerId);
+    }
+    setManual({
+      base: view,
+      view: clampView({
+        k: held.from.k,
+        x: held.from.x + (dx / rect.width) * MAP_WIDTH,
+        y: held.from.y + (dy / rect.height) * MAP_HEIGHT,
+      }),
+    });
+  };
+  const onPointerEnd = (): void => {
+    if (drag.current?.moved) swallowClick.current = true;
+    drag.current = null;
+    setDragging(false);
+  };
 
   useEffect(() => {
     if (!focus) return;
@@ -101,8 +184,23 @@ export function TripsMap({ map }: { map: TravelMap }): React.ReactElement {
           viewBox={`0 0 ${MAP_WIDTH} ${MAP_HEIGHT}`}
           role="group"
           aria-label={country ? `Map of ${country.name}` : "Map of the world"}
-          className="block h-auto w-full select-none"
+          ref={svg}
+          className={cn(
+            "block h-auto w-full select-none",
+            shown.k > 1 && (dragging ? "cursor-grabbing" : "cursor-grab"),
+            // Zoomed by hand, a finger moves the map; otherwise it scrolls the page.
+            moved && "touch-none"
+          )}
           onPointerLeave={() => setHover(null)}
+          onPointerDown={onPointerDown}
+          onPointerMove={onPointerMove}
+          onPointerUp={onPointerEnd}
+          onPointerCancel={onPointerEnd}
+          onClickCapture={(event) => {
+            if (!swallowClick.current) return;
+            swallowClick.current = false;
+            event.stopPropagation();
+          }}
         >
           {/* The sea: a click on it steps back out of a country. */}
           <rect
@@ -113,8 +211,12 @@ export function TripsMap({ map }: { map: TravelMap }): React.ReactElement {
             onPointerMove={() => setHover(null)}
           />
           <g
-            className="transition-transform duration-700 ease-emphasized motion-reduce:transition-none"
-            style={{ transform: `translate(${view.x}px, ${view.y}px) scale(${view.k})`, transformOrigin: "0 0" }}
+            className={cn(
+              "ease-emphasized motion-reduce:transition-none",
+              // Under the hand it follows at once; a button or a country eases there.
+              !dragging && (moved ? "transition-transform duration-300" : "transition-transform duration-700")
+            )}
+            style={{ transform: `translate(${shown.x}px, ${shown.y}px) scale(${shown.k})`, transformOrigin: "0 0" }}
           >
             {world.shapes && (
               <CountryLayer
@@ -137,6 +239,45 @@ export function TripsMap({ map }: { map: TravelMap }): React.ReactElement {
             World
           </Button>
         )}
+
+        {/* Along the top on a phone, where the map is under 200px tall and a
+            column of three would fill its side. */}
+        <div role="group" aria-label="Zoom" className="absolute top-3 right-3 flex gap-1 sm:top-auto sm:bottom-3 sm:flex-col">
+          {moved && (
+            <Button
+              variant="secondary"
+              size="icon-sm"
+              className="assistant-pop shadow-sm sm:mb-1"
+              aria-label="Reset the view"
+              title="Reset the view"
+              onClick={() => setManual(null)}
+            >
+              <RotateCcw />
+            </Button>
+          )}
+          <Button
+            variant="secondary"
+            size="icon-sm"
+            className="shadow-sm"
+            aria-label="Zoom in"
+            title="Zoom in"
+            disabled={!canZoomIn(shown)}
+            onClick={() => zoom(ZOOM_STEP)}
+          >
+            <Plus />
+          </Button>
+          <Button
+            variant="secondary"
+            size="icon-sm"
+            className="shadow-sm"
+            aria-label="Zoom out"
+            title="Zoom out"
+            disabled={!canZoomOut(shown)}
+            onClick={() => zoom(1 / ZOOM_STEP)}
+          >
+            <Minus />
+          </Button>
+        </div>
 
         <ul className="pointer-events-none absolute bottom-3 left-3 flex items-center gap-4 rounded-md bg-card/80 px-2 py-1 text-xs backdrop-blur-sm">
           {MAP_STATES.map((state) => (

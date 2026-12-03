@@ -277,7 +277,7 @@ export function TripDetail({
   return (
     <PendingMarks preview={preview}>
     <section className="flex flex-col gap-6">
-      <div className="flex items-center justify-between gap-2">
+      <div className="flex items-center gap-2">
         {/* The same back link as \`PageHeader\`'s — this page has a photo hero
             instead of a header, but the way out should look the same. */}
         <Button variant="ghost" size="sm" className="-ml-2" asChild>
@@ -286,34 +286,6 @@ export function TripDetail({
           </Link>
         </Button>
 
-        {/* Two readings of the same plan. The list answers "what is the
-            plan"; the calendar answers "what does the week look like" —
-            where the free days are, how long the cruise really runs. */}
-        {/* A segmented control, not Tabs: both readings render into the same
-            column below, so there are no tab panels for the triggers to own. */}
-        <ToggleGroup
-          type="single"
-          size="sm"
-          value={view}
-          // Radix lets the pressed segment be pressed off; a view switcher
-          // always has one view on.
-          onValueChange={(v) => v && setView(v as TripView)}
-          aria-label="View"
-        >
-          {/* Named even where the word is hidden: below `sm` the label is
-              `hidden`, which left the control with no accessible name. */}
-          {/* `flex-none`: the group splits its width equally, and "Calendar"
-              got the same 74px as "List" — its label ran into the track's
-              edge with no padding left on the right. */}
-          <ToggleGroupItem value="list" aria-label="List" className="flex-none max-sm:px-2.5">
-            <ListIcon />
-            <span className="hidden sm:inline">List</span>
-          </ToggleGroupItem>
-          <ToggleGroupItem value="calendar" aria-label="Calendar" className="flex-none max-sm:px-2.5">
-            <CalendarDays />
-            <span className="hidden sm:inline">Calendar</span>
-          </ToggleGroupItem>
-        </ToggleGroup>
       </div>
 
       {/* Full bleed on a phone. The page container's 16px gutters were
@@ -507,6 +479,38 @@ export function TripDetail({
       </header>
 
 
+      {/* With the plan it switches, not at the top of the page: up there
+          it read as the trips list's own List / Calendar, on a page that
+          has one way out — back to all trips. */}
+        {/* Two readings of the same plan. The list answers "what is the
+            plan"; the calendar answers "what does the week look like" —
+            where the free days are, how long the cruise really runs. */}
+        {/* A segmented control, not Tabs: both readings render into the same
+            column below, so there are no tab panels for the triggers to own. */}
+        <ToggleGroup
+          type="single"
+          size="sm"
+          value={view}
+          // Radix lets the pressed segment be pressed off; a view switcher
+          // always has one view on.
+          onValueChange={(v) => v && setView(v as TripView)}
+          aria-label="Itinerary view"
+          className="-mb-3 self-start"
+        >
+          {/* Named even where the word is hidden: below `sm` the label is
+              `hidden`, which left the control with no accessible name. */}
+          {/* `flex-none`: the group splits its width equally, and "Calendar"
+              got the same 74px as "List" — its label ran into the track's
+              edge with no padding left on the right. */}
+          <ToggleGroupItem value="list" aria-label="List" className="flex-none max-sm:px-2.5">
+            <ListIcon />
+            <span className="hidden sm:inline">List</span>
+          </ToggleGroupItem>
+          <ToggleGroupItem value="calendar" aria-label="Calendar" className="flex-none max-sm:px-2.5">
+            <CalendarDays />
+            <span className="hidden sm:inline">Calendar</span>
+          </ToggleGroupItem>
+        </ToggleGroup>
       {/* min-w-0 on both columns: a grid track sized in `fr` still takes an
           automatic minimum from its content, and a wide row in either column
           would otherwise crush the other one to a word per line. */}

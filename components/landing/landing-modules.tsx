@@ -5,17 +5,33 @@ import { Badge } from "@/components/ui/badge";
 import { Eyebrow, Heading, Text } from "@/components/ui/typography";
 import { cn } from "@/lib/utils";
 
+import {
+  BoardVignette,
+  BracketVignette,
+  CaloriesVignette,
+  HabitVignette,
+  NetWorthVignette,
+  PortfolioVignette,
+  TradingVignette,
+  TripVignette,
+} from "./landing-vignettes";
 import { LANDING_MODULES, LIVE_MODULES, SOON_MODULES, countWord } from "./modules";
 
-/** Column span for the last card, keyed by card count mod 6 (the grid is 2
- *  columns from `sm` and 3 from `lg`), so the final row is always full. */
-const LAST_ROW_SPAN: Record<number, string> = {
-  0: "",
-  1: "sm:col-span-2 lg:col-span-3",
-  2: "lg:col-span-2",
-  3: "sm:col-span-2 lg:col-span-1",
-  4: "lg:col-span-3",
-  5: "sm:col-span-2 lg:col-span-2",
+/**
+ * How each module sits in the mosaic, by its nav name: the drawing that shows
+ * it, and how wide its tile is on the six-column grid. The rows are 2+4, 2+4,
+ * 3+3, 4+2. A module added to `modules.ts` without an entry here still gets a
+ * tile — half a row, words only — until it has a drawing.
+ */
+const TILES: Record<string, { span: string; vignette: React.ReactElement }> = {
+  Portfolio: { span: "lg:col-span-2", vignette: <PortfolioVignette /> },
+  Plans: { span: "lg:col-span-4", vignette: <NetWorthVignette className="h-32" /> },
+  "Trading Journal": { span: "lg:col-span-2", vignette: <TradingVignette /> },
+  Board: { span: "lg:col-span-4", vignette: <BoardVignette /> },
+  "Road Paths": { span: "lg:col-span-3", vignette: <HabitVignette /> },
+  "Travel Planner": { span: "lg:col-span-3", vignette: <TripVignette /> },
+  Sports: { span: "lg:col-span-4", vignette: <BracketVignette /> },
+  Calories: { span: "lg:col-span-2", vignette: <CaloriesVignette /> },
 };
 
 function moduleCount(): string {
@@ -24,73 +40,67 @@ function moduleCount(): string {
   return `${live.charAt(0).toUpperCase()}${live.slice(1)} modules live today${soon}.`;
 }
 
-export function LandingModules() {
+/** The modules as a mosaic: each tile says what the module does and draws it. */
+export function LandingModules(): React.ReactElement {
   return (
-    <section id="modules" className="border-b bg-background py-24">
-      <div className="mx-auto max-w-6xl px-6">
-        <div className="mx-auto max-w-2xl text-center">
-          <Eyebrow>Product</Eyebrow>
+    <section id="modules" className="py-20 sm:py-28">
+      <div className="mx-auto max-w-6xl px-4 sm:px-6">
+        <div className="max-w-2xl px-2">
+          <Eyebrow>The modules</Eyebrow>
           <Heading level="h2" className="mt-3">
             One galaxy. Many orbits.
           </Heading>
-          <Text variant="muted" className="mt-4">
-            {moduleCount()} Each is useful on its own — and they really shine
-            when they talk to each other.
+          <Text variant="lead" className="mt-4">
+            {moduleCount()} Each is useful on its own, and better beside the others.
           </Text>
         </div>
 
-        <div className="mt-12 grid gap-px overflow-hidden rounded-xl border bg-border sm:grid-cols-2 lg:grid-cols-3">
-          {LANDING_MODULES.map((module, index) => {
-            const { icon: Icon, title, description } = module;
+        <div className="mt-10 grid gap-3 sm:grid-cols-2 sm:gap-4 lg:grid-cols-6">
+          {LANDING_MODULES.map((module) => {
+            const { icon: Icon, title, description, area } = module;
+            const tile = TILES[module.name];
             const isSoon = module.status === "soon";
-            // The grid draws its dividers with `gap-px` over a border-coloured
-            // background, so an unfilled last row showed up as a grey slab.
-            // The last card stretches across whatever the row has left.
-            const span =
-              index === LANDING_MODULES.length - 1
-                ? LAST_ROW_SPAN[LANDING_MODULES.length % 6]
-                : "";
             const body = (
-              <div
-                className={`group relative h-full bg-card p-6 transition-colors sm:p-8 ${
-                  isSoon ? "" : "hover:bg-muted"
-                }`}
-              >
-                <div className="mb-6 inline-flex h-9 w-9 items-center justify-center rounded-md border bg-muted text-muted-foreground transition-colors group-hover:text-foreground">
-                  <Icon className="h-4 w-4" />
-                </div>
+              <div className="group flex h-full flex-col gap-5 rounded-3xl bg-card p-6 transition-colors hover:bg-accent sm:p-7">
                 <div className="flex items-start justify-between gap-3">
-                  <div className="flex items-center gap-2">
-                    <Heading level="h4" as="h3">
-                      {title}
-                    </Heading>
-                    {isSoon && (
-                      <Badge variant="secondary">Soon</Badge>
-                    )}
+                  <div className="flex min-w-0 flex-col gap-1">
+                    <span className="flex items-center gap-2 text-xs text-muted-foreground">
+                      <Icon className="size-4" aria-hidden />
+                      {area}
+                    </span>
+                    <div className="flex items-center gap-2">
+                      <Heading level="h4" as="h3">
+                        {title}
+                      </Heading>
+                      {isSoon && <Badge variant="secondary">Soon</Badge>}
+                    </div>
                   </div>
                   {!isSoon && (
-                    <ArrowUpRight className="size-4 shrink-0 text-muted-foreground/50 transition group-hover:text-foreground" />
+                    <span className="grid size-9 shrink-0 place-items-center rounded-full bg-background text-muted-foreground transition-colors group-hover:text-foreground">
+                      <ArrowUpRight className="size-4" aria-hidden />
+                    </span>
                   )}
                 </div>
-                <Text variant="muted" className="mt-2 leading-relaxed">
+                <Text variant="muted" className="max-w-prose leading-relaxed">
                   {description}
                 </Text>
+                {tile && <div className="mt-auto rounded-2xl bg-background p-4">{tile.vignette}</div>}
               </div>
             );
+            const span = cn("sm:col-span-1", tile?.span ?? "lg:col-span-3");
 
             if (module.status === "soon") {
               return (
-                <div key={title} className={cn("bg-card", span)}>
+                <div key={title} className={span}>
                   {body}
                 </div>
               );
             }
-
             return (
               <Link
                 key={title}
                 href={module.href}
-                className={cn("bg-card outline-none focus-visible:z-10 focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset", span)}
+                className={cn("rounded-3xl outline-none focus-visible:ring-2 focus-visible:ring-ring", span)}
               >
                 {body}
               </Link>

@@ -1,48 +1,44 @@
 import Link from "next/link";
-import { ArrowRight } from "lucide-react";
+import { ArrowRight, CalendarDays, ChartCandlestick, Kanban, Plane, TrendingUp, Trophy } from "lucide-react";
 
-import { Eyebrow, Heading, Mono, Text } from "@/components/ui/typography";
+import { Badge } from "@/components/ui/badge";
+import { Heading, Mono, Text } from "@/components/ui/typography";
 
+import {
+  BoardVignette,
+  BracketVignette,
+  NetWorthVignette,
+  TradingVignette,
+  TripVignette,
+} from "./landing-vignettes";
 import { LIVE_MODULES, countWord } from "./modules";
 
-// Hero — radial spotlight + grid background + faux product card under the
-// copy. Same visual structure as trim-success, adapted to Allstars Galaxy
-// copy and KPIs.
-export function LandingHero({ signupsOpen }: { signupsOpen: boolean }) {
+/**
+ * The hero is the product's own first screen: the headline, then a day's
+ * dashboard as its members see it — net worth, today's board, the month's
+ * trading, the next trip, the game on tonight. Sample numbers, real shapes.
+ */
+export function LandingHero({ signupsOpen }: { signupsOpen: boolean }): React.ReactElement {
   return (
-    <section className="relative overflow-hidden border-b">
-      {/* Soft radial spotlight */}
+    <section className="relative overflow-hidden">
+      {/* One soft glow behind the headline; everything else is flat. */}
       <div
         aria-hidden
-        className="pointer-events-none absolute inset-0 -z-0"
+        className="pointer-events-none absolute inset-x-0 top-0 h-96"
         style={{
           background:
-            "radial-gradient(60% 50% at 50% 0%, color-mix(in oklch, var(--primary) 14%, transparent) 0%, transparent 70%)",
-        }}
-      />
-      {/* Grid lines, masked to fade at the edges */}
-      <div
-        aria-hidden
-        className="pointer-events-none absolute inset-0 -z-0 opacity-60"
-        style={{
-          backgroundImage:
-            // Token-based so the grid is visible on the dark surface too; a
-            // fixed black line at 5% disappeared there.
-            "linear-gradient(to right, var(--border) 1px, transparent 1px), linear-gradient(to bottom, var(--border) 1px, transparent 1px)",
-          backgroundSize: "56px 56px",
-          maskImage:
-            "radial-gradient(ellipse at center, black 40%, transparent 75%)",
+            "radial-gradient(50% 100% at 50% 0%, color-mix(in oklch, var(--primary) 16%, transparent) 0%, transparent 100%)",
         }}
       />
 
-      <div className="relative mx-auto max-w-6xl px-6 pb-28 pt-24 text-center sm:pt-32">
+      <div className="relative mx-auto max-w-6xl px-6 pt-20 pb-12 text-center sm:pt-28">
         <Link
           href="#modules"
-          className="mx-auto mb-8 inline-flex items-center gap-2 rounded-full border bg-background/70 px-3 py-1 text-xs text-muted-foreground backdrop-blur transition-colors hover:text-foreground"
+          className="mx-auto mb-8 inline-flex items-center gap-2 rounded-full bg-card px-4 py-1.5 text-xs text-muted-foreground transition-colors hover:text-foreground"
         >
-          <span className="inline-block h-1.5 w-1.5 rounded-full bg-warning" />
-          Beta · {countWord(LIVE_MODULES.length)} modules in one orbit
-          <ArrowRight className="h-3 w-3" />
+          <span className="inline-block size-1.5 rounded-full bg-success" />
+          Private beta · {countWord(LIVE_MODULES.length)} modules in one orbit
+          <ArrowRight className="size-3" />
         </Link>
 
         <Heading level="display" className="mx-auto max-w-4xl">
@@ -52,9 +48,8 @@ export function LandingHero({ signupsOpen }: { signupsOpen: boolean }) {
         </Heading>
 
         <Text variant="lead" className="mx-auto mt-6 max-w-2xl text-balance">
-          Allstars Galaxy is the calm command center for your portfolio, your
-          plans, your week and the trips you take along the way — built for
-          people who compound.
+          One calm place for what you own, what you plan, what you do this week and where you go next — and for the
+          game on tonight.
         </Text>
 
         {/* Stacked on a phone, the two buttons are one width — sized to
@@ -62,14 +57,14 @@ export function LandingHero({ signupsOpen }: { signupsOpen: boolean }) {
         <div className="mx-auto mt-10 flex max-w-xs flex-col gap-3 sm:max-w-none sm:flex-row sm:items-center sm:justify-center">
           <Link
             href={signupsOpen ? "/signup" : "/login"}
-            className="inline-flex h-11 items-center justify-center rounded-full bg-foreground px-6 text-sm font-medium text-background transition hover:bg-foreground/90"
+            className="inline-flex h-12 items-center justify-center rounded-full bg-primary-fill px-7 text-sm font-semibold text-primary-foreground transition hover:bg-primary-fill/90"
           >
             {signupsOpen ? "Get started" : "Log in"}
             <ArrowRight className="ml-1 size-4" />
           </Link>
           <a
             href="#modules"
-            className="inline-flex h-11 items-center justify-center rounded-full border bg-background px-6 text-sm font-medium text-foreground transition hover:bg-muted"
+            className="inline-flex h-12 items-center justify-center rounded-full bg-card px-7 text-sm font-medium text-foreground transition hover:bg-accent"
           >
             See the modules
           </a>
@@ -82,72 +77,84 @@ export function LandingHero({ signupsOpen }: { signupsOpen: boolean }) {
         </Text>
       </div>
 
-      {/* Faux product card — KPI tiles + a sparkline-ish bar chart, framed
-          like a Mac window. Pure HTML/CSS, no image asset needed. */}
-      <div className="relative mx-auto max-w-5xl px-6 pb-24">
-        <div className="relative overflow-hidden rounded-xl border bg-card p-1 shadow-2xl shadow-primary/10">
-          <div className="rounded-lg border bg-muted p-6 sm:p-8">
-            <div className="mb-6 flex items-center justify-between border-b pb-4">
-              <div className="flex min-w-0 items-center gap-2 text-xs text-muted-foreground">
-                <span className="h-2 w-2 shrink-0 rounded-full bg-destructive" />
-                <span className="h-2 w-2 shrink-0 rounded-full bg-warning" />
-                <span className="h-2 w-2 shrink-0 rounded-full bg-success" />
-                {/* One line, like a real address bar: on a phone it broke at
-                    the hyphen. */}
-                <Mono className="ml-3 truncate text-muted-foreground">
-                  allstars-galaxy.app/portfolio
-                </Mono>
+      {/* The dashboard, drawn: a frame of tone holding the day's tiles. */}
+      <div className="relative mx-auto max-w-6xl px-4 pb-20 sm:px-6 sm:pb-28">
+        <div className="rounded-3xl bg-card p-3 motion-safe:animate-in motion-safe:fade-in-0 motion-safe:slide-in-from-bottom-6 motion-safe:duration-700 sm:p-4">
+          <div className="flex items-center justify-between px-3 pt-2 pb-4 sm:px-4">
+            <span className="text-lg font-semibold tracking-tight sm:text-xl">Good evening</span>
+            <span className="text-xs text-muted-foreground">Sample numbers</span>
+          </div>
+          <div className="grid gap-3 md:grid-cols-6 sm:gap-4">
+            <Tile className="md:col-span-4" icon={TrendingUp} title="Net worth">
+              <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
+                <Mono className="text-3xl font-semibold text-success sm:text-4xl">$284,150</Mono>
+                <Badge variant="success" className="font-mono">
+                  +$4,320 · vs Nov
+                </Badge>
               </div>
-              <span className="hidden text-xs text-muted-foreground sm:inline">
-                Net worth · YTD
-              </span>
-            </div>
-
-            {/* KPIs mirror PortfolioKpiGrid on /portal/finance/portfolio
-                (components/portal/portfolio-client.tsx) — same labels and
-                sublabels. Numbers are illustrative. */}
-            <div className="grid grid-cols-2 gap-3 text-left sm:gap-4 lg:grid-cols-4">
-              {[
-                { label: "Total value", value: "$284,150", note: "Your balance, interest included" },
-                { label: "All-time profit", value: "+$31,350", note: "up 12.4%", positive: true },
-                { label: "Cost basis", value: "$252,800", note: "Total invested" },
-                { label: "Active positions", value: "18", note: "5 methods" },
-              ].map((kpi) => (
-                <div
-                  key={kpi.label}
-                  className="rounded-lg border bg-card p-3 sm:p-4"
-                >
-                  <Eyebrow as="div" size="sm">{kpi.label}</Eyebrow>
-                  <Mono as="div" className="mt-1 text-xl font-semibold sm:text-2xl">
-                    {kpi.value}
-                  </Mono>
-                  <div
-                    className={`mt-1 text-xs ${
-                      kpi.positive ? "text-success" : "text-muted-foreground"
-                    }`}
-                  >
-                    {kpi.note}
-                  </div>
-                </div>
-              ))}
-            </div>
-
-            {/* Fake sparkline-ish bars */}
-            <div className="mt-6 flex h-28 items-end gap-1.5">
-              {[
-                28, 36, 44, 40, 52, 48, 60, 56, 68, 64, 76, 72, 80, 76, 88, 84,
-                96,
-              ].map((h, i) => (
-                <div
-                  key={i}
-                  className="flex-1 rounded-sm bg-gradient-to-t from-border to-foreground/70"
-                  style={{ height: `${h}%` }}
-                />
-              ))}
-            </div>
+              <NetWorthVignette className="mt-3 h-32 sm:h-40" />
+              <div className="mt-2 flex justify-between text-xs text-muted-foreground">
+                <span>History</span>
+                <span>Today</span>
+                <span>Forecast</span>
+              </div>
+            </Tile>
+            <Tile className="md:col-span-2" icon={Kanban} title="Today's board">
+              <BoardVignette />
+              <div className="mt-4 h-1.5 overflow-hidden rounded-full bg-muted">
+                <div className="h-full w-1/4 rounded-full bg-primary" />
+              </div>
+              <Text variant="small" className="mt-2">
+                1 of 4 done
+              </Text>
+            </Tile>
+            <Tile className="md:col-span-2" icon={ChartCandlestick} title="Trading · December">
+              <div className="flex items-baseline gap-2">
+                <Mono className="text-xl font-semibold text-success">+$5,188</Mono>
+                <span className="text-xs text-muted-foreground">80% green days</span>
+              </div>
+              <TradingVignette className="mt-3" />
+            </Tile>
+            <Tile className="md:col-span-2" icon={Plane} title="Lisbon · in 12 days">
+              <TripVignette />
+              <div className="mt-3 flex items-center justify-between text-xs">
+                <span className="flex items-center gap-1.5 text-muted-foreground">
+                  <CalendarDays className="size-3.5" /> Oct 26 – 30
+                </span>
+                <Mono className="text-sm font-semibold">$1,985</Mono>
+              </div>
+            </Tile>
+            <Tile className="md:col-span-2" icon={Trophy} title="Champions League">
+              <BracketVignette />
+              <Text variant="small" className="mt-3">
+                Final · Sat 1:00 PM
+              </Text>
+            </Tile>
           </div>
         </div>
       </div>
     </section>
+  );
+}
+
+function Tile({
+  icon: Icon,
+  title,
+  className,
+  children,
+}: {
+  icon: React.ComponentType<{ className?: string }>;
+  title: string;
+  className?: string;
+  children: React.ReactNode;
+}): React.ReactElement {
+  return (
+    <div aria-hidden className={`flex min-w-0 flex-col rounded-2xl bg-background p-4 text-left sm:p-5 ${className ?? ""}`}>
+      <span className="mb-3 flex items-center gap-2 text-sm font-medium">
+        <Icon className="size-4 text-muted-foreground" />
+        {title}
+      </span>
+      {children}
+    </div>
   );
 }

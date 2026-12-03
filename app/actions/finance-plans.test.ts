@@ -259,7 +259,9 @@ describe("deletePlanAction", () => {
   });
 
   it("refuses to delete an account's last plan, saying why", async () => {
-    vi.mocked(deletePlan).mockRejectedValueOnce(new LastPlanError("An account always keeps one plan."));
+    vi.mocked(deletePlan).mockRejectedValueOnce(
+      Object.assign(new LastPlanError(), { message: "An account always keeps one plan." })
+    );
 
     const result = await deletePlanAction(PLAN_ID);
 

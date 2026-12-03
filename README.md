@@ -15,8 +15,14 @@ Built with **Next.js 16 (App Router)**, **React 19** (Server Components),
 | Portfolio | Real portfolio: transactions, snapshots, investment methods | [docs/modules/portfolio.md](docs/modules/portfolio.md) |
 | Productivity | Daily kanban board + road paths: habits on a weekly schedule (streaks, calendar) and goals with milestones | [docs/modules/productivity.md](docs/modules/productivity.md) |
 | Entertainment | Trip planner with public share links, plus live sports scores, standings and F1 news | [docs/modules/entertainment.md](docs/modules/entertainment.md) |
+| Wellness | Calorie calculator: daily target and macros for a goal | [docs/modules/wellness.md](docs/modules/wellness.md) |
 | Admin | User management, transaction approvals, impersonation | [docs/modules/admin.md](docs/modules/admin.md) |
 | Auth | Supabase email auth + server action wrappers | [docs/modules/auth.md](docs/modules/auth.md) |
+
+The public landing (`/`) shows the product drawn rather than photographed: a
+sample dashboard in the hero and a mosaic of the modules, each with a small
+drawing of its screen (`components/landing/landing-vignettes.tsx`), all read
+from one module list (`components/landing/modules.ts`).
 
 ## Quick start
 

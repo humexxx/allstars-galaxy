@@ -329,14 +329,12 @@ describe("setSportTeamFilterAction", () => {
 describe("getGameHighlightsAction", () => {
   const game = {
     sport: "nba",
-    gameId: "77",
+    eventId: "401910068",
     kickoff: "2026-12-02T00:00Z",
-    home: "Indiana Pacers",
-    away: "Cleveland Cavaliers",
   } as const;
 
   it("reads a game's clips for a signed-in reader", async () => {
-    const clips = [{ id: "a", headline: "Game Highlights" }];
+    const clips = { recap: { id: "a", headline: "Game Highlights" }, moments: [] };
     vi.mocked(getGameHighlights).mockResolvedValue(clips);
 
     expect(await getGameHighlightsAction(game)).toEqual({ success: true, data: clips });
@@ -344,9 +342,10 @@ describe("getGameHighlightsAction", () => {
   });
 
   it("reads a La Liga game's, by its league", async () => {
-    vi.mocked(getGameHighlights).mockResolvedValue([]);
+    const none = { recap: null, moments: [] };
+    vi.mocked(getGameHighlights).mockResolvedValue(none);
     const liga = { ...game, sport: "football", league: "la-liga" } as const;
-    expect(await getGameHighlightsAction(liga)).toEqual({ success: true, data: [] });
+    expect(await getGameHighlightsAction(liga)).toEqual({ success: true, data: none });
     expect(getGameHighlights).toHaveBeenCalledWith(liga);
   });
 
@@ -356,7 +355,8 @@ describe("getGameHighlightsAction", () => {
       { sport: "football" },
       { sport: "football", league: "premier-league" },
       { sport: "lol" },
-      { gameId: "../summary" },
+      { eventId: "../summary" },
+      { eventId: "bdl-77" },
       { kickoff: "yesterday" },
     ]) {
       const result = await getGameHighlightsAction({ ...game, ...bad } as never);

@@ -119,8 +119,9 @@ describe("ScoreCard", () => {
 });
 
 describe("ScoreCard highlights", () => {
-  const game = (status: Match["status"]): Match => ({
+  const game = (status: Match["status"], recap = true): Match => ({
     id: "1",
+    ...(recap && status === "ft" ? { highlightsId: "401910068" } : {}),
     homeTeamId: "germany",
     awayTeamId: "paraguay",
     homeScore: status === "scheduled" ? null : 2,
@@ -128,10 +129,10 @@ describe("ScoreCard highlights", () => {
     kickoff: "2026-06-20T18:00:00Z",
     status,
   });
-  const card = (status: Match["status"], sport: "nba" | null): void => {
+  const card = (status: Match["status"], sport: "nba" | null, recap = true): void => {
     render(
       <HighlightsSport.Provider value={sport && { sport }}>
-        <ScoreCard match={game(status)} teams={teams} />
+        <ScoreCard match={game(status, recap)} teams={teams} />
       </HighlightsSport.Provider>
     );
   };
@@ -141,9 +142,10 @@ describe("ScoreCard highlights", () => {
     expect(screen.getByRole("button", { name: "Watch highlights: Germany vs Paraguay" })).toBeInTheDocument();
   });
 
-  it("offers none for a game still to play, or outside those sports", () => {
+  it("offers none for a game still to play, outside those sports, or with no recap out", () => {
     card("scheduled", "nba");
     card("ft", null);
+    card("ft", "nba", false);
     expect(screen.queryByRole("button", { name: /Watch highlights/ })).not.toBeInTheDocument();
   });
 });

@@ -47,7 +47,10 @@ export function DashboardBracket({
                 const when = tie.playedAt ? `${round.label} · ${format.shortDay(tie.playedAt)}` : round.label;
                 // The legs' days are written here, in the reader's zone: the tie is a client component.
                 const legDays = tie.legs?.map((leg, i) => (leg.playedAt ? format.shortDay(leg.playedAt) : `Leg ${i + 1}`));
-                return <BracketTie key={tie.id} tie={tie} when={legDays ? round.label : when} legDays={legDays} />;
+                const gameDays = tie.games?.map((game) => (game.playedAt ? format.shortDay(game.playedAt) : ""));
+                return (
+                  <BracketTie key={tie.id} tie={tie} when={legDays ? round.label : when} legDays={legDays} gameDays={gameDays} />
+                );
               })}
             </ul>
           </li>

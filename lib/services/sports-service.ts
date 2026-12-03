@@ -746,6 +746,10 @@ function teamBracket(
             legs: m.legs.map((leg) => ({ home: leg.homeScore, away: leg.awayScore, playedAt: leg.date })),
             ...(m.penalties && { penalties: m.penalties }),
           }),
+          // A best-of series: its games behind the wins.
+          ...(m.games?.length && {
+            games: m.games.map((game) => ({ home: game.homeScore, away: game.awayScore, playedAt: game.date })),
+          }),
         })),
     }))
     .filter((round) => round.ties.length > 0)
@@ -1284,7 +1288,7 @@ function cardMatch(match: Match, teams: Map<string, Team>): DashboardMatch {
     startsAt: match.kickoff,
     label: match.stageLabel,
     minute: match.status === "live" ? match.minute : undefined,
-    ...(decided && homeTeam && awayTeam && { fullNames: [homeTeam.name, awayTeam.name] as [string, string] }),
+    ...(decided && match.highlightsId && { highlightsId: match.highlightsId }),
   };
 }
 

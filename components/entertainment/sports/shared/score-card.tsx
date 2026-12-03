@@ -156,14 +156,12 @@ export function ScoreCard({
         {(scheduled || isLive) && match.broadcasts?.length ? (
           <Channels names={match.broadcasts} />
         ) : null}
-        {/* Nothing outside a league whose games have clips (`HighlightsSport`). */}
-        {FINISHED.has(match.status) && (
+        {/* Only a game whose recap is out, in a league whose games have clips (`HighlightsSport`). */}
+        {FINISHED.has(match.status) && match.highlightsId && (
           <GameHighlightsButton
             game={{
-              id: match.id,
+              eventId: match.highlightsId,
               kickoff: match.kickoff,
-              home: home.name,
-              away: away.name,
               title: `${home.shortName} vs ${away.shortName}`,
             }}
           />

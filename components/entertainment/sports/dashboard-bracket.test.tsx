@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { render, screen, within } from "@testing-library/react";
+import { fireEvent, render, screen, within } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 
 import { TooltipProvider } from "@/components/ui/tooltip";
@@ -51,5 +51,27 @@ describe("DashboardBracket", () => {
     const tie = within(screen.getByRole("list", { name: "Final" })).getByRole("listitem");
     expect(tie).not.toHaveTextContent("Agg");
     expect(tie).toHaveTextContent("3");
+  });
+
+  it("lists a series game by game in its tooltip, one still to play as such", async () => {
+    draw([
+      {
+        id: "f",
+        home: side("HOU", 1),
+        away: side("CHW", 1),
+        decided: false,
+        games: [
+          { home: 3, away: 6, playedAt: "2026-09-29T19:00:00Z" },
+          { home: 5, away: 2, playedAt: "2026-09-30T19:00:00Z" },
+          { home: null, away: null, playedAt: "2026-10-01T19:00:00Z" },
+        ],
+      },
+    ]);
+    fireEvent.focus(within(screen.getByRole("list", { name: "Final" })).getByRole("listitem"));
+    const table = (await screen.findAllByRole("table", { name: "The series, game by game" }))[0];
+    const rows = within(table).getAllByRole("row");
+    expect(rows).toHaveLength(3);
+    expect(rows[0]).toHaveTextContent("Game 1 · Sep 29HOU3–6CHW");
+    expect(rows[2]).toHaveTextContent("to play");
   });
 });

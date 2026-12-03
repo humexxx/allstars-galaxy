@@ -22,11 +22,14 @@ export function BracketTie({
   tie,
   when,
   legDays,
+  gameDays,
 }: {
   tie: Tie;
   when: string;
   /** A home-and-away tie's days, one a leg ("Dec 2", or "Leg 2" for one with no day yet). */
   legDays?: string[];
+  /** A best-of series' days, one a game. */
+  gameDays?: string[];
 }): React.ReactElement {
   const legs = legDays && tie.legs ? tie.legs : undefined;
   const shootOut = tie.penalties && [tie.home, tie.away].find((side) => side.winner);
@@ -127,6 +130,35 @@ export function BracketTie({
             )}
           </span>
         ))}
+        {tie.games && gameDays && (
+          // The series behind the wins: each game's day and score, the winner's in bold.
+          <span role="table" aria-label="The series, game by game" className="flex flex-col gap-0.5 border-t border-background/20 pt-1.5">
+            {tie.games.map((game, n) => {
+              const over = game.home !== null && game.away !== null;
+              return (
+                <span key={n} role="row" className={cn("flex items-center justify-between gap-4", !over && "opacity-70")}>
+                  <span role="cell">
+                    Game {n + 1}
+                    {gameDays[n] && <span className="opacity-70"> · {gameDays[n]}</span>}
+                  </span>
+                  <span role="cell" className="flex items-center gap-1">
+                    {over ? (
+                      <>
+                        <span className="opacity-70">{tie.home.code}</span>
+                        <Mono className={cn("text-xs", game.home! > game.away! && "font-semibold")}>{game.home}</Mono>
+                        <span aria-hidden>–</span>
+                        <Mono className={cn("text-xs", game.away! > game.home! && "font-semibold")}>{game.away}</Mono>
+                        <span className="opacity-70">{tie.away.code}</span>
+                      </>
+                    ) : (
+                      "to play"
+                    )}
+                  </span>
+                </span>
+              );
+            })}
+          </span>
+        )}
         {shootOut && tie.penalties && (
           <span className="opacity-70">
             {shootOut.name} won {Math.max(tie.penalties.home, tie.penalties.away)}–

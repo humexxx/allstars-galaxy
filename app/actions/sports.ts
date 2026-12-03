@@ -22,7 +22,7 @@ import {
   type SetSportFavoriteData,
   type SetSportTeamFilterData,
 } from "@/schemas/sports";
-import type { GameHighlight } from "@/types/sports";
+import type { GameHighlights } from "@/types/sports";
 
 const DASHBOARD_PATH = "/portal";
 
@@ -116,12 +116,12 @@ export async function setSportTeamFilterAction(
 }
 
 /**
- * A finished game's highlight clips, read when its player is opened. A read,
+ * A finished game's recap and its single plays, read when its player is opened. A read,
  * but an action: the clips are not worth a request per game with the page.
  */
 export async function getGameHighlightsAction(
   input: GameHighlightsData
-): Promise<ActionResult<GameHighlight[]>> {
+): Promise<ActionResult<GameHighlights>> {
   return safe("sports", async () => {
     await requireModuleContext("sports");
     const parsed = gameHighlightsSchema.safeParse(input);

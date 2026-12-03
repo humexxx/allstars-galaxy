@@ -2,9 +2,17 @@ import "server-only";
 
 import { unstable_cache } from "next/cache";
 
-import type { GameHighlight, HighlightFootballLeague, HighlightSource, HighlightSport } from "@/types/sports";
+import type {
+  GameHighlight,
+  GameHighlights,
+  HighlightFootballLeague,
+  HighlightSource,
+  HighlightSport,
+  Match,
+  Team,
+} from "@/types/sports";
 
-import { fetchHeader, type HeaderLeague } from "./espn-scoreboard";
+import { fetchHeader, fetchHeaderDays, type HeaderEvent, type HeaderLeague, type HeaderVideo } from "./espn-scoreboard";
 import { upstreamSignal } from "./upstream";
 
 const SUMMARY_URL = "https://site.api.espn.com/apis/site/v2/sports";
@@ -16,46 +24,40 @@ const LEAGUE: Record<HighlightSport, HeaderLeague> = {
   nhl: { sport: "hockey", league: "nhl" },
 };
 
+const FOOTBALL_SLUG: Record<HighlightFootballLeague, string> = { "la-liga": "esp.1", mls: "usa.1" };
+
 /** A finished game's clips barely change; one still being cut gets more within minutes. */
 const REVALIDATE_SECONDS = 600;
 
-/** The most a game's player lists: the recap first, then single plays. */
-const CLIP_LIMIT = 8;
+/** The most single plays a game's player lists under its recap. */
+const MOMENT_LIMIT = 12;
 
 /** "Pacers vs. Cavaliers: Game Highlights", "Full game recap". */
 const RECAP = /\b(game highlights|recap)\b/i;
 
-type EspnVideo = {
-  id?: number | string;
-  headline?: string;
-  duration?: number;
-  thumbnail?: string;
-  links?: {
-    web?: { href?: string };
-    source?: { href?: string; HD?: { href?: string }; HLS?: { href?: string; HD?: { href?: string } } };
-  };
-};
+/** How far back a finished game is still looked up for a recap. */
+const FLAG_WINDOW_MS = 21 * 86_400_000;
 
-type EspnSummary = { videos?: EspnVideo[] };
+const FINISHED: ReadonlySet<Match["status"]> = new Set<Match["status"]>(["ft", "aet", "pen"]);
 
-const FOOTBALL_SLUG: Record<HighlightFootballLeague, string> = { "la-liga": "esp.1", mls: "usa.1" };
+type EspnSummary = { videos?: HeaderVideo[] };
 
 export type HighlightGame = HighlightSource & {
-  /** The feed's id for the game; ESPN's own only for the NFL, MLB and the NHL. */
-  gameId: string;
+  /** ESPN's id for the game: `Match.highlightsId`. */
+  eventId: string;
   kickoff: string;
-  home: string;
-  away: string;
 };
 
 const secure = (url: string | undefined): string | undefined => (url?.startsWith("https://") ? url : undefined);
 
-function clipFrom(video: EspnVideo): GameHighlight | null {
+function clipFrom(video: HeaderVideo | undefined): GameHighlight | null {
+  if (!video) return null;
   const source = video.links?.source;
   const streamUrl = secure(source?.HLS?.HD?.href ?? source?.HLS?.href);
   const videoUrl = secure(source?.HD?.href ?? source?.href);
   const pageUrl = secure(video.links?.web?.href);
   if (video.id === undefined || !video.headline || !(streamUrl || videoUrl || pageUrl)) return null;
+  const published = video.originalPublishDate && !Number.isNaN(Date.parse(video.originalPublishDate));
   return {
     id: String(video.id),
     headline: video.headline,
@@ -64,16 +66,27 @@ function clipFrom(video: EspnVideo): GameHighlight | null {
     ...(streamUrl ? { streamUrl } : {}),
     ...(videoUrl ? { videoUrl } : {}),
     ...(pageUrl ? { pageUrl } : {}),
+    ...(published ? { publishedAt: video.originalPublishDate } : {}),
   };
 }
 
-function clipsFrom(summary: EspnSummary): GameHighlight[] {
-  return (summary.videos ?? [])
-    .map(clipFrom)
-    .filter((clip): clip is GameHighlight => clip !== null)
-    // The whole game's recap ahead of its single plays, each kept in ESPN's order.
-    .sort((a, b) => Number(RECAP.test(b.headline)) - Number(RECAP.test(a.headline)))
-    .slice(0, CLIP_LIMIT);
+/**
+ * The game's recap and its single plays. The recap is the scores bar's own
+ * video — a game's summary often lists the plays and leaves the recap out —
+ * and failing that the summary's "Game Highlights". The plays go in the order
+ * ESPN published them, which is the order they happened.
+ */
+function highlightsFrom(summary: EspnSummary, headerVideo?: HeaderVideo): GameHighlights {
+  const clips = (summary.videos ?? []).map(clipFrom).filter((clip): clip is GameHighlight => clip !== null);
+  const recap = clipFrom(headerVideo) ?? clips.find((clip) => RECAP.test(clip.headline)) ?? null;
+  const at = (clip: GameHighlight): number => (clip.publishedAt ? Date.parse(clip.publishedAt) : Infinity);
+  const moments = clips
+    .filter((clip) => clip.id !== recap?.id && !RECAP.test(clip.headline))
+    .map((clip, i) => ({ clip, i }))
+    .sort((a, b) => at(a.clip) - at(b.clip) || a.i - b.i)
+    .map(({ clip }) => clip)
+    .slice(0, MOMENT_LIMIT);
+  return { recap, moments };
 }
 
 /** The day ESPN files a game under: the US Eastern one, whatever the reader's. */
@@ -106,7 +119,7 @@ type DayEvent = { id?: string; names: Array<string | undefined> };
  * side must share a word with one of the event's two, and the event sharing
  * the most wins: "Real Madrid" is Real Madrid's game, not Real Sociedad's.
  */
-function eventOf(events: DayEvent[], game: Pick<HighlightGame, "home" | "away">): string | undefined {
+function eventOf(events: DayEvent[], game: { home: string; away: string }): string | undefined {
   const [home, away] = [nameWords(game.home), nameWords(game.away)];
   let best: { id: string; score: number } | undefined;
   for (const event of events) {
@@ -120,70 +133,84 @@ function eventOf(events: DayEvent[], game: Pick<HighlightGame, "home" | "away">)
   return best?.id;
 }
 
-type EspnDay = { events?: Array<{ id?: string; competitions?: Array<{ competitors?: Array<{ team?: { displayName?: string } }> }> }> };
-
 /** Where ESPN keeps the league: `basketball/nba`, `soccer/esp.1`. */
-function leaguePath(game: HighlightSource): string {
-  if (game.sport === "football") return `soccer/${FOOTBALL_SLUG[game.league]}`;
-  const { sport, league } = LEAGUE[game.sport];
-  return `${sport}/${league}`;
+function leagueOf(source: HighlightSource): HeaderLeague {
+  return source.sport === "football" ? { sport: "soccer", league: FOOTBALL_SLUG[source.league] } : LEAGUE[source.sport];
 }
 
 /**
- * ESPN's id for the game. Its own feeds (the NFL, MLB, the NHL) already carry
- * it; the NBA's games come from balldontlie and most of football's from
- * football-data, so theirs is looked up on the day's scoreboard by the two
- * clubs.
+ * `matches` with ESPN's id on the finished ones it has cut a recap for — what
+ * decides whether a game shows "Watch". For a league whose games come from
+ * another provider (the NBA from balldontlie, La Liga from football-data):
+ * ESPN's own feeds mark theirs as they are read. A request a week of results,
+ * at most three; when ESPN fails the games stay unmarked, without a button.
  */
-async function espnEventId(game: HighlightGame): Promise<string | undefined> {
-  const day = easternDay(game.kickoff);
-  if (game.sport === "nba") {
-    const events = await fetchHeader(LEAGUE.nba, day, day);
-    return eventOf(
-      events.map((e) => ({ id: e.id, names: (e.competitors ?? []).map((c) => c.displayName ?? c.name) })),
-      game
-    );
-  }
-  if (game.sport === "football") {
-    const url = `${SUMMARY_URL}/${leaguePath(game)}/scoreboard?dates=${day.replaceAll("-", "")}`;
-    const res = await fetch(url, { signal: upstreamSignal(), cache: "no-store" });
-    if (!res.ok) throw new Error(`espn scoreboard ${res.status} on ${url}`);
-    const events = ((await res.json()) as EspnDay).events ?? [];
-    return eventOf(
-      events.map((e) => ({ id: e.id, names: (e.competitions?.[0]?.competitors ?? []).map((c) => c.team?.displayName) })),
-      game
-    );
-  }
-  return /^\d+$/.test(game.gameId) ? game.gameId : undefined;
-}
-
-async function fetchHighlights(game: HighlightGame): Promise<GameHighlight[]> {
-  const eventId = await espnEventId(game);
-  if (!eventId) return [];
-  // The summary runs past Next's 2 MB fetch-cache entry: only the clips are kept.
-  const res = await fetch(`${SUMMARY_URL}/${leaguePath(game)}/summary?event=${eventId}`, {
-    signal: upstreamSignal(),
-    cache: "no-store",
+export async function flagHighlights(
+  source: HighlightSource,
+  matches: Match[],
+  teams: ReadonlyMap<string, Team>,
+  now: number = Date.now()
+): Promise<Match[]> {
+  const recent = matches.filter(
+    (m) => FINISHED.has(m.status) && !m.highlightsId && now - Date.parse(m.kickoff) <= FLAG_WINDOW_MS
+  );
+  if (recent.length === 0) return matches;
+  const days = recent.map((m) => easternDay(m.kickoff)).sort();
+  const events = await fetchHeaderDays(leagueOf(source), days[0], days.at(-1)!).catch((error: unknown) => {
+    console.warn(`espn highlights unavailable for ${source.sport}:`, error);
+    return [] as HeaderEvent[];
   });
-  if (!res.ok) throw new Error(`espn summary ${res.status} for ${leaguePath(game)} ${eventId}`);
-  return clipsFrom((await res.json()) as EspnSummary);
+  const cut = events.filter((e) => e.id && e.date && e.video);
+  if (cut.length === 0) return matches;
+
+  const wanted = new Set(recent);
+  return matches.map((m) => {
+    if (!wanted.has(m)) return m;
+    const day = easternDay(m.kickoff);
+    const id = eventOf(
+      cut
+        .filter((e) => easternDay(e.date!) === day)
+        .map((e) => ({ id: e.id, names: (e.competitors ?? []).map((c) => c.displayName ?? c.name) })),
+      { home: teams.get(m.homeTeamId)?.name ?? "", away: teams.get(m.awayTeamId)?.name ?? "" }
+    );
+    return id ? { ...m, highlightsId: id } : m;
+  });
 }
 
-const cachedHighlights = unstable_cache(fetchHighlights, ["espn:game-highlights"], {
+async function fetchHighlights(game: HighlightGame): Promise<GameHighlights> {
+  const league = leagueOf(game);
+  const day = easternDay(game.kickoff);
+  // The summary runs past Next's 2 MB fetch-cache entry: only the clips are kept.
+  const [summary, events] = await Promise.all([
+    fetch(`${SUMMARY_URL}/${league.sport}/${league.league}/summary?event=${game.eventId}`, {
+      signal: upstreamSignal(),
+      cache: "no-store",
+    }).then((res) => {
+      if (!res.ok) throw new Error(`espn summary ${res.status} for ${league.league} ${game.eventId}`);
+      return res.json() as Promise<EspnSummary>;
+    }),
+    // The recap rides on the scores bar; without it the summary's own is used.
+    fetchHeader(league, day, day).catch(() => [] as HeaderEvent[]),
+  ]);
+  return highlightsFrom(summary, events.find((e) => e.id === game.eventId)?.video);
+}
+
+const cachedHighlights = unstable_cache(fetchHighlights, ["espn:game-highlights:v2"], {
   revalidate: REVALIDATE_SECONDS,
   tags: ["sports:highlights"],
 });
 
 /**
- * A finished game's highlight clips from ESPN's game summary, key-less: the
- * recap and its single plays, for the NBA, the NFL, MLB, the NHL and, of
- * football, La Liga and MLS — the leagues ESPN has the pictures of. Read only when a reader opens a
- * game's clips, never with the page. Throws when ESPN cannot be read, so a
- * failure is not cached as "no clips".
+ * What there is to watch of a finished game, key-less from ESPN: the recap of
+ * the whole game and the single plays cut from it, for the NBA, the NFL, MLB,
+ * the NHL and, of football, La Liga and MLS — the leagues ESPN has the
+ * pictures of. Read only when a reader opens a game's player, never with the
+ * page. Throws when ESPN cannot be read, so a failure is not cached as "no
+ * clips".
  */
-export async function getGameHighlights(game: HighlightGame): Promise<GameHighlight[]> {
+export async function getGameHighlights(game: HighlightGame): Promise<GameHighlights> {
   return cachedHighlights(game);
 }
 
 /** Pure helpers, exported for their tests. */
-export const __testing = { clipsFrom, easternDay, eventOf };
+export const __testing = { highlightsFrom, easternDay, eventOf };

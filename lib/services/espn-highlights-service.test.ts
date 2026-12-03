@@ -2,19 +2,35 @@ import { describe, expect, it, vi } from "vitest";
 
 vi.mock("next/cache", () => ({ unstable_cache: (fn: unknown) => fn }));
 
-import { __testing } from "./espn-highlights-service";
+const fetchHeaderDays = vi.fn();
+vi.mock("./espn-scoreboard", async (original) => ({
+  ...(await original<typeof import("./espn-scoreboard")>()),
+  fetchHeaderDays: (...args: unknown[]) => fetchHeaderDays(...args),
+}));
 
-const { clipsFrom, easternDay, eventOf } = __testing;
+import type { Match, Team } from "@/types/sports";
+
+import { __testing, flagHighlights } from "./espn-highlights-service";
+
+const { highlightsFrom, easternDay, eventOf } = __testing;
+
+const page = (id: number, headline: string, originalPublishDate?: string) => ({
+  id,
+  headline,
+  originalPublishDate,
+  links: { web: { href: "https://www.espn.com/v" } },
+});
 
 describe("espn highlights", () => {
-  it("maps a summary's videos to clips, the stream and the MP4 both, and drops what cannot be shown", () => {
-    const clips = clipsFrom({
+  it("maps a video to a clip, the stream and the MP4 both, and drops what cannot be shown", () => {
+    const { recap, moments } = highlightsFrom({
       videos: [
         {
           id: 50659247,
           headline: "Pacers vs. Cavaliers: Game Highlights",
           duration: 74,
           thumbnail: "https://cdn.example/a.jpg",
+          originalPublishDate: "2026-12-02T02:32:35Z",
           links: {
             web: { href: "https://www.espn.com/video/clip/_/id/50659247" },
             source: {
@@ -30,22 +46,97 @@ describe("espn highlights", () => {
         { id: 4, headline: "Plain http", links: { source: { href: "http://cdn.example/b.mp4" } } },
       ],
     });
-    expect(clips).toEqual([
-      {
-        id: "50659247",
-        headline: "Pacers vs. Cavaliers: Game Highlights",
-        seconds: 74,
-        thumbnailUrl: "https://cdn.example/a.jpg",
-        streamUrl: "https://cdn.example/a-hd.m3u8",
-        videoUrl: "https://cdn.example/a-hd.mp4",
-        pageUrl: "https://www.espn.com/video/clip/_/id/50659247",
-      },
+    expect(recap).toEqual({
+      id: "50659247",
+      headline: "Pacers vs. Cavaliers: Game Highlights",
+      seconds: 74,
+      thumbnailUrl: "https://cdn.example/a.jpg",
+      streamUrl: "https://cdn.example/a-hd.m3u8",
+      videoUrl: "https://cdn.example/a-hd.mp4",
+      pageUrl: "https://www.espn.com/video/clip/_/id/50659247",
+      publishedAt: "2026-12-02T02:32:35Z",
+    });
+    expect(moments).toEqual([]);
+    expect(highlightsFrom({})).toEqual({ recap: null, moments: [] });
+  });
+
+  it("keeps the recap apart from the plays, and the plays in the order they happened", () => {
+    const { recap, moments } = highlightsFrom({
+      videos: [
+        page(2, "Late three", "2026-12-02T02:06:27Z"),
+        page(3, "Pacers vs. Cavaliers: Game Highlights", "2026-12-02T02:32:35Z"),
+        page(1, "Alley-oop slam", "2026-12-02T01:50:31Z"),
+      ],
+    });
+    expect(recap?.id).toBe("3");
+    expect(moments.map((c) => c.id)).toEqual(["1", "2"]);
+  });
+
+  it("takes the recap from the scores bar when the game's summary lists only its plays", () => {
+    const { recap, moments } = highlightsFrom(
+      { videos: [page(1, "Zach Whitecloud scores 36 seconds into the game")] },
+      page(9, "Calgary Flames vs. Detroit Red Wings: Game Highlights")
+    );
+    expect(recap?.id).toBe("9");
+    expect(moments.map((c) => c.id)).toEqual(["1"]);
+  });
+
+  describe("flagHighlights", () => {
+    const teams = new Map<string, Team>([
+      ["IND", { id: "IND", name: "Indiana Pacers", shortName: "Pacers", code: "IND" }],
+      ["CLE", { id: "CLE", name: "Cleveland Cavaliers", shortName: "Cavaliers", code: "CLE" }],
+      ["NYK", { id: "NYK", name: "New York Knicks", shortName: "Knicks", code: "NYK" }],
+      ["CHI", { id: "CHI", name: "Chicago Bulls", shortName: "Bulls", code: "CHI" }],
     ]);
-    expect(clipsFrom({})).toEqual([]);
-    const page = (id: number, headline: string) => ({ id, headline, links: { web: { href: "https://www.espn.com/v" } } });
-    const order = clipsFrom({ videos: [page(1, "Big dunk"), page(2, "Late three"), page(3, "Pacers vs. Cavaliers: Game Highlights")] });
-    // The recap leads; the plays keep ESPN's order.
-    expect(order.map((c) => c.id)).toEqual(["3", "1", "2"]);
+    const match = (id: string, home: string, away: string, kickoff: string, status: Match["status"] = "ft"): Match => ({
+      id,
+      homeTeamId: home,
+      awayTeamId: away,
+      homeScore: status === "ft" ? 100 : null,
+      awayScore: status === "ft" ? 98 : null,
+      kickoff,
+      status,
+    });
+    const event = (id: string, date: string, names: [string, string], video = true) => ({
+      id,
+      date,
+      competitors: names.map((displayName) => ({ displayName })),
+      ...(video ? { video: { id: 1, headline: "Game Highlights" } } : {}),
+    });
+    const now = Date.parse("2026-12-02T12:00:00Z");
+
+    it("marks the finished games ESPN has cut a recap for, by the day and the two clubs", async () => {
+      fetchHeaderDays.mockResolvedValue([
+        event("401", "2026-12-02T00:00Z", ["Indiana Pacers", "Cleveland Cavaliers"]),
+        // Played, but its recap is not out yet.
+        event("402", "2026-12-02T01:00Z", ["New York Knicks", "Chicago Bulls"], false),
+      ]);
+      const out = await flagHighlights(
+        { sport: "nba" },
+        [
+          match("1", "CLE", "IND", "2026-12-02T00:00:00Z"),
+          match("2", "CHI", "NYK", "2026-12-02T01:00:00Z"),
+          match("3", "CLE", "NYK", "2026-12-03T00:00:00Z", "scheduled"),
+        ],
+        teams,
+        now
+      );
+      expect(out.map((m) => m.highlightsId)).toEqual(["401", undefined, undefined]);
+      expect(fetchHeaderDays).toHaveBeenCalledWith({ sport: "basketball", league: "nba" }, "2026-12-01", "2026-12-01");
+    });
+
+    it("asks for nothing without a recent result, and leaves the games alone when ESPN fails", async () => {
+      fetchHeaderDays.mockReset();
+      const old = [match("1", "CLE", "IND", "2026-10-25T00:00:00Z"), match("2", "CHI", "NYK", "2026-12-03T00:00:00Z", "scheduled")];
+      expect(await flagHighlights({ sport: "nba" }, old, teams, now)).toBe(old);
+      expect(fetchHeaderDays).not.toHaveBeenCalled();
+
+      fetchHeaderDays.mockRejectedValue(new Error("502"));
+      const recent = [match("1", "CLE", "IND", "2026-12-02T00:00:00Z")];
+      const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+      expect(await flagHighlights({ sport: "nba" }, recent, teams, now)).toBe(recent);
+      warn.mockRestore();
+    });
   });
 
   it("files a late game under the US Eastern day it was played", () => {

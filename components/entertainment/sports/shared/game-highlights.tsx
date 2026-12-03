@@ -7,9 +7,9 @@ import { getGameHighlightsAction } from "@/app/actions/sports";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { Skeleton } from "@/components/ui/skeleton";
-import { Mono, Text } from "@/components/ui/typography";
+import { Eyebrow, Mono, Text } from "@/components/ui/typography";
 import { cn } from "@/lib/utils";
-import type { GameHighlight, HighlightSource } from "@/types/sports";
+import type { GameHighlight, GameHighlights, HighlightSource } from "@/types/sports";
 
 /**
  * Where the finished games under it have clips to watch, set by a league's
@@ -17,20 +17,59 @@ import type { GameHighlight, HighlightSource } from "@/types/sports";
  */
 export const HighlightsSport = createContext<HighlightSource | null>(null);
 
-/** The game to watch: its feed's id, its start and the two sides by their full names. */
-export type WatchableGame = { id: string; kickoff: string; home: string; away: string; title: string };
+/** The game to watch: ESPN's id for it (`Match.highlightsId`), its start and what to call it. */
+export type WatchableGame = { eventId: string; kickoff: string; title: string };
 
-type Clips = { status: "idle" | "loading" } | { status: "failed" } | { status: "ready"; clips: GameHighlight[] };
+type Loaded = { status: "idle" | "loading" } | { status: "failed" } | { status: "ready"; highlights: GameHighlights };
 
 /** 74 → "1:14". */
 function clipLength(seconds: number): string {
   return `${Math.floor(seconds / 60)}:${String(Math.round(seconds % 60)).padStart(2, "0")}`;
 }
 
+/** "Rubén García scores in the 63'" → 63. */
+const MINUTE = /\b(\d{1,3})(?:\+\d+)?['′]/;
+
+/** The nearest two marks may sit, as a share of the line: a mark is a finger wide. */
+const MIN_GAP = 7;
+
 /**
- * "Watch" on a finished game: its highlight clips in a player, the recap
- * first. The clips are asked for when the player opens — a request a game
- * with the page would be dozens nobody watches.
+ * Where each play sits along the game, 0–100, in order. A headline that names
+ * its minute is placed by it. Otherwise by when ESPN published the clip,
+ * between the first play and the recap, which comes out as the game ends:
+ * minutes after the play itself, so the spacing is the game's and the exact
+ * spot is not. Marks that would touch are nudged apart.
+ */
+export function momentPositions(moments: GameHighlight[], recap: GameHighlight | null): number[] {
+  const minutes = moments.map((m) => MINUTE.exec(m.headline)?.[1]).map((m) => (m ? Number(m) : null));
+  const times = moments.map((m) => (m.publishedAt ? Date.parse(m.publishedAt) : null));
+  let raw: number[];
+  if (minutes.every((m): m is number => m !== null)) {
+    const full = Math.max(90, ...minutes);
+    raw = minutes.map((m) => (m / full) * 100);
+  } else if (times.every((t): t is number => t !== null) && moments.length > 0) {
+    const first = Math.min(...times);
+    const end = Math.max(...times, recap?.publishedAt ? Date.parse(recap.publishedAt) : 0);
+    const span = Math.max(end - first, 1);
+    // The first play is not the first minute: it starts a little way in.
+    raw = times.map((t) => 8 + ((t - first) / span) * 86);
+  } else {
+    raw = moments.map((_, i) => ((i + 1) / (moments.length + 1)) * 100);
+  }
+  const gap = Math.min(MIN_GAP, 92 / Math.max(moments.length, 1));
+  const placed: number[] = [];
+  for (const at of raw) placed.push(Math.max(at, (placed.at(-1) ?? 4 - gap) + gap));
+  // Pushed past the end by the nudging: bring the tail back in, keeping the gaps.
+  for (let i = placed.length - 1, limit = 96; i >= 0; i--, limit -= gap) placed[i] = Math.min(placed[i], limit);
+  return placed;
+}
+
+/**
+ * "Watch" on a finished game: the recap of the whole game in a player, and
+ * under it the game as a line with each single play ESPN cut marked where it
+ * happened — picking one plays it, and the recap is one press back. Read when
+ * the player opens: a request a game with the page would be dozens nobody
+ * watches. Shown only for a game whose recap is out (`Match.highlightsId`).
  */
 export function GameHighlightsButton({
   game,
@@ -44,7 +83,7 @@ export function GameHighlightsButton({
 }): React.ReactElement | null {
   const context = useContext(HighlightsSport);
   const source = given ?? context;
-  const [state, setState] = useState<Clips>({ status: "idle" });
+  const [state, setState] = useState<Loaded>({ status: "idle" });
   const [picked, setPicked] = useState<string | null>(null);
   const [, startLoad] = useTransition();
   if (!source) return null;
@@ -53,19 +92,14 @@ export function GameHighlightsButton({
     if (state.status === "loading" || state.status === "ready") return;
     setState({ status: "loading" });
     startLoad(async () => {
-      const result = await getGameHighlightsAction({
-        ...source,
-        gameId: game.id,
-        kickoff: game.kickoff,
-        home: game.home,
-        away: game.away,
-      });
-      setState(result.success ? { status: "ready", clips: result.data } : { status: "failed" });
+      const result = await getGameHighlightsAction({ ...source, eventId: game.eventId, kickoff: game.kickoff });
+      setState(result.success ? { status: "ready", highlights: result.data } : { status: "failed" });
     });
   };
 
-  const clips = state.status === "ready" ? state.clips : [];
-  const playing = clips.find((c) => c.id === picked) ?? clips[0];
+  const { recap, moments } = state.status === "ready" ? state.highlights : { recap: null, moments: [] };
+  const playing = moments.find((c) => c.id === picked) ?? recap ?? moments[0];
+  const positions = momentPositions(moments, recap);
 
   return (
     <Dialog onOpenChange={(open) => (open ? load() : setPicked(null))}>
@@ -88,7 +122,7 @@ export function GameHighlightsButton({
           </Text>
         )}
         {state.status === "ready" && !playing && (
-          <Text variant="muted">ESPN has not published highlights for this game yet.</Text>
+          <Text variant="muted">ESPN has taken this game&apos;s highlights down.</Text>
         )}
 
         {playing && (
@@ -114,7 +148,10 @@ export function GameHighlightsButton({
               )
             )}
             <div className="flex items-start justify-between gap-3">
-              <span className="min-w-0 text-sm font-medium">{playing.headline}</span>
+              <span className="flex min-w-0 flex-col">
+                <Eyebrow size="sm">{playing.id === recap?.id ? "The whole game" : "One play"}</Eyebrow>
+                <span className="text-sm font-medium">{playing.headline}</span>
+              </span>
               {playing.pageUrl && (
                 <Button variant="ghost" size="xs" asChild className="shrink-0">
                   <a href={playing.pageUrl} target="_blank" rel="noreferrer">
@@ -124,33 +161,79 @@ export function GameHighlightsButton({
                 </Button>
               )}
             </div>
-            {clips.length > 1 && (
-              <ul role="list" aria-label="More clips" className="flex max-h-48 flex-col gap-1 overflow-y-auto">
-                {clips.map((clip) => (
-                  <li key={clip.id}>
+
+            {moments.length > 0 && (
+              <section aria-label="Key moments" className="flex flex-col gap-2 rounded-lg bg-muted/50 p-3">
+                <div className="flex items-center justify-between gap-2">
+                  <Eyebrow size="sm">Key moments</Eyebrow>
+                  {recap && (
+                    <Button
+                      variant={playing.id === recap.id ? "secondary" : "outline"}
+                      size="xs"
+                      aria-pressed={playing.id === recap.id}
+                      onClick={() => setPicked(null)}
+                    >
+                      <Play aria-hidden className="fill-current" />
+                      Whole game
+                      {recap.seconds !== undefined && <Mono className="text-2xs">{clipLength(recap.seconds)}</Mono>}
+                    </Button>
+                  )}
+                </div>
+                {/* The game as a line, start to finish: each play where it happened. */}
+                <div className="relative mx-3 h-8">
+                  <span aria-hidden className="absolute inset-x-0 top-1/2 h-0.5 -translate-y-1/2 rounded-full bg-border" />
+                  {moments.map((clip, i) => (
                     <button
+                      key={clip.id}
                       type="button"
+                      title={clip.headline}
+                      aria-label={`Play ${i + 1}: ${clip.headline}`}
                       aria-current={clip.id === playing.id ? "true" : undefined}
                       onClick={() => setPicked(clip.id)}
+                      style={{ left: `${positions[i]}%` }}
                       className={cn(
-                        "flex w-full cursor-pointer items-center gap-3 rounded-md p-1.5 text-left text-xs transition-colors hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-hidden",
-                        clip.id === playing.id && "bg-muted font-medium"
+                        "absolute top-1/2 grid size-6 -translate-1/2 cursor-pointer place-items-center rounded-full border bg-background font-mono text-2xs transition-[scale,background-color,color] hover:scale-110 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-hidden",
+                        clip.id === playing.id && "scale-110 border-transparent bg-primary-fill text-primary-foreground"
                       )}
                     >
-                      {clip.thumbnailUrl ? (
-                        // eslint-disable-next-line @next/next/no-img-element -- ESPN's media CDN, as above.
-                        <img src={clip.thumbnailUrl} alt="" loading="lazy" className="aspect-video w-16 shrink-0 rounded-sm object-cover" />
-                      ) : (
-                        <span aria-hidden className="aspect-video w-16 shrink-0 rounded-sm bg-muted" />
-                      )}
-                      <span className="min-w-0 flex-1 truncate">{clip.headline}</span>
-                      {clip.seconds !== undefined && (
-                        <Mono className="shrink-0 text-2xs text-muted-foreground">{clipLength(clip.seconds)}</Mono>
-                      )}
+                      {i + 1}
                     </button>
-                  </li>
-                ))}
-              </ul>
+                  ))}
+                </div>
+                <div aria-hidden className="flex justify-between text-2xs text-muted-foreground">
+                  <span>Start</span>
+                  <span>Final</span>
+                </div>
+                <ol className="flex max-h-40 flex-col gap-0.5 overflow-y-auto">
+                  {moments.map((clip, i) => (
+                    <li key={clip.id}>
+                      <button
+                        type="button"
+                        aria-current={clip.id === playing.id ? "true" : undefined}
+                        onClick={() => setPicked(clip.id)}
+                        className={cn(
+                          "flex w-full cursor-pointer items-center gap-2.5 rounded-md p-1.5 text-left text-xs transition-colors hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-hidden",
+                          clip.id === playing.id && "bg-muted font-medium"
+                        )}
+                      >
+                        <Mono aria-hidden className="w-4 shrink-0 text-center text-2xs text-muted-foreground">
+                          {i + 1}
+                        </Mono>
+                        {clip.thumbnailUrl ? (
+                          // eslint-disable-next-line @next/next/no-img-element -- ESPN's media CDN, as above.
+                          <img src={clip.thumbnailUrl} alt="" loading="lazy" className="aspect-video w-14 shrink-0 rounded-sm object-cover" />
+                        ) : (
+                          <span aria-hidden className="aspect-video w-14 shrink-0 rounded-sm bg-muted" />
+                        )}
+                        <span className="min-w-0 flex-1 truncate">{clip.headline}</span>
+                        {clip.seconds !== undefined && (
+                          <Mono className="shrink-0 text-2xs text-muted-foreground">{clipLength(clip.seconds)}</Mono>
+                        )}
+                      </button>
+                    </li>
+                  ))}
+                </ol>
+              </section>
             )}
           </div>
         )}

@@ -289,7 +289,7 @@ function FeaturedMatch({
   watch?: HighlightSource;
   className?: string;
 }): React.ReactElement {
-  const watchable = watch && match.status === "result" && match.fullNames;
+  const watchable = watch && match.status === "result" && match.highlightsId;
   const decided = match.status === "result";
   // A shoot-out stays out of the score, so two level sides with a winner went to penalties.
   const shootOut =
@@ -329,7 +329,7 @@ function FeaturedMatch({
       )}
     </FeatureBox>
   );
-  if (!watchable || !match.fullNames) return box;
+  if (!watchable || !match.highlightsId) return box;
   // Beside the box, not in it: the box is one link, and a button cannot sit inside a link.
   return (
     <div className="relative h-full">
@@ -338,10 +338,8 @@ function FeaturedMatch({
         source={watch}
         className="absolute bottom-2 left-2.5"
         game={{
-          id: match.id,
+          eventId: match.highlightsId,
           kickoff: match.startsAt,
-          home: match.fullNames[0],
-          away: match.fullNames[1],
           title: `${match.home.name} vs ${match.away.name}`,
         }}
       />

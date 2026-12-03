@@ -45,8 +45,8 @@ export type DashboardMatch = {
   label?: string;
   /** Football's live minute. */
   minute?: number;
-  /** The two sides by their full names, home first: what a game's highlights are looked up by. */
-  fullNames?: [string, string];
+  /** ESPN's id for a finished game whose recap is out: what "Watch" opens. */
+  highlightsId?: string;
 };
 
 export type DashboardTableRow = {
@@ -108,6 +108,8 @@ export type DashboardBracket = {
        * aggregate, and the tie prints each leg before it.
        */
       legs?: DashboardBracketLeg[];
+      /** A best-of series game by game; the sides' `score` is then its wins. */
+      games?: DashboardBracketLeg[];
       /** The shoot-out that settled a tie level on aggregate. */
       penalties?: { home: number; away: number };
     }[];
@@ -279,6 +281,12 @@ export type Match = {
    * spoken form is what a screen reader hears.
    */
   statusText?: { short: string; spoken: string };
+  /**
+   * ESPN's id for the game, once it has published the game's recap: what
+   * "Watch" opens. Absent while there is nothing to watch, so no button
+   * promises clips that are not there.
+   */
+  highlightsId?: string;
 };
 
 /** League / group-stage row. */
@@ -350,7 +358,14 @@ export type BracketMatch = {
   date?: string;
   /** A series' format: an esports best-of, or an NBA playoff series' seven. */
   bestOf?: 1 | 3 | 5 | 7;
+  /**
+   * A best-of series game by game, in order, each score on the tie's own
+   * sides (not the game's home and away); null scores for one still to play.
+   */
+  games?: BracketGame[];
 };
+
+export type BracketGame = { date: string; homeScore: number | null; awayScore: number | null };
 
 /** A winner's way from one match (`from`) to the next (`to`), by match id. */
 export type BracketLink = { from: string; to: string };
@@ -1236,4 +1251,12 @@ export type GameHighlight = {
   videoUrl?: string;
   /** The clip's page on espn.com. */
   pageUrl?: string;
+  /** When ESPN published it: minutes after the play, which orders a game's moments. */
+  publishedAt?: string;
 };
+
+/**
+ * What there is to watch of a finished game: the recap of the whole game,
+ * and the single plays ESPN cut from it, in the order they happened.
+ */
+export type GameHighlights = { recap: GameHighlight | null; moments: GameHighlight[] };

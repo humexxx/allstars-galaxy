@@ -540,6 +540,7 @@ body {
     background-color: transparent;
     color: var(--now-ink, var(--foreground));
     padding-inline: 0;
+    box-shadow: none;
   }
 }
 @keyframes assistant-fresh {

@@ -24,6 +24,8 @@ import {
   ExternalLink,
   Plus,
   Check,
+  ArrowDown,
+  ArrowUp,
 } from "lucide-react";
 import { toast } from "sonner";
 
@@ -383,9 +385,12 @@ function ItemRow({
   const moved = (field: string): boolean => Boolean(before && pending?.fields.includes(field));
   const meta = categoryMeta(item.category);
   const cost = itemCost(item, partySize);
+
   // The row leads with whatever the day subtotal is adding up, or the two
   // disagree on screen and neither can be checked against the other.
   const mine = readerCost(item, partySize, viewer);
+  const repriced = moved("price") || moved("priceMax") || moved("priceUnit");
+  const priceWas = repriced && before!.price ? readerCost(before!, partySize, viewer) : null;
   // What a discount took off the figure the row leads with: one traveller's,
   // at their rate, or everybody's added up — which has no single rate.
   const viewerSaved = viewer?.lines.get(item.id)?.saved;
@@ -511,21 +516,30 @@ function ItemRow({
           </button>
           {item.price && (
             <span className="col-start-2 row-start-2 text-right sm:row-span-2 sm:row-start-1">
-              <Mono
-                className={cn(
-                  "block whitespace-nowrap text-xs font-medium",
-                  (moved("price") || moved("priceMax") || moved("priceUnit")) &&
-                    "assistant-now rounded bg-primary-fill px-1 text-primary-foreground"
-                )}
-              >
-                {moneyRange(mine.low, mine.high, currency)}
-              </Mono>
-              {(moved("price") || moved("priceMax") || moved("priceUnit")) && before!.price && (
-                <Mono className="assistant-was block whitespace-nowrap text-2xs text-muted-foreground line-through">
-                  {(() => {
-                    const was = readerCost(before!, partySize, viewer);
-                    return moneyRange(was.low, was.high, currency);
-                  })()}
+              {repriced ? (
+                // A soft chip in the proposal's own blue, with which way the
+                // price went; the solid slab it replaces shouted over the row.
+                <Mono className="assistant-now inline-flex items-center gap-1 whitespace-nowrap rounded-md bg-primary/10 px-1.5 py-0.5 text-xs font-medium text-primary ring-1 ring-inset ring-primary/25 dark:bg-primary/15">
+                  {priceWas && mine.high !== priceWas.high && (
+                    <>
+                      {mine.high < priceWas.high ? (
+                        <ArrowDown aria-hidden className="size-3 text-success" />
+                      ) : (
+                        <ArrowUp aria-hidden className="size-3 text-warning" />
+                      )}
+                      <span className="sr-only">{mine.high < priceWas.high ? "Down to" : "Up to"}</span>
+                    </>
+                  )}
+                  {moneyRange(mine.low, mine.high, currency)}
+                </Mono>
+              ) : (
+                <Mono className="block whitespace-nowrap text-xs font-medium">
+                  {moneyRange(mine.low, mine.high, currency)}
+                </Mono>
+              )}
+              {priceWas && (
+                <Mono className="assistant-was mt-0.5 block whitespace-nowrap text-2xs text-muted-foreground">
+                  was <span className="line-through">{moneyRange(priceWas.low, priceWas.high, currency)}</span>
                 </Mono>
               )}
               {discount && (

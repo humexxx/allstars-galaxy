@@ -29,6 +29,7 @@ import {
   getMainPlan,
   getPlanWithLines,
   listUserPlans,
+  ensureDefaultPlan,
 } from "@/lib/services/finance-plan-service";
 import { getRecentMonthlySnapshots, loadCalibratedView } from "@/lib/services/finance-snapshot-service";
 import {
@@ -46,7 +47,7 @@ import { getManagedAssets } from "@/lib/services/margin-service";
 import { isModuleEnabled } from "@/lib/services/module-access-service";
 import { getUserPreferences } from "@/lib/services/user-preferences-service";
 import type { ManagedAssets } from "@/types/margin";
-import { getRequestTimeZone } from "@/lib/utils/request-today";
+import { getRequestTimeZone, readRequestTimeZone } from "@/lib/utils/request-today";
 import { todayInTimeZone } from "@/lib/utils/date";
 
 /** The plan page's default horizon: the card shows what the page opens on. */
@@ -69,12 +70,19 @@ type DashboardFinanceCardProps = {
 export async function DashboardFinanceCard({ userId }: DashboardFinanceCardProps) {
   // One round trip, not four in a row: none of these waits on another, and
   // this card was the last on the dashboard to arrive.
-  const [plans, main, timeZone, portfolioOn] = await Promise.all([
+  const [listed, mainListed, timeZone, portfolioOn, knownZone] = await Promise.all([
     listUserPlans(userId),
     getMainPlan(userId),
     getRequestTimeZone(),
     isModuleEnabled(userId, "portfolio"),
+    readRequestTimeZone(),
   ]);
+  // Every account has a plan. One without gets its empty default here, once
+  // the reader's zone is known (it dates the plan); a device's very first
+  // request is the only render that can still find none.
+  const made = listed.length === 0 && knownZone ? await ensureDefaultPlan(userId, todayInTimeZone(knownZone)) : null;
+  const plans = made ? [made] : listed;
+  const main = made ?? mainListed;
 
   if (plans.length === 0) {
     return (

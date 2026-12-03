@@ -19,6 +19,7 @@ vi.mock("@/lib/utils/request-today", () => ({
 }));
 
 vi.mock("@/lib/services/finance-plan-service", () => ({
+  LastPlanError: class LastPlanError extends Error {},
   getPlanWithLines: vi.fn(async () => null),
   createPlan: vi.fn(),
   updatePlan: vi.fn(),
@@ -55,6 +56,7 @@ import {
   getPlanWithLines,
   deleteLineOverride,
   deletePlan,
+  LastPlanError,
   updateDebt,
   updatePlan,
   upsertLineOverride,
@@ -254,6 +256,15 @@ describe("deletePlanAction", () => {
     expect(deletePlan).toHaveBeenCalledWith(USER_ID, PLAN_ID);
     expect(logImpersonatedMutation).toHaveBeenCalled();
     expect(revalidatePath).toHaveBeenCalledWith("/portal/finance/plans", "layout");
+  });
+
+  it("refuses to delete an account's last plan, saying why", async () => {
+    vi.mocked(deletePlan).mockRejectedValueOnce(new LastPlanError("An account always keeps one plan."));
+
+    const result = await deletePlanAction(PLAN_ID);
+
+    expect(result).toEqual({ success: false, error: "An account always keeps one plan." });
+    expect(logImpersonatedMutation).not.toHaveBeenCalled();
   });
 
   it("returns Invalid id and skips the service when planId is not a UUID", async () => {

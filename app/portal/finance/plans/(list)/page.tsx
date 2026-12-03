@@ -9,10 +9,10 @@ import type { PlanSummary } from "@/types/finance";
 import type { PlanTimeline } from "@/lib/finance/chart-series";
 
 import { requireModulePage } from "@/lib/services/module-access-service";
-import { listUserPlansWithLines } from "@/lib/services/finance-plan-service";
+import { ensureDefaultPlan, listUserPlansWithLines } from "@/lib/services/finance-plan-service";
 import { getLastConfirmedDay } from "@/lib/services/finance-confirmation-service";
 import { loadPlanOverviews } from "@/lib/services/finance-snapshot-service";
-import { getRequestTimeZone } from "@/lib/utils/request-today";
+import { getRequestTimeZone, readRequestTimeZone } from "@/lib/utils/request-today";
 import { todayInTimeZone } from "@/lib/utils/date";
 
 export const metadata: Metadata = {
@@ -24,6 +24,10 @@ export const dynamic = "force-dynamic";
 
 export default async function FinancePlansPage() {
   const ctx = await requireModulePage("plans");
+  // Every account has a plan: one without gets its empty default before the
+  // list is read, once the reader's zone is known (it dates the plan).
+  const knownZone = await readRequestTimeZone();
+  if (knownZone) await ensureDefaultPlan(ctx.effectiveUserId, todayInTimeZone(knownZone));
   const plans = await listUserPlansWithLines(ctx.effectiveUserId);
 
   // Every plan calibrated and projected exactly as its own page does it

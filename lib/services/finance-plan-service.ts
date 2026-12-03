@@ -23,6 +23,7 @@ import type {
   FinancePlanWithLines,
   Projection,
 } from "@/types/finance";
+import { createFinancePlanSchema } from "@/schemas/finance";
 import type {
   CreateFinancePlanData,
   DeleteLineOverrideData,
@@ -349,9 +350,57 @@ export async function updatePlan(
   return plan;
 }
 
+/** The name of the plan every account starts with. */
+export const DEFAULT_PLAN_NAME = "My plan";
+
+/** Thrown when a delete would leave the account with no plan. */
+export class LastPlanError extends Error {
+  constructor() {
+    super("An account always keeps one plan. Create another before deleting this one.");
+  }
+}
+
+/**
+ * Every account has a plan: the dashboard, the confirmation host and the
+ * portfolio's projections all read one. An account with none gets an empty
+ * one, marked main — nothing in it, the monthly confirmation off until there
+ * is something to confirm. `today` is the reader's calendar day (it dates the
+ * plan's start month), so a caller only asks once it knows the reader's zone.
+ * Returns the plan it made, or null when the account already had one.
+ */
+export async function ensureDefaultPlan(userId: string, today: Date): Promise<FinancePlan | null> {
+  const [existing] = await db
+    .select({ id: financePlans.id })
+    .from(financePlans)
+    .where(eq(financePlans.userId, userId))
+    .limit(1);
+  if (existing) return null;
+  const data = createFinancePlanSchema.parse({
+    name: DEFAULT_PLAN_NAME,
+    startMonth: new Date(Date.UTC(today.getUTCFullYear(), today.getUTCMonth(), 1)),
+    monthsAhead: 120,
+    confirmationDayOfMonth: 0,
+  });
+  try {
+    return await createPlan(userId, data, today);
+  } catch (error) {
+    // Two renders of a first visit can both get here; the one-main-plan index
+    // lets a single insert through, and the other has nothing left to do.
+    console.warn("default plan not created (already there?):", error);
+    return null;
+  }
+}
+
 export async function deletePlan(userId: string, planId: string): Promise<void> {
   await ensureOwnership(planId, userId);
   await db.transaction(async (tx) => {
+    const owned = await tx
+      .select({ id: financePlans.id })
+      .from(financePlans)
+      .where(eq(financePlans.userId, userId))
+      .limit(2);
+    if (owned.length <= 1) throw new LastPlanError();
+
     // Was this the main plan? If so, after deletion we need to promote
     // another plan to keep the user with a main (so the confirmation host
     // and dashboard finance card still have a target).

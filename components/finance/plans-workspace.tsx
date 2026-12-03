@@ -492,12 +492,14 @@ export function PlansWorkspace({
                           <Copy />
                           Clone
                         </DropdownMenuItem>
+                        {/* An account always keeps one plan. */}
                         <DropdownMenuItem
                           variant="destructive"
+                          disabled={plans.length <= 1}
                           onSelect={() => setPendingDelete(plan)}
                         >
                           <Trash2 />
-                          Delete
+                          {plans.length <= 1 ? "Delete (your only plan)" : "Delete"}
                         </DropdownMenuItem>
                       </DropdownMenuContent>
                     </DropdownMenu>

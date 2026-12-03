@@ -51,7 +51,7 @@ export default async function PortalPage() {
       <section className={DASHBOARD_SECTION}>
         {/* One line, the page's h1: who it is for and what part of the day
             it is, in the reader's own zone. */}
-        <Heading level="h1">{greeting(await getRequestTimeZone(), firstName(ctx))}</Heading>
+        <Heading level="title" as="h1">{greeting(await getRequestTimeZone(), firstName(ctx))}</Heading>
         <div className={DASHBOARD_GRID}>
           {!off.has("plans") && (
             <Suspense fallback={<DashboardCardSkeleton rail={5} />}>

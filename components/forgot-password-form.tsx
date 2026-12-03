@@ -54,7 +54,7 @@ export function ForgotPasswordForm({
     >
       <FieldGroup>
         <div className="flex flex-col items-center gap-1 text-center">
-          <Heading level="h3" as="h1">Reset password</Heading>
+          <Heading level="title" as="h1">Reset password</Heading>
           <Text variant="muted" className="text-balance">
             Enter your email to receive a password reset link
           </Text>

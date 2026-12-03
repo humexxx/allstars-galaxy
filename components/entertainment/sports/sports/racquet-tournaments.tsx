@@ -212,7 +212,7 @@ function FeaturedTournament({
             </div>
             {corner}
           </div>
-          <Heading level="h3">{t.name}</Heading>
+          <Heading level="h4" as="h3">{t.name}</Heading>
           <TournamentFacts tournament={t} variant={variant} />
           {/* At the card's foot, clear of the facts: the round under way, once
               play has started, beside the way to the tournament's page. */}

@@ -131,7 +131,7 @@ export function SportShell({
   // name still lines up with the subtitle. Pulling the button out instead
   // capped it at the heading's width, 16px short of the name.
   const heading = (
-    <Heading level="h4" as="h1" className={cn("min-w-0", titleMenu && "-mx-2")}>
+    <Heading level="title" as="h1" className={cn("min-w-0", titleMenu && "-mx-2")}>
       {titleMenu ? (
         <DropdownMenu>
           {/* The sidebar's hover step: `muted` hardly shows on the page's grey. */}
@@ -160,7 +160,9 @@ export function SportShell({
         // rather than wrap under it into a row of their own.
         className="flex flex-wrap items-center justify-between gap-x-6 gap-y-3 pb-4 @5xl:flex-nowrap"
       >
-        <div className="flex min-w-0 items-center gap-3">
+        {/* From `@5xl`, where the sports share this line, the name keeps its
+            width and the strip of sports is what gives way: it scrolls. */}
+        <div className="flex min-w-0 items-center gap-3 @5xl:max-w-3/5 @5xl:shrink-0">
           {emoji && (
             <span
               aria-hidden
@@ -173,7 +175,7 @@ export function SportShell({
             {parent ? (
               <div className="flex min-w-0 items-center gap-1.5">
                 <nav aria-label="Breadcrumb" className="shrink-0">
-                  <Heading level="h4" asChild>
+                  <Heading level="title" asChild>
                     <Link
                       href={parent.href}
                       className="rounded-sm text-muted-foreground transition-colors hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-hidden"

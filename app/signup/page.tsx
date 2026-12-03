@@ -39,7 +39,7 @@ export default function SignupPage() {
               /* Server-side, so the form never reaches the browser while
                  signups are closed. */
               <div className="space-y-3 text-center">
-                <Heading level="h3" as="h1">
+                <Heading level="title" as="h1">
                   Signups are closed
                 </Heading>
                 <Text variant="muted">

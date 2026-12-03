@@ -381,7 +381,7 @@ export function TripsCalendar({ trips, today }: { trips: Trip[]; today: string }
             {WEEKDAYS.map((d) => (
               <div
                 key={d}
-                className="bg-muted/40 px-1 py-1.5 text-center text-2xs font-medium uppercase tracking-wider text-muted-foreground"
+                className="bg-muted/40 px-1 py-1.5 text-center text-2xs font-medium text-muted-foreground"
               >
                 {d}
               </div>

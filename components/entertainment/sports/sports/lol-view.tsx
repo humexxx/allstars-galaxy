@@ -507,7 +507,7 @@ function LolMatchCard({
         {!isScheduled && (
           <span
             className={cn(
-              "inline-flex items-center gap-1 text-2xs font-medium uppercase tracking-wide text-muted-foreground",
+              "inline-flex items-center gap-1 text-2xs font-medium text-muted-foreground",
               isLive && "text-foreground",
             )}
           >

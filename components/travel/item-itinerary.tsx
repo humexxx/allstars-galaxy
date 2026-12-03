@@ -55,7 +55,7 @@ export function ItemItinerary({ stops }: { stops: TripItemStop[] }) {
             className="absolute -left-5.25 top-3.5 size-2 rounded-full bg-muted-foreground/40 ring-2 ring-background"
           />
           <div className="flex flex-wrap items-baseline gap-x-2">
-            <Mono className="text-2xs uppercase tracking-wide text-muted-foreground">
+            <Mono className="text-2xs text-muted-foreground">
               Day {stop.dayNumber}
             </Mono>
             {stop.stopOn && (

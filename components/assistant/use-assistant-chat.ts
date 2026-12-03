@@ -84,9 +84,46 @@ export function useAssistantChat<
   const told = useRef<string | null>(null);
   const assistantId = useRef(newId());
 
+  /** The conversation follows the answer until the reader scrolls away from it. */
+  const pinned = useRef(true);
+  const watched = useRef<HTMLDivElement | null>(null);
+
+  // The list mounts with the window, so the listeners follow the element.
   useEffect(() => {
     const el = scroller.current;
-    if (el) el.scrollTop = el.scrollHeight;
+    if (el === watched.current) return;
+    watched.current = el;
+    pinned.current = true;
+    if (!el) return;
+    const leave = (): void => {
+      pinned.current = false;
+    };
+    el.addEventListener("wheel", leave, { passive: true });
+    el.addEventListener("touchmove", leave, { passive: true });
+    // Back at the end, it follows again.
+    el.addEventListener(
+      "scroll",
+      () => {
+        if (el.scrollHeight - el.scrollTop - el.clientHeight < 48) pinned.current = true;
+      },
+      { passive: true }
+    );
+  });
+
+  // The newest message or card stays at the top and the answer grows under
+  // it, so a long reply is read from its start rather than chased down the
+  // window. Someone who scrolled away to read is left where they are.
+  useEffect(() => {
+    const el = scroller.current;
+    if (!el || !pinned.current) return;
+    const anchor = [...el.querySelectorAll<HTMLElement>("[data-chat-anchor]")].at(-1);
+    const end = el.scrollHeight - el.clientHeight;
+    const top = anchor
+      ? Math.min(end, anchor.getBoundingClientRect().top - el.getBoundingClientRect().top + el.scrollTop - 16)
+      : end;
+    const calm = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    if (typeof el.scrollTo === "function") el.scrollTo({ top, behavior: calm ? "auto" : "smooth" });
+    else el.scrollTop = top;
   }, [entries, status]);
 
   const appendText = (text: string): void => {
@@ -135,6 +172,7 @@ export function useAssistantChat<
       if (!message || busy) return;
       setDraft("");
       setBusy(true);
+      pinned.current = true;
       setEntries((all) => [
         ...all,
         { kind: "user", id: newId(), text: message, ...(options.images?.length ? { images: options.images } : {}) },

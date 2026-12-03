@@ -1,12 +1,14 @@
 "use client";
 
 import type { ReactNode, RefObject } from "react";
-import { RotateCcw, Sparkles, X } from "lucide-react";
+import { SquarePen, X } from "lucide-react";
 import { Dialog as DialogPrimitive } from "radix-ui";
 
 import { Button } from "@/components/ui/button";
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { cn } from "@/lib/utils";
+
+import { AssistantSpark } from "./spark";
 
 /** The corner button that opens an assistant. */
 export function AssistantButton({
@@ -21,16 +23,17 @@ export function AssistantButton({
   return (
     <Button
       size="icon-lg"
+      variant="outline"
       aria-label={label}
       onClick={onClick}
       className={cn(
-        "fixed right-4 z-40 size-12 rounded-full shadow-lg",
+        "group/spark assistant-rise fixed right-4 z-40 size-14 rounded-2xl bg-popover shadow-lg hover:bg-popover hover:shadow-xl",
         // Clear of the dev-tools wrench, which only exists in development.
         process.env.NODE_ENV === "development" ? "bottom-safe-16" : "bottom-safe-4",
         hidden && "hidden"
       )}
     >
-      <Sparkles />
+      <AssistantSpark className="size-6 transition-transform duration-500 ease-emphasized group-hover/spark:rotate-90" />
     </Button>
   );
 }
@@ -76,7 +79,7 @@ export function ChatWindow({
               focus.current?.focus();
             }}
             onInteractOutside={(e) => e.preventDefault()}
-            className="pointer-events-auto relative flex h-160 max-h-full w-sm origin-bottom-right flex-col overflow-hidden rounded-2xl border bg-popover text-sm shadow-2xl duration-200 data-open:animate-in data-open:fade-in-0 data-open:zoom-in-95 data-open:slide-in-from-bottom-4 data-closed:animate-out data-closed:fade-out-0 data-closed:zoom-out-95 data-closed:slide-out-to-bottom-4"
+            className="pointer-events-auto relative flex h-160 max-h-full w-sm origin-bottom-right flex-col overflow-hidden rounded-3xl border bg-popover text-sm shadow-2xl duration-300 ease-emphasized data-open:animate-in data-open:fade-in-0 data-open:zoom-in-90 data-open:slide-in-from-bottom-6 data-closed:animate-out data-closed:duration-200 data-closed:fade-out-0 data-closed:zoom-out-95 data-closed:slide-out-to-bottom-4 motion-reduce:animate-none!"
           >
             {children}
             <DialogPrimitive.Close asChild>
@@ -106,19 +109,19 @@ export function ChatHeader({
   busy?: boolean;
 }): React.ReactElement {
   return (
-    <SheetHeader className="border-b pr-12">
-      <div className="flex items-center justify-between gap-2">
+    <SheetHeader className="pr-12">
+      <div className="flex min-h-8 items-center justify-between gap-2">
         <SheetTitle className="flex items-center gap-2">
-          <Sparkles aria-hidden className="size-4 text-primary" /> {title}
+          <AssistantSpark thinking={busy} /> {title}
         </SheetTitle>
         {onReset && (
-          <Button size="sm" variant="ghost" onClick={onReset} disabled={busy}>
-            <RotateCcw />
-            New chat
+          <Button size="icon-sm" variant="ghost" onClick={onReset} disabled={busy} aria-label="New chat" title="New chat">
+            <SquarePen />
           </Button>
         )}
       </div>
-      <SheetDescription>{description}</SheetDescription>
+      {/* It introduces an empty chat; a conversation needs the room. */}
+      <SheetDescription className={cn(onReset && "sr-only")}>{description}</SheetDescription>
     </SheetHeader>
   );
 }

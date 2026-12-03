@@ -79,7 +79,7 @@ export function SportsAssistant(): React.ReactElement {
           busy={busy}
         />
 
-        <div ref={scroller} className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto p-4">
+        <div ref={scroller} className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto p-4">
           {entries.length === 0 && (
             <Suggestions
               items={SUGGESTIONS}
@@ -95,7 +95,7 @@ export function SportsAssistant(): React.ReactElement {
               case "user":
                 return <UserBubble key={entry.id} text={entry.text} />;
               case "assistant":
-                return <AssistantBubble key={entry.id} text={entry.text} />;
+                return <AssistantBubble key={entry.id} text={entry.text} streaming={busy && entry === entries.at(-1)} />;
               case "error":
                 return <AssistantError key={entry.id} message={entry.message} />;
             }

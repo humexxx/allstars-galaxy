@@ -51,6 +51,7 @@ const SUGGESTIONS = [
 ];
 
 const TRAVEL = "/portal/entertainment/travel-planner";
+const OFFLINE = { success: false as const, error: "Could not reach the server. Nothing was saved. Try again." };
 
 /**
  * The travel assistant: a corner button on the Travel pages that opens a chat.
@@ -168,7 +169,8 @@ export function TravelAssistant({ children }: { children?: ReactNode }) {
 
   async function apply(entry: ProposalEntry): Promise<void> {
     update(entry.id, { state: "applying", error: undefined });
-    const result = await applyTravelChangesAction(entry.proposal.set);
+    // A dropped connection rejects instead of answering; the card must not stay "applying".
+    const result = await applyTravelChangesAction(entry.proposal.set).catch(() => OFFLINE);
     if (!result.success) {
       update(entry.id, { state: "open", error: result.error });
       chat.note(`[Note: the user pressed Apply on "${entry.proposal.set.summary}" but it failed: ${result.error}. Nothing was saved.]`);
@@ -193,7 +195,7 @@ export function TravelAssistant({ children }: { children?: ReactNode }) {
   }
 
   function cancel(entry: ProposalEntry): void {
-    update(entry.id, { state: "cancelled" });
+    update(entry.id, { state: "cancelled", error: undefined });
     chat.note(`[Note: the user cancelled "${entry.proposal.set.summary}"; nothing was saved.]`);
     if (pathname === `${TRAVEL}/preview`) router.push(TRAVEL);
   }
@@ -201,7 +203,7 @@ export function TravelAssistant({ children }: { children?: ReactNode }) {
   async function undo(entry: ProposalEntry): Promise<void> {
     if (!entry.undoToken) return;
     update(entry.id, { state: "undoing", error: undefined });
-    const result = await undoTravelChangesAction(entry.undoToken);
+    const result = await undoTravelChangesAction(entry.undoToken).catch(() => OFFLINE);
     if (!result.success) {
       update(entry.id, { state: "applied", error: result.error });
       return;
@@ -260,8 +262,8 @@ export function TravelAssistant({ children }: { children?: ReactNode }) {
           busy={busy}
         />
 
-        <div ref={scroller} className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto p-4">
-          {entries.length === 0 && <Suggestions items={SUGGESTIONS} onPick={setDraft} />}
+        <div ref={scroller} className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto p-4">
+          {entries.length === 0 && <Suggestions title="Where to next?" items={SUGGESTIONS} onPick={setDraft} />}
 
           {entries.map((entry) => {
             switch (entry.kind) {
@@ -280,7 +282,7 @@ export function TravelAssistant({ children }: { children?: ReactNode }) {
                   </UserBubble>
                 );
               case "assistant":
-                return <AssistantBubble key={entry.id} text={entry.text} />;
+                return <AssistantBubble key={entry.id} text={entry.text} streaming={busy && entry === entries.at(-1)} />;
               case "error":
                 return <AssistantError key={entry.id} message={entry.message} />;
               case "proposal":

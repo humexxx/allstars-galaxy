@@ -42,6 +42,8 @@
      ease-in-out curve, so every transition-* utility settles the same way. */
   --default-transition-duration: 200ms;
   --default-transition-timing-function: cubic-bezier(0.32, 0.72, 0, 1);
+  /* What arrives on screen: fast off the mark, a long settle. */
+  --ease-emphasized: cubic-bezier(0.2, 0, 0, 1);
   --color-background: var(--background);
   --color-foreground: var(--foreground);
   --color-card: var(--card);
@@ -384,5 +386,172 @@ body {
   [data-marquee="true"]:hover > span {
     animation: trip-marquee var(--marquee-duration, 3s) ease-in-out infinite
       alternate;
+  }
+}
+
+/*
+ * The assistants' motion. One vocabulary for every chat: things rise into
+ * place, an answer is written a word at a time, and a moving gradient means
+ * work is under way — it stops when the assistant does. Each utility drops
+ * its animation for a reader who has asked for less of it; what it leaves
+ * behind is the settled state, never a hidden one.
+ */
+:root {
+  --assistant-from: var(--primary);
+  --assistant-via: var(--chart-3);
+  --assistant-to: var(--chart-4);
+}
+
+@keyframes assistant-rise {
+  from {
+    opacity: 0;
+    transform: translateY(0.5rem);
+  }
+}
+@keyframes assistant-word {
+  from {
+    opacity: 0;
+  }
+}
+@keyframes assistant-pop {
+  from {
+    opacity: 0;
+    transform: scale(0.6);
+  }
+  60% {
+    transform: scale(1.1);
+  }
+}
+@keyframes assistant-grow {
+  from {
+    opacity: 0;
+    transform: scaleX(0);
+  }
+}
+@keyframes assistant-shimmer {
+  from {
+    background-position: 100% 0;
+  }
+  to {
+    background-position: -100% 0;
+  }
+}
+@keyframes assistant-spark {
+  50% {
+    transform: rotate(90deg) scale(0.78);
+  }
+  to {
+    transform: rotate(180deg);
+  }
+}
+@keyframes assistant-sheen {
+  from {
+    background-position: 150% 0;
+  }
+  to {
+    background-position: -50% 0;
+  }
+}
+@keyframes assistant-pan {
+  to {
+    background-position:
+      0 0,
+      200% 0;
+  }
+}
+
+@utility assistant-rise {
+  animation: assistant-rise 400ms var(--ease-emphasized) both;
+  @media (prefers-reduced-motion: reduce) {
+    animation: none;
+  }
+}
+@utility assistant-word {
+  animation: assistant-word 450ms ease-out both;
+  @media (prefers-reduced-motion: reduce) {
+    animation: none;
+  }
+}
+@utility assistant-pop {
+  animation: assistant-pop 350ms var(--ease-emphasized) both;
+  @media (prefers-reduced-motion: reduce) {
+    animation: none;
+  }
+}
+@utility assistant-grow {
+  transform-origin: left center;
+  animation: assistant-grow 500ms var(--ease-emphasized) both;
+  @media (prefers-reduced-motion: reduce) {
+    animation: none;
+  }
+}
+@utility assistant-spark {
+  transform-origin: center;
+  animation: assistant-spark 1.6s var(--ease-emphasized) infinite;
+  @media (prefers-reduced-motion: reduce) {
+    animation: none;
+  }
+}
+/* The spark's colours, on text. */
+@utility assistant-gradient-text {
+  background-image: linear-gradient(100deg, var(--assistant-from), var(--assistant-via) 60%, var(--assistant-to));
+  background-clip: text;
+  -webkit-background-clip: text;
+  color: transparent;
+}
+/* A label for work in progress: a band of light crossing muted text. */
+@utility assistant-shimmer-text {
+  background-image: linear-gradient(
+    90deg,
+    var(--muted-foreground) 35%,
+    var(--foreground) 50%,
+    var(--muted-foreground) 65%
+  );
+  background-size: 200% 100%;
+  background-clip: text;
+  -webkit-background-clip: text;
+  color: transparent;
+  animation: assistant-shimmer 1.8s linear infinite;
+  @media (prefers-reduced-motion: reduce) {
+    animation: none;
+    background-image: none;
+    color: var(--muted-foreground);
+  }
+}
+/* A hairline in the spark's colours around something the assistant made. */
+@utility assistant-glow {
+  border: 1px solid transparent;
+  background:
+    linear-gradient(var(--assistant-surface, var(--card)), var(--assistant-surface, var(--card))) padding-box,
+    linear-gradient(100deg, var(--assistant-from), var(--assistant-via), var(--assistant-to), var(--assistant-from))
+      border-box;
+  background-size:
+    100% 100%,
+    200% 100%;
+}
+/* The same hairline, travelling: the assistant's change is being written. */
+@utility assistant-glow-busy {
+  animation: assistant-pan 2.4s linear infinite;
+  @media (prefers-reduced-motion: reduce) {
+    animation: none;
+  }
+}
+/* A pending row arriving on the page: it rises, and light crosses it once. */
+@utility assistant-pending-in {
+  background-image: linear-gradient(
+    100deg,
+    transparent 30%,
+    color-mix(in oklch, var(--sheen, var(--primary)) 22%, transparent) 50%,
+    transparent 70%
+  );
+  background-size: 250% 100%;
+  background-repeat: no-repeat;
+  background-position: -50% 0;
+  animation:
+    assistant-rise 500ms var(--ease-emphasized) both,
+    assistant-sheen 1100ms ease-out both;
+  @media (prefers-reduced-motion: reduce) {
+    animation: none;
+    background-image: none;
   }
 }

@@ -1,5 +1,6 @@
 "use client";
 
+import { stagger } from "@/components/assistant/spark";
 import { Text } from "@/components/ui/typography";
 import { cn } from "@/lib/utils";
 import { formatDay } from "@/lib/utils/date";
@@ -45,7 +46,7 @@ export function ChangeTimeline({ lines }: { lines: TravelChangeLine[] }) {
   });
 
   return (
-    <figure data-slot="change-timeline" className="flex flex-col gap-1.5 rounded-lg bg-muted/50 p-2">
+    <figure data-slot="change-timeline" className="flex flex-col gap-1.5 rounded-xl bg-muted/50 p-3">
       <figcaption className="flex justify-between">
         <Text variant="small" className="tabular-nums">
           {formatDay(firstDay)}
@@ -59,12 +60,12 @@ export function ChangeTimeline({ lines }: { lines: TravelChangeLine[] }) {
           <span className="w-24 shrink-0 truncate text-2xs text-muted-foreground" title={line.title}>
             {line.title}
           </span>
-          <div className="relative h-3 flex-1 rounded-sm bg-background">
+          <div className="relative h-3 flex-1 overflow-hidden rounded-full bg-background">
             {line.before && (
               <span
                 aria-hidden
                 className={cn(
-                  "absolute inset-y-0 rounded-sm border border-dashed border-muted-foreground/60",
+                  "absolute inset-y-0 rounded-full border border-dashed border-muted-foreground/60",
                   line.action === "remove" && "border-destructive bg-destructive/15"
                 )}
                 style={place(line.before)}
@@ -73,8 +74,8 @@ export function ChangeTimeline({ lines }: { lines: TravelChangeLine[] }) {
             {line.after && (
               <span
                 aria-hidden
-                className={cn("absolute inset-y-0.5 rounded-sm", AFTER_TONE[line.action])}
-                style={place(line.after)}
+                className={cn("assistant-grow absolute inset-y-0.5 rounded-full", AFTER_TONE[line.action])}
+                style={{ ...place(line.after), ...stagger(i + 1, 90) }}
               />
             )}
           </div>

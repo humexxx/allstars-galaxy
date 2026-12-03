@@ -7,6 +7,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Spinner } from "@/components/ui/spinner";
 import { Text } from "@/components/ui/typography";
+import { stagger } from "@/components/assistant/spark";
 import { cn } from "@/lib/utils";
 import type { TravelChangeLine, TravelProposal } from "@/types/travel-assistant";
 
@@ -18,6 +19,11 @@ export type ProposalState = "open" | "applying" | "applied" | "cancelled" | "und
 
 const ACTION_ICON = { add: Plus, change: Pencil, remove: Minus } as const;
 const ACTION_LABEL = { add: "Add", change: "Change", remove: "Remove" } as const;
+const TALLY = [
+  { action: "add", one: "new", many: "new", tone: "text-success" },
+  { action: "change", one: "change", many: "changes", tone: "text-primary" },
+  { action: "remove", one: "removal", many: "removals", tone: "text-destructive" },
+] as const;
 
 /**
  * What the assistant wants to do, for the user to approve.
@@ -47,16 +53,40 @@ export function ProposalCard({
 }) {
   const lines = applied ?? proposal.lines;
   const settled = state === "cancelled" || state === "undone";
+  const waiting = state === "open" || state === "applying";
+  const tally = TALLY.map((t) => ({ ...t, count: lines.filter((l) => l.action === t.action).length })).filter(
+    (t) => t.count > 0
+  );
 
   return (
+    // The entrance is the wrapper's: the card's own animation is the hairline,
+    // and two on one element would replay the entrance each time it changed.
+    <div data-chat-anchor className="assistant-rise">
     <div
       data-slot="proposal-card"
-      className={cn("flex flex-col gap-3 rounded-xl border bg-card p-3", settled && "opacity-60")}
+      data-state={state}
+      className={cn(
+        "flex flex-col gap-3 rounded-2xl p-4 transition-opacity duration-300",
+        // The spark's hairline while it waits on the user; it travels while it is being written.
+        waiting ? "assistant-glow" : "border bg-card",
+        state === "applying" && "assistant-glow-busy",
+        settled && "opacity-60"
+      )}
     >
       <div className="flex items-start justify-between gap-2">
-        <Text weight="medium" className="min-w-0">
-          {proposal.set.summary}
-        </Text>
+        <div className="flex min-w-0 flex-col gap-0.5">
+          <Text weight="medium">{proposal.set.summary}</Text>
+          <Text variant="small" className="tabular-nums">
+            {tally.map((t, i) => (
+              <span key={t.action}>
+                {i > 0 && " · "}
+                <span className={t.tone}>
+                  {t.count} {t.count === 1 ? t.one : t.many}
+                </span>
+              </span>
+            ))}
+          </Text>
+        </div>
         <StateBadge state={state} />
       </div>
 
@@ -64,7 +94,7 @@ export function ProposalCard({
 
       <ul className="flex flex-col gap-2">
         {lines.map((line, i) => (
-          <li key={i} className="flex items-start gap-2">
+          <li key={i} style={stagger(i + 1)} className="assistant-rise flex items-start gap-2.5">
             <LineIcon line={line} />
             <div className="flex min-w-0 flex-col">
               <span className={cn("text-sm", line.action === "remove" && "line-through")}>
@@ -101,7 +131,7 @@ export function ProposalCard({
             Apply
           </Button>
           <Button size="sm" variant="ghost" onClick={onCancel} disabled={state === "applying"}>
-            Cancel
+            Discard
           </Button>
         </div>
       )}
@@ -119,12 +149,19 @@ export function ProposalCard({
         </Button>
       )}
     </div>
+    </div>
   );
 }
 
 function StateBadge({ state }: { state: ProposalState }) {
-  if (state === "applied" || state === "undoing") return <Badge variant="success">Applied</Badge>;
-  if (state === "cancelled") return <Badge variant="outline">Cancelled</Badge>;
+  if (state === "applied" || state === "undoing")
+    return (
+      <Badge variant="success" className="assistant-pop gap-1">
+        <Check aria-hidden className="size-3" />
+        Applied
+      </Badge>
+    );
+  if (state === "cancelled") return <Badge variant="outline">Discarded</Badge>;
   if (state === "undone") return <Badge variant="outline">Undone</Badge>;
   return null;
 }

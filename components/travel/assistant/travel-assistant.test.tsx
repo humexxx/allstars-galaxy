@@ -149,9 +149,18 @@ describe("TravelAssistant", () => {
   it("cancels without writing anything", async () => {
     stream([{ type: "proposal", proposal: PROPOSAL }]);
     await say("Agregá Universal");
-    fireEvent.click(await screen.findByRole("button", { name: "Cancel" }));
-    expect(screen.getByText("Cancelled")).toBeInTheDocument();
+    fireEvent.click(await screen.findByRole("button", { name: "Discard" }));
+    expect(screen.getByText("Discarded")).toBeInTheDocument();
     expect(applyTravelChangesAction).not.toHaveBeenCalled();
+  });
+
+  it("gives the card back when Apply never reaches the server", async () => {
+    vi.mocked(applyTravelChangesAction).mockRejectedValueOnce(new Error("Failed to fetch"));
+    stream([{ type: "proposal", proposal: PROPOSAL }]);
+    await say("Agregá Universal");
+    fireEvent.click(await screen.findByRole("button", { name: "Apply" }));
+    expect(await screen.findByText(/Could not reach the server/)).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Apply" })).toBeEnabled();
   });
 
   it("undoes the newest applied card", async () => {

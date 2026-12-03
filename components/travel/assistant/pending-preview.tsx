@@ -51,7 +51,8 @@ export function PendingMarks({ preview, children }: { preview: TripPreview | nul
   const tripId = preview?.tripId;
   useEffect(() => {
     if (!proposalId || !tripId) return;
-    document.querySelector("[data-pending]")?.scrollIntoView({ behavior: "smooth", block: "center" });
+    const calm = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    document.querySelector("[data-pending]")?.scrollIntoView({ behavior: calm ? "auto" : "smooth", block: "center" });
   }, [proposalId, tripId]);
   return <MarksContext.Provider value={preview}>{children}</MarksContext.Provider>;
 }
@@ -76,16 +77,17 @@ export function usePendingMark(id: string): PendingRow | null {
 
 /**
  * The pending look, one per kind of change: blue for what is coming or
- * changing, red for what is going. Each slides in, staggered by its place in
- * the list, so the proposal appears on the page rather than being on it.
+ * changing, red for what is going. Each rises in with one pass of light,
+ * staggered by its place in the list, so the proposal is seen arriving on the
+ * page — and then it holds still, because it is waiting, not working.
  */
 export function pendingRowClass(mark: TravelMark | undefined): string {
   if (!mark) return "";
   return cn(
-    "animate-in fade-in fill-mode-both duration-500 ring-1 ring-inset",
+    "assistant-pending-in ring-1 ring-inset",
     mark === "remove"
-      ? "bg-destructive/5 ring-destructive/40 slide-in-from-right-2 dark:bg-destructive/10"
-      : "bg-primary/5 ring-primary/40 slide-in-from-left-2 dark:bg-primary/10"
+      ? "bg-destructive/5 ring-destructive/40 [--sheen:var(--destructive)] dark:bg-destructive/10"
+      : "bg-primary/5 ring-primary/40 dark:bg-primary/10"
   );
 }
 
@@ -115,7 +117,7 @@ export function PendingBadge({
       <span
         aria-hidden
         className={cn(
-          "size-1.5 animate-pulse rounded-full",
+          "size-1.5 rounded-full",
           mark === "remove" ? "bg-destructive" : "bg-primary"
         )}
       />

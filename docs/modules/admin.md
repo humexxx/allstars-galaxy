@@ -1,7 +1,7 @@
 # Admin
 
 > **Status:** Active
-> **Last reviewed:** 2026-11-20
+> **Last reviewed:** 2026-12-02
 
 ## Overview
 Admin-only operations: user management (roles and which modules each account
@@ -65,3 +65,4 @@ may use), transaction approval queue, and impersonation (with audit trail).
   (`DropdownMenu modal={false}`, no `preventDefault`) — held open, it stayed
   painted under the dialog and left the page inert after Cancel.
 - More Apps screenshots (2026-11-20): a screenshot is cached for a day; a failed lookup keeps the last good one, and the instance leaves that url alone for an hour, so a spent 50/day quota is not asked again on every visit. At most three run at once. `VERCEL_API_TOKEN` and `CRON_SECRET` are read per call, never in the import-time env schema.
+- **A module that is off is not in the menu** (2026-12-02). `visibleSections` leaves out the pages of a module turned off for the account (sidebar, header tabs, ⌘K), and a section with nothing left; they used to stay, greyed out. Its pages and actions still refuse the account as before. What the app offers is on the public `/modules` page (`app/modules/page.tsx`), linked from the landing. While impersonating, the header shows one pill: who, and the way out.

@@ -14,7 +14,6 @@ import { SidebarTrigger, useSidebar } from "@/components/ui/sidebar";
 import { AreaTabs } from "@/components/portal/area-tabs";
 import { visibleSections } from "@/components/portal/nav-config";
 import { Button } from "@/components/ui/button";
-import { Badge } from "@/components/ui/badge";
 import { NavUser } from "./nav-user";
 import { stopImpersonationAction } from "@/app/actions/impersonation";
 import type { UserRole } from "@/types/user";
@@ -117,39 +116,35 @@ export function AppHeader({
           of pushing the header 200–300px past the screen edge. */}
       <div className="flex min-w-0 flex-1 items-center justify-end gap-2">
         {isImpersonating && (
-          <div className="flex min-w-0 items-center gap-2">
-            <Badge variant="warning" className="shrink-0">
-              <UserCog />
-              <span className="sr-only sm:not-sr-only">Impersonating</span>
-            </Badge>
-            <span className="min-w-0 truncate whitespace-nowrap text-sm font-medium text-foreground">
+          // One pill: who is being impersonated, and in the same shape the way
+          // out. Two things side by side read as a label and a stray button.
+          <div className="flex min-w-0 items-center rounded-full border border-warning/30 bg-warning/10 py-0.5 pr-0.5 pl-3 text-warning">
+            <UserCog className="size-4 shrink-0" aria-hidden="true" />
+            <span className="sr-only">Impersonating</span>
+            <span className="ml-2 min-w-0 truncate text-sm font-medium whitespace-nowrap text-foreground">
               {impersonatedDisplayName}
             </span>
             {impersonatedUser?.email && impersonatedUser?.fullName && (
-              <span className="hidden min-w-0 truncate whitespace-nowrap text-xs text-foreground/70 xl:inline">
+              <span className="ml-1.5 hidden min-w-0 truncate text-xs whitespace-nowrap text-foreground/70 xl:inline">
                 ({impersonatedUser.email})
               </span>
             )}
+            <Button
+              variant="ghost"
+              size="sm"
+              onClick={handleStop}
+              disabled={isStopping}
+              aria-label={isStopping ? "Stopping impersonation" : "Stop impersonating"}
+              className="ml-2 shrink-0 text-warning hover:bg-warning/15 hover:text-warning"
+            >
+              <X />
+              <span className="hidden lg:inline">{isStopping ? "Stopping…" : "Stop"}</span>
+            </Button>
           </div>
         )}
       </div>
 
       <div className="flex shrink-0 items-center gap-1">
-        {isImpersonating && (
-          <Button
-            variant="outline"
-            size="sm"
-            onClick={handleStop}
-            disabled={isStopping}
-            aria-label={isStopping ? "Stopping impersonation" : "Stop impersonating"}
-            className="border-warning/30 text-warning hover:bg-warning/10 hover:text-warning"
-          >
-            <X />
-            <span className="hidden lg:inline">
-              {isStopping ? "Stopping…" : "Stop impersonating"}
-            </span>
-          </Button>
-        )}
         {/* The sidebar has the Search row while it is there. */}
         <div className={cn(!sidebarAway && "lg:hidden")}>
           <CommandMenu role={role} isImpersonating={isImpersonating} disabledModules={disabledModules} />

@@ -1,6 +1,6 @@
 /**
  * The product modules an admin can turn off for one account. A module that is
- * off stays in that account's nav, greyed out, and its pages, actions and
+ * off is left out of that account's nav, and its pages, actions and
  * assistant refuse the account; its dashboard card is not drawn and the plans
  * leave its money out. Everyone starts with every module on: what is stored
  * is the list of modules turned OFF (`users.disabled_modules`), so a module

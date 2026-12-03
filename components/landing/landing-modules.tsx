@@ -23,7 +23,7 @@ import { LANDING_MODULES, LIVE_MODULES, SOON_MODULES, countWord } from "./module
  * 3+3, 4+2. A module added to `modules.ts` without an entry here still gets a
  * tile — half a row, words only — until it has a drawing.
  */
-const TILES: Record<string, { span: string; vignette: React.ReactElement }> = {
+export const MODULE_TILES: Record<string, { span: string; vignette: React.ReactElement }> = {
   Portfolio: { span: "lg:col-span-2", vignette: <PortfolioVignette /> },
   Plans: { span: "lg:col-span-4", vignette: <NetWorthVignette className="h-32" /> },
   "Trading Journal": { span: "lg:col-span-2", vignette: <TradingVignette /> },
@@ -53,12 +53,19 @@ export function LandingModules(): React.ReactElement {
           <Text variant="lead" className="mt-4">
             {moduleCount()} Each is useful on its own, and better beside the others.
           </Text>
+          <Link
+            href="/modules"
+            className="mt-6 inline-flex h-10 items-center gap-1.5 rounded-full bg-card px-5 text-sm font-medium transition-colors outline-none hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring"
+          >
+            See everything each one does
+            <ArrowUpRight className="size-4" aria-hidden />
+          </Link>
         </div>
 
         <div className="mt-10 grid gap-3 sm:grid-cols-2 sm:gap-4 lg:grid-cols-6">
           {LANDING_MODULES.map((module) => {
             const { icon: Icon, title, description, area } = module;
-            const tile = TILES[module.name];
+            const tile = MODULE_TILES[module.name];
             const isSoon = module.status === "soon";
             const body = (
               <div className="group flex h-full flex-col gap-5 rounded-3xl bg-card p-6 transition-colors hover:bg-accent sm:p-7">

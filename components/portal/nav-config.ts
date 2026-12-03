@@ -33,8 +33,6 @@ export type NavLeaf = {
   icon: LucideIcon;
   /** Renders disabled ("Coming soon") wherever it's shown. */
   disabled?: boolean;
-  /** Its module is turned off for this account: shown greyed out, never a link. */
-  locked?: boolean;
 };
 
 export type NavSection = {
@@ -95,24 +93,26 @@ function adminAllowed(role: UserRole | undefined, isImpersonating: boolean): boo
 /**
  * The sections a given session may see — admin-only sections are dropped for
  * non-admins and while impersonating (so the active session never appears
- * privileged on someone else's behalf). Disabled sections are kept; consumers
- * decide whether to render them. A page whose module is off for the account
- * stays where it is, `disabled` and `locked`: the account sees it exists.
+ * privileged on someone else's behalf). A page whose module an admin turned
+ * off for the account is left out, and a section with no page left goes with
+ * it: a greyed-out entry was a door the account could see and never open.
+ * What the app offers is on the public Modules page. Disabled ("Coming soon")
+ * sections are kept; consumers decide whether to render them.
  */
 export function visibleSections(
   role: UserRole | undefined,
   isImpersonating = false,
   disabledModules: readonly AppModule[] = []
 ): NavSection[] {
-  return PORTAL_NAV.filter((section) => !section.adminOnly || adminAllowed(role, isImpersonating)).map(
-    (section) => ({
+  return PORTAL_NAV.filter((section) => !section.adminOnly || adminAllowed(role, isImpersonating))
+    .map((section) => ({
       ...section,
-      items: section.items.map((item) => {
+      items: section.items.filter((item) => {
         const owner = moduleOfPath(item.url);
-        return owner && disabledModules.includes(owner) ? { ...item, disabled: true, locked: true } : item;
+        return !(owner && disabledModules.includes(owner));
       }),
-    })
-  );
+    }))
+    .filter((section) => section.items.length > 0);
 }
 
 /**

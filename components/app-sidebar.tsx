@@ -37,7 +37,7 @@ export function AppSidebar({
 }: React.ComponentProps<typeof Sidebar> & {
   role?: UserRole
   isImpersonating?: boolean
-  /** The effective account's modules an admin turned off (greyed out here). */
+  /** The effective account's modules an admin turned off (left out here). */
   disabledModules?: readonly AppModule[]
 }) {
   const pathname = usePathname()
@@ -114,7 +114,6 @@ export function AppSidebar({
                       {disabled ? (
                         <SidebarMenuButton
                           disabled
-                          title={item.locked ? "Not enabled for your account" : undefined}
                           className="cursor-not-allowed opacity-60"
                         >
                           <item.icon aria-hidden="true" />

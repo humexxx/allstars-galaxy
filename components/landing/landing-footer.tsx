@@ -24,6 +24,7 @@ function footerColumns(signupsOpen: boolean): FooterColumn[] {
     {
       title: "Account",
       links: [
+        { label: "All modules", href: "/modules" },
         { label: "Log in", href: "/login" },
         ...(signupsOpen ? [{ label: "Get started", href: "/signup" }] : []),
         { label: "Forgot password", href: "/forgot-password" },

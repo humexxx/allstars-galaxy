@@ -20,6 +20,8 @@ export type LandingModule = {
   /** The card heading, which has room to say more than the nav does. */
   title: string;
   description: string;
+  /** What it does, in three short lines: the public Modules page lists them. */
+  highlights: string[];
   icon: LucideIcon;
 } & ({ status: "live"; href: string } | { status: "soon" });
 
@@ -39,6 +41,11 @@ export const LANDING_MODULES: LandingModule[] = [
     title: "Portfolio",
     description:
       "Every position priced from market data — value, cost basis and all-time return in one view. The investment methods you follow sit one tab over, and the full history exports to CSV.",
+    highlights: [
+      "Total value, profit and what you put in, repriced from daily market data",
+      "Where your money sits, method by method",
+      "Every transaction with its status, and the whole history as a CSV",
+    ],
     icon: Wallet,
     status: "live",
     href: "/portal/finance/portfolio",
@@ -49,6 +56,11 @@ export const LANDING_MODULES: LandingModule[] = [
     title: "Finance Plans",
     description:
       "Model income, expenses and debts, then confirm each month against what really happened — the chart keeps your real history apart from the forecast. Compare scenarios side by side.",
+    highlights: [
+      "Income, expenses and debts month by month, up to ten years ahead",
+      "Confirm each month against your real balances: history stays apart from the forecast",
+      "Scenarios side by side, and a debt payoff by avalanche or snowball",
+    ],
     icon: TrendingUp,
     status: "live",
     href: "/portal/finance/plans",
@@ -59,6 +71,11 @@ export const LANDING_MODULES: LandingModule[] = [
     title: "Trading Journal",
     description:
       "Log every trade and see it on a calendar of green and red days, with the equity curve, win rate and profit factor behind it. Your plans grow the account at its own recent pace.",
+    highlights: [
+      "A calendar of green and red days, with each week's total",
+      "Equity curve, win rate, profit factor, and results by symbol and by setup",
+      "Deposits, withdrawals and balance adjustments for swaps and commissions",
+    ],
     icon: ChartCandlestick,
     status: "live",
     href: "/portal/finance/trading",
@@ -69,6 +86,11 @@ export const LANDING_MODULES: LandingModule[] = [
     title: "Productivity Board",
     description:
       "A fresh board every day. Drag tasks across your columns, and whatever you didn't finish is offered to the next day.",
+    highlights: [
+      "A fresh board each day, with the columns you choose",
+      "What you did not finish is offered to the next day",
+      "A priority and a due date on every card",
+    ],
     icon: Kanban,
     status: "live",
     href: "/portal/productivity/board",
@@ -79,6 +101,11 @@ export const LANDING_MODULES: LandingModule[] = [
     title: "Road Paths",
     description:
       "Habits on the days you choose: each one lands on your board by itself, with a streak and a calendar of the days you kept it.",
+    highlights: [
+      "Habits on the weekdays you pick",
+      "Each one is on that day's board without being added",
+      "A streak, and a calendar of the days you kept it",
+    ],
     icon: Target,
     status: "live",
     href: "/portal/productivity/road-paths",
@@ -89,6 +116,11 @@ export const LANDING_MODULES: LandingModule[] = [
     title: "Travel Planner",
     description:
       "Flights, cruises, stays and activities on one calendar you can drag to re-plan. Track who is going and who pays for what, then share a private link per traveller — QR code included.",
+    highlights: [
+      "Flights, stays, cruises and activities on a calendar you can drag",
+      "Who is going, and who pays for what",
+      "A private link per traveller, QR code included",
+    ],
     icon: Plane,
     status: "live",
     href: "/portal/entertainment/travel-planner",
@@ -99,6 +131,11 @@ export const LANDING_MODULES: LandingModule[] = [
     title: "Sports",
     description:
       "Live scores, standings and brackets for F1, football and the World Cup, tennis, padel, LoL, the NBA and the NFL. Pick the sports you follow and their highlights land on your dashboard.",
+    highlights: [
+      "F1, football, tennis, padel, LoL, the NBA, NFL, MLB, NHL and surf",
+      "Scores, standings, brackets and news for each",
+      "Your favourites as cards on your dashboard",
+    ],
     icon: Trophy,
     status: "live",
     href: "/portal/entertainment/sports",
@@ -109,6 +146,11 @@ export const LANDING_MODULES: LandingModule[] = [
     title: "Calories",
     description:
       "Your daily calories for a goal — lose, keep or gain weight — from your age, height, weight and how active you are, with the protein, fat and carbs to match.",
+    highlights: [
+      "Daily calories to lose, keep or gain weight",
+      "The protein, fat and carbs to match",
+      "Shows how the number was worked out",
+    ],
     icon: HeartPulse,
     status: "live",
     href: "/portal/wellness/calories",

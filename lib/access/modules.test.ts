@@ -26,9 +26,10 @@ describe("app modules", () => {
     expect(parseDisabledModules(null)).toEqual([]);
   });
 
-  it("keeps a turned-off module in the nav, greyed out", () => {
+  it("leaves a turned-off module out of the nav, and a section with nothing left", () => {
     const finance = visibleSections("user", false, ["trading"]).find((s) => s.label === "Finance")!;
-    expect(finance.items.find((i) => i.url === "/portal/finance/trading")).toMatchObject({ disabled: true, locked: true });
-    expect(finance.items.find((i) => i.url === "/portal/finance/plans")?.disabled).toBeUndefined();
+    expect(finance.items.map((i) => i.url)).toEqual(["/portal/finance/plans", "/portal/finance/portfolio"]);
+    const sections = visibleSections("user", false, ["wellness"]).map((s) => s.label);
+    expect(sections).not.toContain("Wellness");
   });
 });

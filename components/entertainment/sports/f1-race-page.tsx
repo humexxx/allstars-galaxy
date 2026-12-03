@@ -13,7 +13,7 @@ import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { Eyebrow, Mono, Text } from "@/components/ui/typography";
 import { SPORTS_BY_ID } from "@/lib/data/sports/registry";
 import { raceSessions, SESSION_LABEL, weekendNow } from "@/lib/sports/f1-weekend";
-import { sportPath } from "@/lib/sports/paths";
+import { f1RacePath, sportPath } from "@/lib/sports/paths";
 import { cn } from "@/lib/utils";
 import type {
   F1ClassificationRow,
@@ -51,6 +51,9 @@ type F1RacePageProps = {
    * the next one, by name and time, rather than the race's own start.
    */
   current?: boolean;
+  /** The rounds either side of this one on the season's calendar. */
+  previous?: Pick<F1Race, "round" | "name">;
+  next?: Pick<F1Race, "round" | "name">;
   favoriteSportIds: SportId[];
   /** `?tab=results` opens on the results, once there are some. */
   initialTab?: string;
@@ -77,6 +80,8 @@ export function F1RacePage({
   classification,
   sessions,
   current = false,
+  previous,
+  next,
   favoriteSportIds,
   initialTab,
 }: F1RacePageProps): React.ReactElement {
@@ -127,6 +132,10 @@ export function F1RacePage({
           title={race.name}
           subtitle={`Round ${race.round} · ${season} Season`}
           parent={{ label: F1?.label ?? "Formula 1", href: sportPath("f1") }}
+          siblings={{
+            previous: previous && { label: previous.name, href: f1RacePath(previous.round) },
+            next: next && { label: next.name, href: f1RacePath(next.round) },
+          }}
           // No strip for the Overview alone: one tab is nothing to choose.
           tabs={
             hasTables && (

@@ -969,6 +969,32 @@ describe("footballCard", () => {
     expect(bracket.rounds[1].ties[0]).toMatchObject({ home: { code: a.code }, away: { code: "TBD", tbd: true } });
   });
 
+  it("scores a home-and-away final by the legs played while its return leg is still to come", () => {
+    const final = (legs: { homeScore: number | null; awayScore: number | null }[]) => ({
+      id: "f",
+      homeTeamId: a.id,
+      awayTeamId: b.id,
+      legs,
+      aggregateHome: null,
+      aggregateAway: null,
+      winnerTeamId: null,
+    });
+    const rounds = (legs: Parameters<typeof final>[0]): BracketRound[] => [
+      { id: "semi-final", label: "Semi-finals", matches: [drawn("s0", a.id), drawn("s1", b.id)] },
+      { id: "final", label: "Final", matches: [final(legs)] },
+    ];
+    const tie = (legs: Parameters<typeof final>[0]) =>
+      __testing.footballCard(base, { ...league, knockout: rounds(legs) }).bracket!.rounds.at(-1)!.ties[0];
+    // A goalless first leg is a score, not a tie still to start.
+    expect(tie([{ homeScore: 0, awayScore: 0 }, { homeScore: null, awayScore: null }])).toMatchObject({
+      home: { score: 0, winner: false },
+      away: { score: 0, winner: false },
+      decided: false,
+    });
+    expect(tie([{ homeScore: 2, awayScore: 1 }])).toMatchObject({ home: { score: 2 }, away: { score: 1 } });
+    expect(tie([{ homeScore: null, awayScore: null }])).toMatchObject({ home: { score: null }, away: { score: null } });
+  });
+
   it("does not take a preliminary round for the bracket, and treats a feed's stand-in club as nobody", () => {
     // MLS: two wild-card games feed one slot each of an eight-tie Round One.
     const rest: BracketRound[] = [
@@ -1193,6 +1219,31 @@ describe("racquetCard", () => {
     expect(__testing.racquetCard(base, week, "ATP").event).toMatchObject({ name: "Vienna", status: "live" });
     const off = tour([tournament("Paris Masters", "upcoming")]);
     expect(__testing.racquetCard(base, off, "ATP").event).toMatchObject({ name: "Paris Masters", status: "upcoming" });
+  });
+
+  it("leads with the calendar's next event in a gap the feed has nothing for, else the last one played", () => {
+    // After the tour finals: the feed's only event is long won, the next has no draw yet.
+    const finals: RacquetTournament = { ...tournament("finals", "completed"), endDate: "2026-11-22", champion: "J. Sinner" };
+    const gap: RacquetData = {
+      ...tour([finals]),
+      calendar: [
+        { id: "finals", name: "ATP Finals", startDate: "2026-11-15", endDate: "2026-11-22", status: "completed" },
+        { id: "next-gen", name: "Next Gen Finals", startDate: "2026-12-08", endDate: "2026-12-13", status: "upcoming" },
+      ],
+    };
+    const december = { timeZone: "UTC", now: Date.parse("2026-12-02T12:00:00Z") };
+    expect(__testing.racquetCard(base, gap, "ATP", december).event).toMatchObject({
+      name: "Next Gen Finals",
+      status: "upcoming",
+      href: "/portal/entertainment/sports/tennis/next-gen",
+    });
+    // Nothing left on the calendar: the last event, as the feed scored it.
+    const over = { ...gap, calendar: gap.calendar!.slice(0, 1) };
+    expect(__testing.racquetCard(base, over, "ATP", december).event).toMatchObject({
+      name: "finals",
+      label: "Latest event",
+      winner: "J. Sinner",
+    });
   });
 
   it("keeps the tournament won yesterday on the reader's calendar, with its champion, over the next one", () => {

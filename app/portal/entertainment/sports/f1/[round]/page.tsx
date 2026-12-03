@@ -8,6 +8,7 @@ import { requireModulePage } from "@/lib/services/module-access-service";
 import { listUserFavoriteSportIds } from "@/lib/services/sports-service";
 import { loadF1Race } from "@/lib/sports/detail";
 import { f1RoundSchema } from "@/schemas/f1";
+import type { F1Race } from "@/types/sports";
 
 type Props = { params: Promise<{ round: string }>; searchParams: Promise<{ tab?: string }> };
 
@@ -40,6 +41,8 @@ export default async function F1RaceRoute({ params, searchParams }: Props): Prom
         classification={detail.classification}
         sessions={detail.sessions}
         current={detail.current}
+        previous={neighbour(detail.data.races, detail.race.round - 1)}
+        next={neighbour(detail.data.races, detail.race.round + 1)}
         favoriteSportIds={favorites}
         initialTab={tab}
       />
@@ -48,4 +51,10 @@ export default async function F1RaceRoute({ params, searchParams }: Props): Prom
       </Suspense>
     </>
   );
+}
+
+/** Just the round and the name: all the arrows beside the title need of a race. */
+function neighbour(races: F1Race[], round: number): Pick<F1Race, "round" | "name"> | undefined {
+  const race = races.find((r) => r.round === round);
+  return race && { round: race.round, name: race.name };
 }

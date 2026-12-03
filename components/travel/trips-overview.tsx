@@ -36,9 +36,10 @@ import {
 } from "@/lib/travel/calendar";
 import { cn } from "@/lib/utils";
 import { formatDay, formatDayRange, formatMonthLong } from "@/lib/utils/date";
-import type { Trip } from "@/types/travel";
+import type { TravelMap, Trip } from "@/types/travel";
 
 import { TripPhoto } from "./trip-photo";
+import { TripsMap } from "./trips-map";
 
 type TripsOverviewProps = {
   trips: Trip[];
@@ -48,6 +49,8 @@ type TripsOverviewProps = {
    * side of midnight, and React threw the page's markup away over it.
    */
   today: string;
+  /** The trips placed on the world, for the Map view. */
+  map: TravelMap;
 };
 
 const NEW_TRIP_PATH = "/portal/entertainment/travel-planner/new";
@@ -125,7 +128,7 @@ function NewTripButton({ className }: { className?: string }) {
  * month. The switch sits in the header row, next to the title, rather than on
  * a row of its own above the content.
  */
-export function TripsOverview({ trips, today }: TripsOverviewProps) {
+export function TripsOverview({ trips, today, map }: TripsOverviewProps) {
   const { upcoming, past } = useMemo(() => partition(trips, today), [trips, today]);
 
   if (trips.length === 0) {
@@ -158,6 +161,7 @@ export function TripsOverview({ trips, today }: TripsOverviewProps) {
             <TabsList>
               <TabsTrigger value="list">List</TabsTrigger>
               <TabsTrigger value="calendar">Calendar</TabsTrigger>
+              <TabsTrigger value="map">Map</TabsTrigger>
             </TabsList>
             {/* Pushed to the far end on a phone, where the actions get a row
                 of their own under the title. */}
@@ -189,6 +193,10 @@ export function TripsOverview({ trips, today }: TripsOverviewProps) {
 
       <TabsContent value="calendar" className="flex flex-col">
         <TripsCalendar trips={trips} today={today} />
+      </TabsContent>
+
+      <TabsContent value="map" className="flex flex-col">
+        <TripsMap map={map} />
       </TabsContent>
     </Tabs>
   );

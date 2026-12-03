@@ -1,0 +1,77 @@
+import type { TravelMap, TravelMapTrip, TravelMapTripState, Trip, TripItem } from "@/types/travel";
+
+import { homeOrigin, tripPlaces, type PlaceIndex } from "./places";
+
+export type MapItem = Pick<TripItem, "tripId" | "title" | "category" | "fromCode" | "toCode" | "scheduledOn" | "roundTrip">;
+export type MapTripRow = Pick<Trip, "id" | "title" | "destination" | "startDate" | "endDate" | "color">;
+
+const HIGHLIGHTS = 4;
+
+export function tripState(trip: Pick<Trip, "startDate" | "endDate">, today: string): TravelMapTripState {
+  if (trip.startDate > today) return "upcoming";
+  return (trip.endDate ?? trip.startDate) < today ? "past" : "current";
+}
+
+/** A country counts as visited once a trip there has begun; until then it is only planned. */
+export function areaState(states: TravelMapTripState[]): "visited" | "upcoming" | null {
+  if (states.length === 0) return null;
+  return states.some((state) => state !== "upcoming") ? "visited" : "upcoming";
+}
+
+/**
+ * Every trip placed on the map. `trips` come earliest first, `items` in the
+ * order each trip travels them, `stops` keyed by nothing but their trip.
+ */
+export function buildTravelMap(
+  index: PlaceIndex,
+  trips: MapTripRow[],
+  items: MapItem[],
+  stops: Array<{ tripId: string; place: string }>,
+  today: string
+): TravelMap {
+  const itemsOf = new Map<string, MapItem[]>();
+  for (const item of items) itemsOf.set(item.tripId, [...(itemsOf.get(item.tripId) ?? []), item]);
+  const stopsOf = new Map<string, string[]>();
+  for (const stop of stops) stopsOf.set(stop.tripId, [...(stopsOf.get(stop.tripId) ?? []), stop.place]);
+  const legsOf = (tripId: string): Array<{ from: string | null; to: string | null }> =>
+    (itemsOf.get(tripId) ?? []).filter((i) => i.fromCode || i.toCode).map((i) => ({ from: i.fromCode, to: i.toCode }));
+
+  const home = homeOrigin(trips.map((trip) => legsOf(trip.id)));
+  const map: TravelMap = { trips: {}, countries: {}, regions: {}, unplaced: [] };
+
+  for (const trip of trips) {
+    const { places, unplaced } = tripPlaces(
+      index,
+      { destination: trip.destination, legs: legsOf(trip.id), stops: stopsOf.get(trip.id) ?? [] },
+      home
+    );
+    for (const text of unplaced) map.unplaced.push({ tripId: trip.id, title: trip.title, text });
+    if (places.length === 0) continue;
+
+    const own = itemsOf.get(trip.id) ?? [];
+    const entry: TravelMapTrip = {
+      id: trip.id,
+      title: trip.title,
+      startDate: trip.startDate,
+      endDate: trip.endDate,
+      state: tripState(trip, today),
+      color: trip.color,
+      regions: [],
+      highlights: own.slice(0, HIGHLIGHTS).map((i) => ({ title: i.title, category: i.category, on: i.scheduledOn })),
+      more: Math.max(0, own.length - HIGHLIGHTS),
+    };
+    map.trips[trip.id] = entry;
+
+    for (const country of new Set(places.map((p) => p.country))) {
+      const area = (map.countries[country] ??= { name: index.countryNames.get(country) ?? country, tripIds: [] });
+      area.tripIds.push(trip.id);
+    }
+    for (const region of new Set(places.flatMap((p) => p.region ?? []))) {
+      const area = (map.regions[region] ??= { name: index.regionNames.get(region) ?? region, tripIds: [] });
+      area.tripIds.push(trip.id);
+      entry.regions.push(region);
+    }
+  }
+  return map;
+}
+

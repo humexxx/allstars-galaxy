@@ -128,15 +128,16 @@ describe("TripsCalendar", () => {
 
 describe("TripsOverview", () => {
   it("puts the List / Calendar switch and the one New trip in the header", () => {
-    render(<TripsOverview trips={[CHARLOTTE, ORLANDO]} today="2027-01-05" />);
+    render(<TripsOverview trips={[CHARLOTTE, ORLANDO]} today="2027-01-05" map={{ trips: {}, countries: {}, regions: {}, unplaced: [] }} />);
     const header = screen.getByRole("banner");
     expect(header).toHaveTextContent("Travel Planner");
     expect(header).toContainElement(screen.getByRole("tab", { name: "Calendar" }));
+    expect(header).toContainElement(screen.getByRole("tab", { name: "Map" }));
     expect(screen.getAllByRole("link", { name: "New trip" })).toHaveLength(1);
   });
 
   it("offers New trip once when there are no trips yet", () => {
-    render(<TripsOverview trips={[]} today="2027-01-05" />);
+    render(<TripsOverview trips={[]} today="2027-01-05" map={{ trips: {}, countries: {}, regions: {}, unplaced: [] }} />);
     expect(screen.getByText("No trips yet")).toBeInTheDocument();
     expect(screen.queryByRole("tab")).toBeNull();
     expect(screen.getAllByRole("link", { name: "New trip" })).toHaveLength(1);

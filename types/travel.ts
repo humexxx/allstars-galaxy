@@ -186,3 +186,38 @@ export type DashboardTravelSummary = {
   /** In progress first, then upcoming, then the latest past trip; at most two. */
   featured: DashboardTravelFeaturedTrip[];
 };
+
+export type TravelMapTripState = "past" | "current" | "upcoming";
+
+/** A trip as the map's tooltip tells it: when, where, and the first things on its itinerary. */
+export type TravelMapTrip = {
+  id: string;
+  title: string;
+  startDate: string;
+  endDate: string | null;
+  state: TravelMapTripState;
+  color: string;
+  /** ISO 3166-2 codes of the states / provinces it touches. */
+  regions: string[];
+  /** The itinerary's first entries, in order. */
+  highlights: Array<{ title: string; category: TripItemCategory; on: string | null }>;
+  /** How many entries the itinerary has beyond `highlights`. */
+  more: number;
+};
+
+/** A country or a region with the trips that touch it, earliest first. */
+export type TravelMapArea = { name: string; tripIds: string[] };
+
+/**
+ * The trips laid on a map. Places are read from what a trip already says —
+ * its destination line, its cruises' stops, where its flights land — so
+ * `unplaced` lists what it names that could not be found.
+ */
+export type TravelMap = {
+  trips: Record<string, TravelMapTrip>;
+  /** By ISO 3166-1 alpha-2 code. */
+  countries: Record<string, TravelMapArea>;
+  /** By ISO 3166-2 code. */
+  regions: Record<string, TravelMapArea>;
+  unplaced: Array<{ tripId: string; title: string; text: string }>;
+};

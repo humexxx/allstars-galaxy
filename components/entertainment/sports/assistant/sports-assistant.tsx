@@ -95,7 +95,7 @@ export function SportsAssistant(): React.ReactElement {
               case "user":
                 return <UserBubble key={entry.id} text={entry.text} />;
               case "assistant":
-                return <AssistantBubble key={entry.id} text={entry.text} streaming={busy && entry === entries.at(-1)} />;
+                return <AssistantBubble key={entry.id} text={entry.text} streaming={entry.id === chat.streamingId} />;
               case "error":
                 return <AssistantError key={entry.id} message={entry.message} />;
             }

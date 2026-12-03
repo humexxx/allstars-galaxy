@@ -72,7 +72,7 @@ export function ProposalCard({
   return (
     // The entrance is the wrapper's: the card's own animation is the hairline,
     // and two on one element would replay the entrance each time it changed.
-    <div data-chat-anchor className="assistant-rise">
+    <div className="assistant-rise">
     <div
       data-slot="proposal-card"
       data-state={state}

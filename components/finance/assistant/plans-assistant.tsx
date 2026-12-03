@@ -62,12 +62,14 @@ export function PlansAssistant(): React.ReactElement {
     onEvent: (event, chat) => {
       switch (event.type) {
         case "proposal":
+          const cardId = chat.newId();
           chat.setEntries((all) => [
             // A newer proposal replaces one still waiting.
             ...all.map((e) => (e.kind === "proposal" && e.state === "open" ? { ...e, state: "cancelled" as const } : e)),
-            { kind: "proposal", id: chat.newId(), proposal: event.proposal, state: "open" },
+            { kind: "proposal", id: cardId, proposal: event.proposal, state: "open" },
           ]);
-          chat.breakText();
+          // The card closes the answer: what is said after it reads above it.
+          chat.keepLast(cardId);
           return true;
         case "navigate":
           if (event.href !== pathname) router.push(event.href);
@@ -134,7 +136,7 @@ export function PlansAssistant(): React.ReactElement {
               case "user":
                 return <UserBubble key={entry.id} text={entry.text} />;
               case "assistant":
-                return <AssistantBubble key={entry.id} text={entry.text} streaming={busy && entry === entries.at(-1)} />;
+                return <AssistantBubble key={entry.id} text={entry.text} streaming={entry.id === chat.streamingId} />;
               case "error":
                 return <AssistantError key={entry.id} message={entry.message} />;
               case "proposal":

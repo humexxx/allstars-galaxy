@@ -94,15 +94,16 @@ export function TravelAssistant({ children }: { children?: ReactNode }) {
       switch (event.type) {
         case "proposal":
           proposed.current = event.proposal;
+          const cardId = chat.newId();
           chat.setEntries((all) => [
             // A newer proposal replaces one still waiting: the page shows one.
             ...all.map((e) =>
               e.kind === "proposal" && e.state === "open" ? { ...e, state: "cancelled" as const } : e
             ),
-            { kind: "proposal", id: chat.newId(), proposal: event.proposal, state: "open" },
+            { kind: "proposal", id: cardId, proposal: event.proposal, state: "open" },
           ]);
-          // A new assistant bubble after every card, so text never lands above one.
-          chat.breakText();
+          // The card closes the answer: what is said after it reads above it.
+          chat.keepLast(cardId);
           return true;
         case "navigate":
           if (event.href !== pathname) router.push(event.href);
@@ -282,7 +283,7 @@ export function TravelAssistant({ children }: { children?: ReactNode }) {
                   </UserBubble>
                 );
               case "assistant":
-                return <AssistantBubble key={entry.id} text={entry.text} streaming={busy && entry === entries.at(-1)} />;
+                return <AssistantBubble key={entry.id} text={entry.text} streaming={entry.id === chat.streamingId} />;
               case "error":
                 return <AssistantError key={entry.id} message={entry.message} />;
               case "proposal":

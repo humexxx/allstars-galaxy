@@ -44,6 +44,9 @@ describe("TripShareMessage", () => {
     expect(message()).toContain("⏳ Still to go: $300");
     // The only live link is Ana's: the whole trip's message does not end with it.
     expect(message()).not.toContain("https://");
+    // The setting stays in its place, switched off, and says where a link comes from.
+    expect(screen.getByRole("switch", { name: "End with the link" })).toBeDisabled();
+    expect(screen.getByText("Create one in the Link tab first")).toBeInTheDocument();
 
     fireEvent.click(screen.getByRole("button", { name: "Copy message" }));
     await waitFor(() => expect(writeText).toHaveBeenCalledWith(message()));

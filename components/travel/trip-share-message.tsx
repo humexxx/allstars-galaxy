@@ -15,7 +15,7 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { Switch } from "@/components/ui/switch";
-import { Text } from "@/components/ui/typography";
+import { OptionRow } from "@/components/travel/message-option-row";
 import { tripMessage, type MessageLanguage } from "@/lib/travel/share-message";
 import type { TripWithRelations } from "@/types/travel";
 
@@ -51,6 +51,7 @@ export function TripShareMessage({
   const [canShare] = useState(() => typeof navigator !== "undefined" && typeof navigator.share === "function");
 
   const memberId = scopeId === EVERYONE ? null : scopeId;
+  const who = trip.members.find((m) => m.id === memberId)?.name ?? null;
   // A live link made for the same reader: the message can close with it.
   const link = useMemo(() => {
     const share = trip.shares.find(
@@ -86,33 +87,33 @@ export function TripShareMessage({
 
   return (
     <div className="flex flex-col gap-4">
-      <div className="grid gap-3 sm:grid-cols-2">
-        <Field className="gap-1.5">
-          <FieldLabel htmlFor="message-scope" className="text-xs">
-            Who is this message for?
-          </FieldLabel>
-          <Select value={scopeId} onValueChange={setScopeId}>
-            <SelectTrigger id="message-scope" className="w-full">
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectGroup>
-                <SelectItem value={EVERYONE}>Everyone — the whole trip</SelectItem>
-                {trip.members.map((m) => (
-                  <SelectItem key={m.id} value={m.id}>
-                    {m.name}
-                  </SelectItem>
-                ))}
-              </SelectGroup>
-            </SelectContent>
-          </Select>
-        </Field>
-        <Field className="gap-1.5">
-          <FieldLabel htmlFor="message-language" className="text-xs">
-            Language
-          </FieldLabel>
+      <Field className="gap-1.5">
+        <FieldLabel htmlFor="message-scope" className="text-xs">
+          Who is this message for?
+        </FieldLabel>
+        <Select value={scopeId} onValueChange={setScopeId}>
+          <SelectTrigger id="message-scope" className="w-full">
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent>
+            <SelectGroup>
+              <SelectItem value={EVERYONE}>Everyone — the whole trip</SelectItem>
+              {trip.members.map((m) => (
+                <SelectItem key={m.id} value={m.id}>
+                  {m.name}
+                </SelectItem>
+              ))}
+            </SelectGroup>
+          </SelectContent>
+        </Select>
+      </Field>
+
+      {/* The same list the several-trips message has: one setting a row,
+          its name on the left and its control on the right. */}
+      <div className="divide-y rounded-lg border">
+        <OptionRow id="message-language" label="Language">
           <Select value={language} onValueChange={(v) => setLanguage(v as MessageLanguage)}>
-            <SelectTrigger id="message-language" className="w-full">
+            <SelectTrigger id="message-language" size="sm" className="w-32">
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
@@ -122,36 +123,35 @@ export function TripShareMessage({
               </SelectGroup>
             </SelectContent>
           </Select>
-        </Field>
-      </div>
-
-      <div className="flex flex-wrap items-center gap-x-6 gap-y-2">
-        <label className="flex items-center gap-2 text-sm">
-          <Switch checked={prices} onCheckedChange={setPrices} />
-          Prices and payments
-        </label>
-        {link && (
-          <label className="flex items-center gap-2 text-sm">
-            <Switch checked={withLink} onCheckedChange={setWithLink} />
-            End with the link
-          </label>
-        )}
-      </div>
-
-      <div className="flex flex-col gap-2">
-        <pre
-          aria-label="The message"
-          tabIndex={0}
-          className="max-h-72 overflow-y-auto rounded-lg border bg-muted/30 p-3 font-sans text-sm whitespace-pre-wrap outline-none focus-visible:ring-2 focus-visible:ring-ring"
+        </OptionRow>
+        <OptionRow
+          id="message-prices"
+          label="Prices and payments"
+          hint={who ? `${who.split(" ")[0]}'s part of each thing` : "What each thing costs the trip"}
         >
-          {message}
-        </pre>
-        <Text variant="small">
-          {memberId
-            ? "Prices are this traveller's part of each thing, not what it costs in all."
-            : "Prices are what each thing costs the trip. A range is an estimate."}
-        </Text>
+          <Switch id="message-prices" checked={prices} onCheckedChange={setPrices} />
+        </OptionRow>
+        <OptionRow
+          id="message-link"
+          label="End with the link"
+          hint={link ? "The one that opens this trip" : "Create one in the Link tab first"}
+        >
+          <Switch
+            id="message-link"
+            checked={link !== null && withLink}
+            onCheckedChange={setWithLink}
+            disabled={link === null}
+          />
+        </OptionRow>
       </div>
+
+      <pre
+        aria-label="The message"
+        tabIndex={0}
+        className="max-h-64 overflow-y-auto rounded-lg border bg-muted/30 p-3 font-sans text-sm whitespace-pre-wrap outline-none focus-visible:ring-2 focus-visible:ring-ring"
+      >
+        {message}
+      </pre>
 
       <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
         {canShare && (

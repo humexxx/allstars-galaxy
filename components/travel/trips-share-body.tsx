@@ -31,6 +31,7 @@ import {
 import { Spinner } from "@/components/ui/spinner";
 import { Switch } from "@/components/ui/switch";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { OptionRow } from "@/components/travel/message-option-row";
 import { Text } from "@/components/ui/typography";
 import { bundleTitle, partialTravellers, sharedTravellers, type SharedTraveller } from "@/lib/travel/share-bundle";
 import { defaultShareExpiry, shareExpiryLabel, type ShareExpiryDraft } from "@/lib/travel/share-expiry";
@@ -496,29 +497,6 @@ function BundleMessage({
           {copied ? "Copied" : "Copy message"}
         </Button>
       </div>
-    </div>
-  );
-}
-
-/** A setting of the message: what it is, a word on what it does, and its control at the end of the row. */
-function OptionRow({
-  id,
-  label,
-  hint,
-  children,
-}: {
-  id: string;
-  label: string;
-  hint?: string;
-  children: React.ReactNode;
-}): React.ReactElement {
-  return (
-    <div className="flex min-h-12 items-center justify-between gap-3 px-3 py-2">
-      <label htmlFor={id} className="flex min-w-0 flex-col">
-        <span className="text-sm font-medium">{label}</span>
-        {hint && <span className="truncate text-xs text-muted-foreground">{hint}</span>}
-      </label>
-      <div className="shrink-0">{children}</div>
     </div>
   );
 }

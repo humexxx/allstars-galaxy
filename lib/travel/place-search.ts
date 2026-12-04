@@ -42,6 +42,24 @@ export function readFoundPlaces(body: unknown): FoundPlace[] {
 const recent = new Map<string, FoundPlace[]>();
 const KEPT = 300;
 
+// Photon is somebody else's free server. One instance asks it this often at
+// most, and stops asking for a while once it fails or says no.
+const BUDGET = 40;
+const WINDOW_MS = 60_000;
+const QUIET_MS = 20_000;
+const asked = { since: 0, count: 0, quietUntil: 0 };
+
+function mayAsk(now: number): boolean {
+  if (now < asked.quietUntil) return false;
+  if (now - asked.since >= WINDOW_MS) {
+    asked.since = now;
+    asked.count = 0;
+  }
+  if (asked.count >= BUDGET) return false;
+  asked.count += 1;
+  return true;
+}
+
 /**
  * Places anywhere by a half-typed name, from OpenStreetMap through Photon's
  * public search: no key, and nothing sent but the name being typed. It is
@@ -53,16 +71,21 @@ export async function searchPlaces(query: string): Promise<FoundPlace[]> {
   if (key.length < 3) return [];
   const kept = recent.get(key);
   if (kept) return kept;
+  if (!mayAsk(Date.now())) return [];
   try {
     const params = new URLSearchParams({ q: query.trim(), limit: "10", lang: "en" });
     for (const layer of LAYERS) params.append("layer", layer);
     const response = await fetch(`${SEARCH_URL}?${params}`, { signal: AbortSignal.timeout(2000), headers: { Accept: "application/json" } });
-    if (!response.ok) return [];
+    if (!response.ok) {
+      asked.quietUntil = Date.now() + QUIET_MS;
+      return [];
+    }
     const found = readFoundPlaces(await response.json());
     if (recent.size >= KEPT) recent.delete(recent.keys().next().value as string);
     recent.set(key, found);
     return found;
   } catch {
+    asked.quietUntil = Date.now() + QUIET_MS;
     return [];
   }
 }
@@ -134,4 +157,12 @@ export function mergeSuggestions(query: string, own: PlaceSuggestion[], found: P
     if (out.length === limit) break;
   }
   return out;
+}
+
+/** For the tests: the budget and the kept answers start over. */
+export function resetPlaceSearch(): void {
+  recent.clear();
+  asked.since = 0;
+  asked.count = 0;
+  asked.quietUntil = 0;
 }

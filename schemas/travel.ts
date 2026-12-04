@@ -223,6 +223,29 @@ export const updateTripShareExpirySchema = z.object({
   expiresAt: shareExpirySchema,
 });
 
+/** The most trips one link opens: a message with more is not one anybody reads. */
+export const MAX_BUNDLE_TRIPS = 8;
+
+/**
+ * One link for several trips: a share per trip, made together. Each names its
+ * trip and, when the link is for one traveller, who they are on THAT trip — a
+ * traveller is a row of a trip, so the same person is a different id on each.
+ */
+export const createTripShareBundleSchema = z.object({
+  trips: z
+    .array(z.object({ tripId: idSchema, memberId: idSchema.nullable() }))
+    .min(2, "Pick at least two trips")
+    .max(MAX_BUNDLE_TRIPS, `Pick up to ${MAX_BUNDLE_TRIPS} trips`)
+    .refine((list) => new Set(list.map((t) => t.tripId)).size === list.length, "A trip is listed twice"),
+  inviteeEmail: z.email().max(200).nullable().optional(),
+  expiresAt: shareExpirySchema.optional(),
+});
+
+/** What `generateShareToken` writes: 24 random bytes as base64url. */
+export const shareTokenSchema = z.string().regex(/^[A-Za-z0-9_-]{32}$/);
+
+export const tripIdsSchema = z.array(idSchema).min(1).max(MAX_BUNDLE_TRIPS);
+
 // ---------- contributions ----------
 
 export const tripContributionSchema = z.object({
@@ -263,6 +286,8 @@ export type TripPhotoData = z.infer<typeof tripPhotoSchema>;
 export type TripPhotoInput = z.input<typeof tripPhotoSchema>;
 export type CreateTripShareData = z.infer<typeof createTripShareSchema>;
 export type CreateTripShareInput = z.input<typeof createTripShareSchema>;
+export type CreateTripShareBundleData = z.infer<typeof createTripShareBundleSchema>;
+export type CreateTripShareBundleInput = z.input<typeof createTripShareBundleSchema>;
 export type UpdateTripShareExpiryData = z.infer<typeof updateTripShareExpirySchema>;
 export type UpdateTripShareExpiryInput = z.input<typeof updateTripShareExpirySchema>;
 export type TripContributionData = z.infer<typeof tripContributionSchema>;

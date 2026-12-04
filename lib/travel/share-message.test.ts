@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import type { TripWithRelations } from "@/types/travel";
 
-import { messageDays, tripMessage } from "./share-message";
+import { messageDays, tripMessage, tripsMessage } from "./share-message";
 
 type Trip = Parameters<typeof tripMessage>[0];
 const item = (over: Record<string, unknown>): Trip["items"][number] =>
@@ -105,5 +105,81 @@ describe("tripMessage", () => {
     expect(text).toContain("💰 Trip total: ≈ $820 – $860");
     expect(text).not.toContain("👥");
     expect(text).not.toMatch(/💵|⏳/);
+  });
+});
+
+describe("tripsMessage", () => {
+  const CHARLOTTE = {
+    ...TRIP,
+    id: "t1",
+    title: "Charlotte",
+    destination: null,
+    items: [item({ id: "h", title: "Hotel", category: "lodging", price: "800.00", scheduledOn: "2027-01-12", endsOn: "2027-01-16" })],
+  };
+  const ORLANDO = {
+    ...TRIP,
+    id: "t2",
+    title: "Orlando",
+    destination: null,
+    startDate: "2027-03-05",
+    endDate: "2027-03-09",
+    members: [member("ana2", "Ana M."), member("cy", "Cy")],
+    contributions: [{ id: "c2", memberId: "ana2", amount: "50.00" }] as unknown as Trip["contributions"],
+    items: [item({ id: "p", title: "Theme park", category: "activity", price: "300.00", priceMax: "400.00", scheduledOn: "2027-03-06" })],
+  };
+  const ANA = { name: "Ana", memberIds: { t1: "ana", t2: "ana2" } };
+
+  it("puts one traveller's part of each trip, then what they come to together", () => {
+    expect(
+      tripsMessage([CHARLOTTE, ORLANDO], { person: ANA, language: "es", prices: true, link: "https://x.test/trips/set/abc" })
+    ).toBe(
+      [
+        "🧳 2 viajes para Ana",
+        "",
+        "🌍 Charlotte",
+        "📅 12 – 16 ene 2027 · 5 días",
+        "",
+        "🏨 Hotel · 12 – 16 ene · $400",
+        "",
+        "💰 Parte de Ana: $400",
+        "💵 Aportado: $200",
+        "⏳ Falta: $200",
+        "",
+        "➖➖➖",
+        "",
+        "🌍 Orlando",
+        "📅 5 – 9 mar 2027 · 5 días",
+        "",
+        "🎢 Theme park · 6 mar · ≈ $150 – $200",
+        "",
+        "💰 Parte de Ana M.: ≈ $150 – $200",
+        "💵 Aportado: $50",
+        "⏳ Falta: $100 (hasta $150)",
+        "",
+        "➖➖➖",
+        "",
+        "🧮 Los 2 viajes",
+        "💰 Parte de Ana: ≈ $550 – $600",
+        "💵 Aportado: $250",
+        "⏳ Falta: $300 (hasta $350)",
+        "",
+        "🔗 Todos los planes: https://x.test/trips/set/abc",
+      ].join("\n")
+    );
+  });
+
+  it("adds the trips whole when it is for everyone", () => {
+    const text = tripsMessage([CHARLOTTE, ORLANDO], { person: null, language: "en", prices: true });
+    expect(text.startsWith("🧳 2 trips\n")).toBe(true);
+    expect(text).toContain("🧮 Both trips\n💰 Total: ≈ $1,100 – $1,200\n💵 Paid so far: $250\n⏳ Still to go: $850 (up to $950)");
+    expect(text).not.toContain("🔗");
+  });
+
+  it("does not add dollars to euros, nor any money with the prices off", () => {
+    const euros = { ...ORLANDO, currency: "EUR" };
+    expect(tripsMessage([CHARLOTTE, euros], { person: ANA, language: "en", prices: true })).not.toContain("🧮");
+    const plain = tripsMessage([CHARLOTTE, ORLANDO], { person: ANA, language: "en", prices: false });
+    expect(plain).not.toContain("$");
+    expect(plain).not.toContain("🧮");
   });
 });

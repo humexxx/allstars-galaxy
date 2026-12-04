@@ -17,7 +17,7 @@ const TRIP: Trip = {
 
 const SHARE: TripShare = {
   id: "s1", tripId: "t1", token: "tok", inviteeEmail: null, memberId: "bruno",
-  expiresAt: null, revokedAt: null, showPrices: true, showMembers: false,
+  expiresAt: null, revokedAt: null, showPrices: true, showMembers: false, bundleToken: null,
   createdAt: new Date("2026-08-01"),
 };
 

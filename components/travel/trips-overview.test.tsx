@@ -203,3 +203,47 @@ describe("a proposal that logs places already visited", () => {
     expect(await screen.findByText("the map · Kyoto, Japan")).toBeInTheDocument();
   });
 });
+
+describe("picking trips to share together", () => {
+  const TRIPS = [
+    trip({ id: "a", title: "Charlotte", startDate: "2027-02-10" }),
+    trip({ id: "b", title: "Orlando", startDate: "2027-03-05" }),
+  ];
+
+  it("is not offered with one trip: its own page shares it", () => {
+    render(<TripsOverview trips={[TRIPS[0]]} today={today} />);
+    expect(screen.queryByRole("button", { name: "Share several trips" })).toBeNull();
+  });
+
+  it("turns the cards into things to pick, and waits for a second before sharing", () => {
+    render(<TripsOverview trips={TRIPS} today={today} />);
+    expect(screen.getAllByRole("link", { name: /Charlotte|Orlando/ })).toHaveLength(2);
+    fireEvent.click(screen.getByRole("button", { name: "Share several trips" }));
+
+    const boxes = screen.getAllByRole("checkbox");
+    expect(boxes.map((box) => box.getAttribute("aria-checked"))).toEqual(["false", "false"]);
+    expect(screen.queryByRole("link", { name: /Charlotte/ })).toBeNull();
+    const share = screen.getByRole("button", { name: "Share" }) as HTMLButtonElement;
+    expect(share.disabled).toBe(true);
+
+    fireEvent.click(boxes[0]);
+    expect(screen.getByRole("status").textContent).toBe("1 trip picked — pick one more");
+    expect(share.disabled).toBe(true);
+    fireEvent.click(boxes[1]);
+    expect(screen.getByRole("status").textContent).toBe("2 trips picked");
+    expect(share.disabled).toBe(false);
+    fireEvent.click(boxes[0]);
+    expect(boxes[0].getAttribute("aria-checked")).toBe("false");
+  });
+
+  it("goes back to the list on Cancel and on Escape", () => {
+    render(<TripsOverview trips={TRIPS} today={today} />);
+    fireEvent.click(screen.getByRole("button", { name: "Share several trips" }));
+    fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
+    expect(screen.queryAllByRole("checkbox")).toHaveLength(0);
+    fireEvent.click(screen.getByRole("button", { name: "Share several trips" }));
+    fireEvent.keyDown(window, { key: "Escape" });
+    expect(screen.queryAllByRole("checkbox")).toHaveLength(0);
+    expect(screen.getAllByRole("link", { name: /Charlotte|Orlando/ })).toHaveLength(2);
+  });
+});

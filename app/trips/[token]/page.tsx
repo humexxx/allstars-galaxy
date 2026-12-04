@@ -1,5 +1,7 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 import { notFound } from "next/navigation";
+import { ArrowLeft } from "lucide-react";
 
 import { PublicTripViewRenderer } from "@/components/travel/public-trip-view";
 import { getBaseUrl } from "@/lib/env";
@@ -88,5 +90,20 @@ export default async function PublicTripPage({
   const view = await getPublicTripByToken(token);
   if (!view) notFound();
 
-  return <PublicTripViewRenderer view={view} />;
+  const { bundleToken } = view.share;
+  return (
+    <>
+      {/* Sent with other trips: the way back to all of them. */}
+      {bundleToken && (
+        <Link
+          href={`/trips/set/${bundleToken}`}
+          className="inline-flex items-center gap-1.5 self-start rounded-sm text-sm text-muted-foreground outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring"
+        >
+          <ArrowLeft aria-hidden className="size-4" />
+          All the trips in this link
+        </Link>
+      )}
+      <PublicTripViewRenderer view={view} />
+    </>
+  );
 }

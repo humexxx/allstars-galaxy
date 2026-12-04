@@ -1,10 +1,12 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
+import dynamic from "next/dynamic";
 import Link from "next/link";
 import {
   ArrowRight,
   CalendarDays,
+  Check,
   ChevronLeft,
   ChevronRight,
   Image as ImageIcon,
@@ -12,6 +14,8 @@ import {
   MapPinPlus,
   Plane,
   Plus,
+  Share2,
+  X,
 } from "lucide-react";
 
 import { PageHeader } from "@/components/portal/page-header";
@@ -26,7 +30,7 @@ import {
 import { EmptyState } from "@/components/ui/empty-state";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
-import { Eyebrow, Heading, Mono } from "@/components/ui/typography";
+import { Eyebrow, Heading, Mono, Text } from "@/components/ui/typography";
 import {
   addMonths,
   daysBetween,
@@ -37,6 +41,7 @@ import {
 } from "@/lib/travel/calendar";
 import { cn } from "@/lib/utils";
 import { formatDay, formatDayRange, formatMonthLong } from "@/lib/utils/date";
+import { MAX_BUNDLE_TRIPS } from "@/schemas/travel";
 import type { Trip } from "@/types/travel";
 
 import { TripPhoto } from "./trip-photo";
@@ -56,6 +61,9 @@ type TripsOverviewProps = {
    */
   today: string;
 };
+
+// Behind a button most visits never press, and it carries the QR encoder.
+const TripsShareDialog = dynamic(() => import("./trips-share-dialog").then((m) => m.TripsShareDialog));
 
 const NEW_TRIP_PATH = "/portal/entertainment/travel-planner/new";
 
@@ -142,6 +150,64 @@ function LogVisitButton({ compact = false, onClick }: { compact?: boolean; onCli
 }
 
 /**
+ * "Send these together": turns the cards into things to pick, for one link or
+ * one message covering several trips. Words only where there is room.
+ */
+function SelectTripsButton({ onClick }: { onClick: () => void }) {
+  return (
+    <Button variant="outline" onClick={onClick} aria-label="Share several trips" title="Share several trips">
+      <Share2 />
+      <span className="max-lg:hidden">Share trips</span>
+    </Button>
+  );
+}
+
+/**
+ * What is picked and what to do with it, over the foot of the list while
+ * trips are being picked. Sharing one trip is what its own page is for, so
+ * the button waits for a second.
+ */
+function SelectionBar({
+  count,
+  onShare,
+  onCancel,
+}: {
+  count: number;
+  onShare: () => void;
+  onCancel: () => void;
+}) {
+  const full = count >= MAX_BUNDLE_TRIPS;
+  return (
+    <div
+      role="region"
+      aria-label="Trips to share"
+      className="assistant-rise sticky bottom-safe-4 z-30 mx-auto flex w-full max-w-md items-center gap-2 rounded-xl border bg-popover p-2 pl-4 shadow-lg"
+    >
+      <Text as="p" role="status" className="min-w-0 flex-1 text-sm">
+        {count === 0 ? (
+          "Pick the trips to send together"
+        ) : (
+          <>
+            <span className="font-medium tabular-nums">{count}</span> {count === 1 ? "trip" : "trips"} picked
+            <span className="text-muted-foreground">
+              {count === 1 ? " — pick one more" : full ? ` — ${MAX_BUNDLE_TRIPS} is the most` : ""}
+            </span>
+          </>
+        )}
+      </Text>
+      <Button variant="ghost" onClick={onCancel}>
+        <X className="sm:hidden" />
+        <span className="max-sm:sr-only">Cancel</span>
+      </Button>
+      <Button onClick={onShare} disabled={count < 2}>
+        <Share2 />
+        Share
+      </Button>
+    </div>
+  );
+}
+
+/**
  * The whole trips page under the shell: its header, then the list or the
  * month. The switch sits in the header row, next to the title, rather than on
  * a row of its own above the content.
@@ -167,6 +233,32 @@ export function TripsOverview({ trips, visitCount = 0, today }: TripsOverviewPro
   // visit or adds a trip without this component hearing of it.
   const map = useTravelMap(view === "map", `${mapVersion}|${visitCount}|${trips.length}`);
   const { upcoming, past } = useMemo(() => partition(trips, today), [trips, today]);
+
+  // Picking trips to share together. Null is the ordinary list, where a card
+  // opens its trip; a set — empty at first — is the list as things to pick.
+  const [picked, setPicked] = useState<ReadonlySet<string> | null>(null);
+  const [sharing, setSharing] = useState(false);
+  const selecting = picked !== null && view === "list";
+  // In the list's own order, so the dialog and the message read as the page does.
+  const pickedIds = useMemo(
+    () => [...upcoming, ...past].filter((trip) => picked?.has(trip.id)).map((trip) => trip.id),
+    [upcoming, past, picked]
+  );
+  const togglePick = (id: string): void =>
+    setPicked((current) => {
+      const next = new Set(current);
+      if (next.has(id)) next.delete(id);
+      else if (next.size < MAX_BUNDLE_TRIPS) next.add(id);
+      return next;
+    });
+  useEffect(() => {
+    if (!selecting || sharing) return;
+    const onKey = (event: KeyboardEvent): void => {
+      if (event.key === "Escape") setPicked(null);
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [selecting, sharing]);
 
   const refreshMap = (): void => setMapVersion((v) => v + 1);
   const logVisit = (
@@ -224,6 +316,10 @@ export function TripsOverview({ trips, visitCount = 0, today }: TripsOverviewPro
             {/* Pushed to the far end on a phone, where the actions get a row
                 of their own under the title. */}
             <div className="ml-auto flex items-center gap-2">
+              {/* Two trips at least, and only where the cards are. */}
+              {trips.length > 1 && view === "list" && !selecting && (
+                <SelectTripsButton onClick={() => setPicked(new Set())} />
+              )}
               <LogVisitButton compact onClick={() => setLogging(true)} />
               <NewTripButton />
             </div>
@@ -240,6 +336,8 @@ export function TripsOverview({ trips, visitCount = 0, today }: TripsOverviewPro
             trips={upcoming}
             today={today}
             empty={{ title: "No upcoming trips", description: "Create one to start planning." }}
+            picked={selecting ? picked : null}
+            onPick={togglePick}
           />
         </section>
         {past.length > 0 && (
@@ -247,8 +345,11 @@ export function TripsOverview({ trips, visitCount = 0, today }: TripsOverviewPro
             <Eyebrow asChild>
               <h2>Past</h2>
             </Eyebrow>
-            <TripGrid trips={past} today={today} dimmed />
+            <TripGrid trips={past} today={today} dimmed picked={selecting ? picked : null} onPick={togglePick} />
           </section>
+        )}
+        {selecting && (
+          <SelectionBar count={pickedIds.length} onShare={() => setSharing(true)} onCancel={() => setPicked(null)} />
         )}
       </TabsContent>
 
@@ -260,6 +361,9 @@ export function TripsOverview({ trips, visitCount = 0, today }: TripsOverviewPro
         <TravelMapView state={map} onChanged={refreshMap} proposed={proposed} settling={pending?.settling ?? false} />
       </TabsContent>
       {logVisit}
+      {pickedIds.length > 1 && (
+        <TripsShareDialog tripIds={pickedIds} open={sharing} onOpenChange={setSharing} />
+      )}
     </Tabs>
   );
 }
@@ -269,11 +373,16 @@ function TripGrid({
   today,
   empty,
   dimmed = false,
+  picked = null,
+  onPick,
 }: {
   trips: Trip[];
   today: string;
   empty?: { title: string; description?: string };
   dimmed?: boolean;
+  /** The trips picked to share together; null while the cards open their trips. */
+  picked?: ReadonlySet<string> | null;
+  onPick?: (id: string) => void;
 }): React.ReactElement | null {
   if (trips.length === 0) {
     if (!empty) return null;
@@ -284,7 +393,15 @@ function TripGrid({
   return (
     <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
       {trips.map((trip) => (
-        <TripCard key={trip.id} trip={trip} today={today} dimmed={dimmed} />
+        <TripCard
+          key={trip.id}
+          trip={trip}
+          today={today}
+          dimmed={dimmed}
+          picked={picked ? picked.has(trip.id) : null}
+          full={picked !== null && picked.size >= MAX_BUNDLE_TRIPS}
+          onPick={onPick}
+        />
       ))}
     </div>
   );
@@ -294,18 +411,26 @@ function TripCard({
   trip,
   today,
   dimmed = false,
+  picked = null,
+  full = false,
+  onPick,
 }: {
   trip: Trip;
   today: string;
   dimmed?: boolean;
+  /** Whether it is picked to share; null while the card opens its trip. */
+  picked?: boolean | null;
+  /** No room for another pick. */
+  full?: boolean;
+  onPick?: (id: string) => void;
 }) {
-  return (
-    // `h-full` on both: the grid stretches the link to the row's height, and
-    // a card that did not follow it left a short card hanging beside a tall
-    // one whose title ran to two lines.
-    <Link href={tripPath(trip.id)} className="group block h-full">
+  const picking = picked !== null;
+  const body = (
       <Card
-        className="h-full overflow-hidden pt-0 transition-shadow hover:shadow-md hover:ring-foreground/15"
+        className={cn(
+          "h-full overflow-hidden pt-0 transition-shadow hover:shadow-md hover:ring-foreground/15",
+          picked && "ring-2 ring-primary hover:ring-primary"
+        )}
       >
         <div
           // A past trip greys its photo, not the card: dimming the whole card
@@ -335,6 +460,19 @@ function TripCard({
           <div className="absolute right-3 top-3 rounded-full bg-black/60 px-2 py-0.5 text-xs font-medium text-white backdrop-blur-sm">
             {relativeDays(trip, today)}
           </div>
+          {picking && (
+            // The box a checkbox is, on a photograph: solid either way, so
+            // it reads over snow and over night alike.
+            <span
+              aria-hidden
+              className={cn(
+                "absolute left-3 top-3 flex size-6 items-center justify-center rounded-full ring-2 ring-white transition-colors",
+                picked ? "bg-primary-fill text-primary-foreground" : "bg-black/60 backdrop-blur-sm"
+              )}
+            >
+              {picked && <Check className="assistant-pop size-4" />}
+            </span>
+          )}
         </div>
         <CardContent className="flex flex-col gap-2">
           <div className="flex items-start justify-between gap-2">
@@ -343,7 +481,9 @@ function TripCard({
             <Heading level="h6" as="h3" className="line-clamp-2">
               {trip.title}
             </Heading>
-            <ArrowRight className="mt-1 size-4 shrink-0 text-muted-foreground transition-transform group-hover:translate-x-0.5" />
+            {!picking && (
+              <ArrowRight className="mt-1 size-4 shrink-0 text-muted-foreground transition-transform group-hover:translate-x-0.5" />
+            )}
           </div>
           {trip.destination && (
             <div className="flex items-center gap-1.5 text-xs text-muted-foreground">
@@ -357,6 +497,32 @@ function TripCard({
           </div>
         </CardContent>
       </Card>
+  );
+  // `h-full` on both: the grid stretches the link to the row's height, and
+  // a card that did not follow it left a short card hanging beside a tall
+  // one whose title ran to two lines.
+  if (picking) {
+    return (
+      <button
+        type="button"
+        role="checkbox"
+        aria-checked={picked}
+        // Still focusable when the set is full: what it says is why it will not take another.
+        aria-disabled={full && !picked}
+        aria-label={`${trip.title}, ${formatDayRange(trip.startDate, trip.endDate)}`}
+        onClick={() => onPick?.(trip.id)}
+        className={cn(
+          "group block h-full w-full rounded-xl text-left outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background",
+          full && !picked && "cursor-not-allowed opacity-60"
+        )}
+      >
+        {body}
+      </button>
+    );
+  }
+  return (
+    <Link href={tripPath(trip.id)} className="group block h-full">
+      {body}
     </Link>
   );
 }

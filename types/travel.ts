@@ -182,6 +182,35 @@ export type PublicTripView = {
   scope: PublicTripScope | null;
 };
 
+/** One link for several trips, as its owner manages it. */
+export type TripShareBundle = {
+  token: string;
+  createdAt: Date;
+  /** The soonest any of its links runs out; null when none does. */
+  expiresAt: Date | null;
+  inviteeEmail: string | null;
+  /** The traveller it was made for; null when it shows each trip whole. */
+  memberName: string | null;
+  trips: { tripId: string; title: string }[];
+};
+
+/** A trip on the page a several-trips link opens: its card, and the reader's bill when the link carries one. */
+export type PublicBundleTrip = Pick<
+  Trip,
+  "title" | "destination" | "startDate" | "endDate" | "coverPhotoUrl" | "color" | "currency"
+> & {
+  /** The trip's own link, which the card opens. */
+  token: string;
+  scope: PublicTripScope | null;
+};
+
+export type PublicTripBundle = {
+  /** Who every link in it was made for, when they are one person. */
+  memberName: string | null;
+  inviteeEmail: string | null;
+  trips: PublicBundleTrip[];
+};
+
 export type DashboardTravelTripState = "in_progress" | "upcoming" | "past";
 
 export type DashboardTravelFeaturedTrip = Trip & {

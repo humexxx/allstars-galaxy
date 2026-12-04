@@ -13,9 +13,11 @@ export type TripMessageOptions = {
   prices: boolean;
   /** A share link to close the message with. */
   link?: string | null;
+  /** Off where the traveller is already named above the trip: in a message of several. */
+  named?: boolean;
 };
 
-type MessageTrip = Pick<
+export type MessageTrip = Pick<
   TripWithRelations,
   "title" | "destination" | "startDate" | "endDate" | "currency" | "items" | "members" | "contributions"
 >;
@@ -62,6 +64,10 @@ const WORDS = {
     leftShort: "to go",
     seePlan: "The full plan",
     roundTrip: "round trip",
+    trips: (n: number, name: string | null) => (name ? `${n} trips for ${name}` : `${n} trips`),
+    together: (n: number) => (n === 2 ? "Both trips" : `All ${n} trips`),
+    seeAll: "All the plans",
+    allTotal: "Total",
   },
   es: {
     days: (n: number) => (n === 1 ? "1 día" : `${n} días`),
@@ -77,6 +83,10 @@ const WORDS = {
     leftShort: "falta",
     seePlan: "El plan completo",
     roundTrip: "ida y vuelta",
+    trips: (n: number, name: string | null) => (name ? `${n} viajes para ${name}` : `${n} viajes`),
+    together: (n: number) => (n === 2 ? "Los 2 viajes" : `Los ${n} viajes`),
+    seeAll: "Todos los planes",
+    allTotal: "Total",
   },
 } as const;
 
@@ -112,21 +122,8 @@ function itemEmoji(category: TripItemCategory, title: string): string {
   return CATEGORY_EMOJI[category];
 }
 
-/**
- * A trip as a text message: one line a booking, each opened by an emoji for
- * what it is, with its days and its price, a range for one still estimated,
- * and the money at the end. For one traveller the prices are their part of
- * each thing and the close is what they have paid and what is left; for the
- * whole trip it is the total and each traveller's balance.
- *
- * Plain text on purpose: no markup an SMS would print as asterisks.
- */
-export function tripMessage(trip: MessageTrip, options: TripMessageOptions): string {
-  const { language, prices } = options;
-  const words = WORDS[language];
-  const member = trip.members.find((m) => m.id === options.memberId) ?? null;
-  const partySize = Math.max(1, trip.members.length);
-
+/** The trip's split and what each traveller has handed over: every figure in a message comes from here. */
+function moneyOf(trip: MessageTrip): { shares: ReturnType<typeof splitTrip>; paidBy: Map<string, number> } {
   const shares = splitTrip(
     trip.items.map((i) => ({
       id: i.id,
@@ -144,6 +141,57 @@ export function tripMessage(trip: MessageTrip, options: TripMessageOptions): str
   );
   const paidBy = new Map<string, number>();
   for (const c of trip.contributions) paidBy.set(c.memberId, (paidBy.get(c.memberId) ?? 0) + parseFloat(c.amount));
+  return { shares, paidBy };
+}
+
+export type TripBill = { low: number; high: number; paid: number };
+
+/**
+ * What a trip comes to for whoever the message is for: a traveller's part and
+ * what they have paid, or the trip whole. Null when there is no figure — the
+ * same test the message's own close uses, so the two never disagree.
+ */
+export function tripBill(trip: MessageTrip, memberId: string | null): TripBill | null {
+  const { shares, paidBy } = moneyOf(trip);
+  const member = trip.members.find((m) => m.id === memberId) ?? null;
+  if (member) {
+    const own = shares.find((s) => s.memberId === member.id);
+    return own && own.owedHigh > 0 ? { low: own.owedLow, high: own.owedHigh, paid: paidBy.get(member.id) ?? 0 } : null;
+  }
+  const everyone =
+    shares.length > 0
+      ? shares.reduce((sum, s) => ({ low: sum.low + s.owedLow, high: sum.high + s.owedHigh }), { low: 0, high: 0 })
+      : tripCost(trip.items, Math.max(1, trip.members.length));
+  if (everyone.high <= 0) return null;
+  return { ...everyone, paid: [...paidBy.values()].reduce((a, b) => a + b, 0) };
+}
+
+/** "⏳ Still to go: $300 (up to $360)", or the tick when nothing is. */
+function balanceLine(bill: TripBill, currency: string, language: MessageLanguage): string {
+  const words = WORDS[language];
+  const left = Math.max(0, bill.low - bill.paid);
+  const most = Math.max(0, bill.high - bill.paid);
+  if (most <= 0) return `✅ ${words.settled}`;
+  const more = most > left ? ` (${words.upTo(formatTripMoney(most, currency))})` : "";
+  return `⏳ ${words.left}: ${formatTripMoney(left, currency)}${more}`;
+}
+
+/**
+ * A trip as a text message: one line a booking, each opened by an emoji for
+ * what it is, with its days and its price, a range for one still estimated,
+ * and the money at the end. For one traveller the prices are their part of
+ * each thing and the close is what they have paid and what is left; for the
+ * whole trip it is the total and each traveller's balance.
+ *
+ * Plain text on purpose: no markup an SMS would print as asterisks.
+ */
+export function tripMessage(trip: MessageTrip, options: TripMessageOptions): string {
+  const { language, prices } = options;
+  const words = WORDS[language];
+  const member = trip.members.find((m) => m.id === options.memberId) ?? null;
+  const partySize = Math.max(1, trip.members.length);
+
+  const { shares, paidBy } = moneyOf(trip);
   const own = member ? shares.find((s) => s.memberId === member.id) : undefined;
   const ownLines = new Map((own?.lines ?? []).map((l) => [l.itemId, l]));
 
@@ -152,7 +200,7 @@ export function tripMessage(trip: MessageTrip, options: TripMessageOptions): str
   lines.push(`🌍 ${trip.title}`);
   lines.push(`📅 ${messageDays(trip.startDate, trip.endDate, language, true)}${trip.endDate && trip.endDate > trip.startDate ? ` · ${words.days(days)}` : ""}`);
   if (trip.destination?.trim()) lines.push(`📍 ${trip.destination.trim()}`);
-  if (member) lines.push(`👤 ${member.name}`);
+  if (member && options.named !== false) lines.push(`👤 ${member.name}`);
 
   // What the traveller is on; everything for the whole trip.
   const items = trip.items
@@ -179,13 +227,8 @@ export function tripMessage(trip: MessageTrip, options: TripMessageOptions): str
   }
 
   if (prices) {
-    const balance = (owedLow: number, owedHigh: number, paid: number): string => {
-      const left = Math.max(0, owedLow - paid);
-      const most = Math.max(0, owedHigh - paid);
-      if (most <= 0) return `✅ ${words.settled}`;
-      const more = most > left ? ` (${words.upTo(formatTripMoney(most, trip.currency))})` : "";
-      return `⏳ ${words.left}: ${formatTripMoney(left, trip.currency)}${more}`;
-    };
+    const balance = (low: number, high: number, paid: number): string =>
+      balanceLine({ low, high, paid }, trip.currency, language);
     // With nobody on the trip there is no split to add up: the items' own costs are the total.
     const everyone =
       shares.length > 0
@@ -223,6 +266,54 @@ export function tripMessage(trip: MessageTrip, options: TripMessageOptions): str
   if (options.link) {
     lines.push("");
     lines.push(`🔗 ${words.seePlan}: ${options.link}`);
+  }
+  return lines.join("\n");
+}
+
+export type TripsMessageOptions = {
+  /** Who the message is for: their name, and who they are on each trip. Null is every trip whole. */
+  person: { name: string; memberIds: Record<string, string> } | null;
+  language: MessageLanguage;
+  prices: boolean;
+  link?: string | null;
+};
+
+const DIVIDER = "➖➖➖";
+
+/**
+ * Several trips as one text: who it is for, each trip as its own message
+ * would put it, and — when they are in one currency — what they come to
+ * together, paid and left. One link at the end opens all of them.
+ */
+export function tripsMessage(trips: (MessageTrip & { id: string })[], options: TripsMessageOptions): string {
+  const { person, language, prices } = options;
+  const words = WORDS[language];
+  const memberOf = (trip: { id: string }): string | null => person?.memberIds[trip.id] ?? null;
+
+  const blocks = trips.map((trip) => tripMessage(trip, { memberId: memberOf(trip), language, prices, named: false }));
+  const lines = [`🧳 ${words.trips(trips.length, person?.name ?? null)}`, "", blocks.join(`\n\n${DIVIDER}\n\n`)];
+
+  const currencies = new Set(trips.map((trip) => trip.currency));
+  if (prices && trips.length > 1 && currencies.size === 1) {
+    const bills = trips.map((trip) => tripBill(trip, memberOf(trip))).filter((bill) => bill !== null);
+    // A total of one trip's figure would only repeat it.
+    if (bills.length > 1) {
+      const [currency] = currencies;
+      const all = bills.reduce((sum, b) => ({ low: sum.low + b.low, high: sum.high + b.high, paid: sum.paid + b.paid }));
+      // With nobody on a trip there are no payments to hold its total against.
+      const tracked = person !== null || trips.every((trip) => trip.members.length > 0);
+      lines.push("", DIVIDER, "");
+      lines.push(`🧮 ${words.together(trips.length)}`);
+      lines.push(`💰 ${person ? words.yourPart(person.name) : words.allTotal}: ${money(all.low, all.high, currency)}`);
+      if (tracked) {
+        lines.push(`💵 ${words.paid}: ${formatTripMoney(all.paid, currency)}`);
+        lines.push(balanceLine(all, currency, language));
+      }
+    }
+  }
+
+  if (options.link) {
+    lines.push("", `🔗 ${words.seeAll}: ${options.link}`);
   }
   return lines.join("\n");
 }

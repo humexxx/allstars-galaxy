@@ -1396,11 +1396,16 @@ export const tripShares = pgTable(
     // trip": the plan, not the money and not who else is coming.
     showPrices: boolean("show_prices").notNull().default(false),
     showMembers: boolean("show_members").notNull().default(false),
+    // Links made together for several trips carry one token between them:
+    // `/trips/set/{bundleToken}` lists whichever of them still resolve. Each
+    // stays an ordinary link, with its own expiry and its own revoke.
+    bundleToken: text("bundle_token"),
     createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
   },
   (t) => [
     uniqueIndex("trip_shares_token_uniq").on(t.token),
     index("trip_shares_trip_id_idx").on(t.tripId),
+    index("trip_shares_bundle_token_idx").on(t.bundleToken),
   ]
 ).enableRLS();
 

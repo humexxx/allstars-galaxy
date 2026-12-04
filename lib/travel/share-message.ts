@@ -49,9 +49,7 @@ const ACTIVITY_EMOJI: [RegExp, string][] = [
 
 const WORDS = {
   en: {
-    nights: (n: number) => (n === 1 ? "1 night" : `${n} nights`),
     days: (n: number) => (n === 1 ? "1 day" : `${n} days`),
-    estimate: "estimate",
     noDate: "No date yet",
     total: "Trip total",
     yourPart: (name: string) => `${name}'s part`,
@@ -66,9 +64,7 @@ const WORDS = {
     roundTrip: "round trip",
   },
   es: {
-    nights: (n: number) => (n === 1 ? "1 noche" : `${n} noches`),
     days: (n: number) => (n === 1 ? "1 día" : `${n} días`),
-    estimate: "estimado",
     noDate: "Sin fecha aún",
     total: "Total del viaje",
     yourPart: (name: string) => `Parte de ${name}`,
@@ -103,10 +99,10 @@ export function messageDays(start: string, end: string | null, language: Message
   return `${one(a)} – ${one(b)}${tail}`;
 }
 
-/** "$450", or "≈ $120 – $150 (estimate)" for a price that is still a range. */
-function money(low: number, high: number, currency: string, language: MessageLanguage): string {
+/** "$450", or "≈ $120 – $150" for a price that is still a range: the range says it is an estimate. */
+function money(low: number, high: number, currency: string): string {
   if (high <= low) return formatTripMoney(low, currency);
-  return `≈ ${formatTripMoney(low, currency)} – ${formatTripMoney(high, currency)} (${WORDS[language].estimate})`;
+  return `≈ ${formatTripMoney(low, currency)} – ${formatTripMoney(high, currency)}`;
 }
 
 function itemEmoji(category: TripItemCategory, title: string): string {
@@ -118,7 +114,7 @@ function itemEmoji(category: TripItemCategory, title: string): string {
 
 /**
  * A trip as a text message: one line a booking, each opened by an emoji for
- * what it is, with its days and its price — a range marked as an estimate —
+ * what it is, with its days and its price, a range for one still estimated,
  * and the money at the end. For one traveller the prices are their part of
  * each thing and the close is what they have paid and what is left; for the
  * whole trip it is the total and each traveller's balance.
@@ -169,9 +165,6 @@ export function tripMessage(trip: MessageTrip, options: TripMessageOptions): str
     if (item.scheduledOn) {
       const spans = item.endsOn && item.endsOn > item.scheduledOn;
       let when = messageDays(item.scheduledOn, spans ? item.endsOn : null, language);
-      if (spans && (item.category === "lodging" || item.category === "cruise")) {
-        when += ` (${words.nights(nightsBetween(item.scheduledOn, item.endsOn))})`;
-      }
       if (item.category === "flight" && item.roundTrip) when += ` (${words.roundTrip})`;
       parts.push(when);
     } else {
@@ -180,7 +173,7 @@ export function tripMessage(trip: MessageTrip, options: TripMessageOptions): str
     if (prices && item.price !== null) {
       const line = ownLines.get(item.id);
       const cost = member ? (line ? { low: line.low, high: line.high } : null) : itemCost(item, partySize);
-      if (cost && cost.high > 0) parts.push(money(cost.low, cost.high, trip.currency, language));
+      if (cost && cost.high > 0) parts.push(money(cost.low, cost.high, trip.currency));
     }
     lines.push(parts.join(" · "));
   }
@@ -201,13 +194,13 @@ export function tripMessage(trip: MessageTrip, options: TripMessageOptions): str
     if (member && own && own.owedHigh > 0) {
       const paid = paidBy.get(member.id) ?? 0;
       lines.push("");
-      lines.push(`💰 ${words.yourPart(member.name)}: ${money(own.owedLow, own.owedHigh, trip.currency, language)}`);
+      lines.push(`💰 ${words.yourPart(member.name)}: ${money(own.owedLow, own.owedHigh, trip.currency)}`);
       lines.push(`💵 ${words.paid}: ${formatTripMoney(paid, trip.currency)}`);
       lines.push(balance(own.owedLow, own.owedHigh, paid));
     } else if (!member && everyone.high > 0) {
       const paid = [...paidBy.values()].reduce((a, b) => a + b, 0);
       lines.push("");
-      lines.push(`💰 ${words.total}: ${money(everyone.low, everyone.high, trip.currency, language)}`);
+      lines.push(`💰 ${words.total}: ${money(everyone.low, everyone.high, trip.currency)}`);
       // Payments belong to travellers: with nobody on the trip there is no balance to keep.
       if (shares.length > 0) {
         lines.push(`💵 ${words.paid}: ${formatTripMoney(paid, trip.currency)}`);
@@ -220,7 +213,7 @@ export function tripMessage(trip: MessageTrip, options: TripMessageOptions): str
           const his = paidBy.get(share.memberId) ?? 0;
           const left = Math.max(0, share.owedLow - his);
           lines.push(
-            `• ${share.name}: ${money(share.owedLow, share.owedHigh, trip.currency, language)} · ${formatTripMoney(his, trip.currency)} ${words.paidShort} · ${formatTripMoney(left, trip.currency)} ${words.leftShort}`
+            `• ${share.name}: ${money(share.owedLow, share.owedHigh, trip.currency)} · ${formatTripMoney(his, trip.currency)} ${words.paidShort} · ${formatTripMoney(left, trip.currency)} ${words.leftShort}`
           );
         }
       }

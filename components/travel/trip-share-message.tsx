@@ -149,7 +149,7 @@ export function TripShareMessage({
         <Text variant="small">
           {memberId
             ? "Prices are this traveller's part of each thing, not what it costs in all."
-            : "Prices are what each thing costs the trip. A range is marked as an estimate."}
+            : "Prices are what each thing costs the trip. A range is an estimate."}
         </Text>
       </div>
 

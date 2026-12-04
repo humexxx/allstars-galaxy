@@ -42,25 +42,25 @@ describe("messageDays", () => {
 });
 
 describe("tripMessage", () => {
-  it("writes the whole trip line by line, a range marked as an estimate, and closes with the money", () => {
+  it("writes the whole trip line by line, a range for an estimate, and closes with the money", () => {
     expect(tripMessage(TRIP, { memberId: null, language: "en", prices: true })).toBe(
       [
         "🌍 Charlotte & Snowboard",
         "📅 Jan 12 – 16, 2027 · 5 days",
         "📍 Charlotte · North Carolina mountains",
         "",
-        "🏨 Mountain cabin · Jan 12 – 16 (4 nights) · $400",
+        "🏨 Mountain cabin · Jan 12 – 16 · $400",
         "✈️ SJO → CLT · Jan 12 – 16 (round trip) · $600",
-        "🏂 Snowboard at Beech · Jan 13 · ≈ $120 – $160 (estimate)",
+        "🏂 Snowboard at Beech · Jan 13 · ≈ $120 – $160",
         "🍽️ Dinner · Jan 14",
         "🛍️ Souvenirs · No date yet",
         "",
-        "💰 Trip total: ≈ $1,120 – $1,160 (estimate)",
+        "💰 Trip total: ≈ $1,120 – $1,160",
         "💵 Paid so far: $200",
         "⏳ Still to go: $920 (up to $960)",
         "",
         "👥 Per traveller",
-        "• Ana: ≈ $620 – $660 (estimate) · $200 paid · $420 to go",
+        "• Ana: ≈ $620 – $660 · $200 paid · $420 to go",
         "• Bea: $500 · $0 paid · $500 to go",
       ].join("\n")
     );
@@ -74,7 +74,7 @@ describe("tripMessage", () => {
         "📍 Charlotte · North Carolina mountains",
         "👤 Bea",
         "",
-        "🏨 Mountain cabin · 12 – 16 ene (4 noches) · $200",
+        "🏨 Mountain cabin · 12 – 16 ene · $200",
         "✈️ SJO → CLT · 12 – 16 ene (ida y vuelta) · $300",
         "🍽️ Dinner · 14 ene",
         "🛍️ Souvenirs · Sin fecha aún",
@@ -96,13 +96,13 @@ describe("tripMessage", () => {
   it("leaves every figure out when prices are off", () => {
     const text = tripMessage(TRIP, { memberId: null, language: "en", prices: false });
     expect(text).not.toMatch(/\$|💰|👥/);
-    expect(text).toContain("🏨 Mountain cabin · Jan 12 – 16 (4 nights)");
+    expect(text).toContain("🏨 Mountain cabin · Jan 12 – 16");
   });
 
   it("totals the items themselves on a trip with nobody on it", () => {
     const solo = { ...TRIP, members: [], contributions: [] };
     const text = tripMessage(solo, { memberId: null, language: "en", prices: true });
-    expect(text).toContain("💰 Trip total: ≈ $820 – $860 (estimate)");
+    expect(text).toContain("💰 Trip total: ≈ $820 – $860");
     expect(text).not.toContain("👥");
     expect(text).not.toMatch(/💵|⏳/);
   });

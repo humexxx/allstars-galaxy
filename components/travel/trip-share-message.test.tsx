@@ -40,7 +40,7 @@ const message = (): string => screen.getByLabelText("The message").textContent ?
 describe("TripShareMessage", () => {
   it("writes the whole trip, and copies exactly what it shows", async () => {
     render(<TripShareMessage trip={TRIP} baseUrl="https://x.test/" />);
-    expect(message()).toContain("🏨 Hotel · Jan 16 – 24 (8 nights) · $400");
+    expect(message()).toContain("🏨 Hotel · Jan 16 – 24 · $400");
     expect(message()).toContain("⏳ Still to go: $300");
     // The only live link is Ana's: the whole trip's message does not end with it.
     expect(message()).not.toContain("https://");

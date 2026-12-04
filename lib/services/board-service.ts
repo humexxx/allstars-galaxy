@@ -263,28 +263,30 @@ async function countTasksInColumn(userId: string, columnId: string, day: string)
 }
 
 export async function deleteBoardTask(taskId: string, userId: string): Promise<void> {
-  const [deleted] = await db
-    .delete(boardTasks)
-    .where(and(eq(boardTasks.id, taskId), eq(boardTasks.userId, userId)))
-    .returning({
-      columnId: boardTasks.columnId,
-      order: boardTasks.order,
-      boardDate: boardTasks.boardDate,
-    });
-  if (!deleted) return;
-  // Close the gap. `reorderTask` treats the drop index as an order VALUE, so a
-  // column with holes (0, 2, 3) landed drags one slot off where the UI showed.
-  await db
-    .update(boardTasks)
-    .set({ order: sql`"order" - 1`, updatedAt: new Date() })
-    .where(
-      and(
-        eq(boardTasks.userId, userId),
-        eq(boardTasks.columnId, deleted.columnId),
-        eq(boardTasks.boardDate, deleted.boardDate),
-        gt(boardTasks.order, deleted.order)
-      )
-    );
+  await db.transaction(async (tx) => {
+    const [deleted] = await tx
+      .delete(boardTasks)
+      .where(and(eq(boardTasks.id, taskId), eq(boardTasks.userId, userId)))
+      .returning({
+        columnId: boardTasks.columnId,
+        order: boardTasks.order,
+        boardDate: boardTasks.boardDate,
+      });
+    if (!deleted) return;
+    // Close the gap. `reorderTask` treats the drop index as an order VALUE, so a
+    // column with holes (0, 2, 3) landed drags one slot off where the UI showed.
+    await tx
+      .update(boardTasks)
+      .set({ order: sql`"order" - 1`, updatedAt: new Date() })
+      .where(
+        and(
+          eq(boardTasks.userId, userId),
+          eq(boardTasks.columnId, deleted.columnId),
+          eq(boardTasks.boardDate, deleted.boardDate),
+          gt(boardTasks.order, deleted.order)
+        )
+      );
+  });
 }
 
 /**

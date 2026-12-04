@@ -266,7 +266,9 @@ class PreviewRollback extends Error {
  */
 export async function previewTravelChanges(
   userId: string,
-  set: TravelChangeSetData
+  set: TravelChangeSetData,
+  /** The reader's today as YYYY-MM-DD (`getRequestTodayIso`). */
+  today: string
 ): Promise<TravelChangePreview> {
   try {
     await db.transaction(async (tx) => {
@@ -277,7 +279,7 @@ export async function previewTravelChanges(
         if (trip) before.set(id, trip);
       }
 
-      const { lines } = await runChanges(tx, userId, set);
+      const { lines } = await runChanges(tx, userId, set, today);
 
       const created = lines.filter((l) => l.subject === "trip" && l.action === "add").map((l) => l.entityId!);
       const previews: TripPreview[] = [];
@@ -338,9 +340,11 @@ function previewOf(
 
 export async function applyTravelChanges(
   userId: string,
-  set: TravelChangeSetData
+  set: TravelChangeSetData,
+  /** The reader's today as YYYY-MM-DD (`getRequestTodayIso`). */
+  today: string
 ): Promise<AppliedTravelChanges> {
-  const { lines, undo } = await db.transaction((tx) => runChanges(tx, userId, set));
+  const { lines, undo } = await db.transaction((tx) => runChanges(tx, userId, set, today));
   return { lines, undoToken: signUndo(userId, undo.reverse()) };
 }
 
@@ -355,7 +359,12 @@ export async function undoTravelChanges(userId: string, token: string): Promise<
 
 // ---------- the one write path ----------
 
-async function runChanges(tx: Tx, userId: string, set: TravelChangeSetData): Promise<RunResult> {
+async function runChanges(
+  tx: Tx,
+  userId: string,
+  set: TravelChangeSetData,
+  today: string
+): Promise<RunResult> {
   const lines: TravelChangeLine[] = [];
   const undo: UndoOp[] = [];
   const refs = new Map<string, string>();
@@ -743,7 +752,7 @@ async function runChanges(tx: Tx, userId: string, set: TravelChangeSetData): Pro
             memberId,
             amount: data.amount,
             note: data.note ?? null,
-            paidOn: data.paidOn ?? new Date().toISOString().slice(0, 10),
+            paidOn: data.paidOn ?? today,
           })
           .returning();
         undo.push({ kind: "delete_payment", tripId, paymentId: payment.id });

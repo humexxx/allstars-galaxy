@@ -44,6 +44,7 @@ import { isoDay } from "@/lib/finance/schedule";
 
 import { getUserPortfolio, getPortfolioStats, getPortfolioAssets } from "./portfolio-service";
 import { getManagedAssets } from "./margin-service";
+import { noteConfirmationWrite } from "./finance-history";
 import { ensureOwnedRow } from "./ownership";
 import { getDisabledModules } from "./module-access-service";
 import { getTradingSummary } from "./trading-journal-service";
@@ -345,6 +346,7 @@ export async function updatePlan(
         return updated;
       })
     : await run(db);
+  if (restatement) noteConfirmationWrite();
   // Ownership was checked above, so a miss means the plan was deleted since.
   if (!plan) throw new Error("Plan not found");
   return plan;
@@ -428,6 +430,8 @@ export async function deletePlan(userId: string, planId: string): Promise<void> 
       }
     }
   });
+  // The plan's confirmations went with it.
+  noteConfirmationWrite();
 }
 
 /**
@@ -751,18 +755,20 @@ export async function deleteIncome(
   await ensureOwnership(planId, userId);
   // Cascade: kill any per-month overrides pointing at this income. The DB
   // can't enforce it because parentId is a polymorphic FK.
-  await db
-    .delete(financePlanLineOverrides)
-    .where(
-      and(
-        eq(financePlanLineOverrides.planId, planId),
-        eq(financePlanLineOverrides.parentSide, "income"),
-        eq(financePlanLineOverrides.parentId, incomeId)
-      )
-    );
-  await db
-    .delete(financePlanIncomes)
-    .where(and(eq(financePlanIncomes.id, incomeId), eq(financePlanIncomes.planId, planId)));
+  await db.transaction(async (tx) => {
+    await tx
+      .delete(financePlanLineOverrides)
+      .where(
+        and(
+          eq(financePlanLineOverrides.planId, planId),
+          eq(financePlanLineOverrides.parentSide, "income"),
+          eq(financePlanLineOverrides.parentId, incomeId)
+        )
+      );
+    await tx
+      .delete(financePlanIncomes)
+      .where(and(eq(financePlanIncomes.id, incomeId), eq(financePlanIncomes.planId, planId)));
+  });
 }
 
 export async function addExpense(
@@ -826,18 +832,20 @@ export async function deleteExpense(
   expenseId: string
 ): Promise<void> {
   await ensureOwnership(planId, userId);
-  await db
-    .delete(financePlanLineOverrides)
-    .where(
-      and(
-        eq(financePlanLineOverrides.planId, planId),
-        eq(financePlanLineOverrides.parentSide, "expense"),
-        eq(financePlanLineOverrides.parentId, expenseId)
-      )
-    );
-  await db
-    .delete(financePlanExpenses)
-    .where(and(eq(financePlanExpenses.id, expenseId), eq(financePlanExpenses.planId, planId)));
+  await db.transaction(async (tx) => {
+    await tx
+      .delete(financePlanLineOverrides)
+      .where(
+        and(
+          eq(financePlanLineOverrides.planId, planId),
+          eq(financePlanLineOverrides.parentSide, "expense"),
+          eq(financePlanLineOverrides.parentId, expenseId)
+        )
+      );
+    await tx
+      .delete(financePlanExpenses)
+      .where(and(eq(financePlanExpenses.id, expenseId), eq(financePlanExpenses.planId, planId)));
+  });
 }
 
 export async function addDebt(
@@ -849,13 +857,15 @@ export async function addDebt(
   await ensureOwnership(planId, userId);
   if (restatement) {
     // The new debt's balance is as of today like the rest of the set.
-    return db.transaction(async (tx) => {
+    const added = await db.transaction(async (tx) => {
       const [row] = await insertDebt(tx, planId, data);
       await writeRestatement(tx, planId, restatement, [
         { id: row.id, balance: data.initialBalance },
       ]);
       return row;
     });
+    noteConfirmationWrite();
+    return added;
   }
   const [row] = await insertDebt(db, planId, data);
   return row;
@@ -925,6 +935,7 @@ export async function updateDebt(
         return updated;
       })
     : await run(db);
+  if (restatement) noteConfirmationWrite();
   // The plan is the user's, but the line id is the caller's: one from another
   // plan matches nothing.
   if (!row) throw new Error("Debt not found on this plan");
@@ -937,18 +948,20 @@ export async function deleteDebt(
   debtId: string
 ): Promise<void> {
   await ensureOwnership(planId, userId);
-  await db
-    .delete(financePlanLineOverrides)
-    .where(
-      and(
-        eq(financePlanLineOverrides.planId, planId),
-        eq(financePlanLineOverrides.parentSide, "debt"),
-        eq(financePlanLineOverrides.parentId, debtId)
-      )
-    );
-  await db
-    .delete(financePlanDebts)
-    .where(and(eq(financePlanDebts.id, debtId), eq(financePlanDebts.planId, planId)));
+  await db.transaction(async (tx) => {
+    await tx
+      .delete(financePlanLineOverrides)
+      .where(
+        and(
+          eq(financePlanLineOverrides.planId, planId),
+          eq(financePlanLineOverrides.parentSide, "debt"),
+          eq(financePlanLineOverrides.parentId, debtId)
+        )
+      );
+    await tx
+      .delete(financePlanDebts)
+      .where(and(eq(financePlanDebts.id, debtId), eq(financePlanDebts.planId, planId)));
+  });
 }
 
 // ---------- per-month line overrides ----------

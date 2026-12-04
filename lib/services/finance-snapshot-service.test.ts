@@ -18,6 +18,13 @@ vi.mock("@/db", () => ({
     select: (...args: unknown[]) => selectImpl(...args),
     insert: (...args: unknown[]) => insertImpl(...args),
     delete: (...args: unknown[]) => deleteImpl(...args),
+    // A snapshot and its debt rows are written together; the handle takes the
+    // same stubs, so a test reads both inserts off `insertImpl`.
+    transaction: (cb: (tx: unknown) => Promise<unknown>) =>
+      cb({
+        insert: (...args: unknown[]) => insertImpl(...args),
+        delete: (...args: unknown[]) => deleteImpl(...args),
+      }),
   },
 }));
 
@@ -197,17 +204,14 @@ function makeInsertChain(snapshotId = "snap-id") {
   return chain;
 }
 
-// Convenience: stub ownership lookup with a row whose userId matches.
-function mockOwnershipOk() {
-  const chain = makeSelectChain([{ userId: USER_ID }]);
-  selectImpl.mockReturnValueOnce(chain);
-  return chain;
+// The plan read is scoped to the user, so it is the ownership check too. A
+// test that needs a particular plan queues it after this default.
+function mockPlanOwned(): void {
+  getPlanWithLinesMock.mockResolvedValue(buildPlan());
 }
 
-function mockOwnershipMissing() {
-  const chain = makeSelectChain([]);
-  selectImpl.mockReturnValueOnce(chain);
-  return chain;
+function mockPlanMissing(): void {
+  getPlanWithLinesMock.mockResolvedValue(null);
 }
 
 afterEach(() => {
@@ -552,15 +556,18 @@ describe("createDailyFinanceSnapshots", () => {
 
 describe("getRecentMonthlySnapshots", () => {
   it("throws when the plan isn't owned by the user", async () => {
-    mockOwnershipMissing();
+    mockPlanMissing();
 
     await expect(
       getRecentMonthlySnapshots(PLAN_ID, USER_ID)
     ).rejects.toThrow("Plan not found");
+    // Refused on the plan read alone: no ownership query, no history read.
+    expect(getPlanWithLinesMock).toHaveBeenCalledWith(PLAN_ID, USER_ID);
+    expect(selectImpl).not.toHaveBeenCalled();
   });
 
   it("returns an empty array when there are no rows", async () => {
-    mockOwnershipOk();
+    mockPlanOwned();
     selectImpl.mockReturnValueOnce(makeSelectChain([]));
 
     const result = await getRecentMonthlySnapshots(
@@ -574,7 +581,7 @@ describe("getRecentMonthlySnapshots", () => {
   });
 
   it("keeps each month's opening — its first snapshot — and sorts ascending", async () => {
-    mockOwnershipOk();
+    mockPlanOwned();
     // Rows come back desc by date (per the orderBy). Three are in May 2026:
     // the cron's later rows already carry May's own payments, so the first
     // one is May's checkpoint.
@@ -632,7 +639,7 @@ describe("getRecentMonthlySnapshots", () => {
   });
 
   it("a confirmation is its period's checkpoint, however late in it", async () => {
-    mockOwnershipOk();
+    mockPlanOwned();
     const oct30 = new Date(Date.UTC(2026, 9, 30));
     const oct18 = new Date(Date.UTC(2026, 9, 18));
     const oct5 = new Date(Date.UTC(2026, 9, 5));
@@ -657,7 +664,7 @@ describe("getRecentMonthlySnapshots", () => {
   });
 
   it("adds what is still owed to the user on each snapshot's day", async () => {
-    mockOwnershipOk();
+    mockPlanOwned();
     getPlanWithLinesMock.mockResolvedValueOnce(
       buildPlan({
         incomes: [
@@ -702,7 +709,7 @@ describe("getRecentMonthlySnapshots", () => {
   });
 
   it("adds the managed margin of each point's month to a past that recorded none", async () => {
-    mockOwnershipOk();
+    mockPlanOwned();
     getPlanWithLinesMock.mockResolvedValueOnce(buildPlan({ includePortfolio: true }));
     getManagedMarginHistoryMock.mockResolvedValueOnce([
       { month: "2026-09", deployed: 4000, liability: 7300, ownPosition: 0, margin: -3300, invested: 6700 },
@@ -724,7 +731,7 @@ describe("getRecentMonthlySnapshots", () => {
   });
 
   it("buckets by accounting PERIOD (anchorDay) so straddling snapshots collapse per period", async () => {
-    mockOwnershipOk();
+    mockPlanOwned();
     // anchorDay=15 → periods are e.g. Feb 15–Mar 14, Mar 15–Apr 14. Feb 28 and
     // Mar 5 BOTH belong to the Feb-15 period and must collapse to one point
     // (the first, Feb 28). A calendar-month dedup would wrongly keep both.
@@ -756,14 +763,14 @@ describe("getRecentMonthlySnapshots", () => {
   it("uses default monthsBack=3 and current date when omitted", async () => {
     vi.useFakeTimers();
     vi.setSystemTime(new Date(Date.UTC(2026, 5, 15)));
-    mockOwnershipOk();
+    mockPlanOwned();
     selectImpl.mockReturnValueOnce(makeSelectChain([]));
 
     const result = await getRecentMonthlySnapshots(PLAN_ID, USER_ID);
 
     expect(result).toEqual([]);
-    // Sanity: select for ownership + select for rows = 2 calls.
-    expect(selectImpl).toHaveBeenCalledTimes(2);
+    // The rows are the only query: the plan read already refused a stranger.
+    expect(selectImpl).toHaveBeenCalledTimes(1);
   });
 });
 
@@ -1420,7 +1427,7 @@ describe("loadPlanOverviews: batched, same figures as the per-plan path", () => 
       const base = plans.find((p) => p.id === plan.basedOnPlanId);
       const asOfFallback = base ? calibratePlan(base, null, { timeZone: "UTC" }).asOf ?? null : null;
       const view = await loadCalibratedView(plan, USER_ID, today, { timeZone: "UTC", asOfFallback });
-      mockOwnershipOk();
+      getPlanWithLinesMock.mockResolvedValueOnce(plan);
       selectImpl.mockReturnValueOnce(makeSelectChain(userRows()));
       const history = await getRecentMonthlySnapshots(
         plan.id,

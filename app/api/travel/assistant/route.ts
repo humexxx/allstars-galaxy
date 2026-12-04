@@ -57,8 +57,10 @@ export async function POST(request: Request): Promise<Response> {
   const model = aiModel((await getAiSettings()).model);
   const history = parsed.data.messages as TravelAssistantMessage[];
   const added: TravelAssistantMessage[] = [];
+  // Read before the stream starts: the cookie is the request's.
+  const today = await getRequestTodayIso();
   if (parsed.data.context) {
-    added.push({ role: "system", content: await contextNote(userId, parsed.data.context.tripId) });
+    added.push({ role: "system", content: await contextNote(userId, parsed.data.context.tripId, today) });
   }
 
   return streamAssistantTurn<TravelAssistantEvent>({
@@ -70,6 +72,7 @@ export async function POST(request: Request): Promise<Response> {
         client: assistantClient(),
         model,
         userId,
+        today,
         history,
         added,
         send,
@@ -82,8 +85,7 @@ export async function POST(request: Request): Promise<Response> {
 }
 
 /** Today on the reader's calendar, and what they are looking at. */
-async function contextNote(userId: string, tripId: string | null): Promise<string> {
-  const today = await getRequestTodayIso();
+async function contextNote(userId: string, tripId: string | null, today: string): Promise<string> {
   const trip = tripId ? (await listAssistantTrips(userId)).find((t) => t.id === tripId) : undefined;
   const page = trip
     ? `The user has the trip "${trip.title}" (id ${trip.id}) open.`

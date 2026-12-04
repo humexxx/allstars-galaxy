@@ -56,11 +56,12 @@ back to its fixture only when its feed has never answered.
 - `travel-service.ts` — trip / item / photo / member / share CRUD,
   `updateTripShareExpiry` (sets only `expires_at`, on a share of the owner's
   trip that is not revoked; null when none matched),
-  `addTripContribution` / `updateTripContribution` / `deleteTripContribution`,
+  `addTripContribution` (takes the reader's `today`, the day of an undated
+  payment) / `updateTripContribution` / `deleteTripContribution`,
   `buildScope` (one traveller's own view of a shared link), `toPublicItem` (a
   share link's item, field by field: costed as the planner costs it, never the
   raw price, and no figure or note on a link that hides money) and
-  `getDashboardTravelSummary(userId, readerToday)` (up to two featured trips —
+  `getDashboardTravelSummary(userId, today)` (up to two featured trips —
   in progress, then upcoming, then the latest past — with state badge + counts
   for the dashboard card; costs per-person items by their attendees, not the
   whole party). `ensureMemberBelongsToTrip` guards anything that names a

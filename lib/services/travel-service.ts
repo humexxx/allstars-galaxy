@@ -109,14 +109,6 @@ function generateShareToken(): string {
   return randomBytes(24).toString("base64url");
 }
 
-function todayIso(): string {
-  const now = new Date();
-  const y = now.getFullYear();
-  const m = String(now.getMonth() + 1).padStart(2, "0");
-  const d = String(now.getDate()).padStart(2, "0");
-  return `${y}-${m}-${d}`;
-}
-
 function tripState(trip: Trip, today: string): DashboardTravelTripState {
   const lastDay = trip.endDate ?? trip.startDate;
   if (lastDay < today) return "past";
@@ -681,7 +673,9 @@ export async function updateTripShareExpiry(
 export async function addTripContribution(
   userId: string,
   tripId: string,
-  data: TripContributionData
+  data: TripContributionData,
+  /** The reader's today as YYYY-MM-DD (`getRequestTodayIso`): an undated payment was made today. */
+  today: string
 ): Promise<TripContribution> {
   await ensureTripOwnership(tripId, userId);
   await ensureMemberBelongsToTrip(data.memberId, tripId);
@@ -693,7 +687,7 @@ export async function addTripContribution(
       memberId: data.memberId,
       amount: data.amount,
       note: data.note ?? null,
-      paidOn: data.paidOn ?? todayIso(),
+      paidOn: data.paidOn ?? today,
     })
     .returning();
   return row;
@@ -710,7 +704,7 @@ export async function updateTripContribution(
     .set({
       amount: data.amount,
       note: data.note ?? null,
-      // No `?? todayIso()` here, unlike the insert: on an update, null means
+      // No `?? today` here, unlike the insert: on an update, null means
       // "no date recorded", and defaulting it re-stamped a payment with today
       // every time somebody edited only its note.
       paidOn: data.paidOn ?? null,
@@ -1194,7 +1188,7 @@ export async function getDashboardTravelSummary(
    * clock is UTC, a day ahead of anybody west of Greenwich every evening —
    * enough to call a trip that ends tonight "past".
    */
-  readerToday?: string
+  today: string
 ): Promise<DashboardTravelSummary> {
   const all = await db
     .select()
@@ -1206,7 +1200,6 @@ export async function getDashboardTravelSummary(
     return { totalTrips: 0, upcomingCount: 0, inProgressCount: 0, featured: [] };
   }
 
-  const today = readerToday ?? todayIso();
   const inProgress = all.filter((t) => tripState(t, today) === "in_progress");
   const upcoming = all.filter((t) => tripState(t, today) === "upcoming");
   const past = all.filter((t) => tripState(t, today) === "past");

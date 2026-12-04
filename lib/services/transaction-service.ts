@@ -113,31 +113,29 @@ export async function approveTransactionById(
         throw new Error("Withdrawal must have a source transaction");
       }
 
-      const sourceTransaction = await tx.query.transactions.findFirst({
-        where: eq(transactions.id, sourceTransactionId),
-      });
-      if (!sourceTransaction) {
-        throw new Error("Source transaction not found");
-      }
-
-      const currentValue = parseFloat(sourceTransaction.currentValue || "0");
-      const withdrawalAmount = parseFloat(transaction.total);
-
-      if (currentValue < withdrawalAmount) {
-        throw new Error("Insufficient funds in source transaction");
-      }
-
-      const newValue = currentValue - withdrawalAmount;
-
-      await tx
+      // The check and the debit are one statement: two withdrawals approved
+      // at once each read the same balance and both passed a check made in JS.
+      const held = sql`COALESCE(${transactions.currentValue}, 0)`;
+      const amount = sql`${transaction.total}::numeric`;
+      const [debited] = await tx
         .update(transactions)
         .set({
-          currentValue: newValue.toFixed(2),
-          status: newValue <= 0 ? "closed" : "approved",
+          currentValue: sql`${held} - ${amount}`,
+          status: sql`(CASE WHEN ${held} - ${amount} <= 0 THEN 'closed' ELSE 'approved' END)::transaction_status`,
           withdrawalTransactionIds: sql`array_append(COALESCE(${transactions.withdrawalTransactionIds}, ARRAY[]::text[]), ${transactionId})`,
           updatedAt: new Date(),
         })
-        .where(eq(transactions.id, sourceTransactionId));
+        .where(and(eq(transactions.id, sourceTransactionId), sql`${held} >= ${amount}`))
+        .returning({ id: transactions.id });
+      if (!debited) {
+        const source = await tx.query.transactions.findFirst({
+          where: eq(transactions.id, sourceTransactionId),
+          columns: { id: true },
+        });
+        throw new Error(
+          source ? "Insufficient funds in source transaction" : "Source transaction not found"
+        );
+      }
 
       const [updated] = await tx
         .update(transactions)

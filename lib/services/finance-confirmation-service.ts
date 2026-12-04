@@ -1,6 +1,8 @@
 import "server-only";
 
-import { and, desc, eq, inArray, isNull } from "drizzle-orm";
+import { cache } from "react";
+
+import { and, desc, eq, gte, inArray, isNull, lte } from "drizzle-orm";
 
 import { db } from "@/db";
 import {
@@ -11,14 +13,19 @@ import {
 } from "@/db/schema";
 
 import {
-  isDateInPeriod,
   nextPeriodStart,
   periodRangeFor,
   periodStartFor,
 } from "@/lib/finance/period";
 import { isoDay, parseIsoDay } from "@/lib/finance/schedule";
 
-import { confirmationsOf, debtKeyOf, historyOwner } from "./finance-history";
+import {
+  confirmationsOf,
+  confirmationWriteCount,
+  debtKeyOf,
+  historyOwner,
+  noteConfirmationWrite,
+} from "./finance-history";
 import { ensureOwnedRow } from "./ownership";
 import type { ConfirmationData } from "@/schemas/finance-confirmations";
 import {
@@ -68,29 +75,52 @@ async function ensurePlanOwnership(
  * `confirmationMonth` holds that day: the calendar day a user confirmed on,
  * or the period start an auto row records the opening of. Ordering by it is
  * ordering by the day the balances describe.
+ *
+ * Request-cached: every plan on a page calibrates from it.
  */
-export async function getLatestConfirmation(
-  userId: string
-): Promise<ConfirmationWithDebts | null> {
-  const [latest] = await db
-    .select()
-    .from(financePlanConfirmations)
-    .where(confirmationsOf(await historyOwner(userId)))
-    .orderBy(
-      desc(financePlanConfirmations.confirmationMonth),
-      desc(financePlanConfirmations.confirmedAt)
-    )
-    .limit(1);
-
-  if (!latest) return null;
-
-  const debtConfirmations = await db
-    .select()
-    .from(financePlanDebtConfirmations)
-    .where(eq(financePlanDebtConfirmations.confirmationId, latest.id));
-
-  return { ...latest, debtConfirmations };
+export function getLatestConfirmation(userId: string): Promise<ConfirmationWithDebts | null> {
+  return latestConfirmationAt(userId, confirmationWriteCount());
 }
+
+const latestConfirmationAt = cache(async function latestConfirmationAt(
+  userId: string,
+  // Only a cache key: after a write in this request the read is a new one.
+  // eslint-disable-next-line @typescript-eslint/no-unused-vars
+  _writes: number
+): Promise<ConfirmationWithDebts | null> {
+  const owned = confirmationsOf(await historyOwner(userId));
+  const newestFirst = [
+    desc(financePlanConfirmations.confirmationMonth),
+    desc(financePlanConfirmations.confirmedAt),
+  ];
+
+  // The debt rows name their confirmation by subquery, so both reads leave
+  // together instead of the second waiting for the first's id.
+  const [[latest], debtConfirmations] = await Promise.all([
+    db
+      .select()
+      .from(financePlanConfirmations)
+      .where(owned)
+      .orderBy(...newestFirst)
+      .limit(1),
+    db
+      .select()
+      .from(financePlanDebtConfirmations)
+      .where(
+        inArray(
+          financePlanDebtConfirmations.confirmationId,
+          db
+            .select({ id: financePlanConfirmations.id })
+            .from(financePlanConfirmations)
+            .where(owned)
+            .orderBy(...newestFirst)
+            .limit(1)
+        )
+      ),
+  ]);
+
+  return latest ? { ...latest, debtConfirmations } : null;
+});
 
 /**
  * The last day the user confirmed their balances themselves (YYYY-MM-DD) —
@@ -136,14 +166,19 @@ export async function getConfirmationStatus(
     };
   }
 
-  const rows = await db
+  // The period's newest: both ends are calendar days, as the column is.
+  const [existing = null] = await db
     .select()
     .from(financePlanConfirmations)
-    .where(confirmationsOf(await historyOwner(userId)));
-  const existing =
-    rows
-      .filter((r) => isDateInPeriod(rowDay(r), period))
-      .sort((a, b) => rowDay(b).getTime() - rowDay(a).getTime())[0] ?? null;
+    .where(
+      and(
+        confirmationsOf(await historyOwner(userId)),
+        gte(financePlanConfirmations.confirmationMonth, isoDay(period.start)),
+        lte(financePlanConfirmations.confirmationMonth, isoDay(period.end))
+      )
+    )
+    .orderBy(desc(financePlanConfirmations.confirmationMonth))
+    .limit(1);
 
   // Pre-fill = the projected position ON today: that is what a confirmation
   // records, so saving the pre-fill unchanged doesn't move anything.
@@ -246,6 +281,7 @@ export async function saveConfirmation(
 
     return row;
   });
+  noteConfirmationWrite();
 
   // Snapshot is written outside the txn so a failure here doesn't roll back
   // the confirmation itself — the next cron run will heal the missing snapshot.
@@ -373,6 +409,7 @@ export async function autoConfirmSkippedPeriods(
         });
 
         if (inserted) {
+          noteConfirmationWrite();
           confirmedPeriods.add(monthKey);
           confirmationsCreated += 1;
           // Audit snapshot tagged `confirmation`, mirroring saveConfirmation.

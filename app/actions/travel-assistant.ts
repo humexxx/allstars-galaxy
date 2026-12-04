@@ -11,6 +11,7 @@ import {
   undoTravelChanges,
 } from "@/lib/services/travel-assistant-service";
 import { canUseAssistant } from "@/lib/ai/assistant/access";
+import { getRequestTodayIso } from "@/lib/utils/request-today";
 import {
   travelChangeSetSchema,
   travelUndoTokenSchema,
@@ -39,7 +40,11 @@ export async function applyTravelChangesAction(
     if (!parsed.success) return { success: false, error: parsed.error.issues[0].message };
 
     try {
-      const applied = await applyTravelChanges(ctx.effectiveUserId, parsed.data);
+      const applied = await applyTravelChanges(
+        ctx.effectiveUserId,
+        parsed.data,
+        await getRequestTodayIso()
+      );
       await logImpersonatedMutation({
         action: "trip.assistant.apply",
         entityTable: "trips",

@@ -273,11 +273,11 @@ export async function createManualSnapshotsForAllPortfolios(
 export async function deleteManualSnapshotsForAllPortfolios(): Promise<{
   portfoliosProcessed: number;
 }> {
-  const allPortfolios = await db.select({ id: portfolios.id }).from(portfolios);
-  for (const portfolio of allPortfolios) {
-    await deleteManualSnapshots(portfolio.id);
-  }
-  return { portfoliosProcessed: allPortfolios.length };
+  const [[counted]] = await Promise.all([
+    db.select({ count: sql<number>`COUNT(*)::int` }).from(portfolios),
+    db.delete(portfolioSnapshots).where(eq(portfolioSnapshots.source, "manual")),
+  ]);
+  return { portfoliosProcessed: counted?.count ?? 0 };
 }
 
 /**

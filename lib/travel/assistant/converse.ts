@@ -28,6 +28,7 @@ export async function converse({
   client,
   model,
   userId,
+  today,
   history,
   added,
   send,
@@ -38,6 +39,8 @@ export async function converse({
   /** The model the admins picked in Settings. */
   model: AiModel;
   userId: string;
+  /** The reader's today as YYYY-MM-DD: an undated payment is previewed on it. */
+  today: string;
   history: TravelAssistantMessage[];
   added: TravelAssistantMessage[];
   send: (event: TravelAssistantEvent) => void;
@@ -49,7 +52,7 @@ export async function converse({
     model,
     system: TRAVEL_ASSISTANT_SYSTEM,
     tools: travelAssistantTools(model),
-    runTool: (tool) => travelTools.run(tool, { userId }, send),
+    runTool: (tool) => travelTools.run(tool, { userId, today }, send),
     history,
     added,
     send,
@@ -60,7 +63,7 @@ export async function converse({
   });
 }
 
-type TravelToolContext = { userId: string };
+type TravelToolContext = { userId: string; today: string };
 
 /** The travel assistant's tools: each one's description and input beside what it runs. */
 const travelTools = toolbox<TravelToolContext, TravelAssistantEvent>(
@@ -114,9 +117,9 @@ const travelTools = toolbox<TravelToolContext, TravelAssistantEvent>(
       eagerInput: true,
       invalid: "The proposal is not valid.",
       status: "Checking the changes",
-      run: async (set, { userId }, { tool, send }) => {
+      run: async (set, { userId, today }, { tool, send }) => {
         try {
-          const { lines, previews } = await previewTravelChanges(userId, set);
+          const { lines, previews } = await previewTravelChanges(userId, set, today);
           send({
             type: "proposal",
             proposal: { id: tool.id, set: tool.input as TravelChangeSetInput, lines, previews },

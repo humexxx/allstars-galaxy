@@ -1,5 +1,14 @@
 # Changelog
 
+## [0.24.1](https://github.com/humexxx/allstars-galaxy/compare/v0.24.0...v0.24.1) (2026-12-04)
+
+
+### Bug Fixes
+
+* the four minor findings the pre-merge review left open ([dba99fc](https://github.com/humexxx/allstars-galaxy/commit/dba99fc4902196b47518808b9920b3e406ab4cb3))
+* the four minor findings the pre-merge review left open ([065c96b](https://github.com/humexxx/allstars-galaxy/commit/065c96ba0cf4dbea828f3ae4e5589dd6c2588b6c))
+* **travel:** the namesake guess keeps a named province, a trip's own country and aliases out ([c380ebf](https://github.com/humexxx/allstars-galaxy/commit/c380ebfc3de864136c6201dc2061ebebf5073c50))
+
 ## [0.24.0](https://github.com/humexxx/allstars-galaxy/compare/v0.23.0...v0.24.0) (2026-12-04)
 
 

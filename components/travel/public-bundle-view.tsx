@@ -36,7 +36,7 @@ const leftOf = (low: number, paid: number): number => Math.max(0, low - paid);
  * together, and a card for each that opens the trip as its own link shows
  * it. Nothing to press but the cards — a share link grants a view.
  */
-export function PublicBundleView({ bundle }: { bundle: PublicTripBundle }): React.ReactElement {
+export function PublicBundleView({ bundle, token }: { bundle: PublicTripBundle; token: string }): React.ReactElement {
   const { trips, memberName } = bundle;
   const bill = bundleBill(trips);
   const first = trips[0].startDate;
@@ -88,7 +88,7 @@ export function PublicBundleView({ bundle }: { bundle: PublicTripBundle }): Reac
       <ul className="grid gap-4 sm:grid-cols-2">
         {trips.map((trip) => (
           <li key={trip.token}>
-            <BundleTripCard trip={trip} />
+            <BundleTripCard trip={trip} set={token} />
           </li>
         ))}
       </ul>
@@ -96,12 +96,12 @@ export function PublicBundleView({ bundle }: { bundle: PublicTripBundle }): Reac
   );
 }
 
-function BundleTripCard({ trip }: { trip: PublicBundleTrip }): React.ReactElement {
+function BundleTripCard({ trip, set }: { trip: PublicBundleTrip; set: string }): React.ReactElement {
   const { scope } = trip;
   const left = scope ? leftOf(scope.owedLow, scope.paid) : 0;
   return (
     <Link
-      href={`/trips/${trip.token}`}
+      href={`/trips/${trip.token}?set=${set}`}
       className="group block h-full rounded-xl outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background"
     >
       <Card className="h-full overflow-hidden pt-0 transition-shadow group-hover:shadow-md group-hover:ring-foreground/15">

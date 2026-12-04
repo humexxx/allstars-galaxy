@@ -48,18 +48,19 @@ describe("PublicBundleView", () => {
             trip({ token: "tok-b", title: "Orlando", startDate: "2027-03-05", endDate: "2027-03-09", scope: bill(450, 450, 450) }),
           ],
         }}
+        token="SET"
       />
     );
     expect(screen.getByRole("heading", { level: 1, name: "Bruno's trips" })).toBeTruthy();
     expect(screen.getByText("Bruno's part, both trips")).toBeTruthy();
     expect(screen.getByText("$260 still to go")).toBeTruthy();
     const links = screen.getAllByRole("link");
-    expect(links.map((a) => a.getAttribute("href"))).toEqual(["/trips/tok-a", "/trips/tok-b"]);
+    expect(links.map((a) => a.getAttribute("href"))).toEqual(["/trips/tok-a?set=SET", "/trips/tok-b?set=SET"]);
     expect(links[1].textContent).toContain("Paid");
   });
 
   it("shows plans alone on a link without money", () => {
-    render(<PublicBundleView bundle={{ memberName: null, inviteeEmail: null, trips: [trip({}), trip({ token: "tok-b", title: "Orlando" })] }} />);
+    render(<PublicBundleView bundle={{ memberName: null, inviteeEmail: null, trips: [trip({}), trip({ token: "tok-b", title: "Orlando" })] }} token="SET" />);
     expect(screen.getByRole("heading", { level: 1, name: "Trips shared with you" })).toBeTruthy();
     expect(screen.queryByText(/still to go|part/)).toBeNull();
   });

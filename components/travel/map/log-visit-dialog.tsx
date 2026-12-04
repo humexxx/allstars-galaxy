@@ -115,10 +115,6 @@ export function LogVisitDialog({
     } else if (event.key === "Enter" && options[active]) {
       event.preventDefault();
       pick(options[active]);
-    } else if (event.key === "Escape") {
-      // Closes the list, not the dialog under it.
-      event.stopPropagation();
-      setSettled(place);
     }
   };
 
@@ -146,7 +142,16 @@ export function LogVisitDialog({
 
   return (
     <Dialog open={open} onOpenChange={close}>
-      <DialogContent className="sm:max-w-md">
+      <DialogContent
+        className="sm:max-w-md"
+        // Escape closes the list first. Here, not on the input: the dialog
+        // listens on the document, before any handler of the input runs.
+        onEscapeKeyDown={(event) => {
+          if (!listed) return;
+          event.preventDefault();
+          setSettled(place);
+        }}
+      >
         <DialogHeader>
           <DialogTitle>Log a place you&apos;ve been</DialogTitle>
           <DialogDescription>

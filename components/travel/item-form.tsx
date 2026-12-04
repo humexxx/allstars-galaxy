@@ -60,7 +60,15 @@ import {
 } from "@/lib/travel/discount";
 import { moneyRange } from "@/lib/travel/format";
 
-type FormErrors = Partial<Record<"title" | "price" | "priceMax" | "endsOn", string>>;
+type FormErrors = Partial<Record<"title" | "price" | "priceMax" | "endsOn" | "link" | "videoUrl", string>>;
+
+const isWebAddress = (text: string): boolean => {
+  try {
+    return ["http:", "https:"].includes(new URL(text).protocol);
+  } catch {
+    return false;
+  }
+};
 
 const PRICE_UNIT_LABELS: Record<TripPriceUnit, string> = {
   total: "a total",
@@ -291,10 +299,17 @@ export function ItemForm({
     if (showEnd && endsOn && scheduledOn && endsOn < scheduledOn) {
       found.endsOn = "Cannot be before the start day";
     }
+    // Checked here, not by the browser: its own bubble cannot open on a
+    // field in a tab that is not showing, and Save then did nothing at all.
+    if (link.trim() && !isWebAddress(link.trim())) found.link = "A full address, starting with https://";
+    if (fields.video && videoUrl.trim() && !isWebAddress(videoUrl.trim())) {
+      found.videoUrl = "A full address, starting with https://";
+    }
     setErrors(found);
     if (Object.keys(found).length > 0) {
-      // Everything that can be wrong is on the first tab.
-      setTab("details");
+      // To the tab that holds the first thing wrong.
+      const elsewhere = Object.keys(found).every((key) => key === "link" || key === "videoUrl");
+      setTab(elsewhere ? "extras" : "details");
       // Take the reader to it. On a phone the form is a scrolled sheet and
       // the submit button sits a screen below the title: tapping it showed an
       // error nobody could see, and the button simply seemed to do nothing.
@@ -366,6 +381,7 @@ export function ItemForm({
   return (
     <form
       onSubmit={handleSubmit}
+      noValidate
       // No panel of its own any more: it lives in a dialog, and a bordered
       // box inside a bordered box is one frame too many.
       className="flex flex-col gap-4"
@@ -720,7 +736,7 @@ export function ItemForm({
         {/* Two optional URLs, side by side: as full-width rows they took as
             much of the dialog as the price did. A category with no video
             field leaves the link the whole row. */}
-        <Field className={cn("gap-1", fields.video ? "" : "sm:col-span-2")}>
+        <Field className={cn("gap-1", fields.video ? "" : "sm:col-span-2")} data-invalid={!!errors.link}>
           <FieldLabel htmlFor={`link-${item?.id ?? "new"}`} className="text-xs">Link</FieldLabel>
           <Input
             id={`link-${item?.id ?? "new"}`}
@@ -728,10 +744,12 @@ export function ItemForm({
             value={link ?? ""}
             onChange={(e) => setLink(e.target.value)}
             placeholder="https://booking.com/…"
+            aria-invalid={!!errors.link}
           />
+          <FieldError>{errors.link}</FieldError>
         </Field>
         {fields.video && (
-        <Field className="gap-1">
+        <Field className="gap-1" data-invalid={!!errors.videoUrl}>
           <FieldLabel htmlFor={`video-${item?.id ?? "new"}`} className="text-xs">
             Video
           </FieldLabel>
@@ -741,7 +759,9 @@ export function ItemForm({
             value={videoUrl ?? ""}
             onChange={(e) => setVideoUrl(e.target.value)}
             placeholder="YouTube or Instagram link"
+            aria-invalid={!!errors.videoUrl}
           />
+          <FieldError>{errors.videoUrl}</FieldError>
         </Field>
         )}
             </div>

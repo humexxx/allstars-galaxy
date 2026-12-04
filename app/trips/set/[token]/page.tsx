@@ -47,7 +47,7 @@ export async function generateMetadata({ params }: { params: Promise<Params> }):
 }
 
 export default async function PublicTripBundlePage({ params }: { params: Promise<Params> }) {
-  const bundle = await bundleFor(params);
+  const [bundle, { token }] = await Promise.all([bundleFor(params), params]);
   if (!bundle) notFound();
-  return <PublicBundleView bundle={bundle} />;
+  return <PublicBundleView bundle={bundle} token={token} />;
 }

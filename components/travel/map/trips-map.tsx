@@ -204,7 +204,8 @@ export function TripsMap({
   useEffect(() => {
     if (!focus) return;
     const onKey = (event: KeyboardEvent): void => {
-      if (event.key === "Escape") setFocus(null);
+      // Not the Escape that closes a dialog over the map: that one is the dialog's.
+      if (event.key === "Escape" && !event.defaultPrevented && !document.querySelector('[role="dialog"]')) setFocus(null);
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);

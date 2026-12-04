@@ -78,10 +78,13 @@ export async function generateMetadata({
 
 export default async function PublicTripPage({
   params,
+  searchParams,
 }: {
   params: Promise<Params>;
+  searchParams: Promise<{ set?: string }>;
 }) {
   const { token } = await params;
+  const { set } = await searchParams;
   // Independent: who is reading does not depend on what the token resolves to.
   // Awaiting them in turn made the session lookup wait out the trip query for
   // no reason. A bad token now costs one wasted session read, which is the
@@ -90,10 +93,14 @@ export default async function PublicTripPage({
   const view = await getPublicTripByToken(token);
   if (!view) notFound();
 
-  const { bundleToken } = view.share;
+  // The way back to the set is only for a reader who came from it. This
+  // trip's link is also listed in its own share dialog and can be sent alone:
+  // whoever holds only this one must not be handed the other trips, on the
+  // page or in what the page ships to the browser.
+  const bundleToken = set !== undefined && set === view.share.bundleToken ? set : null;
+  view.share = { ...view.share, bundleToken: null };
   return (
     <>
-      {/* Sent with other trips: the way back to all of them. */}
       {bundleToken && (
         <Link
           href={`/trips/set/${bundleToken}`}

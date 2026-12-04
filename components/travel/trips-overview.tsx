@@ -300,7 +300,15 @@ export function TripsOverview({ trips, visitCount = 0, today }: TripsOverviewPro
   return (
     // `flex-1` down to the calendar, which fills what the shell leaves of the
     // window. The list just sits at the top of the same box.
-    <Tabs value={view} onValueChange={setView} className="flex flex-1 flex-col gap-6">
+    <Tabs
+      value={view}
+      // Picking trips is the list's: leaving it ends it, or the list came back as checkboxes.
+      onValueChange={(next) => {
+        setView(next);
+        setPicked(null);
+      }}
+      className="flex flex-1 flex-col gap-6"
+    >
       <PageHeader
         title={TITLE}
         actions={

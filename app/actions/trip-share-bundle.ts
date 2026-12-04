@@ -76,7 +76,7 @@ export async function revokeTripShareBundleAction(token: string): Promise<Action
     if (tripIds.length > 0) {
       await logImpersonatedMutation({
         action: "tripShare.revokeBundle",
-        entityTable: "trip_shares",
+        entityTable: "trips",
         entityId: tripIds[0],
         metadata: { tripIds },
       });

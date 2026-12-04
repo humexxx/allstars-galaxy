@@ -160,20 +160,29 @@ export async function flagHighlights(
     console.warn(`espn highlights unavailable for ${source.sport}:`, error);
     return [] as HeaderEvent[];
   });
-  const cut = events.filter((e) => e.id && e.date && e.video);
-  if (cut.length === 0) return matches;
+  if (!events.some((e) => e.id && e.date && e.video)) return matches;
 
+  // Matched against every game of the day, then asked whether THAT game has
+  // a recap. Looking only among the ones with a video gave Espanyol v
+  // Atlético the Clásico's: "Barcelona" and "Madrid" were the nearest left.
+  const byDay = new Map<string, Array<DayEvent & { video: boolean }>>();
+  for (const e of events) {
+    // One event the feed sent broken is that event's loss, not the league's.
+    const at = e.id && e.date ? Date.parse(e.date) : Number.NaN;
+    if (Number.isNaN(at) || !Array.isArray(e.competitors ?? [])) continue;
+    const day = easternDay(e.date!);
+    const names = (e.competitors ?? []).map((c) => c.displayName ?? c.name);
+    byDay.set(day, [...(byDay.get(day) ?? []), { id: e.id, names, video: Boolean(e.video) }]);
+  }
   const wanted = new Set(recent);
   return matches.map((m) => {
     if (!wanted.has(m)) return m;
-    const day = easternDay(m.kickoff);
-    const id = eventOf(
-      cut
-        .filter((e) => easternDay(e.date!) === day)
-        .map((e) => ({ id: e.id, names: (e.competitors ?? []).map((c) => c.displayName ?? c.name) })),
-      { home: teams.get(m.homeTeamId)?.name ?? "", away: teams.get(m.awayTeamId)?.name ?? "" }
-    );
-    return id ? { ...m, highlightsId: id } : m;
+    const day = byDay.get(easternDay(m.kickoff)) ?? [];
+    const id = eventOf(day, {
+      home: teams.get(m.homeTeamId)?.name ?? "",
+      away: teams.get(m.awayTeamId)?.name ?? "",
+    });
+    return id && day.some((e) => e.id === id && e.video) ? { ...m, highlightsId: id } : m;
   });
 }
 

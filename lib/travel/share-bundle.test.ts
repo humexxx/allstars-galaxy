@@ -54,3 +54,21 @@ describe("bundleTitle", () => {
     expect(bundleTitle(["A", "B", "C", "D"])).toBe("A, B + 2 more");
   });
 });
+
+describe("sharedTravellers with namesakes", () => {
+  it("does not take two people with different addresses for one because they share a name", () => {
+    const people = sharedTravellers([
+      { id: "a", members: [{ id: "a1", name: "Ana", email: "ana@x.com" }] },
+      { id: "b", members: [{ id: "b1", name: "Ana", email: "other@y.com" }] },
+    ]);
+    expect(people).toEqual([]);
+  });
+
+  it("gives the row with the address to whoever has that address, whatever the order", () => {
+    const people = sharedTravellers([
+      { id: "a", members: [{ id: "a1", name: "Ana", email: null }, { id: "a2", name: "Ana", email: "ana@x.com" }] },
+      { id: "b", members: [{ id: "b1", name: "Ana", email: "ana@x.com" }] },
+    ]);
+    expect(people.map((p) => p.memberIds)).toEqual([{ a: "a2", b: "b1" }]);
+  });
+});

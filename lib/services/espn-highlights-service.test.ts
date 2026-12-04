@@ -125,6 +125,26 @@ describe("espn highlights", () => {
       expect(fetchHeaderDays).toHaveBeenCalledWith({ sport: "basketball", league: "nba" }, "2026-12-01", "2026-12-01");
     });
 
+    it("never gives a game another game's recap, and survives an event the feed sent broken", async () => {
+      const clubs = new Map<string, Team>([
+        ["ESP", { id: "ESP", name: "RCD Espanyol de Barcelona", shortName: "Espanyol", code: "ESP" }],
+        ["ATM", { id: "ATM", name: "Club Atlético de Madrid", shortName: "Atleti", code: "ATM" }],
+      ]);
+      fetchHeaderDays.mockResolvedValue([
+        // Its own game, no recap yet; the Clásico of the same day has one.
+        event("501", "2026-12-02T00:00Z", ["Espanyol", "Atlético Madrid"], false),
+        event("502", "2026-12-02T01:00Z", ["Barcelona", "Real Madrid"]),
+        event("503", "TBD", ["Barcelona", "Real Madrid"]),
+      ]);
+      const out = await flagHighlights(
+        { sport: "football", league: "la-liga" },
+        [match("1", "ESP", "ATM", "2026-12-02T00:00:00Z")],
+        clubs,
+        now
+      );
+      expect(out[0].highlightsId).toBeUndefined();
+    });
+
     it("asks for nothing without a recent result, and leaves the games alone when ESPN fails", async () => {
       fetchHeaderDays.mockReset();
       const old = [match("1", "CLE", "IND", "2026-10-25T00:00:00Z"), match("2", "CHI", "NYK", "2026-12-03T00:00:00Z", "scheduled")];

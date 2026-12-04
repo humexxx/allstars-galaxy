@@ -20,6 +20,11 @@ describe("resolvePlace", () => {
     expect(at("Atlanta, Georgia")).toBe("US-GA");
   });
 
+  it("keeps a country whose comma is followed by something the map does not know", () => {
+    expect(at("Japan, Asia")).toBe("JP");
+    expect(at("Peru, South America")).toBe("PE");
+  });
+
   it("takes the larger of two namesakes, and the one in a country the trip touches over it", () => {
     expect(at("Charlotte")).toBe("US-NC");
     expect(at("San José")).toBe("US-CA");

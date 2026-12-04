@@ -149,7 +149,10 @@ export function resolvePlace(index: PlaceIndex, raw: string, near: ReadonlySet<s
   const pick = (candidates: Candidate[]): PlaceRef | null => best(candidates.filter(allowed), near);
 
   const headCountry = index.countries.get(head);
-  if (headCountry && qualifiers.length === 0) return { country: headCountry, region: null };
+  // "Japan, Asia": a country, and what follows names nothing the map knows.
+  if (headCountry && (qualifiers.length === 0 || (inCountries.size === 0 && inRegions.length === 0))) {
+    return { country: headCountry, region: null };
+  }
 
   const named = pick([...(index.regions.get(head) ?? []), ...(index.cities.get(head) ?? [])]);
   if (named) return named;

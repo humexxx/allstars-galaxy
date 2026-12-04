@@ -40,6 +40,9 @@ export async function startImpersonationAction(formData: FormData): Promise<neve
     throw new Error("Admins cannot impersonate other admins");
   }
 
+  // Logged first: a session that could not be recorded does not start.
+  await logImpersonationSession(admin.id, target.id, "session.start");
+
   // Auto-expire after 30 minutes so a forgotten session does not leave the
   // admin browsing as another user indefinitely.
   const cookieStore = await cookies();
@@ -50,8 +53,6 @@ export async function startImpersonationAction(formData: FormData): Promise<neve
     path: "/",
     maxAge: 30 * 60,
   });
-  await logImpersonationSession(admin.id, target.id, "session.start");
-
   revalidatePath("/", "layout");
   redirect("/portal");
 }

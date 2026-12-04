@@ -44,11 +44,13 @@ describe("proxy", () => {
 
   it("drops a forged hand-off on a /public path without asking who is signed in", async () => {
     getClaims.mockClear();
-    const forged = new NextRequest("http://localhost/images/x", {
-      method: "POST",
-      headers: { [SESSION_USER_HEADER]: encodeURIComponent(JSON.stringify({ id: "admin" })) },
-    });
-    expect(forwarded(await proxy(forged))).toBeNull();
+    for (const path of ["/images/x", "/f1/teams/x", "/favicon.ico", "/favicon.icoX", "/_next/image"]) {
+      const forged = new NextRequest(`http://localhost${path}`, {
+        method: "POST",
+        headers: { [SESSION_USER_HEADER]: encodeURIComponent(JSON.stringify({ id: "admin" })) },
+      });
+      expect(forwarded(await proxy(forged)), path).toBeNull();
+    }
     expect(getClaims).not.toHaveBeenCalled();
   });
 });
@@ -62,8 +64,19 @@ describe("proxy matcher", () => {
     }
   });
 
-  it("skips Next's assets, and runs on the /public folders a forged header could ride in on", () => {
-    for (const path of ["/_next/static/a.js", "/favicon-dark.svg"]) expect(runs(path), path).toBe(false);
-    for (const path of ["/images/landing/a.png", "/f1/teams/x.png"]) expect(runs(path), path).toBe(true);
+  it("skips only Next's built assets, and runs wherever a forged header could ride in", () => {
+    expect(runs("/_next/static/a.js")).toBe(false);
+    for (const path of [
+      "/images/landing/a.png",
+      "/f1/teams/x.png",
+      "/favicon.ico",
+      "/favicon.icoX",
+      "/favicon-dark.svg/anything",
+      "/_next/image",
+      "/_next/imageX",
+      "/_next/staticX",
+    ]) {
+      expect(runs(path), path).toBe(true);
+    }
   });
 });

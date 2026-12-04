@@ -42,6 +42,10 @@
      ease-in-out curve, so every transition-* utility settles the same way. */
   --default-transition-duration: 200ms;
   --default-transition-timing-function: cubic-bezier(0.32, 0.72, 0, 1);
+  /* A route arriving: opacity alone. tw-animate's `animate-in` also sets a
+     transform and a filter, and either makes the element the box its
+     `position: fixed` children are placed in for as long as it runs. */
+  --animate-route-fade: route-fade 300ms ease-out;
   /* What arrives on screen: fast off the mark, a long settle. */
   --ease-emphasized: cubic-bezier(0.2, 0, 0, 1);
   --color-background: var(--background);
@@ -371,6 +375,12 @@ body {
  * `[data-marquee]` is absent in that case — and nothing moves at all for a
  * reader who has asked for less of it.
  */
+@keyframes route-fade {
+  from {
+    opacity: 0;
+  }
+}
+
 @keyframes trip-marquee {
   from {
     transform: translateX(0);

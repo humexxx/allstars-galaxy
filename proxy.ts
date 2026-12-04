@@ -12,11 +12,19 @@ export async function proxy(request: NextRequest): Promise<NextResponse> {
     },
   })
 
-  // Files out of /public: nothing to sign in for, but the header is still
-  // dropped. Left out of the matcher, a request to these paths kept a session
-  // header the browser forged.
+  // Files out of /public and the image optimizer: nothing to sign in for, but
+  // the header is still dropped. Left out of the matcher, a request to these
+  // paths kept a session header the browser forged, and a path with no file
+  // behind it ("/favicon.ico") is answered by the app, server actions included.
   const path = request.nextUrl.pathname
-  if (path.startsWith("/images/") || path.startsWith("/f1/teams/")) return response
+  if (
+    path.startsWith("/images/") ||
+    path.startsWith("/f1/teams/") ||
+    path.startsWith("/favicon") ||
+    path.startsWith("/_next/image")
+  ) {
+    return response
+  }
 
   const supabase = createServerClient(
     process.env.NEXT_PUBLIC_SUPABASE_URL!,
@@ -70,9 +78,11 @@ export async function proxy(request: NextRequest): Promise<NextResponse> {
 
 export const config = {
   matcher: [
-    // Every route but Next's own assets and the files in /public. Never skip
-    // by extension: a dynamic route answers "/portal/finance/plans/x.png" too, and a
-    // request the proxy skips would keep a session header the browser forged.
-    '/((?!_next/static|_next/image|favicon\\.ico|favicon-(?:dark|light)\\.svg).*)',
+    // Every route but Next's built assets, which Next answers itself and never
+    // hands to the app. Never skip by extension or by a file's name: a dynamic
+    // route answers "/portal/finance/plans/x.png" too, the app answers a path
+    // with no file behind it, and a request the proxy skips would keep a
+    // session header the browser forged.
+    '/((?!_next/static/).*)',
   ],
 }

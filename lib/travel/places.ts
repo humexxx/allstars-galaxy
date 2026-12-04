@@ -104,6 +104,8 @@ function airportPlace(index: PlaceIndex, code: string): PlaceRef | null {
   return { country: at.slice(0, 2), region: at.length > 2 ? at : null };
 }
 
+const NONE: ReadonlySet<string> = new Set();
+
 const best = (candidates: Candidate[], near: ReadonlySet<string>): PlaceRef | null => {
   let top: Candidate | null = null;
   let score = -1;
@@ -122,7 +124,12 @@ const best = (candidates: Candidate[], near: ReadonlySet<string>): PlaceRef | nu
  * place the gazetteer knows, which is an answer too: the map says so rather
  * than guess.
  */
-export function resolvePlace(index: PlaceIndex, raw: string, near: ReadonlySet<string> = new Set()): PlaceRef | null {
+export function resolvePlace(
+  index: PlaceIndex,
+  raw: string,
+  near: ReadonlySet<string> = new Set(),
+  keep: ReadonlySet<string> | "all" = NONE
+): PlaceRef | null {
   const text = raw.trim();
   if (!text) return null;
   if (/^[A-Z]{3}$/.test(text)) {
@@ -177,25 +184,28 @@ export function resolvePlace(index: PlaceIndex, raw: string, near: ReadonlySet<s
   // Nothing in the name itself: what follows the comma is still where it is.
   const [country] = inCountries;
   if (!country) return best(inRegions, near);
-  // "Helen, Georgia": one word that is a country and somebody else's state. The
-  // trip's other places settle it; without them, the one more people live in.
-  if (inCountries.size === 1 && !near.has(country)) {
+  // "Monteverde, Puntarenas, Costa Rica", "Helen, Georgia, USA": the province is
+  // named even when the town is unknown. A qualifier that is the country's own
+  // name is not also its namesake state ("Cozumel, Mexico").
+  const inside = qualifiers.flatMap((q) =>
+    (index.regions.get(q) ?? []).filter((r) => inCountries.has(r.country) && index.countries.get(q) !== r.country)
+  );
+  const province = best(inside, near);
+  if (province) return province;
+  // "Helen, Georgia": one word that is a country and, by its own name, another
+  // country's state. The trip's other places settle it; without them, the one
+  // more people live in.
+  if (inCountries.size === 1 && !near.has(country) && keep !== "all" && !keep.has(country)) {
     const [namesake] = qualifiers
       .filter((q) => index.countries.get(q) === country)
-      .flatMap((q) => index.regions.get(q) ?? [])
+      .flatMap((q) => (index.regions.get(q) ?? []).filter((r) => foldPlace(index.regionNames.get(r.region ?? "") ?? "") === q))
       .filter((r) => r.country !== country)
-      .sort((a, b) => Number(near.has(b.country)) - Number(near.has(a.country)) || b.weight - a.weight);
+      .sort((x, y) => Number(near.has(y.country)) - Number(near.has(x.country)) || y.weight - x.weight);
     if (namesake && (near.has(namesake.country) || namesake.weight > (index.countryWeight.get(country) ?? 0))) {
       return { country: namesake.country, region: namesake.region };
     }
   }
-  // "Monteverde, Puntarenas, Costa Rica": the province is named even when the town is unknown.
-  // A qualifier that is the country's own name is not also its namesake state ("Cozumel, Mexico").
-  const inside = qualifiers
-    .filter((q) => index.countries.get(q) !== country)
-    .flatMap((q) => index.regions.get(q) ?? [])
-    .filter((r) => r.country === country);
-  return best(inside, near) ?? { country, region: null };
+  return { country, region: null };
 }
 
 /** A destination line as its places: "Reykjavik - Rovaniemi · Alpe d'Huez" is three. */
@@ -254,16 +264,20 @@ export function tripPlaces(
     });
 
   // Two passes: what is certain first, so "San José" lands in the country the flights do.
+  // A country the trip names anywhere is not guessed away to a namesake state.
   const near = new Set<string>();
+  const touched = new Set<string>();
   for (const text of [...named, ...landed]) {
-    const place = resolvePlace(index, text);
-    if (place && (/^[A-Z]{3}$/.test(text.trim()) || text.includes(","))) near.add(place.country);
+    const place = resolvePlace(index, text, undefined, "all");
+    if (!place) continue;
+    touched.add(place.country);
+    if (/^[A-Z]{3}$/.test(text.trim()) || text.includes(",")) near.add(place.country);
   }
 
   const places = new Map<string, PlaceRef>();
   const unplaced: string[] = [];
   const add = (text: string, report: boolean): void => {
-    const place = resolvePlace(index, text, near);
+    const place = resolvePlace(index, text, near, touched);
     if (place) places.set(place.region ?? place.country, place);
     else if (report && !unplaced.includes(text)) unplaced.push(text);
   };

@@ -36,6 +36,11 @@ describe("resolvePlace", () => {
     expect(at("Helen, Georgia")).toBe("US-GA");
     expect(at("Helen, Georgia", ["GE"])).toBe("GE");
     expect(at("Somewhere unknown, Costa Rica")).toBe("CR");
+    expect(at("Helen, Georgia, USA")).toBe("US-GA");
+    expect(at("Sighnaghi, Kakheti, Georgia")).toBe("GE-KA");
+    expect(at("Hienghene, New Caledonia")).toBe("NC");
+    const trip = { destination: "Georgia", legs: [{ from: "Atlanta", to: "Tbilisi" }], stops: ["Ushguli, Georgia"] };
+    expect(tripPlaces(index, trip as never).places.map((p) => p.region ?? p.country)).not.toContain("US-GA");
   });
 
   it("knows an airport's code, alone or in brackets", () => {

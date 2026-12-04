@@ -6,19 +6,16 @@
 // into `prefers-reduced-motion`. Users with that preference see an instant
 // transition instead of the fade/slide.
 //
-// The outer element clips the slide: a page that is exactly one screen tall
-// (login, signup) starts 4px lower, and for those 300ms the document was 4px
-// taller than the window — a scrollbar that came and went.
+// A fade only: a slide is a transform, and for as long as it runs a transform
+// makes this element the box every `position: fixed` child is placed in — the
+// chat launcher and the review bar sat at the foot of the document, not of
+// the window, and jumped when it ended.
 export default function Template({
   children,
 }: {
   children: React.ReactNode;
 }): React.ReactElement {
   return (
-    <div className="overflow-y-clip">
-      <div className="motion-safe:animate-in motion-safe:fade-in motion-safe:slide-in-from-bottom-1 motion-safe:duration-300 motion-safe:ease-out">
-        {children}
-      </div>
-    </div>
+    <div className="motion-safe:animate-in motion-safe:fade-in motion-safe:duration-300 motion-safe:ease-out">{children}</div>
   );
 }

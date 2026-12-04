@@ -745,3 +745,27 @@ body {
   }
 }
 
+
+/* A page mascot the reader has scrolled away from stops moving: its loops are
+   many and short, and nobody is watching them. */
+[data-page-mascot][data-offscreen] *,
+[data-page-mascot][data-offscreen] *::before,
+[data-page-mascot][data-offscreen] *::after {
+  animation-play-state: paused !important;
+}
+
+/* The floor under every animation that does not handle it itself (the dialog,
+   sheet and menu entrances, pulses, crossfades): with reduced motion asked
+   for, things arrive where they end, at once. */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-delay: 0s !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    transition-delay: 0s !important;
+    scroll-behavior: auto !important;
+  }
+}

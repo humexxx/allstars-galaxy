@@ -3,7 +3,7 @@
 import dynamic from "next/dynamic";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { Suspense, useMemo, useState, useTransition } from "react";
+import { Suspense, useEffect, useMemo, useState, useTransition } from "react";
 import {
   ArrowLeft,
   CalendarDays,
@@ -46,6 +46,7 @@ import {
   formatDateRange,
 } from "@/lib/travel/format";
 import type { TripWithRelations } from "@/types/travel";
+import type { TripPreview } from "@/types/travel-assistant";
 
 /**
  * The edit form ships only when the dialog opens.
@@ -116,6 +117,9 @@ type TripDetailProps = {
   currentUserName?: string | null;
 };
 
+/** How long an applied proposal's picture may stand in for a saved trip that has not arrived. */
+const HOLD_MS = 4000;
+
 export function TripDetail({
   trip: saved,
   baseUrl,
@@ -127,10 +131,24 @@ export function TripDetail({
   // trip as it would be, and every row the proposal touches lights up.
   const preview = useTripPreview(saved.id);
   const settling = usePendingProposal()?.settling ?? false;
-  const trip = useMemo(
-    () => (preview?.trip ? reviveTrip(preview.trip) : saved),
-    [preview, saved]
-  );
+  // Applied, and the preview has let go — but the saved trip on this page may
+  // still be the one from before: the refreshed page can land after the
+  // settling is over, and for that moment the old prices and names came back.
+  // So the proposal's own picture stays until a newer saved trip arrives.
+  const [shown, setShown] = useState<{ preview: TripPreview; saved: TripWithRelations; applied: boolean } | null>(null);
+  if (preview && shown?.preview !== preview) setShown({ preview, saved, applied: settling });
+  else if (preview && settling && shown && !shown.applied) setShown({ ...shown, applied: true });
+  else if (!preview && shown && !(shown.applied && shown.saved === saved)) setShown(null);
+  const held = !preview && shown?.applied && shown.saved === saved ? shown.preview : null;
+  useEffect(() => {
+    if (!held) return;
+    // Never for long: a page that did not refresh must not stay locked.
+    const timer = window.setTimeout(() => setShown(null), HOLD_MS);
+    return () => window.clearTimeout(timer);
+  }, [held]);
+  const pictured = preview?.trip ?? held?.trip ?? null;
+  const trip = useMemo(() => (pictured ? reviveTrip(pictured) : saved), [pictured, saved]);
+  const locked = preview !== null || held !== null;
   const tripMark = preview?.marks[saved.id];
   const deleting = tripMark === "remove";
   const tripFields = preview?.fields[saved.id] ?? [];
@@ -304,7 +322,7 @@ export function TripDetail({
           edit underneath would be decided against a picture about to change.
           The review bar is the way forward. */}
       <header
-        inert={preview !== null}
+        inert={locked}
         className={cn(
           "-mx-4 overflow-hidden border-y sm:mx-0 sm:rounded-xl sm:border",
           tripMark === "add" && "animate-in fade-in zoom-in-95 duration-500",
@@ -529,7 +547,7 @@ export function TripDetail({
       {/* min-w-0 on both columns: a grid track sized in `fr` still takes an
           automatic minimum from its content, and a wide row in either column
           would otherwise crush the other one to a word per line. */}
-      <div className="grid gap-6 lg:grid-cols-[5fr_3fr]" inert={preview !== null}>
+      <div className="grid gap-6 lg:grid-cols-[5fr_3fr]" inert={locked}>
         <div className="flex flex-col gap-6 min-w-0">
           {view === "list" ? (
             <TripItinerary trip={trip} partySize={partySize} viewer={viewer} />

@@ -44,7 +44,7 @@ export type PendingProposal = {
 };
 
 /** How long an applied proposal takes to settle into the page. */
-export const SETTLE_MS = 1600;
+export const SETTLE_MS = 1200;
 
 const ProposalContext = createContext<PendingProposal | null>(null);
 export const PendingProposalProvider = ProposalContext.Provider;

@@ -566,7 +566,7 @@ body {
 
 /* The applied badge: it lands, holds, and leaves with the outline. */
 @utility assistant-settled {
-  animation: assistant-settled 1500ms var(--ease-emphasized) both;
+  animation: assistant-settled 1100ms var(--ease-emphasized) both;
   @media (prefers-reduced-motion: reduce) {
     animation: none;
   }
@@ -576,7 +576,7 @@ body {
   @media (prefers-reduced-motion: no-preference) {
     :root[data-assistant-settling] & {
       overflow: hidden;
-      animation: assistant-was-out 420ms var(--ease-emphasized) both;
+      animation: assistant-was-out 340ms var(--ease-emphasized) both;
     }
   }
 }
@@ -600,7 +600,7 @@ body {
 @utility assistant-leave {
   @media (prefers-reduced-motion: no-preference) {
     :root[data-assistant-settling] & {
-      animation: assistant-leave 420ms 1080ms var(--ease-emphasized) both;
+      animation: assistant-leave 320ms 780ms var(--ease-emphasized) both;
     }
   }
 }
@@ -609,7 +609,7 @@ body {
 @utility assistant-now {
   @media (prefers-reduced-motion: no-preference) {
     :root[data-assistant-settling] & {
-      animation: assistant-now-in 1500ms ease-in-out both;
+      animation: assistant-now-in 1100ms ease-in-out both;
     }
   }
 }
@@ -617,7 +617,7 @@ body {
 @utility assistant-fresh {
   @media (prefers-reduced-motion: no-preference) {
     :root[data-assistant-settling] & {
-      animation: assistant-fresh 1300ms ease-in-out both;
+      animation: assistant-fresh 950ms ease-in-out both;
     }
   }
 }
@@ -735,12 +735,12 @@ body {
     :root[data-assistant-settling] &:not([data-pending-row="remove"]) {
       --sheen: var(--success);
       animation:
-        assistant-settle 1300ms ease-in-out both,
-        assistant-settle-sheen 900ms ease-out both;
+        assistant-settle 950ms ease-in-out both,
+        assistant-settle-sheen 700ms ease-out both;
     }
     :root[data-assistant-settling] &:not([data-pending-row="remove"]):not(:first-child)::before {
       display: block;
-      animation: assistant-hairline 400ms 900ms ease-out both;
+      animation: assistant-hairline 300ms 650ms ease-out both;
     }
   }
 }

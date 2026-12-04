@@ -11,7 +11,7 @@ import {
 import {
   eachDayOfInterval,
   endOfWeek,
-  isToday,
+  isSameDay,
   startOfWeek,
 } from "date-fns";
 import {
@@ -94,6 +94,8 @@ type EntrySide = "income" | "expense" | "debt";
 /** The mutation callbacks reject on failure, having already reported it. */
 type PlanCalendarProps = {
   plan: FinancePlanWithLines;
+  /** The reader's today (UTC midnight of their day), decided on the server. */
+  today: Date;
   /** The plan page's headline (net worth + the view switcher), drawn above the
    *  calendar's own controls so every view opens the same way. */
   header?: React.ReactNode;
@@ -385,6 +387,7 @@ function applyOptimistic(
 
 export function PlanCalendar({
   plan,
+  today,
   header,
   projections = [],
   onAddIncome,
@@ -400,10 +403,14 @@ export function PlanCalendar({
   // The cursor is a DAY inside the period to show. It used to be the 1st of the
   // month, which with an anchor day > 1 always belongs to the PREVIOUS period —
   // the calendar opened one period back and "Today" led there too.
+  // The reader's day comes from the server, never from `new Date()`: this
+  // component server-renders, and the server's UTC day is tomorrow every
+  // evening west of Greenwich, which fails hydration.
+  const todayTime = today.getTime();
   const todayMonth = useMemo(() => {
-    const now = new Date();
-    return new Date(now.getFullYear(), now.getMonth(), now.getDate());
-  }, []);
+    const day = new Date(todayTime);
+    return new Date(day.getUTCFullYear(), day.getUTCMonth(), day.getUTCDate());
+  }, [todayTime]);
   const [cursor, setCursor] = useState<Date>(todayMonth);
   const [dialog, setDialog] = useState<DialogState>({ kind: "none" });
   const [expandedDay, setExpandedDay] = useState<string | null>(null);
@@ -931,7 +938,7 @@ export function PlanCalendar({
                 isoKey={key}
                 entries={entries}
                 muted={muted}
-                isCurrent={isToday(day)}
+                isCurrent={isSameDay(day, todayMonth)}
                 isAnchor={isAnchor}
                 isExpanded={expandedDay === key}
                 isDragOver={dragOverDay === key}

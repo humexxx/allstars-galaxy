@@ -120,6 +120,7 @@ describe("PlanCalendar: 'Just this month' across months", () => {
     render(
       <PlanCalendar
         plan={p}
+        today={new Date(Date.UTC(2026, 2, 20))}
         onAddIncome={noop}
         onAddExpense={noop}
         onUpdateIncome={noop}

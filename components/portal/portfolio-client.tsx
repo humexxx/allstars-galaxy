@@ -38,7 +38,6 @@ import { OwnerKpiGrid } from "@/components/portal/owner-kpi-grid";
 import { PageHeader } from "@/components/portal/page-header";
 
 import { StatCard, maskValue, statToneClass } from "@/components/ui/stat-card";
-import { Sparkline } from "@/components/portfolio/sparkline";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Eyebrow, Heading, Mono, Text } from "@/components/ui/typography";
 import {
@@ -162,6 +161,21 @@ const PerformanceChart = dynamic(
     loading: () => <Skeleton className="h-96 w-full rounded-xl" />,
   }
 );
+
+// Statically imported, this one line put recharts back in the chunk the two
+// splits above keep it out of. The placeholder is the sparkline's own box.
+const Sparkline = dynamic(
+  () => import("@/components/portfolio/sparkline").then((mod) => mod.Sparkline),
+  {
+    ssr: false,
+    loading: () => <div className="h-8 w-full" />,
+  }
+);
+
+/** A sparkline draws nothing under two points, so neither may its placeholder. */
+function TrendLine({ data }: { data: ChartDataPoint[] }): React.ReactElement | null {
+  return data.length < 2 ? null : <Sparkline data={data} />;
+}
 
 export default function PortfolioClientPage({ data }: { data: PortfolioData }) {
   // The transaction form only ever offered live methods; the Methods tab gets
@@ -865,7 +879,7 @@ function PortfolioKpiGrid({
           }
           tone={moneySign(stats.totalValue) > 0 ? "positive" : undefined}
           sublabel="Your balance, interest included"
-          chart={<Sparkline data={sparkline} />}
+          chart={<TrendLine data={sparkline} />}
           action={
             <Button
               variant="ghost"

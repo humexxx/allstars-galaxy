@@ -64,11 +64,24 @@ export const updateTripSchema = z
 
 // ---------- trip items ----------
 
+/** 0-100, to the six decimals the column keeps. */
+const percentSchema = z.coerce
+  .number()
+  .min(0, "A discount cannot be below 0%")
+  .max(100, "A discount cannot be above 100%")
+  .transform((n) => Math.round(n * 1e6) / 1e6);
+
 export const tripItemBaseSchema = z.object({
   /** Members covering this item. Empty (or absent) = the trip's own split. */
   payerIds: z.array(idSchema).optional(),
   /** Members this item is for. Empty (or absent) = everybody on the trip. */
   attendeeIds: z.array(idSchema).optional(),
+  /**
+   * Discounts on this item, one per traveller. Absent leaves the stored ones
+   * alone (the calendar and the assistant save items without knowing them);
+   * an empty list clears them.
+   */
+  discounts: z.array(z.object({ memberId: idSchema, percent: percentSchema })).max(50).optional(),
   title: z.string().min(1).max(200),
   category: tripItemCategorySchema.default("activity"),
   link: z.url().max(2000).nullable().optional(),
@@ -140,6 +153,18 @@ export const moveTripItemSchema = z
   })
   .superRefine(endsAfterStart);
 
+/**
+ * One day's items in the order they should read. Only the ids: the order is
+ * the whole message, and the day is whichever one they already sit on.
+ */
+export const reorderTripItemsSchema = z.object({
+  itemIds: z
+    .array(idSchema)
+    .min(1)
+    .max(200)
+    .refine((ids) => new Set(ids).size === ids.length, "An item is listed twice"),
+});
+
 // ---------- photos ----------
 
 export const tripPhotoSchema = z.object({
@@ -198,6 +223,29 @@ export const updateTripShareExpirySchema = z.object({
   expiresAt: shareExpirySchema,
 });
 
+/** The most trips one link opens: a message with more is not one anybody reads. */
+export const MAX_BUNDLE_TRIPS = 8;
+
+/**
+ * One link for several trips: a share per trip, made together. Each names its
+ * trip and, when the link is for one traveller, who they are on THAT trip — a
+ * traveller is a row of a trip, so the same person is a different id on each.
+ */
+export const createTripShareBundleSchema = z.object({
+  trips: z
+    .array(z.object({ tripId: idSchema, memberId: idSchema.nullable() }))
+    .min(2, "Pick at least two trips")
+    .max(MAX_BUNDLE_TRIPS, `Pick up to ${MAX_BUNDLE_TRIPS} trips`)
+    .refine((list) => new Set(list.map((t) => t.tripId)).size === list.length, "A trip is listed twice"),
+  inviteeEmail: z.email().max(200).nullable().optional(),
+  expiresAt: shareExpirySchema.optional(),
+});
+
+/** What `generateShareToken` writes: 24 random bytes as base64url. */
+export const shareTokenSchema = z.string().regex(/^[A-Za-z0-9_-]{32}$/);
+
+export const tripIdsSchema = z.array(idSchema).min(1).max(MAX_BUNDLE_TRIPS);
+
 // ---------- contributions ----------
 
 export const tripContributionSchema = z.object({
@@ -233,10 +281,13 @@ export type TripItemInput = z.input<typeof tripItemSchema>;
 export type UpdateTripItemData = z.infer<typeof updateTripItemSchema>;
 export type UpdateTripItemInput = z.input<typeof updateTripItemSchema>;
 export type MoveTripItemData = z.infer<typeof moveTripItemSchema>;
+export type ReorderTripItemsData = z.infer<typeof reorderTripItemsSchema>;
 export type TripPhotoData = z.infer<typeof tripPhotoSchema>;
 export type TripPhotoInput = z.input<typeof tripPhotoSchema>;
 export type CreateTripShareData = z.infer<typeof createTripShareSchema>;
 export type CreateTripShareInput = z.input<typeof createTripShareSchema>;
+export type CreateTripShareBundleData = z.infer<typeof createTripShareBundleSchema>;
+export type CreateTripShareBundleInput = z.input<typeof createTripShareBundleSchema>;
 export type UpdateTripShareExpiryData = z.infer<typeof updateTripShareExpirySchema>;
 export type UpdateTripShareExpiryInput = z.input<typeof updateTripShareExpirySchema>;
 export type TripContributionData = z.infer<typeof tripContributionSchema>;
@@ -295,6 +346,8 @@ export const setTripMembersSchema = z.object({
         name: z.string().trim().min(1, "A traveller needs a name").max(120),
         email: z.string().trim().email("That is not an email").max(200).nullable().optional(),
         sharePercent: z.coerce.number().min(0).max(100).nullable().optional(),
+        /** Absent leaves the stored discount alone; null clears it. */
+        discountPercent: percentSchema.nullable().optional(),
       })
     )
     .max(50)
@@ -311,3 +364,30 @@ export const setTripMembersSchema = z.object({
 });
 
 export type SetTripMembersData = z.infer<typeof setTripMembersSchema>;
+
+/**
+ * A place the user has been, logged for the map. Only the place is needed;
+ * the days are for whoever remembers them, and an end needs a start.
+ */
+export const visitPlaceSchema = z.string().trim().min(2, "Say where you went").max(120, "Keep it under 120 characters");
+
+export const logVisitSchema = z
+  .object({
+    place: visitPlaceSchema,
+    startedOn: isoDateSchema.nullable().default(null),
+    endedOn: isoDateSchema.nullable().default(null),
+    note: z
+      .string()
+      .trim()
+      .max(280, "Keep it under 280 characters")
+      .transform((v) => v || null)
+      .nullable()
+      .default(null),
+  })
+  .refine((v) => !v.endedOn || Boolean(v.startedOn), { path: ["startedOn"], message: "Say when it started too" })
+  .refine((v) => !v.endedOn || !v.startedOn || v.endedOn >= v.startedOn, {
+    path: ["endedOn"],
+    message: "It cannot end before it starts",
+  });
+export type LogVisitInput = z.input<typeof logVisitSchema>;
+export type LogVisitData = z.infer<typeof logVisitSchema>;

@@ -79,7 +79,7 @@ mx-auto flex w-full max-w-7xl flex-1 flex-col gap-6 px-4 py-6 sm:px-8 sm:py-8 lg
 - **Vertical:** `py-6 sm:py-8` (24 → 32px top/bottom).
 - **Section rhythm:** `gap-6` (24px) between direct children.
 - **Width:** `max-w-7xl` (1280px) on **every** portal route — the width
-  `/portal/plans` was laid out in — so the column never jumps between modules.
+  `/portal/finance/plans` was laid out in — so the column never jumps between modules.
   The component takes no width prop. A block that needs a shorter measure (a
   form, a paragraph) caps itself inside the container; the page never does.
 
@@ -96,7 +96,7 @@ don't leave a single unprefixed value that phones inherit (see the
 ### Where to render it
 
 **Each route renders its own container.** It used to sit in
-`app/portal/layout.tsx` and sniff `usePathname()` to widen `/portal/plans`,
+`app/portal/layout.tsx` and sniff `usePathname()` to widen `/portal/finance/plans`,
 which buried a list of special-cased routes inside the shared shell and forced
 the whole container to be a client component. Now:
 
@@ -123,7 +123,7 @@ change one, change the others (the separator's `top-18` follows the breathing):
 | Sidebar nav row height / gap | `h-8` / `gap-0.5` | [`app-sidebar.tsx`](../components/app-sidebar.tsx) |
 | Sidebar width | `--sidebar-width: 12rem` (192px; shadcn's default is 16rem) | [`app/portal/layout.tsx`](../app/portal/layout.tsx) |
 | Sidebar separator | 1px `bg-sidebar-border` hairline, `top-18` to `bottom-6`, faded over its outer quarter at each end (`mask-y-from-75%`) | [`app-sidebar.tsx`](../components/app-sidebar.tsx) |
-| Plan panel (xl) | `h-[max(40rem,calc(100svh-11.5rem))]`: the screen less the header (3.5rem), the page's top padding + plan header row + gap (6rem) and its bottom padding (2rem) | [`plan-editor.tsx`](../components/finance/plan-editor.tsx), [`plans/[id]/loading.tsx`](../app/portal/plans/[id]/loading.tsx); the trading journal reuses it ([`trading-journal-view.tsx`](../components/finance/trading/trading-journal-view.tsx), [`trading/loading.tsx`](../app/portal/trading/loading.tsx)) |
+| Plan panel (xl) | `h-[max(40rem,calc(100svh-11.5rem))]`: the screen less the header (3.5rem), the page's top padding + plan header row + gap (6rem) and its bottom padding (2rem) | [`plan-editor.tsx`](../components/finance/plan-editor.tsx), [`plans/[id]/loading.tsx`](../app/portal/finance/plans/[id]/loading.tsx); the trading journal reuses it ([`trading-journal-view.tsx`](../components/finance/trading/trading-journal-view.tsx), [`trading/loading.tsx`](../app/portal/finance/trading/loading.tsx)) |
 
 The header has **no bottom border** — the shell reads as one flat surface (the
 shadcn-docs look). The sidebar is set off by a **hairline that starts where the
@@ -152,7 +152,7 @@ scrollers:
 | Sport bar (the tabs row; the name row above it scrolls away) | `h-12` (48px) at `top-14 md:top-0`, `z-20`, opaque `bg-background` + `border-b` | [`sport-shell.tsx`](../components/entertainment/sports/shared/sport-shell.tsx) |
 | Scroll margin (focus and `scrollIntoView` land below the bar) | `scroll-margin-top` of `--spacing(26)` (104px) below `md` (header + bar), `--spacing(12)` (48px) from `md` (the bar), on everything after `[data-sport-tabs]` (`[data-sport-tabs] ~ * *`). A margin on the content, not padding on the scroller, which would count the stuck bar as hidden and scroll each time a tab took focus | [`globals.css`](../app/globals.css) |
 | Day headings | `top-26 md:top-12` (header + bar, then the bar alone), `z-10`; no `scroll-mt-*` of their own, the rule above clears the bar | [`matches-by-date.tsx`](../components/entertainment/sports/shared/matches-by-date.tsx) |
-| Overview side table (`@4xl` only) | `top-12` (the bar, its label level with a stuck day heading); `bottom-6 self-end` once taller than the room below the bar | [`overview-split.tsx`](../components/entertainment/sports/shared/overview-split.tsx) |
+| Overview side table (from `@2xl`) | `top-26 md:top-12` (header + bar, then the bar, its label level with a stuck day heading); `bottom-6 self-end` once taller than the room below the bar | [`overview-split.tsx`](../components/entertainment/sports/shared/overview-split.tsx) |
 
 Change the bar's height and move the two rows under it, and the scroll
 margin, by the same amount. Never add a `scroll-mt-*` under the bar as well:
@@ -201,24 +201,25 @@ to another offset.
   `space-y-*` and is fine to leave until it is touched — a half-converted
   file is worse than a consistent old one.
 
-## Surfaces & radius (the night-observatory look)
+## Surfaces & radius (the flat tonal look)
 
-- **One radius token.** `--radius` is 16px, so `rounded-md` (buttons, fields,
-  menu items) is 14px, `rounded-lg` (menus, tab tracks) 16px, `rounded-xl`
-  (cards) 20px and `rounded-2xl` (dialogs, bottom sheets) 24px. Never write a
-  pixel radius; pick the step that names the surface.
-- **Tinted surfaces.** Every neutral carries a little indigo: the page is
-  `--background` (porcelain by day, indigo-black at night), cards, fields,
-  dialogs and menus are `--card` / `--popover`, and the one accent is the
-  brand's orbit cyan (`--primary`). Anything that must read as "on top of the
-  page" uses those, not `bg-background` — inside a card `bg-background` paints
-  the page colour. A card's edge is `ring-border` plus `--card-shadow` (a
-  lift by day, a top highlight at night); do not add another shadow.
-- **The sky.** The portal shell carries `.portal-sky` (globals.css): two faint
-  glows and, at night, a star field on a fixed layer behind everything, with a
-  shooting star now and then (none under reduced motion). So the shell's panes
-  are transparent — `SidebarInset` and the desktop sidebar — and a new
-  full-height pane must be too, or it hides the sky.
+- **One radius token, and pills.** `--radius` is 12px, so `rounded-md`
+  (fields, menu items) is 10px, `rounded-lg` (menus) 12px, `rounded-xl` (cards)
+  16px and `rounded-2xl` (dialogs, bottom sheets) 20px. Buttons, tabs, toggle
+  groups, chips and the sidebar's items are pills (`rounded-full`) whatever the
+  token. Never write a pixel radius; pick the step that names the surface.
+- **Tone, not edges.** The look follows Google's AI surfaces: the page is the
+  plain `--background` (white by day, slate at night), and a card or panel is a
+  step of tone on it (`--card`, `--sidebar`) with no ring and no shadow. A
+  border is for what sits INSIDE a card (a nested panel, a field, an outline
+  button). The one accent is blue (`--primary`); at night a filled control is
+  the pale blue with navy text (`--primary-fill` / `--primary-foreground`).
+- **The shell.** The sidebar is a panel the full height of the window with the
+  brand, the fold control and Search at its head and Settings at its foot;
+  folded, it is away and the header carries the way back. The header sits over
+  the content column only: the current area's pages as plain words on the left
+  (`AreaTabs`), search, theme and the account on the right. The page is plain:
+  no backdrop.
 - **Press feedback.** `Button` dims and shrinks a touch on `:active`; do not add
   a second hover-only affordance on top of it.
 - **Control height is 40px** (`h-10`) for `Button`, `Input`, `SelectTrigger`

@@ -69,6 +69,26 @@ describe("a previewed proposal on the itinerary", () => {
     expect(subtotal).toHaveTextContent("$120");
   });
 
+  it("says what was done while an applied proposal settles into the page", () => {
+    Element.prototype.scrollIntoView = vi.fn();
+    const proposal = { id: "p1", previews: [preview], settling: true } as unknown as PendingProposal;
+    render(
+      <PendingProposalProvider value={proposal}>
+        <PendingMarks preview={preview}>
+          <TripItinerary trip={trip([PARK, DINNER])} />
+        </PendingMarks>
+      </PendingProposalProvider>
+    );
+
+    const row = (title: string): HTMLElement => screen.getByText(title).closest("li")!;
+    expect(within(row("Islands of Adventure")).getByText("Added")).toBeInTheDocument();
+    expect(within(row("Toothsome")).getByText("Updated")).toBeInTheDocument();
+    expect(within(row("Swamp tour")).getByText("Removed")).toBeInTheDocument();
+    expect(row("Swamp tour")).toHaveAttribute("data-pending-row", "remove");
+    expect(screen.getByText("3 applied")).toBeInTheDocument();
+    expect(screen.queryByText("3 pending")).not.toBeInTheDocument();
+  });
+
   it("brings the first pending row into view when a proposal lands", () => {
     const scroll = vi.fn();
     Element.prototype.scrollIntoView = scroll;
@@ -89,5 +109,35 @@ describe("a previewed proposal on the itinerary", () => {
     render(<TripItinerary trip={trip([PARK])} />);
     expect(screen.queryByText("New")).toBeNull();
     expect(screen.queryByText(/pending/)).toBeNull();
+  });
+
+  it("keeps an added row's element when it is saved under its real id", () => {
+    const { rerender } = render(
+      <PendingMarks preview={preview}>
+        <TripItinerary trip={trip([PARK, DINNER])} />
+      </PendingMarks>
+    );
+    const previewed = screen.getByText("Islands of Adventure").closest("li")!;
+
+    // Applied: the preview lets go, and the park comes back with the id the database gave it.
+    rerender(
+      <PendingMarks preview={null}>
+        <TripItinerary trip={trip([{ ...PARK, id: "park-saved" }, DINNER])} />
+      </PendingMarks>
+    );
+
+    expect(screen.getByText("Islands of Adventure").closest("li")).toBe(previewed);
+    expect(previewed).not.toHaveAttribute("data-pending-row");
+  });
+
+  it("marks a day the proposal empties, so its heading goes with its last row", () => {
+    render(
+      <PendingMarks preview={{ ...preview, trip: trip([DINNER]), marks: { tour: "remove" } }}>
+        <TripItinerary trip={trip([DINNER])} />
+      </PendingMarks>
+    );
+
+    expect(screen.getByText("Monday, Jan 18").closest("section")).toHaveAttribute("data-pending-leaving");
+    expect(screen.getByText("Sunday, Jan 17").closest("section")).not.toHaveAttribute("data-pending-leaving");
   });
 });

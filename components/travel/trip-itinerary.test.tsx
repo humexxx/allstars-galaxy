@@ -3,6 +3,8 @@ import { fireEvent, render, screen } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 
 import { TripItinerary } from "./trip-itinerary";
+import { PendingMarks } from "./assistant/pending-preview";
+import type { TripPreview } from "@/types/travel-assistant";
 import type { ItineraryViewer } from "@/lib/travel/viewer";
 import type { TripItemWithStops, TripWithRelations } from "@/types/travel";
 
@@ -10,6 +12,7 @@ vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh: vi.fn() }) }));
 vi.mock("@/app/actions/travel", () => ({
   addTripItemAction: vi.fn(),
   deleteTripItemAction: vi.fn(),
+  reorderTripItemsAction: vi.fn(),
   updateTripItemAction: vi.fn(),
 }));
 
@@ -132,7 +135,7 @@ describe("price column alignment", () => {
     // card's edge, which is the whole complaint this answers.
     const { container } = render(<TripItinerary trip={trip(FRIDAY)} partySize={2} />);
 
-    expect(container.querySelector("span[aria-hidden]")).toBeNull();
+    expect(container.querySelector("li > span[aria-hidden]")).toBeNull();
     expect(screen.queryByLabelText(/^Actions for/)).not.toBeInTheDocument();
     expect(screen.queryByLabelText("Delete item")).not.toBeInTheDocument();
   });
@@ -168,5 +171,71 @@ describe("price column alignment", () => {
     render(<TripItinerary trip={trip(FRIDAY)} partySize={2} />);
 
     expect(screen.getByText("$600 ~ $800").className).toContain("whitespace-nowrap");
+  });
+});
+
+describe("putting a day in order", () => {
+  it("makes each row's icon a handle when the day has more than one item", () => {
+    render(<TripItinerary trip={trip(FRIDAY)} partySize={2} />);
+
+    expect(screen.getAllByRole("button", { name: /^Reorder / })).toHaveLength(FRIDAY.length);
+  });
+
+  it("offers no handle on a day with one item: there is no order to change", () => {
+    render(<TripItinerary trip={trip([FRIDAY[0]])} partySize={2} />);
+
+    expect(screen.queryByRole("button", { name: /^Reorder / })).toBeNull();
+  });
+
+  it("does not open the item when its handle is clicked", () => {
+    render(<TripItinerary trip={trip(FRIDAY)} partySize={2} />);
+
+    fireEvent.click(screen.getAllByRole("button", { name: /^Reorder / })[0]);
+
+    expect(screen.queryByRole("button", { name: /delete/i })).toBeNull();
+  });
+});
+
+describe("a proposal that only touches an item's photos", () => {
+  const photo = (id: string) => ({ id, itemId: "hotel", url: `https://x/${id}.jpg`, caption: null });
+  const withPhotos = [FRIDAY[0], { ...FRIDAY[1], photos: [photo("old"), photo("n1"), photo("n2")] }] as TripItemWithStops[];
+  const preview = (over: Partial<TripPreview>): TripPreview =>
+    ({
+      tripId: "t1",
+      trip: null,
+      isNew: false,
+      marks: {},
+      fields: {},
+      itemsBefore: {},
+      removed: { items: [], members: [], photos: [], payments: [] },
+      before: null,
+      ...over,
+    }) as TripPreview;
+
+  it("lights the item up and says how many pictures are coming", () => {
+    render(
+      <PendingMarks preview={preview({ marks: { n1: "add", n2: "add" } })}>
+        <TripItinerary trip={trip(withPhotos)} partySize={2} />
+      </PendingMarks>
+    );
+
+    expect(screen.getByText("2 new photos")).toBeInTheDocument();
+    expect(screen.getAllByText("New photo")).toHaveLength(2);
+    expect(screen.getByText("1 pending")).toBeInTheDocument();
+    // The flight is not part of it.
+    expect(screen.getAllByRole("listitem")[0].className).not.toContain("assistant-pending-in");
+    expect(screen.getAllByRole("listitem")[1].className).toContain("assistant-pending-in");
+  });
+
+  it("keeps a picture that is going on the row, marked, until it is applied", () => {
+    const gone = { ...photo("gone"), tripId: "t1" } as unknown as TripPreview["removed"]["photos"][number];
+    render(
+      <PendingMarks preview={preview({ marks: { gone: "remove" }, removed: { items: [], members: [], photos: [gone], payments: [] } })}>
+        <TripItinerary trip={trip([FRIDAY[0], { ...FRIDAY[1], photos: [photo("old")] } as TripItemWithStops])} partySize={2} />
+      </PendingMarks>
+    );
+
+    expect(screen.getByText("1 photo removed")).toBeInTheDocument();
+    expect(screen.getByText("Photo being removed")).toBeInTheDocument();
   });
 });

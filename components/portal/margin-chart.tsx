@@ -232,7 +232,7 @@ export function MarginChart({
       ) : (
       <ChartContainer config={CONFIG} className="h-64 w-full sm:h-80">
         <AreaChart data={data} margin={{ left: 0, right: 8, top: 8, bottom: 0 }}>
-          <CartesianGrid vertical={false} strokeDasharray="3 3" strokeOpacity={0.4} />
+          <CartesianGrid vertical={false} strokeOpacity={0.25} />
           <XAxis
             dataKey="month"
             tickLine={false}
@@ -297,7 +297,7 @@ export function MarginChart({
             type="monotone"
             stroke="var(--color-liability)"
             fill="var(--color-liability)"
-            fillOpacity={0.12}
+            fillOpacity={0.06}
             strokeWidth={2}
           />
           <Area
@@ -305,7 +305,7 @@ export function MarginChart({
             type="monotone"
             stroke="var(--color-deployed)"
             fill="var(--color-deployed)"
-            fillOpacity={0.2}
+            fillOpacity={0.1}
             strokeWidth={2}
           />
         </AreaChart>

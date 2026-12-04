@@ -7,7 +7,7 @@ const PLAN = "22222222-2222-4222-8222-222222222222";
 vi.mock("next/navigation", () => ({
   useRouter: () => router,
   useParams: () => ({ id: PLAN }),
-  usePathname: () => `/portal/plans/${PLAN}`,
+  usePathname: () => `/portal/finance/plans/${PLAN}`,
 }));
 vi.mock("@/app/actions/plans-assistant", () => ({ applyPlanChangesAction: vi.fn() }));
 vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: vi.fn() } }));

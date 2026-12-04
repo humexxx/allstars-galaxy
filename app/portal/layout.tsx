@@ -1,5 +1,6 @@
 import { redirect } from "next/navigation";
 import { AppHeader } from "@/components/app-header";
+import { firstName, greeting } from "@/lib/utils/greeting";
 import { SkipLink } from "@/components/skip-link";
 import { SidebarInset, SidebarProvider } from "@/components/ui/sidebar";
 import { AppSidebar } from "@/components/app-sidebar";
@@ -58,16 +59,10 @@ export default async function PortalLayout({
             `overflow-auto` never gives it the chance. From `md` up the shell
             goes back to filling the viewport with its own scrolling pane,
             which is what keeps the sidebar and header fixed. */}
-          <div className="portal-sky flex min-h-svh w-full flex-col md:h-svh">
+          {/* The sidebar is a panel the full height of the window; the header
+            sits over the content only, in the content's own column. */}
+          <div className="flex min-h-svh w-full md:h-svh">
             <SkipLink />
-            <AppHeader
-              realUser={ctx.realUser}
-              impersonatedUser={ctx.impersonatedUser}
-              role={ctx.realRole ?? "user"}
-              isImpersonating={ctx.isImpersonating}
-              disabledModules={disabledModules}
-            />
-            <div className="flex min-h-0 flex-1">
               <AppSidebar
                 role={ctx.realRole ?? "user"}
                 isImpersonating={ctx.isImpersonating}
@@ -77,7 +72,22 @@ export default async function PortalLayout({
                 min-content width by default, so from `lg` (sidebar showing) a
                 wide board or table pushed the whole page sideways by the
                 sidebar's width instead of scrolling inside its own card. */}
-              <SidebarInset className="min-w-0 bg-transparent">
+              <SidebarInset className="min-h-0 min-w-0 bg-transparent">
+                <AppHeader
+                  greeting={greeting(
+                    timeZone,
+                    firstName(
+                      ctx.impersonatedUser
+                        ? ctx.impersonatedUser.fullName
+                        : (ctx.realUser.user_metadata.full_name as string | undefined)
+                    )
+                  )}
+                  realUser={ctx.realUser}
+                  impersonatedUser={ctx.impersonatedUser}
+                  role={ctx.realRole ?? "user"}
+                  isImpersonating={ctx.isImpersonating}
+                  disabledModules={disabledModules}
+                />
                 {/* No container here: each route renders its own
                   `PortalPageContainer`. `relative`: an absolutely placed
                   descendant with nothing positioned nearer (every `sr-only`
@@ -88,18 +98,14 @@ export default async function PortalLayout({
                   tabIndex={-1}
                   className="relative flex min-h-0 min-w-0 flex-1 flex-col outline-none md:overflow-auto"
                 >
-                  {/* Every page stands on the backdrop grid, faded out at
-                      all four edges. A page with a mascot is at least a
-                      little taller than the window, so the mascot only
-                      peeks in under the fold and the page's own content has
-                      the screen. */}
-                  <div className="relative flex flex-1 flex-col has-[[data-page-mascot]]:min-h-[calc(100svh+4rem)]">
-                    <div aria-hidden className="portal-grid pointer-events-none absolute inset-0 -z-1" />
+                  {/* A page with a mascot is at least a little taller than the
+                      window, so the mascot only peeks in under the fold and
+                      the page's own content has the screen. */}
+                  <div className="flex flex-1 flex-col has-[[data-page-mascot]]:min-h-[calc(100svh+4rem)]">
                     {children}
                   </div>
                 </main>
               </SidebarInset>
-            </div>
           </div>
           <DevToolsDrawer />
           {keyExpiry && <AiKeyExpiryNotice {...keyExpiry} />}

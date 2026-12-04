@@ -51,12 +51,14 @@ export function TradingAssistant(): React.ReactElement {
     context: () => ({ key: "journal", value: {} }),
     onEvent: (event, chat) => {
       if (event.type !== "proposal") return false;
+      const cardId = chat.newId();
       chat.setEntries((all) => [
         // A newer proposal replaces one still waiting.
         ...all.map((e) => (e.kind === "proposal" && e.state === "open" ? { ...e, state: "cancelled" as const } : e)),
-        { kind: "proposal", id: chat.newId(), proposal: event.proposal, state: "open" },
+        { kind: "proposal", id: cardId, proposal: event.proposal, state: "open" },
       ]);
-      chat.breakText();
+      // The card closes the answer: what is said after it reads above it.
+      chat.keepLast(cardId);
       return true;
     },
   });
@@ -98,7 +100,7 @@ export function TradingAssistant(): React.ReactElement {
           busy={busy}
         />
 
-        <div ref={scroller} className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto p-4">
+        <div ref={scroller} className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto p-4">
           {entries.length === 0 && (
             <Suggestions
               items={SUGGESTIONS}
@@ -114,7 +116,7 @@ export function TradingAssistant(): React.ReactElement {
               case "user":
                 return <UserBubble key={entry.id} text={entry.text} />;
               case "assistant":
-                return <AssistantBubble key={entry.id} text={entry.text} />;
+                return <AssistantBubble key={entry.id} text={entry.text} streaming={entry.id === chat.streamingId} />;
               case "error":
                 return <AssistantError key={entry.id} message={entry.message} />;
               case "proposal":

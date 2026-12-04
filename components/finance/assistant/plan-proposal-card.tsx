@@ -43,7 +43,7 @@ export function PlanProposalCard({
   return (
     <div
       data-slot="plan-proposal-card"
-      className={cn("flex flex-col gap-3 rounded-xl border bg-card p-3", state === "cancelled" && "opacity-60")}
+      className={cn("assistant-rise flex flex-col gap-3 rounded-2xl border bg-card p-4 transition-opacity duration-300", state === "cancelled" && "opacity-60")}
     >
       <div className="flex items-start justify-between gap-2">
         <Text weight="medium" className="min-w-0">
@@ -88,13 +88,15 @@ export function PlanProposalCard({
       )}
 
       {(state === "open" || state === "applying") && (
-        <div className="flex gap-2">
+        <div className="flex justify-end gap-2">
+          {/* Outlined, as Cancel is beside every Save in the app: bare text
+              next to the filled Apply read as a label, not its other half. */}
+          <Button size="sm" variant="outline" onClick={onCancel} disabled={state === "applying"}>
+            Discard
+          </Button>
           <Button size="sm" onClick={onApply} disabled={state === "applying"}>
             {state === "applying" ? <Spinner /> : <Check />}
             Apply
-          </Button>
-          <Button size="sm" variant="ghost" onClick={onCancel} disabled={state === "applying"}>
-            Discard
           </Button>
         </div>
       )}
@@ -105,7 +107,7 @@ export function PlanProposalCard({
 /** Where a receipt's plan lives: its own id, or the id Apply gave a new one. */
 function planHref(effect: PlanEffect, created: { id: string; name: string }[] = []): string | undefined {
   const id = effect.planId ?? created.find((p) => p.name === effect.planName)?.id;
-  return id ? `/portal/plans/${id}` : undefined;
+  return id ? `/portal/finance/plans/${id}` : undefined;
 }
 
 function groupByPlan(lines: PlanChangeLine[]): [string, PlanChangeLine[]][] {

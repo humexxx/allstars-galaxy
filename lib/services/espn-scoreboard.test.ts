@@ -271,6 +271,7 @@ describe("series", () => {
       winnerTeamId: "tb",
       date: "2026-10-20T00:00:00Z",
       bestOf: 7,
+      games: expect.any(Array),
     });
     // Two wins take a best-of-three Wild Card.
     const [wildCard] = groupSeries([
@@ -278,6 +279,21 @@ describe("series", () => {
       game(0, 0, "2026-09-30T21:00:00Z", "hou", "chw", "chw"),
     ]);
     expect(seriesTie(wildCard, "wc", 3)).toMatchObject({ homeScore: 0, awayScore: 2, winnerTeamId: "chw" });
+  });
+
+  it("keeps each game's score on the series' own sides, whoever was at home that night", () => {
+    const scored = (g: SeriesGame, homeScore: number, awayScore: number): SeriesGame => ({ ...g, homeScore, awayScore });
+    const [series] = groupSeries([
+      scored(game(3, null, "2026-10-24T00:00:00Z", "mil", "tb", "mil"), 5, 3),
+      // Game two moved to Tampa Bay: Milwaukee is the visitor, and still the tie's first side.
+      scored(game(3, null, "2026-10-26T00:00:00Z", "tb", "mil", "tb"), 4, 1),
+      game(3, null, "2026-10-27T00:00:00Z", "tb", "mil", null),
+    ]);
+    expect(seriesTie(series, "ws", 7).games).toEqual([
+      { date: "2026-10-24T00:00:00Z", homeScore: 5, awayScore: 3 },
+      { date: "2026-10-26T00:00:00Z", homeScore: 1, awayScore: 4 },
+      { date: "2026-10-27T00:00:00Z", homeScore: null, awayScore: null },
+    ]);
   });
 
   it("leaves a series under way undecided, dated by its next game", () => {

@@ -44,7 +44,7 @@ export async function setShowContextAvatarAction(
     });
     revalidatePath(SETTINGS_PATH);
     // The avatar renders from the plans layout, so invalidate the whole subtree.
-    revalidatePath("/portal/plans", "layout");
+    revalidatePath("/portal/finance/plans", "layout");
     return { success: true };
   });
 }
@@ -87,7 +87,7 @@ export async function setFinanceMilestonesAction(
     });
     revalidatePath(SETTINGS_PATH);
     // Every plan chart annotates these, so invalidate the whole plans subtree.
-    revalidatePath("/portal/plans", "layout");
+    revalidatePath("/portal/finance/plans", "layout");
     return { success: true, data: parsed.data.milestones };
   });
 }

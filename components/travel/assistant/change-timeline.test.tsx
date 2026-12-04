@@ -54,6 +54,16 @@ describe("ChangeTimeline", () => {
     expect(bar.style.width).toBe(`${(1 / 9) * 100}%`);
   });
 
+  it("leaves out what stays on its days: a rename has nothing to show on a calendar", () => {
+    const days = { from: "2027-01-12", to: "2027-01-16" };
+    const { container } = render(
+      <ChangeTimeline
+        lines={[{ action: "change", subject: "trip", tripTitle: "Orlando", title: "Orlando 2027", before: days, after: days }]}
+      />
+    );
+    expect(container).toBeEmptyDOMElement();
+  });
+
   it("draws nothing for a proposal that moves no days", () => {
     const { container } = render(
       <ChangeTimeline lines={[{ action: "add", subject: "photo", tripTitle: "Orlando", title: "Photo" }]} />

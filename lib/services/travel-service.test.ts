@@ -105,6 +105,7 @@ import {
   createTripShare,
   deleteTrip,
   deleteTripItem,
+  reorderTripItems,
   deleteTripPhoto,
   deleteTripShare,
   getDashboardTravelSummary,
@@ -242,7 +243,9 @@ describe("getTripWithRelations", () => {
     const photos = [{ id: "p-1", tripId, url: "https://x/y.jpg" }];
     const shares = [{ id: "s-1", tripId, token: "abc" }];
     const stops = [{ id: "st-1", itemId: "i-1", dayNumber: 1, place: "At sea" }];
-    const members = [{ id: "m-1", name: "Ana", email: null, sharePercent: null }];
+    const members = [
+      { id: "m-1", name: "Ana", email: null, sharePercent: null, discountPercent: null },
+    ];
 
     queueSelect([trip]);
     queueSelect(items);
@@ -260,13 +263,13 @@ describe("getTripWithRelations", () => {
     // Each item carries its own stops, attached from the single stops query
     // rather than one query per item.
     expect(out?.items).toEqual([
-      { ...items[0], stops, photos: [], payerIds: [], attendeeIds: [] },
+      { ...items[0], stops, photos: [], payerIds: [], attendeeIds: [], discounts: {} },
     ]);
     expect(out?.members).toEqual(members);
-    // 1 for the trip + 8 parallel queries for relations. The count is the
+    // 1 for the trip + 9 parallel queries for relations. The count is the
     // point: every relation is one query for the whole trip, so adding a
     // relation must not add a query per row.
-    expect(dbMock.select).toHaveBeenCalledTimes(9);
+    expect(dbMock.select).toHaveBeenCalledTimes(10);
   });
 });
 
@@ -391,6 +394,24 @@ describe("updateTripItem", () => {
 
     expect(out).toEqual(updated);
     expect(dbMock.update).toHaveBeenCalledOnce();
+  });
+});
+
+describe("reorderTripItems", () => {
+  it("renumbers the day in one update, after the ownership check", async () => {
+    queueSelect([{ userId: USER_ID }]);
+    queueUpdate([]);
+
+    await reorderTripItems(USER_ID, TRIP_ID, { itemIds: ["i-2", "i-1"] });
+
+    expect(dbMock.update).toHaveBeenCalledOnce();
+  });
+
+  it("writes nothing on somebody else's trip", async () => {
+    queueSelect([{ userId: "someone-else" }]);
+
+    await expect(reorderTripItems(USER_ID, TRIP_ID, { itemIds: ["i-1"] })).rejects.toThrow();
+    expect(dbMock.update).not.toHaveBeenCalled();
   });
 });
 
@@ -841,8 +862,9 @@ describe("getPublicTripByToken", () => {
     expect(JSON.stringify(out)).not.toContain("Jason");
     // The scope reuses the items already in hand rather than querying them a
     // second time. Counting the selects is what keeps a second round trip
-    // from creeping back in behind the first.
-    expect(dbMock.select).toHaveBeenCalledTimes(9);
+    // from creeping back in behind the first. Two of them are the trip's
+    // discounts, read in that same round.
+    expect(dbMock.select).toHaveBeenCalledTimes(11);
   });
 
   it("carries no prices or notes on a link that hides prices", async () => {

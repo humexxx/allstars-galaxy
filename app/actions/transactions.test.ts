@@ -120,7 +120,7 @@ describe("createTransactionAction", () => {
       entityId: TRANSACTION_ID,
     });
 
-    expect(revalidatePath).toHaveBeenCalledWith("/portal/portfolio");
+    expect(revalidatePath).toHaveBeenCalledWith("/portal/finance/portfolio");
     expect(revalidatePath).toHaveBeenCalledWith("/portal/admin/transactions");
     expect(revalidatePath).toHaveBeenCalledTimes(2);
 

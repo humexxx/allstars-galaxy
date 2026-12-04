@@ -59,7 +59,7 @@ export function PageHeader({
           {eyebrow && <Eyebrow as="div">{eyebrow}</Eyebrow>}
           <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
             {back && size === "compact" && <PageHeaderBackButton back={back} iconOnly />}
-            <Heading level={size === "compact" ? "h3" : "h1"} as="h1">
+            <Heading level="title" as="h1">
               {title}
             </Heading>
             {badge}

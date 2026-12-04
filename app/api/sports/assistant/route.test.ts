@@ -185,6 +185,6 @@ describe("describePage", () => {
   it("names a race, a tournament and the rest of the portal", () => {
     expect(describePage("/portal/entertainment/sports/f1/7?tab=results", [])).toMatch(/the page of F1 round 7/);
     expect(describePage("/portal/entertainment/sports/tennis/atp-rg", [])).toMatch(/tennis tournament with id atp-rg/);
-    expect(describePage("/portal/plans", [])).toBe("The user has /portal/plans open.");
+    expect(describePage("/portal/finance/plans", [])).toBe("The user has /portal/finance/plans open.");
   });
 });

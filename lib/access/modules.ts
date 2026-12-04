@@ -1,15 +1,15 @@
 /**
  * The product modules an admin can turn off for one account. A module that is
- * off stays in that account's nav, greyed out, and its pages, actions and
+ * off is left out of that account's nav, and its pages, actions and
  * assistant refuse the account; its dashboard card is not drawn and the plans
  * leave its money out. Everyone starts with every module on: what is stored
  * is the list of modules turned OFF (`users.disabled_modules`), so a module
  * added here later is on for everyone until an admin says otherwise.
  */
 export const APP_MODULES = [
-  { key: "plans", label: "Plans", area: "Finance", url: "/portal/plans" },
-  { key: "portfolio", label: "Portfolio", area: "Finance", url: "/portal/portfolio" },
-  { key: "trading", label: "Trading Journal", area: "Finance", url: "/portal/trading" },
+  { key: "plans", label: "Plans", area: "Finance", url: "/portal/finance/plans" },
+  { key: "portfolio", label: "Portfolio", area: "Finance", url: "/portal/finance/portfolio" },
+  { key: "trading", label: "Trading Journal", area: "Finance", url: "/portal/finance/trading" },
   { key: "board", label: "Board", area: "Productivity", url: "/portal/productivity/board" },
   { key: "road-paths", label: "Road Paths", area: "Productivity", url: "/portal/productivity/road-paths" },
   { key: "travel", label: "Travel Planner", area: "Entertainment", url: "/portal/entertainment/travel-planner" },

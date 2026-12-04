@@ -10,7 +10,9 @@ import {
   type RefObject,
 } from "react";
 import Link from "next/link";
-import { ChevronDown, ChevronRight } from "lucide-react";
+import { ArrowLeft, ChevronDown, ChevronLeft, ChevronRight } from "lucide-react";
+
+import { Button } from "@/components/ui/button";
 
 import {
   DropdownMenu,
@@ -50,11 +52,19 @@ type SportShellProps = {
    * step the way back.
    */
   parent?: { label: string; href: string };
+  /**
+   * The pages either side of this one in its series (the race before, the
+   * race after): two arrows beside the name, so a season is read through
+   * without going back to its list between each.
+   */
+  siblings?: { previous?: SiblingPage; next?: SiblingPage };
   /** Tab strip: the sticky row under the name. */
   tabs?: ReactNode;
   children: ReactNode;
   className?: string;
 };
+
+type SiblingPage = { label: string; href: string };
 
 const SELECTED_TAB = '[role="tab"][aria-selected="true"]';
 
@@ -78,6 +88,7 @@ export function SportShell({
   subtitle,
   titleMenu,
   parent,
+  siblings,
   tabs,
   children,
   className,
@@ -131,7 +142,7 @@ export function SportShell({
   // name still lines up with the subtitle. Pulling the button out instead
   // capped it at the heading's width, 16px short of the name.
   const heading = (
-    <Heading level="h4" as="h1" className={cn("min-w-0", titleMenu && "-mx-2")}>
+    <Heading level="title" as="h1" className={cn("min-w-0", titleMenu && "-mx-2")}>
       {titleMenu ? (
         <DropdownMenu>
           {/* The sidebar's hover step: `muted` hardly shows on the page's grey. */}
@@ -147,7 +158,7 @@ export function SportShell({
           </DropdownMenuContent>
         </DropdownMenu>
       ) : (
-        <span className="block truncate">{title}</span>
+        <span className="line-clamp-2 sm:line-clamp-1">{title}</span>
       )}
     </Heading>
   );
@@ -160,20 +171,33 @@ export function SportShell({
         // rather than wrap under it into a row of their own.
         className="flex flex-wrap items-center justify-between gap-x-6 gap-y-3 pb-4 @5xl:flex-nowrap"
       >
-        <div className="flex min-w-0 items-center gap-3">
-          {emoji && (
-            <span
-              aria-hidden
-              className="grid size-10 shrink-0 place-items-center rounded-lg bg-card text-xl ring-1 ring-foreground/10"
-            >
-              {emoji}
-            </span>
+        {/* From `@5xl`, where the sports share this line, the name keeps its
+            width and the strip of sports is what gives way: it scrolls. */}
+        <div className="flex min-w-0 items-center gap-3 @5xl:max-w-3/5 @5xl:shrink-0">
+          {parent ? (
+            // The way back, where the sport's emoji stands on its own page: the
+            // breadcrumb's first step alone did not read as something to press.
+            <Button variant="outline" size="icon" asChild className="shrink-0">
+              <Link href={parent.href} aria-label={`Back to ${parent.label}`} title={`Back to ${parent.label}`}>
+                <ArrowLeft />
+              </Link>
+            </Button>
+          ) : (
+            emoji && (
+              <span
+                aria-hidden
+                className="grid size-10 shrink-0 place-items-center rounded-lg bg-card text-xl ring-1 ring-foreground/10"
+              >
+                {emoji}
+              </span>
+            )
           )}
           <div className="flex min-w-0 flex-col">
             {parent ? (
               <div className="flex min-w-0 items-center gap-1.5">
-                <nav aria-label="Breadcrumb" className="shrink-0">
-                  <Heading level="h4" asChild>
+                {/* On a phone the button before it is the way back, and the name gets the line. */}
+                <nav aria-label="Breadcrumb" className="hidden shrink-0 @xl:block">
+                  <Heading level="title" asChild>
                     <Link
                       href={parent.href}
                       className="rounded-sm text-muted-foreground transition-colors hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-hidden"
@@ -182,7 +206,7 @@ export function SportShell({
                     </Link>
                   </Heading>
                 </nav>
-                <ChevronRight aria-hidden className="size-4 shrink-0 text-muted-foreground" />
+                <ChevronRight aria-hidden className="hidden size-4 shrink-0 text-muted-foreground @xl:block" />
                 {heading}
               </div>
             ) : (
@@ -194,6 +218,12 @@ export function SportShell({
               </Text>
             )}
           </div>
+          {siblings && (siblings.previous || siblings.next) && (
+            <nav aria-label="Previous and next" className="flex shrink-0 items-center gap-1">
+              <SiblingLink page={siblings.previous} direction="previous" />
+              <SiblingLink page={siblings.next} direction="next" />
+            </nav>
+          )}
         </div>
         {hubControls && (
           // Under a sport (a race, a tournament) the breadcrumb is the way
@@ -240,6 +270,32 @@ export function SportShell({
         {children}
       </div>
     </div>
+  );
+}
+
+/** One arrow of the pair; the end of the series keeps its place, switched off. */
+function SiblingLink({
+  page,
+  direction,
+}: {
+  page: SiblingPage | undefined;
+  direction: "previous" | "next";
+}): React.ReactElement {
+  const Icon = direction === "previous" ? ChevronLeft : ChevronRight;
+  if (!page) {
+    return (
+      <Button variant="ghost" size="icon-sm" disabled aria-label={`No ${direction} one`}>
+        <Icon />
+      </Button>
+    );
+  }
+  const label = `${direction === "previous" ? "Previous" : "Next"}: ${page.label}`;
+  return (
+    <Button variant="ghost" size="icon-sm" asChild>
+      <Link href={page.href} aria-label={label} title={label}>
+        <Icon />
+      </Link>
+    </Button>
   );
 }
 

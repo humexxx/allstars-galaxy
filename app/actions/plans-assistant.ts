@@ -13,7 +13,7 @@ import type { AppliedPlanChanges } from "@/types/plans-assistant";
 
 /** Every plan surface and the dashboard card: one proposal can touch several plans. */
 function revalidatePlans(): void {
-  revalidatePath("/portal/plans", "layout");
+  revalidatePath("/portal/finance/plans", "layout");
   revalidatePath("/portal");
 }
 

@@ -5,8 +5,6 @@ import { useRouter } from "next/navigation";
 
 import { SearchIcon } from "lucide-react";
 
-import { Kbd } from "@/components/ui/kbd";
-import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import {
   Command,
@@ -32,6 +30,9 @@ type CommandMenuProps = {
  * command palette over the portal's pages. Navigation comes straight from
  * `PORTAL_NAV`, so it always matches the sidebar and header.
  */
+/** Fired on `window` to open the menu from anywhere (the sidebar's Search row). */
+export const OPEN_COMMAND_MENU = "portal:open-command-menu";
+
 export function CommandMenu({
   role,
   isImpersonating = false,
@@ -47,8 +48,13 @@ export function CommandMenu({
         setOpen((prev) => !prev);
       }
     };
+    const onAsk = (): void => setOpen(true);
     document.addEventListener("keydown", onKeyDown);
-    return () => document.removeEventListener("keydown", onKeyDown);
+    window.addEventListener(OPEN_COMMAND_MENU, onAsk);
+    return () => {
+      document.removeEventListener("keydown", onKeyDown);
+      window.removeEventListener(OPEN_COMMAND_MENU, onAsk);
+    };
   }, []);
 
   // Skip disabled sections/items — there's nothing to navigate to.
@@ -74,22 +80,10 @@ export function CommandMenu({
 
   return (
     <>
-      <Button
-        variant="outline"
-        onClick={() => setOpen(true)}
-        aria-label="Search"
-        className={cn(
-          // Icon-only square on phones (sized for touch), full search field
-          // from sm up where the pointer is a mouse.
-          "relative size-9 justify-center rounded-md bg-muted/50 px-0 text-sm font-normal text-muted-foreground shadow-none",
-          "sm:h-8 sm:w-44 sm:justify-start sm:px-3 md:w-56 lg:w-64"
-        )}
-      >
-        <SearchIcon className="sm:hidden" />
-        <span className="hidden sm:inline-flex">Search…</span>
-        <Kbd className="absolute top-1/2 right-1.5 hidden -translate-y-1/2 border bg-background sm:inline-flex">
-          ⌘K
-        </Kbd>
+      {/* The sidebar's Search row is the field; this is the way in when the
+          sidebar is away (a phone, or collapsed). */}
+      <Button variant="ghost" size="icon" onClick={() => setOpen(true)} aria-label="Search" className="text-muted-foreground">
+        <SearchIcon />
       </Button>
 
       <CommandDialog

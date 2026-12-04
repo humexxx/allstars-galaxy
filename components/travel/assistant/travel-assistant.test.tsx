@@ -96,6 +96,35 @@ afterEach(() => {
 });
 
 describe("TravelAssistant", () => {
+  it("ends the answer on the card: what is said after proposing reads above it", async () => {
+    stream([
+      { type: "text", text: "Moví el hotel." },
+      { type: "proposal", proposal: PROPOSAL },
+      { type: "text", text: "Revisá las fechas " },
+      { type: "text", text: "antes de aplicar." },
+    ]);
+
+    await say("Mové el hotel");
+
+    const after = await screen.findByText("Revisá las fechas antes de aplicar.");
+    const card = document.querySelector('[data-slot="proposal-card"]')!;
+    // One reply, two paragraphs, then the decision.
+    const reply = after.closest('[data-slot="assistant-message"]')!;
+    expect(reply).toHaveTextContent("Moví el hotel.");
+    expect(reply.querySelectorAll("p")).toHaveLength(2);
+    expect(reply.compareDocumentPosition(card) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+
+  it("puts the reply above the card even when nothing was said before it", async () => {
+    stream([{ type: "proposal", proposal: PROPOSAL }, { type: "text", text: "Listo para revisar." }]);
+
+    await say("Mové el hotel");
+
+    const reply = (await screen.findByText("Listo para revisar.")).closest('[data-slot="assistant-message"]')!;
+    const card = document.querySelector('[data-slot="proposal-card"]')!;
+    expect(reply.compareDocumentPosition(card) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+
   it("sends the message with the open trip, then streams the answer and the card", async () => {
     const fetchMock = stream([
       { type: "text", text: "Te propongo " },
@@ -149,9 +178,18 @@ describe("TravelAssistant", () => {
   it("cancels without writing anything", async () => {
     stream([{ type: "proposal", proposal: PROPOSAL }]);
     await say("Agregá Universal");
-    fireEvent.click(await screen.findByRole("button", { name: "Cancel" }));
-    expect(screen.getByText("Cancelled")).toBeInTheDocument();
+    fireEvent.click(await screen.findByRole("button", { name: "Discard" }));
+    expect(screen.getByText("Discarded")).toBeInTheDocument();
     expect(applyTravelChangesAction).not.toHaveBeenCalled();
+  });
+
+  it("gives the card back when Apply never reaches the server", async () => {
+    vi.mocked(applyTravelChangesAction).mockRejectedValueOnce(new Error("Failed to fetch"));
+    stream([{ type: "proposal", proposal: PROPOSAL }]);
+    await say("Agregá Universal");
+    fireEvent.click(await screen.findByRole("button", { name: "Apply" }));
+    expect(await screen.findByText(/Could not reach the server/)).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Apply" })).toBeEnabled();
   });
 
   it("undoes the newest applied card", async () => {

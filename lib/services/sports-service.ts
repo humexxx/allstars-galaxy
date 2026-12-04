@@ -27,6 +27,7 @@ import { splitSeasonLabel } from "@/lib/sports/season";
 import { calendarDayInTimeZone, formatDay, formatDayRange } from "@/lib/utils/date";
 import { topSeeds } from "@/lib/sports/racquet";
 import type {
+  BracketMatch,
   BracketRound,
   DashboardBracket,
   DashboardBracketSide,
@@ -57,6 +58,7 @@ import type {
   PlayerRanking,
   RacquetData,
   RacquetDraw,
+  RacquetTournament,
   RacquetSport,
   SurfData,
   SurfDraw,
@@ -701,6 +703,16 @@ function withoutSpareLegs(ties: BracketTie[], feeding: number | undefined): Brac
   return once.filter((t) => !(t.home.tbd && t.away.tbd && spare-- > 0));
 }
 
+/**
+ * A home-and-away tie's goals while it is still open: the legs scored so far.
+ * Its aggregate is only set once both are over, so the final stood without a
+ * score for the days between its two legs.
+ */
+function goalsSoFar(match: BracketMatch, key: "homeScore" | "awayScore"): number | null {
+  const scored = (match.legs ?? []).filter((leg) => leg.homeScore !== null && leg.awayScore !== null);
+  return scored.length > 0 ? scored.reduce((sum, leg) => sum + (leg[key] ?? 0), 0) : null;
+}
+
 /** A knockout between teams, for a card: LoL's events, a league's postseason. */
 function teamBracket(
   label: string,
@@ -725,10 +737,19 @@ function teamBracket(
         .map((m) => ({
           id: m.id,
           // A two-legged tie is read by its aggregate.
-          home: entrant(m.homeTeamId, m.aggregateHome ?? m.homeScore, Boolean(m.homeTeamId) && m.winnerTeamId === m.homeTeamId),
-          away: entrant(m.awayTeamId, m.aggregateAway ?? m.awayScore, Boolean(m.awayTeamId) && m.winnerTeamId === m.awayTeamId),
+          home: entrant(m.homeTeamId, m.aggregateHome ?? m.homeScore ?? goalsSoFar(m, "homeScore"), Boolean(m.homeTeamId) && m.winnerTeamId === m.homeTeamId),
+          away: entrant(m.awayTeamId, m.aggregateAway ?? m.awayScore ?? goalsSoFar(m, "awayScore"), Boolean(m.awayTeamId) && m.winnerTeamId === m.awayTeamId),
           decided: Boolean(m.winnerTeamId),
           playedAt: m.date,
+          // Home and away: each game beside the aggregate, or two legs read as one score.
+          ...(m.legs?.length && {
+            legs: m.legs.map((leg) => ({ home: leg.homeScore, away: leg.awayScore, playedAt: leg.date })),
+            ...(m.penalties && { penalties: m.penalties }),
+          }),
+          // A best-of series: its games behind the wins.
+          ...(m.games?.length && {
+            games: m.games.map((game) => ({ home: game.homeScore, away: game.awayScore, playedAt: game.date })),
+          }),
         })),
     }))
     .filter((round) => round.ties.length > 0)
@@ -898,6 +919,24 @@ function leadEvent<E extends { status: "completed" | "live" | "upcoming"; startD
 }
 
 /**
+ * What a tour's card leads with in a gap between events: the next on the
+ * season's calendar, else the last one played.
+ *
+ * The scoreboard only carries an event once its draw is out, so in the weeks
+ * after the tour finals the feed had nothing on or next and the card's lead
+ * row stood empty over the rankings.
+ */
+function betweenEvents(data: RacquetData): RacquetTournament | undefined {
+  const scored = new Map(data.tournaments.map((t) => [t.id, t]));
+  const season = (data.calendar ?? []).map((entry): RacquetTournament => scored.get(entry.id) ?? { ...entry, location: "" });
+  const all = season.length > 0 ? season : data.tournaments;
+  return (
+    all.filter((e) => e.status === "upcoming").sort((a, b) => a.startDate.localeCompare(b.startDate))[0] ??
+    all.filter((e) => e.status === "completed").sort((a, b) => a.endDate.localeCompare(b.endDate)).at(-1)
+  );
+}
+
+/**
  * The draw of the event a tour's card leads with, when the feed did not ship
  * it (it ships only the featured and the current one's): the card's faces come
  * from it. A provider that fails costs the faces, not the card.
@@ -970,7 +1009,9 @@ function racquetCard(
   clock: CardClock = utcClock(),
   draw: RacquetDraw | null = null
 ): DashboardSportCard {
-  const event = leadEvent(data.tournaments, (t) => t.champion, clock);
+  const lead = leadEvent(data.tournaments, (t) => t.champion, clock);
+  const between = lead ? undefined : betweenEvents(data);
+  const event = lead ?? between;
   const rounds = draw?.rounds ?? event?.bracket;
   const players = draw?.players ?? data.drawPlayers ?? [];
   const faces = event ? eventFaces(rounds, players, data.rankings, base.sportId === "padel") : {};
@@ -988,6 +1029,7 @@ function racquetCard(
             .filter(Boolean)
             .join(" · "),
           status: event.status,
+          ...(between?.status === "completed" && { label: "Latest event" }),
           href: tournamentPath(base.sportId, event.id),
           ...(event.status === "completed" && { winner: event.champion, runnerUp: event.runnerUp }),
           ...faces,
@@ -1227,6 +1269,8 @@ function side(team: Team | undefined, id: string, score: number | null, winner: 
 }
 
 function cardMatch(match: Match, teams: Map<string, Team>): DashboardMatch {
+  const homeTeam = teams.get(match.homeTeamId);
+  const awayTeam = teams.get(match.awayTeamId);
   const started = match.status !== "scheduled";
   const home = started ? match.homeScore : null;
   const away = started ? match.awayScore : null;
@@ -1238,12 +1282,13 @@ function cardMatch(match: Match, teams: Map<string, Team>): DashboardMatch {
     decided && (away > home || (home === away && (match.penalties?.away ?? 0) > (match.penalties?.home ?? 0)));
   return {
     id: match.id,
-    home: side(teams.get(match.homeTeamId), match.homeTeamId, home, homeAhead),
-    away: side(teams.get(match.awayTeamId), match.awayTeamId, away, awayAhead),
+    home: side(homeTeam, match.homeTeamId, home, homeAhead),
+    away: side(awayTeam, match.awayTeamId, away, awayAhead),
     status: matchTone(match),
     startsAt: match.kickoff,
     label: match.stageLabel,
     minute: match.status === "live" ? match.minute : undefined,
+    ...(decided && match.highlightsId && { highlightsId: match.highlightsId }),
   };
 }
 

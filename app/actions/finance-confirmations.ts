@@ -19,7 +19,7 @@ export async function saveConfirmationAction(
     }
     // The reader's calendar day: the confirmation records the balances ON it.
     await saveConfirmation(ctx.effectiveUserId, parsed.data, await getRequestToday());
-    revalidatePath(`/portal/plans/${parsed.data.planId}`);
+    revalidatePath(`/portal/finance/plans/${parsed.data.planId}`);
     // The dashboard hosts the prompt and the calibrated finance card; without
     // this it kept showing pre-confirmation numbers and "still due".
     revalidatePath("/portal");

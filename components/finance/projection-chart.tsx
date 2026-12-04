@@ -64,7 +64,10 @@ const TRADING = dashboardSeries("trading").color;
 // recharts types `animationEasing` as the named curves only, but its
 // animator (react-smooth) takes any t → progress function.
 type Easing = "ease-out";
-const asEasing = (fn: (t: number) => number): Easing => fn as unknown as Easing;
+// Floored at 0: the split curves land a hair below it at the start
+// (-1.3e-9), and the area's reveal clip took that as a width, which an SVG
+// <rect> refuses with a console error on every load.
+const asEasing = (fn: (t: number) => number): Easing => ((t: number): number => Math.max(0, fn(t))) as unknown as Easing;
 
 /**
  * Where a series' fade starts, as a share of the chart's height: at the
@@ -157,17 +160,43 @@ const NARROW_CONTAINER = 640;
 const CHART_MARGIN = { left: 10, right: 20, top: 30, bottom: 0 };
 const Y_TICK_MARGIN = 8;
 
+// A label's text is 10px mono-ish digits: about 6px a character.
+const LABEL_CHAR_PX = 6;
+const LABEL_GAP_PX = 6;
+const LABEL_ROW_PX = 14;
+
+/**
+ * The row each milestone label sits on, in the order given (left to right):
+ * 0 beside the top of its line, 1 a row above it when the label before it on
+ * row 0 is in the way, null when both rows are taken there — the line stays,
+ * only its text would have been printed over another.
+ */
+export function milestoneLabelRows(labels: readonly { px: number; text: string }[]): (0 | 1 | null)[] {
+  const rightEdge: [number, number] = [-Infinity, -Infinity];
+  return labels.map(({ px, text }) => {
+    const half = (text.length * LABEL_CHAR_PX) / 2;
+    for (const row of [0, 1] as const) {
+      if (px - half >= rightEdge[row] + LABEL_GAP_PX) {
+        rightEdge[row] = px + half;
+        return row;
+      }
+    }
+    return null;
+  });
+}
+
 function MilestoneLabel(props: {
   milestone: number;
   tooltip: string;
   widthPx: number;
+  row: 0 | 1;
   viewBox?: { x?: number; y?: number };
 }) {
   // (viewBox.x, viewBox.y) is the top of the vertical reference line. Centre
-  // the label horizontally on the line and nudge it just above the top. Every
-  // label uses the same offset, so they all read along one line.
+  // the label horizontally on the line and nudge it just above the top; one
+  // that would land on its neighbour sits a row higher.
   const cx = props.viewBox?.x ?? 0;
-  const top = (props.viewBox?.y ?? 0) - LABEL_HEIGHT - 2;
+  const top = (props.viewBox?.y ?? 0) - LABEL_HEIGHT - 2 - props.row * LABEL_ROW_PX;
   return (
     <foreignObject
       x={cx - props.widthPx / 2}
@@ -600,10 +629,24 @@ export const ProjectionChart = memo(function ProjectionChart({
     marginLeft: CHART_MARGIN.left,
   });
 
-  // Every crossing gets a label, all on one row at the same height. There is
-  // deliberately no stagger and no drop: the milestone list is user-configured
-  // now (Settings → Finance), so how many labels share the axis is the user's
-  // call, not something the chart should silently override.
+  // Every crossing keeps its line. Labels share one row while they fit; one
+  // that would print over its neighbour steps up a row, and the chart makes
+  // room for that row only when it is used.
+  const plotWidth = Math.max(0, (containerWidth ?? 0) - CHART_MARGIN.left - axisWidth - CHART_MARGIN.right);
+  const labelRows = useMemo(
+    () =>
+      milestoneLabelRows(
+        crossings.map((c) => ({
+          px: xMax > 0 ? (c.x / xMax) * plotWidth : 0,
+          text: formatMoneyTick(c.milestone),
+        }))
+      ),
+    [crossings, xMax, plotWidth]
+  );
+  const chartMargin = useMemo(
+    () => (labelRows.includes(1) ? { ...CHART_MARGIN, top: CHART_MARGIN.top + LABEL_ROW_PX } : CHART_MARGIN),
+    [labelRows]
+  );
   // Today = the boundary index (pastCount): solid past meets dashed future.
   // Render the pulse there on the PAST series only; the future series skips
   // that index so we don't stack two markers on the same point.
@@ -622,7 +665,10 @@ export const ProjectionChart = memo(function ProjectionChart({
           <TodayPulseDot key={key} cx={cx} cy={cy} color={lineColor} />
         );
       }
-      return <circle key={key} cx={cx} cy={cy} r={4} fill={lineColor} />;
+      // A clean line: only where it stands today and where it ends carry
+      // a mark. A dot on every month turned the trend into a string of beads.
+      const isEnd = isFutureSeries && payload?.idx === data.length - 1;
+      return isEnd ? <circle key={key} cx={cx} cy={cy} r={4} fill={lineColor} /> : <g key={key} />;
     };
     return Dot;
   };
@@ -674,7 +720,7 @@ export const ProjectionChart = memo(function ProjectionChart({
         <ComposedChart
           accessibilityLayer
           data={data}
-          margin={CHART_MARGIN}
+          margin={chartMargin}
           className={onSelectIndex ? "cursor-pointer" : undefined}
           onMouseMove={(state) => {
             const raw = state?.activeTooltipIndex;
@@ -704,11 +750,14 @@ export const ProjectionChart = memo(function ProjectionChart({
           <defs>
             {(
               [
-                ["net", lineColor, 0.28, data.map((r) => r.rawValue)],
-                ["portfolio", PORTFOLIO, 0.18, data.map((r) => r.portfolioRaw)],
-                ["trading", TRADING, 0.16, data.map((r) => r.tradingPast ?? r.tradingFuture)],
-                ["debt", DEBT, 0.16, data.map((r) => r.debtPast ?? r.debtFuture)],
-                ["owed", OWED, 0.16, data.map((r) => r.owedPast ?? r.owedFuture)],
+                // Net worth is the chart's subject and the only wash that
+                // reads; the parts are lines with a breath of colour under
+                // them, or four tinted areas pile into mud.
+                ["net", lineColor, 0.22, data.map((r) => r.rawValue)],
+                ["portfolio", PORTFOLIO, 0.06, data.map((r) => r.portfolioRaw)],
+                ["trading", TRADING, 0.06, data.map((r) => r.tradingPast ?? r.tradingFuture)],
+                ["debt", DEBT, 0.06, data.map((r) => r.debtPast ?? r.debtFuture)],
+                ["owed", OWED, 0.06, data.map((r) => r.owedPast ?? r.owedFuture)],
               ] as const
             ).map(([key, colour, opacity, values]) => (
               <linearGradient
@@ -728,7 +777,7 @@ export const ProjectionChart = memo(function ProjectionChart({
           {/* Horizontal-only grid (vertical={false}) matches the shadcn
               Line-Label example — the vertical milestone markers below carry
               the x-axis storytelling, so we don't double up. */}
-          <CartesianGrid vertical={false} strokeOpacity={0.25} />
+          <CartesianGrid vertical={false} strokeOpacity={0.15} />
           <XAxis
             dataKey="idx"
             type="number"
@@ -761,10 +810,9 @@ export const ProjectionChart = memo(function ProjectionChart({
           {/* Milestone crossings — vertical dashed line at the EXACT fractional
               x where the trajectory hits the milestone. The numeric x-axis lets
               the line land between months so distinct milestones don't collide.
-              Every crossing gets its label, all at the same height — the list
-              is user-configured, so the count is their call. Hovering a label
-              surfaces the time-gap tooltip ("in about 5 months"). */}
-          {crossings.map((c) => (
+              Hovering a label surfaces the time-gap tooltip ("in about 5
+              months"). */}
+          {crossings.map((c, i) => (
             <ReferenceLine
               key={c.milestone}
               x={c.x}
@@ -772,11 +820,14 @@ export const ProjectionChart = memo(function ProjectionChart({
               strokeOpacity={0.35}
               strokeDasharray="4 4"
               label={
-                <MilestoneLabel
-                  milestone={c.milestone}
-                  tooltip={c.tooltip}
-                  widthPx={labelWidthPx}
-                />
+                labelRows[i] == null ? undefined : (
+                  <MilestoneLabel
+                    milestone={c.milestone}
+                    tooltip={c.tooltip}
+                    widthPx={labelWidthPx}
+                    row={labelRows[i]}
+                  />
+                )
               }
             />
           ))}
@@ -931,29 +982,8 @@ export const ProjectionChart = memo(function ProjectionChart({
             />
           )}
 
-          {/* Past — solid line + filled dots. The boundary point (today) renders
-              a pulsing marker. Labels are reserved for milestone crossings above,
-              so the dots stay clean. */}
-          {/* A soft glow under net worth — the dashboard card's highlight on
-              the number the chart is about. An Area without fill, so it is
-              revealed exactly as the net-worth area above it is. */}
-          {(["past", "future"] as const).map((half) => (
-            <Area
-              key={`glow-${half}`}
-              dataKey={half === "past" ? "pastValue" : "futureValue"}
-              type="monotone"
-              stroke={lineColor}
-              strokeWidth={8}
-              strokeOpacity={0.18}
-              fill="none"
-              {...draw(half, lineBegin)}
-              connectNulls={false}
-              dot={false}
-              activeDot={false}
-              legendType="none"
-              tooltipType="none"
-            />
-          ))}
+          {/* Past — a solid line, unmarked but for today's pulsing point. Labels
+              are reserved for the milestone crossings above. */}
           <Area
             dataKey="pastValue"
             name="Net worth"
@@ -964,7 +994,7 @@ export const ProjectionChart = memo(function ProjectionChart({
             {...draw("past", lineBegin)}
             connectNulls={false}
             dot={renderDot(false)}
-            activeDot={{ r: 6 }}
+            activeDot={{ r: 5 }}
           />
 
           {/* Future — dashed, same colour so the line still reads as one trend.
@@ -980,7 +1010,7 @@ export const ProjectionChart = memo(function ProjectionChart({
             {...draw("future", lineBegin)}
             connectNulls={false}
             dot={renderDot(true)}
-            activeDot={{ r: 6 }}
+            activeDot={{ r: 5 }}
           />
         </ComposedChart>
       </ChartContainer>
@@ -1448,7 +1478,7 @@ export function ComparePlansChart({
             const order = seriesByPlan.findIndex((s) => s.key === key);
             const shared = {
               type: "monotone" as const,
-              strokeWidth: dimmed ? 1.5 : emphasised ? 3 : 2,
+              strokeWidth: dimmed ? 1.5 : emphasised ? 2.5 : 1.5,
               strokeOpacity: dimmed ? 0.22 : 1,
               dot: false as const,
               connectNulls: false,
@@ -1474,28 +1504,10 @@ export function ComparePlansChart({
               ...shared,
               ...drawIn("future", planBegin(order)),
             };
-            // A wide, faint copy under the emphasised line — the dashboard's
-            // net worth highlight — undashed, so the glow reads as one band.
-            const glow = (half: "Past" | "Future") => (
-              <Line
-                key={`${key}${half}Glow`}
-                dataKey={`${key}${half}`}
-                type="monotone"
-                stroke={`var(--color-${key}Past)`}
-                strokeWidth={8}
-                strokeOpacity={0.18}
-                strokeLinecap="round"
-                dot={false}
-                activeDot={false}
-                legendType="none"
-                connectNulls={false}
-                {...drawIn(half === "Past" ? "past" : "future", half === "Past" ? STAGGER_MS : planBegin(order))}
-              />
-            );
-            // Every plan an area; the emphasised one glows as well.
+            // Every plan an area; the emphasised one is the fuller wash and the
+            // heavier line. No halo: a clean line reads better than a glowing one.
             const fill = `url(#${fillId}-${key})`;
             return [
-              ...(emphasised ? [glow("Past"), glow("Future")] : []),
               <Area key={`${key}Past`} {...past} fill={fill} />,
               <Area key={`${key}Future`} {...future} fill={fill} />,
             ];

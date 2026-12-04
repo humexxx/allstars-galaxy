@@ -74,7 +74,7 @@ export function RoadPathsView({ roadPaths, today, timeZone }: RoadPathsViewProps
     // and viewport breakpoints made two narrow cards with their titles three
     // words to a line. The backdrop grid is the shell's, as on every page.
     <div className="@container relative flex-1">
-      <DndContext sensors={sensors} collisionDetection={closestCenter} onDragEnd={onDragEnd}>
+      <DndContext id="road-paths" sensors={sensors} collisionDetection={closestCenter} onDragEnd={onDragEnd}>
         <SortableContext items={ids} strategy={rectSortingStrategy}>
           <div
             className="relative grid grid-cols-1 gap-4 @xl:grid-cols-2 @4xl:grid-cols-3"

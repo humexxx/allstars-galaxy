@@ -1,7 +1,8 @@
 "use client";
 
-import { Check, MessageCircle, Sparkles, X } from "lucide-react";
+import { Check, MessageCircle, X } from "lucide-react";
 
+import { AssistantSpark } from "@/components/assistant/spark";
 import { Button } from "@/components/ui/button";
 import { Spinner } from "@/components/ui/spinner";
 import { Text } from "@/components/ui/typography";
@@ -32,15 +33,17 @@ export function PendingReviewBar({
     <div
       role="region"
       aria-label="Changes to review"
-      className="fixed inset-x-4 bottom-safe-4 z-40 mx-auto max-w-xl animate-in fade-in slide-in-from-bottom-4 duration-300"
+      className="assistant-rise fixed inset-x-4 bottom-safe-4 z-40 mx-auto max-w-xl"
     >
-      <div className="flex items-center gap-3 rounded-2xl border bg-popover/95 p-3 shadow-lg backdrop-blur-md">
-        <span className="relative grid size-9 shrink-0 place-items-center rounded-full bg-primary/10 text-primary">
-          <span aria-hidden className="absolute inset-0 animate-ping rounded-full bg-primary/20" />
-          <Sparkles className="size-4" />
-        </span>
+      <div
+        className={cn(
+          "assistant-glow flex items-center gap-2 rounded-3xl p-2 pl-4 shadow-lg [--assistant-surface:var(--popover)] sm:gap-3",
+          proposal.applying && "assistant-glow-busy"
+        )}
+      >
+        <AssistantSpark thinking={proposal.applying} className="size-5 max-sm:hidden" />
         <div className="flex min-w-0 flex-1 flex-col">
-          <Text weight="medium" className="truncate">
+          <Text weight="medium" className="line-clamp-2 sm:line-clamp-1">
             {proposal.summary}
           </Text>
           <Text variant="small">{changes}</Text>
@@ -72,7 +75,7 @@ export function PendingReviewBar({
           size="sm"
           onClick={proposal.apply}
           disabled={proposal.applying}
-          className={cn("shrink-0")}
+          className="shrink-0"
         >
           {proposal.applying ? <Spinner /> : <Check />}
           Apply

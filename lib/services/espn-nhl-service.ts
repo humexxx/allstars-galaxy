@@ -479,6 +479,8 @@ function playoffsFrom(
       date: game.match.kickoff,
       status: game.match.status,
       winnerTeamId: game.winnerTeamId,
+      homeScore: game.match.homeScore,
+      awayScore: game.match.awayScore,
     });
   }
 

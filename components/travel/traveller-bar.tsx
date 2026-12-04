@@ -1,8 +1,5 @@
 "use client";
 
-import { Plus, Users } from "lucide-react";
-
-import { Button } from "@/components/ui/button";
 import {
   Tooltip,
   TooltipContent,
@@ -12,7 +9,9 @@ import { Mono, Text } from "@/components/ui/typography";
 import { moneyRange } from "@/lib/travel/format";
 import { cn } from "@/lib/utils";
 
-import { usePendingMark } from "./assistant/pending-preview";
+import type { TripWithRelations } from "@/types/travel";
+
+import { usePendingMark, usePendingProposal, useSettledKeys } from "./assistant/pending-preview";
 
 export type TravellerView = {
   id: string;
@@ -21,6 +20,9 @@ export type TravellerView = {
    *  person an estimate too. */
   owedLow: number;
   owedHigh: number;
+  /** What their discounts took off, already out of what they owe. */
+  savedLow?: number;
+  savedHigh?: number;
   /** The signed-in owner. Marked rather than left for the reader to work out
    *  which pair of initials is theirs. */
   isYou?: boolean;
@@ -34,6 +36,10 @@ function initials(name: string): string {
     .map((p) => p[0]?.toUpperCase() ?? "")
     .join("");
 }
+
+type Named = { id: string; name: string };
+const membersOf = (trip: TripWithRelations): Named[] => trip.members;
+const memberSign = (member: Named): string => member.name;
 
 /**
  * Who is going, and what the selected person pays.
@@ -49,6 +55,9 @@ function initials(name: string): string {
  * The pill is a fixed size. Switching from "you pay" to "Bruno Fabián pays"
  * changes the caption's length, and letting the box breathe with it made the
  * whole banner twitch every time a face was clicked.
+ *
+ * Adding and removing people is not here: it is the Travellers tab of Edit,
+ * with everything else that changes the trip.
  */
 export function TravellerBar({
   travellers,
@@ -59,7 +68,6 @@ export function TravellerBar({
   currency,
   selected,
   onSelect,
-  onManage,
 }: {
   travellers: TravellerView[];
   total: number;
@@ -73,9 +81,9 @@ export function TravellerBar({
   /** Traveller whose share is showing, or null for the whole trip. */
   selected: string | null;
   onSelect: (id: string | null) => void;
-  onManage: () => void;
 }) {
   const active = travellers.find((t) => t.id === selected) ?? null;
+  const keyOf = useSettledKeys<Named>(travellers, membersOf, memberSign);
 
   const amount = active
     ? moneyRange(active.owedLow, active.owedHigh, currency)
@@ -142,7 +150,7 @@ export function TravellerBar({
             /* Two initials cannot tell Jason from Jafet, or Ana from
                Alejandra. A native `title` said so but never showed on a
                phone, which is where the chips are smallest. */
-            <PendingFace key={t.id} id={t.id}>
+            <PendingFace key={keyOf(t.id)} id={t.id}>
             <Tooltip>
               <TooltipTrigger asChild>
                 <button
@@ -171,6 +179,11 @@ export function TravellerBar({
                 <span className="block opacity-80">
                   {moneyRange(t.owedLow, t.owedHigh, currency)}
                 </span>
+                {(t.savedHigh ?? 0) > 0 && (
+                  <span className="block opacity-80">
+                    saves {moneyRange(t.savedLow ?? 0, t.savedHigh ?? 0, currency)}
+                  </span>
+                )}
               </TooltipContent>
             </Tooltip>
             </PendingFace>
@@ -179,46 +192,43 @@ export function TravellerBar({
             <span
               key={g.id}
               aria-label={`${g.name} (leaving the trip)`}
-              className="grid size-8 animate-in fade-in place-items-center rounded-full bg-destructive/70 text-2xs font-semibold text-white line-through ring-2 ring-destructive"
+              className="assistant-ghost grid size-8 animate-in fade-in place-items-center rounded-full bg-destructive/70 text-2xs font-semibold text-white line-through ring-2 ring-destructive"
             >
               {initials(g.name)}
             </span>
           ))}
         </div>
       )}
-
-      <Tooltip>
-        <TooltipTrigger asChild>
-          <Button
-            size="sm"
-            variant="ghost"
-            aria-label="Manage travellers"
-            className="bg-black/60 px-2 text-white/90 ring-1 ring-white/20 hover:bg-black/75 hover:text-white"
-            onClick={onManage}
-          >
-            {travellers.length === 0 ? (
-              <>
-                <Plus /> Add travellers
-              </>
-            ) : (
-              <Users />
-            )}
-          </Button>
-        </TooltipTrigger>
-        <TooltipContent side="bottom">Manage travellers</TooltipContent>
-      </Tooltip>
     </div>
   );
 }
 
-/** A face the previewed proposal adds or changes: ringed, and it pops in. */
+/**
+ * A face the previewed proposal adds or changes: ringed, and it pops in. The
+ * wrapper is there for every face, marked or not, so the face under it is the
+ * same element before, during and after — and the ring can fade, not vanish.
+ */
 function PendingFace({ id, children }: { id: string; children: React.ReactNode }) {
   const pending = usePendingMark(id);
-  if (!pending) return <>{children}</>;
+  const settling = usePendingProposal()?.settling ?? false;
   return (
-    <span className="relative grid animate-in zoom-in-50 fade-in rounded-full ring-2 ring-primary ring-offset-2 ring-offset-black/40 duration-500">
+    <span
+      className={cn(
+        "relative grid rounded-full ring-offset-black/40 transition-shadow duration-500",
+        pending && "animate-in zoom-in-50 fade-in ring-2 ring-offset-2 duration-500",
+        pending && (settling ? "ring-success" : "ring-primary")
+      )}
+    >
       {children}
-      <span aria-hidden className="absolute -top-0.5 -right-0.5 size-2.5 animate-pulse rounded-full bg-primary ring-2 ring-white" />
+      {pending && (
+        <span
+          aria-hidden
+          className={cn(
+            "absolute -top-0.5 -right-0.5 size-2.5 rounded-full ring-2 ring-white transition duration-500",
+            settling ? "scale-0 bg-success opacity-0" : "animate-pulse bg-primary"
+          )}
+        />
+      )}
     </span>
   );
 }

@@ -340,3 +340,31 @@ describe("SportShell", () => {
     expect(screen.getByRole("tablist").parentElement!.scrollLeft).toBe(0);
   });
 });
+
+describe("SportShell under a parent page", () => {
+  const under = (siblings?: Parameters<typeof SportShell>[0]["siblings"]): void => {
+    render(
+      <SportShell
+        sportId="f1"
+        title="Abu Dhabi Grand Prix"
+        parent={{ label: "Formula 1", href: "/sports?sport=f1" }}
+        siblings={siblings}
+      >
+        Race
+      </SportShell>
+    );
+  };
+
+  it("leads the name with a button back to the parent", () => {
+    under();
+    expect(screen.getByRole("link", { name: "Back to Formula 1" })).toHaveAttribute("href", "/sports?sport=f1");
+    expect(screen.queryByRole("navigation", { name: "Previous and next" })).not.toBeInTheDocument();
+  });
+
+  it("steps to the pages either side, and switches the arrow off at the end of the series", () => {
+    under({ previous: { label: "Las Vegas Grand Prix", href: "/f1/22" } });
+    const pager = screen.getByRole("navigation", { name: "Previous and next" });
+    expect(within(pager).getByRole("link", { name: "Previous: Las Vegas Grand Prix" })).toHaveAttribute("href", "/f1/22");
+    expect(within(pager).getByRole("button", { name: "No next one" })).toBeDisabled();
+  });
+});

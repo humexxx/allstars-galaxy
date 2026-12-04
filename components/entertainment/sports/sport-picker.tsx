@@ -8,6 +8,7 @@ import { ButtonGroup } from "@/components/ui/button-group";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { SPORTS } from "@/lib/data/sports/registry";
 import { sportPath } from "@/lib/sports/paths";
+import { useScrollEdges } from "@/hooks/use-scroll-edges";
 import { cn } from "@/lib/utils";
 import type { SportId, SportMeta } from "@/types/sports";
 
@@ -43,6 +44,8 @@ export function SportPicker({
     if (row) revealInRow(row, row.querySelector('[aria-current="page"]'));
   }, [active]);
 
+  useScrollEdges(group);
+
   const pick = (event: MouseEvent<HTMLAnchorElement>, sport: SportId): void => {
     if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
     event.preventDefault();
@@ -50,8 +53,14 @@ export function SportPicker({
   };
 
   return (
-    // Padded inside its scroller and pulled back out, so a focus ring is not clipped.
-    <ButtonGroup ref={group} aria-label="Sports" className="no-scrollbar relative -m-1 max-w-full min-w-0 overflow-x-auto p-1">
+    // Padded inside its scroller and pulled back out, so a focus ring is not
+    // clipped. An edge with sports past it fades: cut square after a whole
+    // name, the row read as complete.
+    <ButtonGroup
+      ref={group}
+      aria-label="Sports"
+      className="no-scrollbar relative -m-1 max-w-full min-w-0 overflow-x-auto p-1 data-overflow-end:mask-r-from-90% data-overflow-start:mask-l-from-90%"
+    >
       {sports.map((sport) => (
         <SportLink
           key={sport.id}

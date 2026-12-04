@@ -19,7 +19,7 @@ import type { PlansAssistantEvent, PlansAssistantMessage } from "@/types/plans-a
 
 import { PLANS_ASSISTANT_SYSTEM } from "./prompt";
 
-export const PLANS_PATH = "/portal/plans";
+export const PLANS_PATH = "/portal/finance/plans";
 
 /** The plans assistant's tools: each one's description and input beside what it runs. */
 const plansTools = toolbox<PlanOperationContext, PlansAssistantEvent>(

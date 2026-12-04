@@ -1,9 +1,16 @@
 // @vitest-environment jsdom
-import { render, screen } from "@testing-library/react";
-import { describe, expect, it } from "vitest";
+import { fireEvent, render, screen } from "@testing-library/react";
+import { describe, expect, it, vi } from "vitest";
+
+const getTravelMapAction = vi.fn(async () => ({ success: true, data: { trips: {}, countries: {}, regions: {}, unplaced: [] } }));
+vi.mock("@/app/actions/travel", () => ({ getTravelMapAction: () => getTravelMapAction() }));
+vi.mock("./map/trips-map", () => ({
+  TripsMap: ({ proposed = [] }: { proposed?: { title: string }[] }) => <div>the map{proposed.map((p) => ` · ${p.title}`)}</div>,
+}));
 
 import type { Trip } from "@/types/travel";
 
+import { PendingProposalProvider, type PendingProposal } from "./assistant/pending-preview";
 import { relativeDays, TripsCalendar, TripsOverview } from "./trips-overview";
 
 const today = "2026-09-30";
@@ -132,7 +139,36 @@ describe("TripsOverview", () => {
     const header = screen.getByRole("banner");
     expect(header).toHaveTextContent("Travel Planner");
     expect(header).toContainElement(screen.getByRole("tab", { name: "Calendar" }));
+    expect(header).toContainElement(screen.getByRole("tab", { name: "Map" }));
     expect(screen.getAllByRole("link", { name: "New trip" })).toHaveLength(1);
+  });
+
+  it("asks for the map only when its tab is opened, and once however often it is", async () => {
+    render(<TripsOverview trips={[CHARLOTTE, ORLANDO]} today="2027-01-05" />);
+    expect(getTravelMapAction).not.toHaveBeenCalled();
+    // Radix's tabs change on mouse down, not on click.
+    const open = (name: string): boolean => fireEvent.mouseDown(screen.getByRole("tab", { name }), { button: 0 });
+    open("Map");
+    expect(await screen.findByText("the map")).toBeInTheDocument();
+    open("List");
+    open("Map");
+    expect(await screen.findByText("the map")).toBeInTheDocument();
+    expect(getTravelMapAction).toHaveBeenCalledOnce();
+  });
+
+  it("offers on each view what is done there, and nothing else", async () => {
+    render(<TripsOverview trips={[CHARLOTTE, ORLANDO]} today="2027-01-05" />);
+    const open = (name: string): boolean => fireEvent.mouseDown(screen.getByRole("tab", { name }), { button: 0 });
+    const actions = (): string[] =>
+      ["Share several trips", "New trip", "Log a place you've been"].filter(
+        (name) => screen.queryByRole("button", { name }) ?? screen.queryByRole("link", { name })
+      );
+    expect(actions()).toEqual(["Share several trips", "New trip"]);
+    open("Calendar");
+    expect(actions()).toEqual(["New trip"]);
+    open("Map");
+    expect(await screen.findByText("the map")).toBeInTheDocument();
+    expect(actions()).toEqual(["Log a place you've been"]);
   });
 
   it("offers New trip once when there are no trips yet", () => {
@@ -140,5 +176,97 @@ describe("TripsOverview", () => {
     expect(screen.getByText("No trips yet")).toBeInTheDocument();
     expect(screen.queryByRole("tab")).toBeNull();
     expect(screen.getAllByRole("link", { name: "New trip" })).toHaveLength(1);
+  });
+});
+
+describe("a proposal that logs places already visited", () => {
+  const pending = (id: string): PendingProposal => ({
+    id,
+    summary: "Kyoto on the map",
+    previews: [],
+    visits: [{ id: "v1", action: "add", title: "Kyoto, Japan", places: [{ country: "JP", region: null }] }],
+    count: 1,
+    applying: false,
+    settling: false,
+    apply: vi.fn(),
+    discard: vi.fn(),
+  });
+
+  it("opens the map with them on it, once: the reader may go back to the list", async () => {
+    const { rerender } = render(
+      <PendingProposalProvider value={pending("p1")}>
+        <TripsOverview trips={[trip({ id: "a", title: "Orlando" })]} today={today} />
+      </PendingProposalProvider>
+    );
+    expect(await screen.findByText("the map · Kyoto, Japan")).toBeInTheDocument();
+
+    fireEvent.mouseDown(screen.getByRole("tab", { name: "List" }));
+    rerender(
+      <PendingProposalProvider value={pending("p1")}>
+        <TripsOverview trips={[trip({ id: "a", title: "Orlando" })]} today={today} />
+      </PendingProposalProvider>
+    );
+    expect(screen.getByRole("tab", { name: "List" })).toHaveAttribute("aria-selected", "true");
+  });
+
+  it("has a map to show them on even with no trip and no visit yet", async () => {
+    render(
+      <PendingProposalProvider value={pending("p2")}>
+        <TripsOverview trips={[]} today={today} />
+      </PendingProposalProvider>
+    );
+    expect(await screen.findByText("the map · Kyoto, Japan")).toBeInTheDocument();
+  });
+});
+
+vi.mock("./trips-share-dialog", () => ({
+  preloadTripsShare: vi.fn(async () => undefined),
+  TripsShareDialog: ({ tripIds, open }: { tripIds: string[]; open: boolean }) => (open ? <div>sharing {tripIds.join("+")}</div> : null),
+}));
+
+describe("picking trips to share together", () => {
+  const TRIPS = [
+    trip({ id: "a", title: "Charlotte", startDate: "2027-02-10" }),
+    trip({ id: "b", title: "Orlando", startDate: "2027-03-05" }),
+  ];
+
+  it("is not offered with one trip: its own page shares it", () => {
+    render(<TripsOverview trips={[TRIPS[0]]} today={today} />);
+    expect(screen.queryByRole("button", { name: "Share several trips" })).toBeNull();
+  });
+
+  it("turns the cards into things to pick, and waits for a second before sharing", () => {
+    render(<TripsOverview trips={TRIPS} today={today} />);
+    expect(screen.getAllByRole("link", { name: /Charlotte|Orlando/ })).toHaveLength(2);
+    fireEvent.click(screen.getByRole("button", { name: "Share several trips" }));
+
+    const boxes = screen.getAllByRole("checkbox");
+    expect(boxes.map((box) => box.getAttribute("aria-checked"))).toEqual(["false", "false"]);
+    expect(screen.queryByRole("link", { name: /Charlotte/ })).toBeNull();
+    const share = screen.getByRole("button", { name: "Share" }) as HTMLButtonElement;
+    expect(share.disabled).toBe(true);
+
+    fireEvent.click(boxes[0]);
+    expect(screen.getByRole("status").textContent).toBe("1picked · one more");
+    expect(share.disabled).toBe(true);
+    fireEvent.click(boxes[1]);
+    expect(screen.getByRole("status").textContent).toBe("2picked");
+    expect(share.disabled).toBe(false);
+    expect(screen.getByRole("banner")).toContainElement(share);
+    fireEvent.click(share);
+    expect(screen.getByText("sharing a+b")).toBeTruthy();
+    fireEvent.click(boxes[0]);
+    expect(boxes[0].getAttribute("aria-checked")).toBe("false");
+  });
+
+  it("goes back to the list on Cancel and on Escape", () => {
+    render(<TripsOverview trips={TRIPS} today={today} />);
+    fireEvent.click(screen.getByRole("button", { name: "Share several trips" }));
+    fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
+    expect(screen.queryAllByRole("checkbox")).toHaveLength(0);
+    fireEvent.click(screen.getByRole("button", { name: "Share several trips" }));
+    fireEvent.keyDown(window, { key: "Escape" });
+    expect(screen.queryAllByRole("checkbox")).toHaveLength(0);
+    expect(screen.getAllByRole("link", { name: /Charlotte|Orlando/ })).toHaveLength(2);
   });
 });

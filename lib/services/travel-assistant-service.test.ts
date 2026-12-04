@@ -55,7 +55,14 @@ vi.mock("@/lib/services/travel-service", async (importActual) => ({
   loadTripWithRelations: vi.fn(async (_tx: unknown, tripId: string) => ({ id: tripId, title: "Orlando", items: [], members: [], photos: [], contributions: [] })),
 }));
 
-import { trips, tripItems, tripMembers, tripItemStops, tripPhotos, tripShares } from "@/db/schema";
+vi.mock("@/lib/services/travel-map-service", () => ({
+  findVisitPlaces: vi.fn(async (text: string) =>
+    /atlantis/i.test(text) ? [] : [{ country: "JP", countryName: "Japan", regionName: "Kyōto Prefecture" }]
+  ),
+  placeVisit: vi.fn(async () => [{ country: "JP", region: "JP-26" }]),
+}));
+
+import { trips, tripItems, tripMembers, tripItemStops, tripPhotos, tripShares, tripVisits } from "@/db/schema";
 import { readUndo, signUndo } from "@/lib/travel/assistant/undo-token";
 import { loadTripWithRelations, setItemMembers } from "@/lib/services/travel-service";
 
@@ -304,6 +311,101 @@ describe("travellers and photos", () => {
   });
 });
 
+describe("reorder_day", () => {
+  const A = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
+  const B = "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb";
+  const C = "cccccccc-cccc-4ccc-8ccc-cccccccccccc";
+  const day = [
+    itemRow({ id: A, title: "Rental car", category: "transport", sortOrder: 0, endsOn: null }),
+    itemRow({ id: B, title: "Busch Gardens", sortOrder: 0, endsOn: null }),
+    itemRow({ id: C, title: "Drive to the port", category: "transport", sortOrder: 0, endsOn: null }),
+  ];
+  const named = (ids: string[]) => ids.map((id) => ({ id, scheduledOn: "2027-01-18" }));
+
+  it("renumbers the day in one update and reports one line, nothing added or removed", async () => {
+    selects.push([], [tripRow()], named([B, A, C]), day);
+
+    const applied = await applyTravelChanges(USER, {
+      summary: "Park first",
+      changes: [{ op: "reorder_day", tripId: TRIP, itemIds: [B, A, C] }],
+    });
+
+    expect(calls.update).toHaveLength(1);
+    expect(calls.insert).toHaveLength(0);
+    expect(calls.delete).toHaveLength(0);
+    expect(applied.lines).toEqual([
+      expect.objectContaining({
+        action: "change",
+        subject: "order",
+        title: "Monday, Jan 18",
+        order: [
+          expect.objectContaining({ id: B, title: "Busch Gardens", moved: true }),
+          expect.objectContaining({ id: A, title: "Rental car", moved: true }),
+          expect.objectContaining({ id: C, moved: false }),
+        ],
+      }),
+    ]);
+    expect(readUndo(applied.undoToken!, USER)).toEqual([
+      { kind: "restore_order", tripId: TRIP, places: day.map((i) => ({ id: i.id, sortOrder: 0 })) },
+    ]);
+  });
+
+  it("re-deals only the rows it names into the places they held", async () => {
+    selects.push([], [tripRow()], named([C, A]), day);
+
+    const applied = await applyTravelChanges(USER, {
+      summary: "Swap the drives",
+      changes: [{ op: "reorder_day", tripId: TRIP, itemIds: [C, A] }],
+    });
+
+    expect(applied.lines[0].order?.map((r) => r.id)).toEqual([C, B, A]);
+  });
+
+  it("refuses items from different days", async () => {
+    selects.push([], [tripRow()], [
+      { id: A, scheduledOn: "2027-01-18" },
+      { id: B, scheduledOn: "2027-01-19" },
+    ]);
+
+    await expect(
+      applyTravelChanges(USER, { summary: "x", changes: [{ op: "reorder_day", tripId: TRIP, itemIds: [A, B] }] })
+    ).rejects.toThrow(/different days/);
+    expect(calls.update).toHaveLength(0);
+  });
+
+  it("refuses an order the day already has, rather than show a change that is none", async () => {
+    selects.push([], [tripRow()], named([A, B, C]), day);
+
+    await expect(
+      applyTravelChanges(USER, { summary: "x", changes: [{ op: "reorder_day", tripId: TRIP, itemIds: [A, B, C] }] })
+    ).rejects.toThrow(/already in that order/);
+  });
+
+  it("marks on the page only the rows that changed place", async () => {
+    selects.push([], [tripRow()], named([B, A, C]), day);
+
+    const { previews } = await previewTravelChanges(USER, {
+      summary: "Park first",
+      changes: [{ op: "reorder_day", tripId: TRIP, itemIds: [B, A, C] }],
+    });
+
+    expect(previews[0].marks).toEqual({ [A]: "change", [B]: "change" });
+    expect(previews[0].fields).toEqual({ [A]: ["order"], [B]: ["order"] });
+  });
+
+  it("puts the old places back on undo", async () => {
+    const token = signUndo(USER, [
+      { kind: "restore_order", tripId: TRIP, places: [{ id: A, sortOrder: 0 }, { id: B, sortOrder: 1 }] },
+    ])!;
+    selects.push([{ id: TRIP }]);
+
+    await undoTravelChanges(USER, token);
+
+    expect(calls.update).toHaveLength(1);
+    expect(calls.update[0].table).toBe(tripItems);
+  });
+});
+
 describe("previewTravelChanges", () => {
   it("returns what would happen and keeps none of it", async () => {
     selects.push([], [tripRow()]);
@@ -320,6 +422,92 @@ describe("previewTravelChanges", () => {
       expect.objectContaining({ tripId: TRIP, isNew: false, marks: { [ITEM]: "add" } }),
     ]);
     expect(loadTripWithRelations).toHaveBeenCalledTimes(2);
+  });
+});
+
+describe("places already visited", () => {
+  const VISIT = "66666666-6666-4666-8666-666666666666";
+  const visitRow = (over: Record<string, unknown> = {}) => ({
+    id: VISIT, userId: USER, place: "Kyoto, Japan", startedOn: "2019-03-04", endedOn: "2019-03-09", note: null,
+    createdAt: new Date("2026-12-01T00:00:00Z"), updatedAt: new Date("2026-12-01T00:00:00Z"), ...over,
+  });
+
+  it("logs one with no trip, says where the map marks it, and can take it back", async () => {
+    selects.push([]);
+    inserts.push([visitRow()]);
+    const applied = await applyTravelChanges(USER, {
+      summary: "Kyoto",
+      changes: [{ op: "log_visit", visit: { place: "Kyoto, Japan", startedOn: "2019-03-04", endedOn: "2019-03-09" } }],
+    });
+    expect(calls.insert[0]).toMatchObject({
+      table: tripVisits,
+      values: { userId: USER, place: "Kyoto, Japan", startedOn: "2019-03-04", endedOn: "2019-03-09", note: null },
+    });
+    expect(applied.lines).toEqual([
+      {
+        action: "add",
+        subject: "visit",
+        tripTitle: "Your map",
+        title: "Kyoto, Japan",
+        detail: "Mar 4 – 9, 2019 · Kyōto Prefecture, Japan",
+        entityId: VISIT,
+        places: [{ country: "JP", region: "JP-26" }],
+      },
+    ]);
+    expect(readUndo(applied.undoToken!, USER)).toEqual([{ kind: "delete_visit", visitId: VISIT }]);
+
+    await undoTravelChanges(USER, applied.undoToken!);
+    expect(calls.delete).toEqual([tripVisits]);
+  });
+
+  it("needs only the place", async () => {
+    selects.push([]);
+    inserts.push([visitRow({ startedOn: null, endedOn: null })]);
+    const applied = await applyTravelChanges(USER, { summary: "Kyoto", changes: [{ op: "log_visit", visit: { place: "Kyoto, Japan" } }] });
+    expect(applied.lines[0].detail).toBe("Kyōto Prefecture, Japan");
+  });
+
+  it("refuses a place the map cannot find, and one still ahead, writing nothing", async () => {
+    selects.push([]);
+    await expect(
+      applyTravelChanges(USER, { summary: "x", changes: [{ op: "log_visit", visit: { place: "Atlantis" } }] })
+    ).rejects.toThrow(/knows no place called "Atlantis"/);
+    selects.push([]);
+    await expect(
+      applyTravelChanges(USER, { summary: "x", changes: [{ op: "log_visit", visit: { place: "Kyoto, Japan", startedOn: "2999-01-01" } }] })
+    ).rejects.toThrow(/still ahead/);
+    selects.push([]);
+    await expect(
+      applyTravelChanges(USER, { summary: "x", changes: [{ op: "log_visit", visit: { place: "Kyoto, Japan", endedOn: "2019-03-09" } }] })
+    ).rejects.toThrow(TravelChangeError);
+    expect(calls.insert).toHaveLength(0);
+  });
+
+  it("removes one of the user's own and puts the same row back on undo", async () => {
+    selects.push([], [visitRow()]);
+    const applied = await applyTravelChanges(USER, { summary: "No Kyoto", changes: [{ op: "remove_visit", visitId: VISIT }] });
+    expect(calls.delete).toEqual([tripVisits]);
+    expect(applied.lines[0]).toMatchObject({ action: "remove", subject: "visit", title: "Kyoto, Japan", detail: "Mar 4 – 9, 2019" });
+
+    await undoTravelChanges(USER, applied.undoToken!);
+    expect(calls.insert[0]).toMatchObject({ table: tripVisits, values: { id: VISIT, userId: USER, place: "Kyoto, Japan" } });
+    expect((calls.insert[0].values as { createdAt: unknown }).createdAt).toBeInstanceOf(Date);
+  });
+
+  it("refuses to remove a visit that is not the user's", async () => {
+    selects.push([], []);
+    await expect(
+      applyTravelChanges(USER, { summary: "x", changes: [{ op: "remove_visit", visitId: VISIT }] })
+    ).rejects.toThrow(/no logged visit/);
+    expect(calls.delete).toHaveLength(0);
+  });
+
+  it("previews a visit with no trip page to draw", async () => {
+    selects.push([]);
+    inserts.push([visitRow()]);
+    const { lines, previews } = await previewTravelChanges(USER, { summary: "Kyoto", changes: [{ op: "log_visit", visit: { place: "Kyoto, Japan" } }] });
+    expect(lines).toHaveLength(1);
+    expect(previews).toEqual([]);
   });
 });
 

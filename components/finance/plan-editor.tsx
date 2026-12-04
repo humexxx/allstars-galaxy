@@ -496,7 +496,7 @@ export function PlanEditor({
       const result = await createScenarioAction(plan.id, `${plan.name} (scenario)`);
       if (result.success) {
         toast.success("Scenario created");
-        router.push(`/portal/plans/${result.data.id}`);
+        router.push(`/portal/finance/plans/${result.data.id}`);
       }
       return result;
     });
@@ -677,7 +677,7 @@ export function PlanEditor({
             {/* No min-h-0: the column may grow past the main panel rather
                 than clip this card (the fixed-height column cut off Total
                 debt and Surplus once the strategy card grew). */}
-            <div className="relative flex flex-col xl:flex-1">
+            <div className="relative flex flex-col lg:row-span-2 xl:flex-1">
               {isPreview && (
                 <div
                   aria-hidden="true"
@@ -1130,7 +1130,7 @@ function PortfolioCard({
           </h2>
         </Eyebrow>
         <Button variant="ghost" size="xs" asChild>
-          <Link href="/portal/portfolio">
+          <Link href="/portal/finance/portfolio">
             Open
             <ArrowRight />
           </Link>
@@ -1198,7 +1198,7 @@ function TradingCard({
           </h2>
         </Eyebrow>
         <Button variant="ghost" size="xs" asChild>
-          <Link href="/portal/trading">
+          <Link href="/portal/finance/trading">
             Journal
             <ArrowRight />
           </Link>
@@ -1708,10 +1708,10 @@ function ProjectionPanel({
           </Text>
         )}
       </div>
-      <div className="flex flex-col items-end gap-2">
+      <div className="flex flex-col items-start gap-2 xl:items-end">
         {viewControls}
         {withHorizon && (
-          <div className="flex flex-wrap items-center justify-end gap-2">
+          <div className="flex flex-wrap items-center gap-2 xl:justify-end">
             {ghost && (
               <Toggle
                 variant="outline"

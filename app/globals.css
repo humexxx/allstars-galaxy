@@ -42,6 +42,8 @@
      ease-in-out curve, so every transition-* utility settles the same way. */
   --default-transition-duration: 200ms;
   --default-transition-timing-function: cubic-bezier(0.32, 0.72, 0, 1);
+  /* What arrives on screen: fast off the mark, a long settle. */
+  --ease-emphasized: cubic-bezier(0.2, 0, 0, 1);
   --color-background: var(--background);
   --color-foreground: var(--foreground);
   --color-card: var(--card);
@@ -103,38 +105,38 @@
 }
 
 :root {
-  /* 16px. Cards land at rounded-xl = 20px, buttons and fields at rounded-md
-     = 14px, menus at rounded-lg = 16px. One token moves every primitive, so
-     nothing hand-picks a radius. */
-  --radius: 1rem;
+  /* 12px. Cards land at rounded-xl = 16px, fields at rounded-md = 10px, menus
+     at rounded-lg = 12px; buttons, chips and switches are pills (rounded-full)
+     whatever this is. One token moves every other primitive. */
+  --radius: 0.75rem;
 
-  /* "Night observatory" — the app is a galaxy of modules, so the neutrals are
-     never grey: every surface and ink carries a little indigo (hue 265-270),
-     and the one accent is the brand's orbit cyan (chart-1's hue). Light is
-     the observatory by day: a cool porcelain page, white cards, navy ink.
-     Every text pair below was measured: ink 17:1 on a card, muted ink 6:1,
-     cyan 5.2:1, a white label 5.2:1 on the cyan fill. */
+  /* A flat, tonal look in the manner of Google's AI surfaces: a plain page,
+     panels and cards told apart by a step of tone rather than a border or a
+     shadow, cool slate neutrals, one blue accent, pill-shaped controls. Light
+     is a white page with blue-grey panels; dark is slate, never black. Text
+     pairs measured: ink 15:1 on a card by day and 11:1 at night, muted ink
+     5.9:1, the blue 5.8:1 by day and 7.6:1 at night. */
 
-  --card: oklch(1 0 0);
-  --card-foreground: oklch(0.22 0.035 268);
+  --card: oklch(0.966 0.008 254);
+  --card-foreground: oklch(0.239 0 0);
 
   --popover: oklch(1 0 0);
-  --popover-foreground: oklch(0.22 0.035 268);
+  --popover-foreground: oklch(0.239 0 0);
 
-  --primary: oklch(0.52 0.1 222);       /* #007696 orbit cyan, text-safe */
+  --primary: oklch(0.495 0.199 261);       /* #0B57D0 */
   /* What a solid fill under `primary-foreground` text is painted with. One with
      `primary` here; dark mode splits them. */
   --primary-fill: var(--primary);
   --primary-foreground: oklch(1 0 0);
 
-  --secondary: oklch(0.935 0.012 265);
-  --secondary-foreground: oklch(0.25 0.035 268);
+  --secondary: oklch(0.913 0.012 252);
+  --secondary-foreground: oklch(0.239 0 0);
 
-  --muted: oklch(0.955 0.009 265);
-  --muted-foreground: oklch(0.5 0.03 265); /* 6:1 on a card, 5.3:1 on muted */
+  --muted: oklch(0.948 0.012 260);
+  --muted-foreground: oklch(0.481 0.014 264); /* 5.9:1 on a card, 5.6:1 on muted */
 
-  --accent: oklch(0.95 0.014 240);
-  --accent-foreground: oklch(0.24 0.035 268);
+  --accent: oklch(0.928 0.013 252);
+  --accent-foreground: oklch(0.239 0 0);
 
   /* The three status hues are used as TEXT far more than as fills, so the light
      steps sit deep enough to read on white (~4.4–5.2:1). Dark mode keeps the
@@ -158,20 +160,14 @@
   --health-strained: var(--destructive);
   --health-underwater: oklch(0.45 0.19 8);
 
-  --border: oklch(0.91 0.012 265);
-  --input: oklch(0.89 0.014 265);
-  --ring: oklch(0.52 0.1 222);
-  --background: oklch(0.972 0.007 265); /* #F3F6FB porcelain */
-  --foreground: oklch(0.22 0.035 268);  /* #141A2B navy ink */
+  --border: oklch(0.89 0.008 255);
+  --input: oklch(0.83 0.008 255);
+  --ring: oklch(0.495 0.199 261);
+  --background: oklch(1 0 0); 
+  --foreground: oklch(0.239 0 0);  /* #1F1F1F */
 
-  /* A card's edge: a hairline, and by day the faintest navy lift. */
-  --card-shadow: 0 1px 2px oklch(0.22 0.035 268 / 4%), 0 4px 16px -8px oklch(0.22 0.035 268 / 8%);
+  /* A card is a step of tone on the page: no edge, no shadow. */
 
-  /* The sky behind the portal (`.portal-sky`): by day a dawn haze at the top. */
-  --sky-glow-a: oklch(0.85 0.06 222 / 35%);
-  --sky-glow-b: oklch(0.88 0.05 290 / 30%);
-  --sky-stars: transparent;
-  --sky-star-trail: transparent;
 
   /* Categorical series palette — identity, not magnitude. These slots colour
      SEPARATE things (one plan vs another, one trip vs another), so they are
@@ -195,47 +191,44 @@
   --chart-3: oklch(0.4331 0.1671 283.62); /* #4a3aa7 violet */
   --chart-4: oklch(0.7163 0.1412 357.39); /* #e87ba4 magenta */
   --chart-5: oklch(0.7644 0.1612 75.12);  /* #eda100 yellow */
-  /* The sidebar is a pane of its own, a step off the page, so the sky reads
-     behind the content and the navigation stays quiet. */
-  --sidebar: oklch(0.985 0.004 265);
-  --sidebar-foreground: oklch(0.3 0.035 268);
-  --sidebar-primary: oklch(0.52 0.1 222);
+  /* The sidebar is a panel a step off the page, the full height of the window. */
+  --sidebar: oklch(0.966 0.008 254);
+  --sidebar-foreground: oklch(0.3 0.01 264);
+  --sidebar-primary: oklch(0.495 0.199 261);
   --sidebar-primary-foreground: oklch(1 0 0);
-  --sidebar-accent: oklch(0.94 0.02 225);
-  --sidebar-accent-foreground: oklch(0.22 0.035 268);
-  --sidebar-border: oklch(0.91 0.012 265);
-  --sidebar-ring: oklch(0.52 0.1 222);
+  --sidebar-accent: oklch(0.9 0.03 255);
+  --sidebar-accent-foreground: oklch(0.25 0.06 262);
+  --sidebar-border: oklch(0.89 0.008 255);
+  --sidebar-ring: oklch(0.495 0.199 261);
 }
 
 .dark {
-  /* The observatory at night: an indigo-black sky (never #000), cards a step
-     up, menus another. Ink 16:1 on a card, muted ink 7.6:1, cyan 9.4:1. */
-  --background: oklch(0.15 0.02 270);   /* #080B14 */
-  --foreground: oklch(0.965 0.008 265);
+  /* Dark: slate, the page darkest, each panel a step lighter. */
+  --background: oklch(0.261 0.012 271);   /* #22242A */
+  --foreground: oklch(0.938 0.011 275);
 
-  --card: oklch(0.2 0.025 270);         /* #121522 */
-  --card-foreground: oklch(0.965 0.008 265);
+  --card: oklch(0.298 0.015 274);         /* #2B2D35 */
+  --card-foreground: oklch(0.938 0.011 275);
 
-  --popover: oklch(0.245 0.027 270);    /* #1B202E */
-  --popover-foreground: oklch(0.965 0.008 265);
+  --popover: oklch(0.318 0.014 274);    /* #30323A */
+  --popover-foreground: oklch(0.938 0.011 275);
 
-  --primary: oklch(0.78 0.12 215);      /* #43CAE7 */
-  /* No one cyan serves both jobs on the night card: the bright one reads at
-     9.4:1 as text but carries a white label at 2:1. A fill with a label takes
-     the deeper cyan, 4.8:1 under white. */
-  --primary-fill: oklch(0.54 0.1 222);
-  --primary-foreground: oklch(1 0 0);
+  --primary: oklch(0.809 0.097 257);      /* #99C3FF */
+  /* A filled control at night is the pale blue with navy text on it (7.5:1),
+     as Material does: the reverse of the day's blue fill under white. */
+  --primary-fill: oklch(0.825 0.08 260);
+  --primary-foreground: oklch(0.321 0.121 260);
 
-  --secondary: oklch(0.28 0.026 270);
-  --secondary-foreground: oklch(0.965 0.008 265);
+  --secondary: oklch(0.342 0.014 274);
+  --secondary-foreground: oklch(0.938 0.011 275);
 
-  --muted: oklch(0.25 0.025 270);
-  --muted-foreground: oklch(0.73 0.03 265);
+  --muted: oklch(0.318 0.014 274);
+  --muted-foreground: oklch(0.736 0.013 276);
 
-  --accent: oklch(0.29 0.03 265);
-  --accent-foreground: oklch(0.965 0.008 265);
+  --accent: oklch(0.358 0.016 276);
+  --accent-foreground: oklch(0.938 0.011 275);
 
-  --destructive: oklch(0.68 0.21 27);   /* #FF453A-ish */
+  --destructive: oklch(0.73 0.18 27);   
   --destructive-foreground: oklch(0.985 0 0);
 
   --success: oklch(0.76 0.2 150);
@@ -251,20 +244,14 @@
   --health-strained: var(--destructive);
   --health-underwater: oklch(0.64 0.24 355);
 
-  --border: oklch(0.8 0.05 265 / 12%);
-  --input: oklch(0.8 0.05 265 / 16%);
-  --ring: oklch(0.78 0.12 215);
+  --border: oklch(1 0 0 / 10%);
+  --input: oklch(1 0 0 / 16%);
+  --ring: oklch(0.809 0.097 257);
 
-  /* At night the edge is light catching the top of the card, not a shadow. */
-  --card-shadow: inset 0 1px 0 oklch(1 0 0 / 4%), 0 8px 24px -12px oklch(0 0 0 / 60%);
 
-  --sky-glow-a: oklch(0.55 0.12 222 / 16%);
-  --sky-glow-b: oklch(0.5 0.16 295 / 14%);
-  --sky-stars: oklch(0.95 0.02 265 / 55%);
-  --sky-star-trail: oklch(0.95 0.04 215 / 80%);
 
   /* The same hues re-stepped for a dark surface — chosen for it, not flipped
-     from the light set. Every one ≥4:1 against the night card. */
+     from the light set. Every one ≥4:1 against the dark card. */
   --trip-lodging: oklch(0.828 0.189 84.429);
   --trip-flight: oklch(0.746 0.16 232.661);
   --trip-cruise: oklch(0.777 0.152 181.912);
@@ -273,21 +260,21 @@
   --trip-activity: oklch(0.841 0.238 128.85);
   --trip-shopping: oklch(0.74 0.238 322.16);
   /* Same five hues, re-stepped for a dark surface. Verified: CVD ΔE 13.2
-     (target ≥8) · normal-vision ΔE 19.3 (floor ≥15); 4.6–6:1 on the night
-     card (#121522). */
+     (target ≥8) · normal-vision ΔE 19.3 (floor ≥15); 3.5–4.6:1 on the dark card
+     (#2B2D35). */
   --chart-1: oklch(0.6599 0.1177 220.36); /* #12a2c4 cyan (brand) */
   --chart-2: oklch(0.6221 0.1726 40.11);  /* #d95926 orange */
   --chart-3: oklch(0.6696 0.1452 286.83); /* #9085e9 violet */
   --chart-4: oklch(0.6224 0.1712 0.84);   /* #d55181 magenta */
   --chart-5: oklch(0.6699 0.1425 73.23);  /* #c98500 yellow */
-  --sidebar: oklch(0.165 0.022 270);
-  --sidebar-foreground: oklch(0.85 0.02 265);
-  --sidebar-primary: oklch(0.78 0.12 215);
-  --sidebar-primary-foreground: oklch(0.15 0.02 270);
-  --sidebar-accent: oklch(0.26 0.035 240);
-  --sidebar-accent-foreground: oklch(0.965 0.008 265);
-  --sidebar-border: oklch(0.8 0.05 265 / 10%);
-  --sidebar-ring: oklch(0.78 0.12 215);
+  --sidebar: oklch(0.282 0.013 273);
+  --sidebar-foreground: oklch(0.88 0.011 275);
+  --sidebar-primary: oklch(0.809 0.097 257);
+  --sidebar-primary-foreground: oklch(0.321 0.121 260);
+  --sidebar-accent: oklch(0.358 0.016 276);
+  --sidebar-accent-foreground: oklch(0.938 0.011 275);
+  --sidebar-border: oklch(1 0 0 / 8%);
+  --sidebar-ring: oklch(0.809 0.097 257);
 }
 
 /* * {
@@ -403,78 +390,358 @@ body {
 }
 
 /*
- * The portal's sky: the one signature of the look. Two faint glows (cyan and
- * violet, like the logo's shooting star) and, at night, a sparse field of
- * stars, fixed behind everything so the cards float over it. A shooting star
- * crosses it now and then; nothing moves for a reader who asked for less
- * motion. Painted on a fixed pseudo-element, never the scrolling pane, so a
- * phone does not repaint it on scroll.
+ * The assistants' motion. One vocabulary for every chat: things rise into
+ * place, an answer is written a word at a time, and a moving gradient means
+ * work is under way — it stops when the assistant does. Each utility drops
+ * its animation for a reader who has asked for less of it; what it leaves
+ * behind is the settled state, never a hidden one.
  */
-/* No stacking context on the shell itself: the chat window inside it and the
-   dev tools beside it must keep stacking against each other by z-index. */
-.portal-sky::before {
-  content: "";
-  position: fixed;
-  inset: 0;
-  z-index: -1;
-  pointer-events: none;
-  background:
-    radial-gradient(60rem 30rem at 85% -8%, var(--sky-glow-a), transparent 70%),
-    radial-gradient(50rem 28rem at -5% 105%, var(--sky-glow-b), transparent 70%),
-    radial-gradient(1px 1px at 20px 30px, var(--sky-stars), transparent 1px),
-    radial-gradient(1px 1px at 140px 90px, var(--sky-stars), transparent 1px),
-    radial-gradient(1.5px 1.5px at 90px 170px, var(--sky-stars), transparent 1.5px),
-    radial-gradient(1px 1px at 230px 210px, var(--sky-stars), transparent 1px),
-    var(--background);
-  background-size: 100% 100%, 100% 100%, 260px 260px, 260px 260px, 330px 330px, 330px 330px, 100% 100%;
-  background-repeat: no-repeat, no-repeat, repeat, repeat, repeat, repeat, no-repeat;
+:root {
+  --assistant-from: var(--primary);
+  --assistant-via: var(--chart-3);
+  --assistant-to: var(--chart-4);
 }
-.portal-sky::after {
-  content: "";
-  position: fixed;
-  top: 12%;
-  left: -12rem;
-  z-index: -1;
-  width: 10rem;
-  height: 1px;
-  pointer-events: none;
-  opacity: 0;
-  background: linear-gradient(90deg, transparent, var(--sky-star-trail));
-  transform: rotate(-14deg);
-}
-@keyframes shooting-star {
-  0%, 92% {
+
+@keyframes assistant-rise {
+  from {
     opacity: 0;
-    transform: translate(0, 0) rotate(-14deg);
-  }
-  94% {
-    opacity: 1;
-  }
-  100% {
-    opacity: 0;
-    transform: translate(60vw, -15vh) rotate(-14deg);
+    transform: translateY(0.5rem);
   }
 }
-@media (prefers-reduced-motion: no-preference) {
-  .portal-sky::after {
-    animation: shooting-star 24s cubic-bezier(0.32, 0.72, 0, 1) 6s infinite;
+@keyframes assistant-word {
+  from {
+    opacity: 0;
+  }
+}
+@keyframes assistant-pop {
+  from {
+    opacity: 0;
+    transform: scale(0.6);
+  }
+  60% {
+    transform: scale(1.1);
+  }
+}
+@keyframes assistant-grow {
+  from {
+    opacity: 0;
+    transform: scaleX(0);
+  }
+}
+@keyframes assistant-shimmer {
+  from {
+    background-position: 100% 0;
+  }
+  to {
+    background-position: -100% 0;
+  }
+}
+@keyframes assistant-spark {
+  50% {
+    transform: rotate(90deg) scale(0.78);
+  }
+  to {
+    transform: rotate(180deg);
+  }
+}
+@keyframes assistant-sheen {
+  from {
+    background-position: 150% 0;
+  }
+  to {
+    background-position: -50% 0;
+  }
+}
+@keyframes assistant-pan {
+  to {
+    background-position:
+      0 0,
+      200% 0;
   }
 }
 
-/*
- * The backdrop grid every portal page stands on: 2rem squares in the border
- * colour, thinned, faded out towards all four edges of the page so it never
- * starts or stops on a hard line.
- */
-@utility portal-grid {
-  --grid-line: var(--border);
-  background-image:
-    linear-gradient(to right, var(--grid-line) 1px, transparent 1px),
-    linear-gradient(to bottom, var(--grid-line) 1px, transparent 1px);
-  background-size: 2rem 2rem;
-  background-position: center top;
-  mask-image:
-    linear-gradient(to bottom, transparent, black 12rem, black calc(100% - 16rem), transparent),
-    linear-gradient(to right, transparent, black 6%, black 94%, transparent);
-  mask-composite: intersect;
+/* An applied proposal settling into the page: the outline turns to "done" and
+   lets go, so the row ends exactly as the saved trip draws it. The shadow list
+   mirrors Tailwind's five ring layers, or the inset ring would jump, not fade. */
+@keyframes assistant-settle {
+  18%,
+  58% {
+    box-shadow:
+      0 0 #0000,
+      0 0 #0000,
+      0 0 #0000,
+      inset 0 0 0 1px color-mix(in oklch, var(--success) 65%, transparent),
+      0 0 #0000;
+    background-color: color-mix(in oklch, var(--success) 10%, transparent);
+  }
+  to {
+    box-shadow:
+      0 0 #0000,
+      0 0 #0000,
+      0 0 #0000,
+      inset 0 0 0 1px transparent,
+      0 0 #0000;
+    background-color: transparent;
+    margin-block: 0;
+  }
 }
+@keyframes assistant-settle-sheen {
+  from {
+    background-position: 150% 0;
+  }
+  to {
+    background-position: -50% 0;
+  }
+}
+@keyframes assistant-settled {
+  from {
+    opacity: 0;
+    transform: scale(0.6);
+  }
+  10% {
+    opacity: 1;
+    transform: scale(1.12);
+  }
+  16%,
+  72% {
+    opacity: 1;
+    transform: scale(1);
+    height: 1.25rem;
+  }
+  /* It gives its line back as it goes, or the row would jump when it is gone. */
+  to {
+    opacity: 0;
+    height: 0;
+    margin-block: 0;
+    padding-block: 0;
+    border-width: 0;
+  }
+}
+@keyframes assistant-was-out {
+  from {
+    max-height: 1.5rem;
+  }
+  to {
+    max-height: 0;
+    margin-block: 0;
+    opacity: 0;
+    transform: translateY(-0.25rem);
+  }
+}
+/* What only the proposal put there (the row of badges over a title): its own
+   margin goes with it, late, as the badge inside gives its line back. */
+@keyframes assistant-leave {
+  to {
+    margin-block: 0;
+  }
+}
+/* The hairline a pending row hid comes back before the outline is gone. */
+@keyframes assistant-hairline {
+  from {
+    opacity: 0;
+  }
+}
+@keyframes assistant-now-in {
+  14%,
+  58% {
+    background-color: var(--success);
+    color: var(--success-foreground);
+  }
+  22% {
+    transform: scale(1.06);
+  }
+  to {
+    background-color: transparent;
+    color: var(--now-ink, var(--foreground));
+    padding: 0;
+    box-shadow: none;
+  }
+}
+@keyframes assistant-fresh {
+  18%,
+  55% {
+    color: var(--success);
+  }
+}
+
+/* The applied badge: it lands, holds, and leaves with the outline. */
+@utility assistant-settled {
+  animation: assistant-settled 1100ms var(--ease-emphasized) both;
+  @media (prefers-reduced-motion: reduce) {
+    animation: none;
+  }
+}
+/* The value a proposal replaces: once applied, it folds away. */
+@utility assistant-was {
+  @media (prefers-reduced-motion: no-preference) {
+    :root[data-assistant-settling] & {
+      overflow: hidden;
+      animation: assistant-was-out 340ms var(--ease-emphasized) both;
+    }
+  }
+}
+/* A traveller the proposal takes off the trip: once applied, the face closes
+   up sideways, and takes the row's gap with it. */
+@keyframes assistant-ghost-out {
+  to {
+    width: 0;
+    margin-inline-start: calc(var(--ghost-gap, 0.25rem) * -1);
+    opacity: 0;
+    transform: scale(0.5);
+  }
+}
+@utility assistant-ghost {
+  @media (prefers-reduced-motion: no-preference) {
+    :root[data-assistant-settling] & {
+      animation: assistant-ghost-out 420ms 180ms var(--ease-emphasized) both;
+    }
+  }
+}
+@utility assistant-leave {
+  @media (prefers-reduced-motion: no-preference) {
+    :root[data-assistant-settling] & {
+      animation: assistant-leave 320ms 780ms var(--ease-emphasized) both;
+    }
+  }
+}
+/* The value a proposal brings, on its highlight: once applied it turns to
+   "done" and the highlight drains away, leaving plain text. */
+@utility assistant-now {
+  @media (prefers-reduced-motion: no-preference) {
+    :root[data-assistant-settling] & {
+      animation: assistant-now-in 1100ms ease-in-out both;
+    }
+  }
+}
+/* A renamed thing: the new name catches the light once as it is saved. */
+@utility assistant-fresh {
+  @media (prefers-reduced-motion: no-preference) {
+    :root[data-assistant-settling] & {
+      animation: assistant-fresh 950ms ease-in-out both;
+    }
+  }
+}
+
+@utility assistant-rise {
+  animation: assistant-rise 400ms var(--ease-emphasized) both;
+  @media (prefers-reduced-motion: reduce) {
+    animation: none;
+  }
+}
+@utility assistant-word {
+  animation: assistant-word 450ms ease-out both;
+  @media (prefers-reduced-motion: reduce) {
+    animation: none;
+  }
+}
+@utility assistant-pop {
+  animation: assistant-pop 350ms var(--ease-emphasized) both;
+  @media (prefers-reduced-motion: reduce) {
+    animation: none;
+  }
+}
+@utility assistant-grow {
+  transform-origin: left center;
+  animation: assistant-grow 500ms var(--ease-emphasized) both;
+  @media (prefers-reduced-motion: reduce) {
+    animation: none;
+  }
+}
+@utility assistant-spark {
+  transform-origin: center;
+  animation: assistant-spark 1.6s var(--ease-emphasized) infinite;
+  @media (prefers-reduced-motion: reduce) {
+    animation: none;
+  }
+}
+/* The spark's colours, on text. */
+@utility assistant-gradient-text {
+  background-image: linear-gradient(100deg, var(--assistant-from), var(--assistant-via) 60%, var(--assistant-to));
+  background-clip: text;
+  -webkit-background-clip: text;
+  color: transparent;
+}
+/* A label for work in progress: a band of light crossing muted text. */
+@utility assistant-shimmer-text {
+  background-image: linear-gradient(
+    90deg,
+    var(--muted-foreground) 35%,
+    var(--foreground) 50%,
+    var(--muted-foreground) 65%
+  );
+  background-size: 200% 100%;
+  background-clip: text;
+  -webkit-background-clip: text;
+  color: transparent;
+  animation: assistant-shimmer 1.8s linear infinite;
+  @media (prefers-reduced-motion: reduce) {
+    animation: none;
+    background-image: none;
+    color: var(--muted-foreground);
+  }
+}
+/* A hairline in the spark's colours around something the assistant made. */
+@utility assistant-glow {
+  border: 1px solid transparent;
+  background:
+    linear-gradient(var(--assistant-surface, var(--card)), var(--assistant-surface, var(--card))) padding-box,
+    linear-gradient(100deg, var(--assistant-from), var(--assistant-via), var(--assistant-to), var(--assistant-from))
+      border-box;
+  background-size:
+    100% 100%,
+    200% 100%;
+}
+/* The same hairline, travelling: the assistant's change is being written. */
+@utility assistant-glow-busy {
+  animation: assistant-pan 2.4s linear infinite;
+  @media (prefers-reduced-motion: reduce) {
+    animation: none;
+  }
+}
+/* An area of the map a waiting proposal would fill: it breathes until it is decided. */
+@keyframes assistant-area-breathe {
+  50% {
+    fill-opacity: 0.4;
+  }
+}
+@utility assistant-area-proposed {
+  animation: assistant-area-breathe 1.8s ease-in-out infinite;
+  @media (prefers-reduced-motion: reduce) {
+    animation: none;
+  }
+  :root[data-assistant-settling] & {
+    animation: none;
+  }
+}
+/* A pending row arriving on the page: it rises, and light crosses it once. */
+@utility assistant-pending-in {
+  background-image: linear-gradient(
+    100deg,
+    transparent 30%,
+    color-mix(in oklch, var(--sheen, var(--primary)) 22%, transparent) 50%,
+    transparent 70%
+  );
+  background-size: 250% 100%;
+  background-repeat: no-repeat;
+  background-position: -50% 0;
+  animation:
+    assistant-rise 500ms var(--ease-emphasized) both,
+    assistant-sheen 1100ms ease-out both;
+  @media (prefers-reduced-motion: reduce) {
+    animation: none;
+    background-image: none;
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    :root[data-assistant-settling] &:not([data-pending-row="remove"]) {
+      --sheen: var(--success);
+      animation:
+        assistant-settle 950ms ease-in-out both,
+        assistant-settle-sheen 700ms ease-out both;
+    }
+    :root[data-assistant-settling] &:not([data-pending-row="remove"]):not(:first-child)::before {
+      display: block;
+      animation: assistant-hairline 300ms 650ms ease-out both;
+    }
+  }
+}
+

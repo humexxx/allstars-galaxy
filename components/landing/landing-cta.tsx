@@ -3,35 +3,32 @@ import { ArrowRight } from "lucide-react";
 
 import { Eyebrow, Heading, Text } from "@/components/ui/typography";
 
-// Closing CTA — soft radial gradient anchored at the bottom, same shape as
-// trim-success's "Empieza a ver tu inventario claro" section.
+// The closing call: one tonal panel, the manifesto and the way in.
 export function LandingCta({ signupsOpen }: { signupsOpen: boolean }) {
   return (
-    <section
-      id="galaxy"
-      className="relative overflow-hidden border-b bg-background"
-    >
-      <div
-        aria-hidden
-        className="pointer-events-none absolute inset-0"
-        style={{
-          background:
-            "radial-gradient(50% 60% at 50% 100%, color-mix(in oklch, var(--primary) 14%, transparent) 0%, transparent 70%)",
-        }}
-      />
-      <div className="relative mx-auto max-w-3xl px-6 py-28 text-center">
+    <section id="galaxy" className="px-4 pb-20 sm:px-6 sm:pb-28">
+      <div className="relative mx-auto max-w-6xl overflow-hidden rounded-3xl bg-card px-6 py-20 text-center sm:py-24">
+        <div
+          aria-hidden
+          className="pointer-events-none absolute inset-0"
+          style={{
+            background:
+              "radial-gradient(50% 70% at 50% 100%, color-mix(in oklch, var(--primary) 18%, transparent) 0%, transparent 70%)",
+          }}
+        />
+        <div className="relative mx-auto max-w-2xl">
         <Eyebrow>Manifesto</Eyebrow>
         <Heading level="h2" className="mt-3">
           Your finances orbit something bigger.
         </Heading>
-        <Text variant="muted" className="mt-4">
-          Capital is the gravity. But your goals, your projects and your
-          wellbeing are the planets that make the picture worth looking at.
+        <Text variant="lead" className="mt-4">
+          Capital is the gravity. Your goals, your trips and your week are the planets that make the picture worth
+          looking at.
         </Text>
         <div className="mt-8 flex flex-col items-center justify-center gap-3 sm:flex-row">
           <Link
             href={signupsOpen ? "/signup" : "/login"}
-            className="inline-flex h-11 items-center justify-center rounded-full bg-foreground px-6 text-sm font-medium text-background transition hover:bg-foreground/90"
+            className="inline-flex h-12 items-center justify-center rounded-full bg-primary-fill px-7 text-sm font-semibold text-primary-foreground transition hover:bg-primary-fill/90"
           >
             {signupsOpen ? "Start free" : "Log in"}
             <ArrowRight className="ml-1 h-4 w-4" />
@@ -39,7 +36,7 @@ export function LandingCta({ signupsOpen }: { signupsOpen: boolean }) {
           {signupsOpen && (
             <Link
               href="/login"
-              className="inline-flex h-11 items-center justify-center rounded-full border bg-background px-6 text-sm font-medium text-foreground transition hover:bg-muted"
+              className="inline-flex h-12 items-center justify-center rounded-full bg-background px-7 text-sm font-medium text-foreground transition hover:bg-accent"
             >
               I already have an account
             </Link>
@@ -50,6 +47,7 @@ export function LandingCta({ signupsOpen }: { signupsOpen: boolean }) {
             New accounts are closed during the private beta.
           </Text>
         )}
+        </div>
       </div>
     </section>
   );

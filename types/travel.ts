@@ -5,6 +5,7 @@ import type {
   tripItems,
   tripPhotos,
   tripShares,
+  tripVisits,
 } from "@/db/schema";
 
 export type Trip = typeof trips.$inferSelect;
@@ -12,6 +13,7 @@ export type TripItem = typeof tripItems.$inferSelect;
 export type TripPhoto = typeof tripPhotos.$inferSelect;
 export type TripShare = typeof tripShares.$inferSelect;
 export type TripContribution = typeof tripContributions.$inferSelect;
+export type TripVisit = typeof tripVisits.$inferSelect;
 
 /** Derived from the `trip_item_category` enum so a new category cannot be
  *  half-added — the union used to be spelled out by hand right beside it. */
@@ -49,6 +51,13 @@ export type TripItemWithStops = TripItem & {
    * wrong.
    */
   attendeeIds: string[];
+  /**
+   * A traveller's discount on this item, by member id, 0-100. It wins over
+   * their trip-wide one, so 0 means full price here.
+   */
+  discounts?: Record<string, number>;
+  /** What the discounts take off this item in all; see `withSavings`. */
+  saved?: { low: number; high: number };
   /** Photos attached to this item rather than to the trip's banner. */
   photos: TripPhoto[];
 };
@@ -59,6 +68,8 @@ export type TripMemberView = {
   email: string | null;
   /** Null means "an equal cut of what the fixed shares leave over". */
   sharePercent: number | null;
+  /** Taken off everything this traveller pays, 0-100. */
+  discountPercent?: number | null;
 };
 
 export type TripWithRelations = Trip & {
@@ -171,6 +182,35 @@ export type PublicTripView = {
   scope: PublicTripScope | null;
 };
 
+/** One link for several trips, as its owner manages it. */
+export type TripShareBundle = {
+  token: string;
+  createdAt: Date;
+  /** The soonest any of its links runs out; null when none does. */
+  expiresAt: Date | null;
+  inviteeEmail: string | null;
+  /** The traveller it was made for; null when it shows each trip whole. */
+  memberName: string | null;
+  trips: { tripId: string; title: string }[];
+};
+
+/** A trip on the page a several-trips link opens: its card, and the reader's bill when the link carries one. */
+export type PublicBundleTrip = Pick<
+  Trip,
+  "title" | "destination" | "startDate" | "endDate" | "coverPhotoUrl" | "color" | "currency"
+> & {
+  /** The trip's own link, which the card opens. */
+  token: string;
+  scope: PublicTripScope | null;
+};
+
+export type PublicTripBundle = {
+  /** Who every link in it was made for, when they are one person. */
+  memberName: string | null;
+  inviteeEmail: string | null;
+  trips: PublicBundleTrip[];
+};
+
 export type DashboardTravelTripState = "in_progress" | "upcoming" | "past";
 
 export type DashboardTravelFeaturedTrip = Trip & {
@@ -185,4 +225,60 @@ export type DashboardTravelSummary = {
   inProgressCount: number;
   /** In progress first, then upcoming, then the latest past trip; at most two. */
   featured: DashboardTravelFeaturedTrip[];
+};
+
+export type TravelMapTripState = "past" | "current" | "upcoming";
+
+/** A trip as the map's tooltip tells it: when, where, and the first things on its itinerary. */
+export type TravelMapTrip = {
+  id: string;
+  title: string;
+  startDate: string;
+  endDate: string | null;
+  state: TravelMapTripState;
+  color: string;
+  /** ISO 3166-2 codes of the states / provinces it touches. */
+  regions: string[];
+  /** The itinerary's first entries, in order. */
+  highlights: Array<{ title: string; category: TripItemCategory; on: string | null }>;
+  /** How many entries the itinerary has beyond `highlights`. */
+  more: number;
+};
+
+/** Where the map puts a place somebody wrote: its country, and its state or province when the text says. */
+/** One area a place falls in, by the codes the map's shapes carry: ISO alpha-2, and ISO 3166-2 when known. */
+export type VisitArea = { country: string; region: string | null };
+
+export type VisitPlace = { country: string; countryName: string; regionName: string | null };
+
+/** A place logged as visited, outside any trip: where, and when if it was said. */
+export type TravelMapVisit = {
+  id: string;
+  /** As the user wrote it. */
+  place: string;
+  startedOn: string | null;
+  endedOn: string | null;
+  note: string | null;
+};
+
+/**
+ * A country or a region with the trips that touch it, earliest first, and the
+ * visits logged there. `visitIds` is absent where there are none.
+ */
+export type TravelMapArea = { name: string; tripIds: string[]; visitIds?: string[] };
+
+/**
+ * The trips laid on a map. Places are read from what a trip already says —
+ * its destination line, its cruises' stops, where its flights land — so
+ * `unplaced` lists what it names that could not be found.
+ */
+export type TravelMap = {
+  trips: Record<string, TravelMapTrip>;
+  /** Logged visits by id; absent when there are none. */
+  visits?: Record<string, TravelMapVisit>;
+  /** By ISO 3166-1 alpha-2 code. */
+  countries: Record<string, TravelMapArea>;
+  /** By ISO 3166-2 code. */
+  regions: Record<string, TravelMapArea>;
+  unplaced: Array<{ tripId: string; title: string; text: string }>;
 };

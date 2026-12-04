@@ -34,8 +34,8 @@ export default async function PortalPage() {
   return (
     <PortalPageContainer>
       <section className={DASHBOARD_SECTION}>
-        {/* The cards are the page: a visible title and tagline only pushed
-            them down. The outline still needs its h1. */}
+        {/* The greeting is in the header (`AppHeader`), so the cards start at
+            the top of the page. The outline still needs its h1. */}
         <h1 className="sr-only">Dashboard</h1>
         <div className={DASHBOARD_GRID}>
           {!off.has("plans") && (

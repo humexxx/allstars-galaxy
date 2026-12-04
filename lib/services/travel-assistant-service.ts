@@ -1,12 +1,13 @@
 import "server-only";
 
-import { and, eq, inArray, isNull, max } from "drizzle-orm";
+import { and, asc, eq, inArray, isNull, max, sql } from "drizzle-orm";
 import type { z } from "zod";
 
 import { db } from "@/db";
 import {
   tripContributions,
   tripItemAttendees,
+  tripItemDiscounts,
   tripItemPayers,
   tripItems,
   tripItemStops,
@@ -14,14 +15,16 @@ import {
   tripPhotos,
   trips,
   tripShares,
+  tripVisits,
 } from "@/db/schema";
 import { readUndo, signUndo } from "@/lib/travel/assistant/undo-token";
-import { moneyRange } from "@/lib/travel/format";
+import { dayGroupLabel, moneyRange } from "@/lib/travel/format";
 import { allowsPriceUnit, deriveTitle, itemFields, spansDays } from "@/lib/travel/item-fields";
 import { nextTripColor } from "@/lib/travel/trip-colors";
 import { formatDayRange } from "@/lib/utils/date";
 import {
   createTripSchema,
+  logVisitSchema,
   tripContributionSchema,
   tripItemSchema,
   tripPhotoSchema,
@@ -36,17 +39,20 @@ import type {
   TravelDaySpan,
   TripPreview,
 } from "@/types/travel-assistant";
-import type { TripItemCategory } from "@/types/travel";
+import type { TripItemCategory, VisitPlace } from "@/types/travel";
 
 import {
   getTripWithRelations,
   itemRowValues,
+  nextItemOrder,
   loadTripWithRelations,
   listUserTrips,
   setItemMembers,
+  setItemOrder,
   tripRowValues,
   type Tx,
 } from "./travel-service";
+import { findVisitPlaces, placeVisit } from "./travel-map-service";
 
 /**
  * The travel assistant's side of the database.
@@ -69,14 +75,18 @@ type MemberRow = typeof tripMembers.$inferSelect;
 type PhotoRow = typeof tripPhotos.$inferSelect;
 type ShareRow = typeof tripShares.$inferSelect;
 type ContributionRow = typeof tripContributions.$inferSelect;
+type VisitRow = typeof tripVisits.$inferSelect;
 type MemberLinkRow = typeof tripItemPayers.$inferSelect;
 type AttendeeRow = typeof tripItemAttendees.$inferSelect;
+/** Optional wherever it is kept: a receipt signed before discounts existed has none. */
+type DiscountRow = typeof tripItemDiscounts.$inferSelect;
 
 type ItemSnapshot = {
   item: ItemRow;
   stops: (typeof tripItemStops.$inferSelect)[];
   attendees: AttendeeRow[];
   payers: MemberLinkRow[];
+  discounts?: DiscountRow[];
   photos: (typeof tripPhotos.$inferSelect)[];
 };
 
@@ -87,6 +97,7 @@ type TripSnapshot = {
   stops: (typeof tripItemStops.$inferSelect)[];
   attendees: AttendeeRow[];
   payers: MemberLinkRow[];
+  discounts?: DiscountRow[];
   photos: (typeof tripPhotos.$inferSelect)[];
   shares: (typeof tripShares.$inferSelect)[];
   contributions: (typeof tripContributions.$inferSelect)[];
@@ -113,6 +124,7 @@ type UndoOp =
       appliedAt?: string;
     }
   | { kind: "reinsert_item"; snapshot: ItemSnapshot }
+  | { kind: "restore_order"; tripId: string; places: { id: string; sortOrder: number }[] }
   | { kind: "delete_member"; tripId: string; memberId: string }
   | { kind: "restore_member"; member: MemberRow; applied?: MemberFields }
   | {
@@ -120,6 +132,7 @@ type UndoOp =
       member: MemberRow;
       attendees: AttendeeRow[];
       payers: MemberLinkRow[];
+      discounts?: DiscountRow[];
       contributions: ContributionRow[];
       /** Links scoped to them, as they were before removing them revoked them. */
       shares: Pick<ShareRow, "id" | "revokedAt">[];
@@ -128,7 +141,9 @@ type UndoOp =
   | { kind: "reinsert_photo"; photo: PhotoRow }
   | { kind: "delete_payment"; tripId: string; paymentId: string }
   | { kind: "restore_payment"; payment: ContributionRow; applied?: PaymentFields }
-  | { kind: "reinsert_payment"; payment: ContributionRow };
+  | { kind: "reinsert_payment"; payment: ContributionRow }
+  | { kind: "delete_visit"; visitId: string }
+  | { kind: "reinsert_visit"; visit: VisitRow };
 
 type MemberFields = Pick<MemberRow, "name" | "email" | "sharePercent">;
 type PaymentFields = Pick<ContributionRow, "amount" | "note" | "paidOn">;
@@ -165,6 +180,23 @@ export async function listAssistantTrips(userId: string): Promise<AssistantTripS
     endDate,
     currency,
   }));
+}
+
+export type AssistantVisit = Pick<VisitRow, "id" | "place" | "startedOn" | "endedOn" | "note">;
+
+/** The places the user logged as already visited, outside any trip. */
+export async function listAssistantVisits(userId: string): Promise<AssistantVisit[]> {
+  return db
+    .select({
+      id: tripVisits.id,
+      place: tripVisits.place,
+      startedOn: tripVisits.startedOn,
+      endedOn: tripVisits.endedOn,
+      note: tripVisits.note,
+    })
+    .from(tripVisits)
+    .where(eq(tripVisits.userId, userId))
+    .orderBy(sql`${tripVisits.startedOn} asc nulls last`, asc(tripVisits.createdAt));
 }
 
 /** One trip as the model reads it: what it needs to edit, and no more. */
@@ -275,6 +307,15 @@ function previewOf(
     if (!line.entityId) continue;
     marks[line.entityId] = line.action;
     if (line.fields) fields[line.entityId] = line.fields;
+  }
+  // After the rows' own marks: a row both edited and moved is a change that
+  // also moved, and one only moved is marked for that alone.
+  for (const line of own) {
+    for (const row of line.order ?? []) {
+      if (!row.moved || marks[row.id] === "add" || marks[row.id] === "remove") continue;
+      marks[row.id] = "change";
+      fields[row.id] = [...(fields[row.id] ?? []), "order"];
+    }
   }
   const gone = (id: string): boolean => marks[id] === "remove";
   const changed = (id: string): boolean => marks[id] === "change";
@@ -394,7 +435,7 @@ async function runChanges(tx: Tx, userId: string, set: TravelChangeSetData): Pro
         const data = itemData(valid(tripItemSchema, item0, where), where, true);
         const [item] = await tx
           .insert(tripItems)
-          .values({ tripId, ...itemRowValues(data), sortOrder: 0 })
+          .values({ tripId, ...itemRowValues(data), sortOrder: nextItemOrder(tripId) })
           .returning();
         await memberLists(tx, tripId, item.id, data, where);
         undo.push({ kind: "delete_item", tripId, itemId: item.id });
@@ -483,6 +524,61 @@ async function runChanges(tx: Tx, userId: string, set: TravelChangeSetData): Pro
         break;
       }
 
+      case "reorder_day": {
+        const trip = await ownedTrip(tx, userId, change.tripId, where);
+        const named = await tx
+          .select({ id: tripItems.id, scheduledOn: tripItems.scheduledOn })
+          .from(tripItems)
+          .where(and(eq(tripItems.tripId, trip.id), inArray(tripItems.id, change.itemIds)));
+        if (named.length !== change.itemIds.length) {
+          throw new TravelChangeError(`${where}: an item is not on this trip`);
+        }
+        const dayOf = named[0].scheduledOn;
+        if (named.some((i) => i.scheduledOn !== dayOf)) {
+          throw new TravelChangeError(`${where}: the items are on different days; reorder one day at a time`);
+        }
+        // The whole day as it reads now. The model may name only the rows it
+        // is moving: those are re-dealt into the places they held between them.
+        const day = await tx
+          .select()
+          .from(tripItems)
+          .where(
+            and(
+              eq(tripItems.tripId, trip.id),
+              dayOf === null ? isNull(tripItems.scheduledOn) : eq(tripItems.scheduledOn, dayOf)
+            )
+          )
+          .orderBy(asc(tripItems.sortOrder), asc(tripItems.createdAt));
+        const listed = new Set(change.itemIds);
+        let slot = 0;
+        const byId = new Map(day.map((i) => [i.id, i]));
+        const next = day.map((i) => (listed.has(i.id) ? byId.get(change.itemIds[slot++])! : i));
+        if (next.every((item, i) => item.id === day[i].id)) {
+          throw new TravelChangeError(`${where}: the day is already in that order`);
+        }
+        await setItemOrder(tx, trip.id, next.map((i) => i.id));
+        undo.push({
+          kind: "restore_order",
+          tripId: trip.id,
+          places: day.map((i) => ({ id: i.id, sortOrder: i.sortOrder })),
+        });
+        lines.push({
+          action: "change",
+          subject: "order",
+          tripTitle: trip.title,
+          title: dayOf ? dayGroupLabel(dayOf, null) : "Unscheduled",
+          detail: "New order",
+          tripId: trip.id,
+          order: next.map((item, i) => ({
+            id: item.id,
+            title: item.title,
+            category: item.category,
+            moved: item.id !== day[i].id,
+          })),
+        });
+        break;
+      }
+
       case "add_member": {
         const tripId = change.tripId ?? refs.get(change.tripRef ?? "");
         if (!tripId) throw new TravelChangeError(`${where}: no trip to add them to`);
@@ -557,7 +653,7 @@ async function runChanges(tx: Tx, userId: string, set: TravelChangeSetData): Pro
       case "remove_member": {
         const trip = await ownedTrip(tx, userId, change.tripId, where);
         const member = await tripMember(tx, trip.id, change.memberId, where);
-        const [attendees, payers, contributions, shares] = await Promise.all([
+        const [attendees, payers, contributions, shares, discounts] = await Promise.all([
           tx.select().from(tripItemAttendees).where(eq(tripItemAttendees.memberId, member.id)),
           tx.select().from(tripItemPayers).where(eq(tripItemPayers.memberId, member.id)),
           tx.select().from(tripContributions).where(eq(tripContributions.memberId, member.id)),
@@ -565,6 +661,7 @@ async function runChanges(tx: Tx, userId: string, set: TravelChangeSetData): Pro
             .select({ id: tripShares.id, revokedAt: tripShares.revokedAt })
             .from(tripShares)
             .where(eq(tripShares.memberId, member.id)),
+          tx.select().from(tripItemDiscounts).where(eq(tripItemDiscounts.memberId, member.id)),
         ]);
         // As setTripMembers does: the FK nulls a link's member, and a null
         // scope is the WHOLE trip. A link made to show one person their bill
@@ -574,7 +671,7 @@ async function runChanges(tx: Tx, userId: string, set: TravelChangeSetData): Pro
           .set({ revokedAt: new Date() })
           .where(and(eq(tripShares.memberId, member.id), isNull(tripShares.revokedAt)));
         await tx.delete(tripMembers).where(and(eq(tripMembers.id, member.id), eq(tripMembers.tripId, trip.id)));
-        undo.push({ kind: "reinsert_member", member, attendees, payers, contributions, shares });
+        undo.push({ kind: "reinsert_member", member, attendees, payers, discounts, contributions, shares });
         lines.push({
           action: "remove",
           subject: "member",
@@ -747,6 +844,53 @@ async function runChanges(tx: Tx, userId: string, set: TravelChangeSetData): Pro
         });
         break;
       }
+
+      case "log_visit": {
+        const data = valid(logVisitSchema, change.visit, where);
+        // A day ahead of UTC's today is still today somewhere; past that it has not happened.
+        const latest = new Date(Date.now() + 86_400_000).toISOString().slice(0, 10);
+        if ((data.startedOn && data.startedOn > latest) || (data.endedOn && data.endedOn > latest)) {
+          throw new TravelChangeError(`${where}: that is still ahead. Plan it as a trip (create_trip) instead`);
+        }
+        const places = await findVisitPlaces(data.place);
+        if (places.length === 0) {
+          throw new TravelChangeError(
+            `${where}: the map knows no place called "${data.place}". Name a city or region with its country, or a larger place nearby`
+          );
+        }
+        const [visit] = await tx.insert(tripVisits).values({ userId, ...data }).returning();
+        undo.push({ kind: "delete_visit", visitId: visit.id });
+        lines.push({
+          action: "add",
+          subject: "visit",
+          tripTitle: VISIT_GROUP,
+          title: visit.place,
+          detail: visitDetail(visit, places),
+          entityId: visit.id,
+          places: await placeVisit(visit.place),
+        });
+        break;
+      }
+
+      case "remove_visit": {
+        const [visit] = await tx
+          .select()
+          .from(tripVisits)
+          .where(and(eq(tripVisits.id, change.visitId), eq(tripVisits.userId, userId)));
+        if (!visit) throw new TravelChangeError(`${where}: no logged visit has that id`);
+        await tx.delete(tripVisits).where(eq(tripVisits.id, visit.id));
+        undo.push({ kind: "reinsert_visit", visit });
+        lines.push({
+          action: "remove",
+          subject: "visit",
+          tripTitle: VISIT_GROUP,
+          title: visit.place,
+          detail: visitDetail(visit, []),
+          entityId: visit.id,
+          places: await placeVisit(visit.place),
+        });
+        break;
+      }
     }
   }
   return { lines, undo };
@@ -803,6 +947,7 @@ async function runUndo(tx: Tx, userId: string, op: UndoOp): Promise<void> {
       await insertAll(tx, tripItemStops, s.stops);
       await insertAll(tx, tripItemAttendees, s.attendees);
       await insertAll(tx, tripItemPayers, s.payers);
+      await insertAll(tx, tripItemDiscounts, s.discounts ?? []);
       await insertAll(tx, tripPhotos, s.photos);
       await insertAll(tx, tripShares, s.shares);
       await insertAll(tx, tripContributions, s.contributions);
@@ -866,6 +1011,25 @@ async function runUndo(tx: Tx, userId: string, op: UndoOp): Promise<void> {
       return;
     }
 
+    case "restore_order": {
+      // Gone with its trip already is as undone as it gets; an item deleted
+      // since simply matches nothing.
+      const [trip] = await tx
+        .select({ id: trips.id })
+        .from(trips)
+        .where(and(eq(trips.id, op.tripId), eq(trips.userId, userId)));
+      if (!trip || op.places.length === 0) return;
+      const places = sql.join(
+        op.places.map((p) => sql`when ${tripItems.id} = ${p.id} then ${p.sortOrder}::real`),
+        sql` `
+      );
+      await tx
+        .update(tripItems)
+        .set({ sortOrder: sql`case ${places} else ${tripItems.sortOrder} end` })
+        .where(and(eq(tripItems.tripId, trip.id), inArray(tripItems.id, op.places.map((p) => p.id))));
+      return;
+    }
+
     case "reinsert_item": {
       const s = op.snapshot;
       await ownedTrip(tx, userId, s.item.tripId, "Undo");
@@ -873,6 +1037,7 @@ async function runUndo(tx: Tx, userId: string, op: UndoOp): Promise<void> {
       await insertAll(tx, tripItemStops, s.stops);
       await insertAll(tx, tripItemAttendees, s.attendees);
       await insertAll(tx, tripItemPayers, s.payers);
+      await insertAll(tx, tripItemDiscounts, s.discounts ?? []);
       await insertAll(tx, tripPhotos, s.photos);
       return;
     }
@@ -909,6 +1074,7 @@ async function runUndo(tx: Tx, userId: string, op: UndoOp): Promise<void> {
       await tx.insert(tripMembers).values(revive(op.member));
       await insertAll(tx, tripItemAttendees, op.attendees);
       await insertAll(tx, tripItemPayers, op.payers);
+      await insertAll(tx, tripItemDiscounts, op.discounts ?? []);
       await insertAll(tx, tripContributions, op.contributions);
       for (const share of op.shares) {
         await tx
@@ -969,10 +1135,29 @@ async function runUndo(tx: Tx, userId: string, op: UndoOp): Promise<void> {
       await tx.insert(tripContributions).values(revive(op.payment));
       return;
     }
+
+    case "delete_visit":
+      await tx.delete(tripVisits).where(and(eq(tripVisits.id, op.visitId), eq(tripVisits.userId, userId)));
+      return;
+
+    case "reinsert_visit": {
+      if (op.visit.userId !== userId) throw new TravelChangeError("This change can no longer be undone");
+      await tx.insert(tripVisits).values(revive(op.visit));
+      return;
+    }
   }
 }
 
 // ---------- helpers ----------
+
+const VISIT_GROUP = "Your map";
+
+/** "Mar 4 – 9, 2019 · Kyōto Prefecture, Japan": when it was, and where the map will mark it. */
+function visitDetail(visit: Pick<VisitRow, "startedOn" | "endedOn">, places: VisitPlace[]): string {
+  const where = places.map((p) => (p.regionName ? `${p.regionName}, ${p.countryName}` : p.countryName)).join(" · ");
+  const when = visit.startedOn ? formatDayRange(visit.startedOn, visit.endedOn) : null;
+  return [when, where || null].filter(Boolean).join(" · ") || "Logged visit";
+}
 
 function changedSince(subject: string): TravelChangeError {
   return new TravelChangeError(`${subject} changed after this was applied, so it can no longer be undone`);
@@ -1164,11 +1349,12 @@ async function itemLinks(tx: Tx, itemId: string): Promise<[MemberLinkRow[], Atte
 async function snapshotItem(tx: Tx, tripId: string, itemId: string, where: string): Promise<ItemSnapshot> {
   const item = await tripItem(tx, tripId, itemId, where);
   const [payers, attendees] = await itemLinks(tx, item.id);
-  const [stops, photos] = await Promise.all([
+  const [stops, photos, discounts] = await Promise.all([
     tx.select().from(tripItemStops).where(eq(tripItemStops.itemId, item.id)),
     tx.select().from(tripPhotos).where(eq(tripPhotos.itemId, item.id)),
+    tx.select().from(tripItemDiscounts).where(eq(tripItemDiscounts.itemId, item.id)),
   ]);
-  return { item, stops, attendees, payers, photos };
+  return { item, stops, attendees, payers, discounts, photos };
 }
 
 async function snapshotTrip(tx: Tx, userId: string, tripId: string, where: string): Promise<TripSnapshot> {
@@ -1181,14 +1367,15 @@ async function snapshotTrip(tx: Tx, userId: string, tripId: string, where: strin
     tx.select().from(tripContributions).where(eq(tripContributions.tripId, trip.id)),
   ]);
   const itemIds = items.map((i) => i.id);
-  const [stops, attendees, payers] = itemIds.length
+  const [stops, attendees, payers, discounts] = itemIds.length
     ? await Promise.all([
         tx.select().from(tripItemStops).where(inArray(tripItemStops.itemId, itemIds)),
         tx.select().from(tripItemAttendees).where(inArray(tripItemAttendees.itemId, itemIds)),
         tx.select().from(tripItemPayers).where(inArray(tripItemPayers.itemId, itemIds)),
+        tx.select().from(tripItemDiscounts).where(inArray(tripItemDiscounts.itemId, itemIds)),
       ])
-    : [[], [], []];
-  return { trip, members, items, stops, attendees, payers, photos, shares, contributions };
+    : [[], [], [], []];
+  return { trip, members, items, stops, attendees, payers, discounts, photos, shares, contributions };
 }
 
 /** Rows come back from the signed receipt as JSON: timestamps are strings again. */
@@ -1210,6 +1397,7 @@ async function insertAll(
     | typeof tripItemStops
     | typeof tripItemAttendees
     | typeof tripItemPayers
+    | typeof tripItemDiscounts
     | typeof tripPhotos
     | typeof tripShares
     | typeof tripContributions,

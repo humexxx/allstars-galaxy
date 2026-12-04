@@ -4,6 +4,7 @@ import { getFootballLeague } from "@/lib/data/sports/football";
 import { WORLD_CUP_DATA } from "@/lib/data/sports/world-cup";
 import { orderMatchesForDisplay } from "@/lib/sports/match-order";
 import { competitionStage } from "@/lib/sports/football-clubs";
+import { HIGHLIGHT_FOOTBALL_LEAGUES } from "@/types/sports";
 import type {
   BracketMatch,
   BracketRound,
@@ -19,8 +20,15 @@ import type {
   StandingBand,
   Team,
 } from "@/types/sports";
+import { flagHighlights } from "./espn-highlights-service";
 import { withLateScores } from "./football-late-scores";
 import { cachedFeed, upstreamSignal } from "./upstream";
+
+/** The league's finished games marked with ESPN's recap, where ESPN has the pictures of the league. */
+async function withRecaps(league: FootballLeagueId, matches: Match[], teams: Map<string, Team>): Promise<Match[]> {
+  const covered = HIGHLIGHT_FOOTBALL_LEAGUES.find((id) => id === league);
+  return covered ? flagHighlights({ sport: "football", league: covered }, matches, teams) : matches;
+}
 
 const BASE_URL = "https://api.football-data.org/v4";
 // 5 minutes: short enough that live scores are near-current when the user
@@ -870,7 +878,11 @@ async function fetchLeague(
     ? buildKnockoutBracket(matchesRes.matches, teamsMap)
     : undefined;
   const matches = orderMatchesForDisplay(
-    await withLateScores(competition.internalId, mapMatches(matchesRes.matches, teamsMap), teamsMap),
+    await withRecaps(
+      competition.internalId,
+      await withLateScores(competition.internalId, mapMatches(matchesRes.matches, teamsMap), teamsMap),
+      teamsMap
+    ),
     (m) => m.kickoff,
     (m) => m.status,
     MATCH_CAPS

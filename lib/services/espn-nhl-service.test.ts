@@ -499,6 +499,7 @@ describe("playoffsFrom", () => {
       winnerTeamId: "car",
       date: "2026-06-15T00:00:00Z",
       bestOf: 7,
+      games: expect.any(Array),
     });
   });
 

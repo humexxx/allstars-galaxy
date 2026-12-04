@@ -1,7 +1,7 @@
 # Portfolio
 
 > **Status:** Active (page redesigned to mirror plan-editor layout)
-> **Last reviewed:** 2026-11-20
+> **Last reviewed:** 2026-12-02
 
 ## Overview
 Tracks the user's real portfolio: transactions (buys/withdrawals), historical
@@ -9,8 +9,8 @@ snapshots, and the catalog of investment methods (vehicles) with risk/ROI
 metadata. Interest math is shared with [Finance](./finance.md).
 
 ## Routes
-- `/portal/portfolio` — main portfolio view
-- `/portal/investment-methods` — 308 to `/portal/portfolio` via `redirects()` in `next.config.ts` (the catalog lives in its Methods tab; a page-level redirect lost its status to the streaming loading.tsx)
+- `/portal/finance/portfolio` — main portfolio view
+- `/portal/investment-methods` — 308 to `/portal/finance/portfolio` via `redirects()` in `next.config.ts` (the catalog lives in its Methods tab; a page-level redirect lost its status to the streaming loading.tsx)
 
 ## Server actions — `/app/actions/`
 - `transactions.ts` — `createTransactionAction` (replaces the legacy `/api/transactions` route)
@@ -68,7 +68,7 @@ Removed as dead in the 2026-09-29 pass: `types/api.ts`, `types/snapshot.ts`, `li
 - `app_state` — global key-value (cron state, etc.) — also touched by other modules; `last_manual_price_refresh` is the Refresh cooldown
 
 ## Notes
-- **Module mascot**: `app/portal/portfolio/page.tsx` appends `<ModuleMascot variant="portfolio" />` after the page ([`mascot/portfolio-scene.tsx`](../../components/portal/mascot/portfolio-scene.tsx): the hero waters a money tree and shakes its coins into a basket), in its own `Suspense` and gated by the `showContextAvatar` preference — see [settings.md](./settings.md).
+- **Module mascot**: `app/portal/finance/portfolio/page.tsx` appends `<ModuleMascot variant="portfolio" />` after the page ([`mascot/portfolio-scene.tsx`](../../components/portal/mascot/portfolio-scene.tsx): the hero waters a money tree and shakes its coins into a basket), in its own `Suspense` and gated by the `showContextAvatar` preference — see [settings.md](./settings.md).
 - **Empty is the same page at zero.** With no portfolio, or nothing approved yet, the page keeps its compact header, its three tabs and its figures at $0.00 (an owner's figures too), with a flat chart from the month's start to today (built by the page) and the transactions table's headers over one empty line. A pending first transaction adds a note above the figures. A zero is neutral, never green. The separate `EmptyPortfolio` page is gone.
 - The admin-only "add for a user" picker and the snapshot tools are off while an admin impersonates, as the transaction actions already decided.
 - **Logic audit (2026-09-11).** Monthly interest is idempotent per calendar month: the cron consults `last_interest_run` on every day (the 1st included), a failure writes `last_interest_error` instead, and the admin's manual "apply interest" goes through the same month claim (see 2026-10-16). Approve/reject only move a `pending` row (re-approval used to reset accrued value). `PortfolioStats.totalWithdrawn` and `getPortfolioAssets` add approved withdrawals back into profit. `getDerivedHoldings` keeps `closed` buys' units; `backfillTransactionAllocations` and `setMethodAllocations` require a policy that totals 100%. The performance chart no longer fabricates a $0 origin. Daily snapshots skip a portfolio already snapshotted today; `COUNT(*)` is cast to int. The investor summary joins on `investorId`; the admin filter ignores a non-UUID user id; the CSV signs withdrawals.
@@ -338,7 +338,8 @@ Removed as dead in the 2026-09-29 pass: `types/api.ts`, `types/snapshot.ts`, `li
 - `createDailySnapshots` must use `inArray(...)` for the "latest snapshot per portfolio" lookup — a raw ``sql`... = ANY(${ids})` `` makes Drizzle emit `ANY(($1, $2))` (a row tuple), which Postgres rejects once there's more than one portfolio. That bug silently broke every daily portfolio snapshot from 2026-05-26 until the `inArray` fix.
 - Transactions are created via `createTransactionAction` (server action). The previous `/api/transactions` route handler is gone; cron and webhook routes are the only remaining API routes.
 - `PerformanceChart` and the projection charts in [Finance](./finance.md) are lazy-loaded with `next/dynamic({ ssr: false })` to keep recharts out of the initial portal bundle.
-- `app/portal/portfolio/loading.tsx` and `app/portal/admin/users/loading.tsx` stream skeletons for the heavy data fetches; `app/portal/portfolio/error.tsx` is the module error boundary.
+- `app/portal/finance/portfolio/loading.tsx` and `app/portal/admin/users/loading.tsx` stream skeletons for the heavy data fetches; `app/portal/finance/portfolio/error.tsx` is the module error boundary.
 - The KPI grid renders `StatCard` from `components/ui/stat-card.tsx` (shared house primitive: `Eyebrow` label + `Mono` value + tone-colored sublabel).
 - The **Dev Tools drawer** (`components/dev-tools/`, mounted in `app/portal/layout.tsx`) is a portal-wide foundation: any page can call `useRegisterDevTool({ id, kind: "toggle" | "action" | "custom", ... })` and the helper shows up in the right-side `Sheet`. The floating wrench trigger only renders in `process.env.NODE_ENV === "development"` — registrations made by pages mounted in production are silently ignored. Context is split (`useDevToolsCommands` for stable register/unregister, `useDevToolsState` for the changing helpers/open) so consumer effects don't re-fire on every registration.
 - **Pricing audit** (2026-11-20). Contribution backfill tracks priced rows per (transaction, asset), so a split buy whose second lookup failed is retried; it fetches each asset's history once across all owners within Massive's 5/minute budget, runs before the quote refresh in the prices cron within a share of two calls (a failed backfill never cancels the refresh), and reports non-Massive assets as "historical pricing unsupported". Providers use `upstreamSignal()` and each provider's quotes are saved as they arrive; a malformed CoinGecko body is an error result. Every prices run writes `last_price_run`. The daily snapshot looks for any `system_cron` row that day, not just the latest snapshot.
+- **Overview cards and the Methods tab** (2026-12-02). The fourth card is *By method*: one bar split by what the account holds in each method, each method's share and the count of positions (`components/portfolio/method-distribution.ts`; shares only, so nothing to mask; past four methods the rest are one slice). *Cost basis* reads *Invested*, with what has been withdrawn. The Methods tab is drawn only for an account that owns a method (`ownsMethods`): an investor's methods are that card.

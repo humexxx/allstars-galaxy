@@ -1,6 +1,15 @@
 "use client";
 
-import { useLayoutEffect, useRef, useState, type ReactElement, type ReactNode, type Ref } from "react";
+import {
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+  type PointerEvent,
+  type ReactElement,
+  type ReactNode,
+  type Ref,
+} from "react";
 
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Eyebrow, Mono } from "@/components/ui/typography";
@@ -221,11 +230,19 @@ export function BracketDate({ children }: { children: ReactNode }): React.ReactE
 
 /**
  * One match's box contents as a button that opens a popover with what the
- * box has no room for. A click, not a hover: a tooltip never opens for a tap,
- * nor for a screen reader that reads the page without moving focus.
+ * box has no room for. A click opens it — a tooltip never opens for a tap, nor
+ * for a screen reader that reads the page without moving focus — and so does
+ * a mouse resting on the box, which is where a pointer looks for it first.
+ * Opened by the mouse it takes no focus and leaves with the mouse; opened by
+ * a click it stays until dismissed.
  *
  * A button holds only phrasing content, so whatever goes in is spans.
  */
+/** Long enough that a pointer crossing the bracket opens nothing; short enough to feel like a tooltip. */
+const HOVER_OPEN_MS = 150;
+/** Time to travel from the box to its details. */
+const HOVER_CLOSE_MS = 200;
+
 export function MatchHover({
   children,
   details,
@@ -237,11 +254,54 @@ export function MatchHover({
 }): ReactElement {
   const [open, setOpen] = useState(false);
   const phone = useIsMobile();
+  /** Open because the mouse is over it, not because it was pressed. */
+  const hovering = useRef(false);
+  const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const later = (ms: number, run: () => void): void => {
+    if (timer.current) clearTimeout(timer.current);
+    timer.current = setTimeout(run, ms);
+  };
+  useEffect(() => () => void (timer.current && clearTimeout(timer.current)), []);
+  const enter = (event: PointerEvent): void => {
+    if (event.pointerType !== "mouse") return;
+    if (open) {
+      // Back over it before it closed.
+      if (hovering.current && timer.current) clearTimeout(timer.current);
+      return;
+    }
+    later(HOVER_OPEN_MS, () => {
+      hovering.current = true;
+      setOpen(true);
+    });
+  };
+  const leave = (event: PointerEvent): void => {
+    if (event.pointerType !== "mouse") return;
+    if (!open) {
+      if (timer.current) clearTimeout(timer.current);
+      return;
+    }
+    if (hovering.current) later(HOVER_CLOSE_MS, () => setOpen(false));
+  };
   return (
-    <Popover open={open} onOpenChange={setOpen}>
+    <Popover
+      open={open}
+      onOpenChange={(next) => {
+        if (timer.current) clearTimeout(timer.current);
+        if (next) hovering.current = false;
+        setOpen(next);
+      }}
+    >
       <PopoverTrigger asChild>
         <button
           type="button"
+          onPointerEnter={enter}
+          onPointerLeave={leave}
+          onClick={(event) => {
+            // A press on a box the mouse opened keeps it open: it is pinned now.
+            if (!open || !hovering.current) return;
+            hovering.current = false;
+            event.preventDefault();
+          }}
           className={cn(
             "w-full cursor-pointer text-left focus-visible:outline-hidden transition-colors hover:bg-muted/60 focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring aria-expanded:bg-muted/60",
             className
@@ -257,6 +317,15 @@ export function MatchHover({
         // were squeezed into the last few pixels and cut off.
         side={phone ? "bottom" : "right"}
         sideOffset={6}
+        onPointerEnter={enter}
+        onPointerLeave={leave}
+        // The mouse opened it: the focus stays where the reader left it.
+        onOpenAutoFocus={(event) => hovering.current && event.preventDefault()}
+        onCloseAutoFocus={(event) => {
+          if (!hovering.current) return;
+          hovering.current = false;
+          event.preventDefault();
+        }}
         className="w-auto max-w-xs p-3 text-xs"
         // The popover sits at the end of <body>: Tab out of it would leave the
         // bracket. Closing it hands focus back to the box, and Tab goes on from there.

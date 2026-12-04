@@ -14,6 +14,13 @@ import { unstable_cache } from "next/cache";
  */
 export const UPSTREAM_TIMEOUT_MS = 8_000;
 
+/**
+ * Who is asking, for the providers that turn away an anonymous client.
+ * Jolpica's Cloudflare answers Node's bare fetch with a 403 (seen December
+ * 2026) and the same request with any User-Agent with a 200.
+ */
+export const USER_AGENT = "AllstarsGalaxy/1.0 (personal sports dashboard)";
+
 export function upstreamSignal(): AbortSignal {
   return AbortSignal.timeout(UPSTREAM_TIMEOUT_MS);
 }

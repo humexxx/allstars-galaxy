@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { useState } from "react";
 import { fireEvent, render, screen } from "@testing-library/react";
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it } from "vitest";
 
 import { TravellerBar, type TravellerView } from "./traveller-bar";
 
@@ -22,7 +22,6 @@ function Harness({ travellers = TRAVELLERS }: { travellers?: TravellerView[] }) 
       currency="USD"
       selected={selected}
       onSelect={setSelected}
-      onManage={vi.fn()}
     />
   );
 }
@@ -90,9 +89,10 @@ describe("TravellerBar", () => {
     expect(screen.getByRole("button", { name: "Bruno Fabián" })).toBeInTheDocument();
   });
 
-  it("invites adding people when the trip has none", () => {
+  it("shows only the total when the trip has nobody: travellers are added from Edit", () => {
     render(<Harness travellers={[]} />);
 
-    expect(screen.getByText("Add travellers")).toBeInTheDocument();
+    expect(screen.getByText("trip total")).toBeInTheDocument();
+    expect(screen.queryByRole("button")).toBeNull();
   });
 });

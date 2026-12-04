@@ -56,15 +56,15 @@ describe("OverviewSplit", () => {
   it("sticks the table by its top right under the sport bar, as the day headings do", () => {
     stage(VIEW - STUCK_AT - 40);
     render(<OverviewSplit matches={<div>Games</div>} table={<div>Rows</div>} tableLabel="Standings" />);
-    expect(tableSection()).toHaveClass("@4xl:sticky", "@4xl:top-12");
-    expect(tableSection()).not.toHaveClass("@4xl:bottom-6");
+    expect(tableSection()).toHaveClass("@2xl:sticky", "md:@2xl:top-12");
+    expect(tableSection()).not.toHaveClass("@2xl:bottom-6");
   });
 
   it("sticks a table taller than the room by its foot, so its last rows stay reachable", () => {
     stage(VIEW);
     render(<OverviewSplit matches={<div>Games</div>} table={<div>Rows</div>} tableLabel="Standings" />);
-    expect(tableSection()).toHaveClass("@4xl:sticky", "@4xl:bottom-6", "@4xl:self-end");
-    expect(tableSection()).not.toHaveClass("@4xl:top-12");
+    expect(tableSection()).toHaveClass("@2xl:sticky", "@2xl:bottom-6", "@2xl:self-end");
+    expect(tableSection()).not.toHaveClass("md:@2xl:top-12");
   });
 
   it("opens the table on a heading set like a day heading, so the two cards start level", () => {
@@ -87,7 +87,7 @@ describe("OverviewSplit", () => {
     expect(day.parentElement!.parentElement!.firstElementChild).toBe(day.parentElement);
     expect(tableSection().firstElementChild).toBe(label);
     expect(screen.getByRole("heading", { level: 2, name: "Standings" })).toBe(label);
-    for (const cls of ["text-2xs", "py-1"]) {
+    for (const cls of ["text-xs", "py-1"]) {
       expect(heading).toHaveClass(cls);
       expect(label).toHaveClass(cls);
     }
@@ -98,6 +98,6 @@ describe("OverviewSplit", () => {
   it("gives the matches the whole row without a table", () => {
     const { container } = render(<OverviewSplit matches={<div>Games</div>} table={false} />);
     expect(container.querySelector("section")).toBeNull();
-    expect(container.firstElementChild).not.toHaveClass("@4xl:grid-cols-[2fr_1fr]");
+    expect(container.firstElementChild).not.toHaveClass("@2xl:grid-cols-[3fr_2fr]");
   });
 });

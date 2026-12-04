@@ -3,13 +3,15 @@
 import dynamic from "next/dynamic";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { Suspense, useMemo, useState, useTransition } from "react";
+import { Suspense, useEffect, useMemo, useState, useTransition } from "react";
 import {
   ArrowLeft,
   CalendarDays,
   Images,
+  Link2,
   List as ListIcon,
   MapPin,
+  MessageSquareText,
   Pencil,
   Share2,
   Trash2,
@@ -36,6 +38,7 @@ import {
 } from "@/components/ui/alert-dialog";
 import { Heading, Mono } from "@/components/ui/typography";
 import { Skeleton } from "@/components/ui/skeleton";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Spinner } from "@/components/ui/spinner";
 
 import { deleteTripAction } from "@/app/actions/travel";
@@ -43,6 +46,7 @@ import {
   formatDateRange,
 } from "@/lib/travel/format";
 import type { TripWithRelations } from "@/types/travel";
+import type { TripPreview } from "@/types/travel-assistant";
 
 /**
  * The edit form ships only when the dialog opens.
@@ -62,6 +66,7 @@ import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 
 /** Which reading of the plan is on screen. */
 type TripView = "list" | "calendar";
+type EditTab = "details" | "travellers";
 import { bannerSlides, type BannerSlide } from "@/lib/travel/banner-slides";
 import { BannerDots, BannerSlides, useBannerCarousel } from "./banner-photos";
 import { TripPayments } from "./trip-payments";
@@ -69,6 +74,7 @@ import {
   PendingBadge,
   PendingMarks,
   reviveTrip,
+  usePendingProposal,
   useTripPreview,
 } from "./assistant/pending-preview";
 import { cn } from "@/lib/utils";
@@ -77,6 +83,11 @@ import { TravellerBar } from "@/components/travel/traveller-bar";
 // Behind a dialog nobody opens on most visits, and it carries the QR encoder.
 const TripSharePanel = dynamic(
   () => import("./trip-share-panel").then((m) => m.TripSharePanel),
+  { loading: () => <Skeleton className="h-64 w-full" /> }
+);
+
+const TripShareMessage = dynamic(
+  () => import("./trip-share-message").then((m) => m.TripShareMessage),
   { loading: () => <Skeleton className="h-64 w-full" /> }
 );
 
@@ -91,9 +102,9 @@ const BannerPhotosDialog = dynamic(() =>
  */
 const ON_PHOTO = "bg-black/60 text-white ring-1 ring-white/20 backdrop-blur-sm hover:bg-black/75 hover:text-white dark:hover:bg-black/75";
 
-const MembersDialog = dynamic(
-  () => import("@/components/travel/members-dialog").then((m) => ({
-    default: m.MembersDialog,
+const MembersForm = dynamic(
+  () => import("@/components/travel/members-form").then((m) => ({
+    default: m.MembersForm,
   }))
 );
 import { splitTrip } from "@/lib/travel/split";
@@ -106,6 +117,9 @@ type TripDetailProps = {
   currentUserName?: string | null;
 };
 
+/** How long an applied proposal's picture may stand in for a saved trip that has not arrived. */
+const HOLD_MS = 4000;
+
 export function TripDetail({
   trip: saved,
   baseUrl,
@@ -116,16 +130,30 @@ export function TripDetail({
   // A proposal from the assistant waiting on this trip: the page draws the
   // trip as it would be, and every row the proposal touches lights up.
   const preview = useTripPreview(saved.id);
-  const trip = useMemo(
-    () => (preview?.trip ? reviveTrip(preview.trip) : saved),
-    [preview, saved]
-  );
+  const settling = usePendingProposal()?.settling ?? false;
+  // Applied, and the preview has let go — but the saved trip on this page may
+  // still be the one from before: the refreshed page can land after the
+  // settling is over, and for that moment the old prices and names came back.
+  // So the proposal's own picture stays until a newer saved trip arrives.
+  const [shown, setShown] = useState<{ preview: TripPreview; saved: TripWithRelations; applied: boolean } | null>(null);
+  if (preview && shown?.preview !== preview) setShown({ preview, saved, applied: settling });
+  else if (preview && settling && shown && !shown.applied) setShown({ ...shown, applied: true });
+  else if (!preview && shown && !(shown.applied && shown.saved === saved)) setShown(null);
+  const held = !preview && shown?.applied && shown.saved === saved ? shown.preview : null;
+  useEffect(() => {
+    if (!held) return;
+    // Never for long: a page that did not refresh must not stay locked.
+    const timer = window.setTimeout(() => setShown(null), HOLD_MS);
+    return () => window.clearTimeout(timer);
+  }, [held]);
+  const pictured = preview?.trip ?? held?.trip ?? null;
+  const trip = useMemo(() => (pictured ? reviveTrip(pictured) : saved), [pictured, saved]);
+  const locked = preview !== null || held !== null;
   const tripMark = preview?.marks[saved.id];
   const deleting = tripMark === "remove";
   const tripFields = preview?.fields[saved.id] ?? [];
   // A trip with nobody on it is still planned for one.
   const partySize = Math.max(1, trip.members.length);
-  const [membersOpen, setMembersOpen] = useState(false);
   /** Whose money the page is showing. Null is the trip itself. Lives here
    *  rather than in the banner because it re-costs the itinerary too. */
   const [selected, setSelected] = useState<string | null>(null);
@@ -182,17 +210,41 @@ export function TripDetail({
           endsOn: i.endsOn,
           payerIds: i.payerIds,
           attendeeIds: i.attendeeIds,
+          discounts: i.discounts,
         })),
         trip.members.map((m) => ({
           id: m.id,
           name: m.name,
           sharePercent: m.sharePercent,
+          discountPercent: m.discountPercent,
         }))
       ),
     [trip.items, trip.members]
   );
 
-  const [editOpen, setEditOpen] = useState(false);
+  /**
+   * What each traveller pays before their trip-wide discount, over the items
+   * it reaches: one with its own discount for them is left out, since the
+   * trip-wide one does not apply there.
+   */
+  const discountable = useMemo(() => {
+    const own = new Map(trip.items.map((i) => [i.id, i.discounts ?? {}]));
+    return new Map(
+      shares.map((s) => {
+        let low = 0;
+        let high = 0;
+        for (const line of s.lines) {
+          if (s.memberId in (own.get(line.itemId) ?? {})) continue;
+          low += line.low + (line.saved?.low ?? 0);
+          high += line.high + (line.saved?.high ?? 0);
+        }
+        return [s.memberId, { low, high }];
+      })
+    );
+  }, [shares, trip.items]);
+
+  // Which tab of Edit is open, or null while it is closed.
+  const [editTab, setEditTab] = useState<EditTab | null>(null);
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [isDeleting, startDelete] = useTransition();
 
@@ -230,7 +282,7 @@ export function TripDetail({
       memberId: share.memberId,
       name: share.name,
       isYou: share.memberId === youId,
-      lines: new Map(share.lines.map((l) => [l.itemId, { low: l.low, high: l.high }])),
+      lines: new Map(share.lines.map((l) => [l.itemId, { low: l.low, high: l.high, saved: l.saved }])),
     };
   }, [selected, shares, youId]);
 
@@ -250,7 +302,7 @@ export function TripDetail({
   return (
     <PendingMarks preview={preview}>
     <section className="flex flex-col gap-6">
-      <div className="flex items-center justify-between gap-2">
+      <div className="flex items-center gap-2">
         {/* The same back link as \`PageHeader\`'s — this page has a photo hero
             instead of a header, but the way out should look the same. */}
         <Button variant="ghost" size="sm" className="-ml-2" asChild>
@@ -259,34 +311,6 @@ export function TripDetail({
           </Link>
         </Button>
 
-        {/* Two readings of the same plan. The list answers "what is the
-            plan"; the calendar answers "what does the week look like" —
-            where the free days are, how long the cruise really runs. */}
-        {/* A segmented control, not Tabs: both readings render into the same
-            column below, so there are no tab panels for the triggers to own. */}
-        <ToggleGroup
-          type="single"
-          size="sm"
-          value={view}
-          // Radix lets the pressed segment be pressed off; a view switcher
-          // always has one view on.
-          onValueChange={(v) => v && setView(v as TripView)}
-          aria-label="View"
-        >
-          {/* Named even where the word is hidden: below `sm` the label is
-              `hidden`, which left the control with no accessible name. */}
-          {/* `flex-none`: the group splits its width equally, and "Calendar"
-              got the same 74px as "List" — its label ran into the track's
-              edge with no padding left on the right. */}
-          <ToggleGroupItem value="list" aria-label="List" className="flex-none max-sm:px-2.5">
-            <ListIcon />
-            <span className="hidden sm:inline">List</span>
-          </ToggleGroupItem>
-          <ToggleGroupItem value="calendar" aria-label="Calendar" className="flex-none max-sm:px-2.5">
-            <CalendarDays />
-            <span className="hidden sm:inline">Calendar</span>
-          </ToggleGroupItem>
-        </ToggleGroup>
       </div>
 
       {/* Full bleed on a phone. The page container's 16px gutters were
@@ -298,12 +322,15 @@ export function TripDetail({
           edit underneath would be decided against a picture about to change.
           The review bar is the way forward. */}
       <header
-        inert={preview !== null}
+        inert={locked}
         className={cn(
           "-mx-4 overflow-hidden border-y sm:mx-0 sm:rounded-xl sm:border",
           tripMark === "add" && "animate-in fade-in zoom-in-95 duration-500",
-          (tripMark === "add" || tripMark === "change") &&
-            "ring-2 ring-primary ring-offset-2 ring-offset-background",
+          // Always, not only while marked: the outline fades when the mark
+          // goes, and without this it was simply gone in one frame.
+          "transition-shadow duration-500",
+          (tripMark === "add" || tripMark === "change") && "ring-2 ring-offset-2 ring-offset-background",
+          (tripMark === "add" || tripMark === "change") && (settling ? "ring-success" : "ring-primary"),
           deleting && "opacity-60 ring-2 ring-destructive ring-offset-2 ring-offset-background grayscale"
         )}
       >
@@ -339,6 +366,8 @@ export function TripDetail({
                 name: s.name,
                 owedLow: s.owedLow,
                 owedHigh: s.owedHigh,
+                savedLow: s.savedLow,
+                savedHigh: s.savedHigh,
                 isYou: s.memberId === youId,
               }))}
               total={estimate.low}
@@ -353,16 +382,15 @@ export function TripDetail({
               currency={trip.currency}
               selected={selected}
               onSelect={setSelected}
-              onManage={() => setMembersOpen(true)}
             />
               {/* A column on a phone. Side by side they took a third of a
                   326px banner, and the row they shared with the total and the
                   faces had no width left — the manage-travellers button was
                   wrapping onto a line of its own. */}
-              {/* Labelled and in a row only from `lg`: at tablet width the
-                  sidebar leaves the banner ~450px, and the pill plus three
-                  labelled buttons ran the delete button off its right edge. */}
-              <div className="flex shrink-0 flex-col gap-2 lg:flex-row">
+              {/* Labelled and in a row from `md`: a tablet's banner is as wide
+                  as a laptop's beside the sidebar. On a phone the pill plus
+                  three labelled buttons ran the delete button off its edge. */}
+              <div className="flex shrink-0 flex-col gap-2 md:flex-row">
                 {/* Sharing sits with the trip, not in a card down the page:
                     it is something you do to the whole thing, and which
                     traveller is selected changes what the link will show. */}
@@ -378,17 +406,17 @@ export function TripDetail({
                   aria-label="Share this trip"
                 >
                   <Share2 />
-                  <span className="hidden lg:inline">Share</span>
+                  <span className="hidden md:inline">Share</span>
                 </Button>
                 <Button
                   size="sm"
                   variant="ghost"
                   className={ON_PHOTO}
-                  onClick={() => setEditOpen(true)}
+                  onClick={() => setEditTab("details")}
                   aria-label="Edit this trip"
                 >
                   <Pencil />
-                  <span className="hidden lg:inline">Edit</span>
+                  <span className="hidden md:inline">Edit</span>
                 </Button>
                 <Button
                   size="sm"
@@ -414,12 +442,15 @@ export function TripDetail({
               </div>
             </div>
 
-            <div className="flex flex-col gap-2">
+            {/* Margins, not a gap: what a proposal adds here (its badge, the
+                old name) folds to nothing once applied, and a gap would keep
+                its space until the preview let go — the title jumped by it. */}
+            <div className="flex flex-col">
               {/* \`hero\`, not \`h1\`: a trip name is long by nature ("Islandia,
                   Finlandia & Tomorrowland Winter"), and at the h1's 30px it ran
                   to two lines and owned the banner on a phone. */}
               {(tripMark || slide?.mark) && (
-                <div className="flex flex-wrap gap-2">
+                <div className="assistant-leave mb-2 flex flex-wrap gap-2">
                   {tripMark && (
                     <PendingBadge mark={tripMark} className="bg-background/90 backdrop-blur-sm" />
                   )}
@@ -445,9 +476,9 @@ export function TripDetail({
                 {trip.title}
               </Heading>
               {tripFields.includes("title") && preview?.before && (
-                <span className="text-sm text-white/70 line-through">{preview.before.title}</span>
+                <span className="assistant-was mt-2 block text-sm text-white/70 line-through">{preview.before.title}</span>
               )}
-              <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-sm text-white/90">
+              <div className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1 text-sm text-white/90">
                 {trip.destination && (
                   <span className="inline-flex items-center gap-1.5">
                     <MapPin className="size-4 shrink-0" /> {trip.destination}
@@ -458,19 +489,22 @@ export function TripDetail({
                   <Mono
                     className={cn(
                       (tripFields.includes("startDate") || tripFields.includes("endDate")) &&
-                        "rounded bg-primary-fill px-1 text-primary-foreground"
+                        "assistant-now rounded bg-primary-fill px-1 text-primary-foreground [--now-ink:white]"
                     )}
                   >
                     {formatDateRange(trip.startDate, trip.endDate)}
                   </Mono>
-                  {(tripFields.includes("startDate") || tripFields.includes("endDate")) &&
-                    preview?.before && (
-                      <Mono className="text-white/60 line-through">
-                        {formatDateRange(preview.before.startDate, preview.before.endDate)}
-                      </Mono>
-                    )}
                 </span>
               </div>
+              {/* A line of its own, outside the row above. Beside the new
+                  dates it pushed them to a second line on a phone, and inside
+                  the row its gap stayed after it folded: either way the page
+                  jumped when the preview let go. */}
+              {(tripFields.includes("startDate") || tripFields.includes("endDate")) && preview?.before && (
+                <Mono className="assistant-was mt-1 block text-sm text-white/60 line-through">
+                  {formatDateRange(preview.before.startDate, preview.before.endDate)}
+                </Mono>
+              )}
             </div>
           </div>
           <BannerDots slides={slides} index={carousel.index} onShow={carousel.show} />
@@ -478,10 +512,42 @@ export function TripDetail({
       </header>
 
 
+      {/* With the plan it switches, not at the top of the page: up there
+          it read as the trips list's own List / Calendar, on a page that
+          has one way out — back to all trips. */}
+        {/* Two readings of the same plan. The list answers "what is the
+            plan"; the calendar answers "what does the week look like" —
+            where the free days are, how long the cruise really runs. */}
+        {/* A segmented control, not Tabs: both readings render into the same
+            column below, so there are no tab panels for the triggers to own. */}
+        <ToggleGroup
+          type="single"
+          size="sm"
+          value={view}
+          // Radix lets the pressed segment be pressed off; a view switcher
+          // always has one view on.
+          onValueChange={(v) => v && setView(v as TripView)}
+          aria-label="Itinerary view"
+          className="-mb-3 self-start"
+        >
+          {/* Named even where the word is hidden: below `sm` the label is
+              `hidden`, which left the control with no accessible name. */}
+          {/* `flex-none`: the group splits its width equally, and "Calendar"
+              got the same 74px as "List" — its label ran into the track's
+              edge with no padding left on the right. */}
+          <ToggleGroupItem value="list" aria-label="List" className="flex-none max-sm:px-2.5">
+            <ListIcon />
+            <span className="hidden sm:inline">List</span>
+          </ToggleGroupItem>
+          <ToggleGroupItem value="calendar" aria-label="Calendar" className="flex-none max-sm:px-2.5">
+            <CalendarDays />
+            <span className="hidden sm:inline">Calendar</span>
+          </ToggleGroupItem>
+        </ToggleGroup>
       {/* min-w-0 on both columns: a grid track sized in `fr` still takes an
           automatic minimum from its content, and a wide row in either column
           would otherwise crush the other one to a word per line. */}
-      <div className="grid gap-6 lg:grid-cols-[5fr_3fr]" inert={preview !== null}>
+      <div className="grid gap-6 lg:grid-cols-[5fr_3fr]" inert={locked}>
         <div className="flex flex-col gap-6 min-w-0">
           {view === "list" ? (
             <TripItinerary trip={trip} partySize={partySize} viewer={viewer} />
@@ -494,6 +560,7 @@ export function TripDetail({
             to the itinerary's height and there is nothing left to stick. */}
         <div className="flex min-w-0 flex-col gap-6 lg:sticky lg:top-6 lg:self-start">
           <TripPayments
+            onManageTravellers={() => setEditTab("travellers")}
             tripId={trip.id}
             currency={trip.currency}
             travellers={shares.map((s) => ({
@@ -511,52 +578,91 @@ export function TripDetail({
 
       {photosOpen && <BannerPhotosDialog trip={saved} onClose={() => setPhotosOpen(false)} />}
 
-      {membersOpen && (
-        <MembersDialog
-          tripId={trip.id}
-          members={trip.members.map((m) => ({
-            id: m.id,
-            name: m.name,
-            email: m.email ?? "",
-            sharePercent: m.sharePercent === null ? "" : String(m.sharePercent),
-          }))}
-          onClose={() => setMembersOpen(false)}
-        />
-      )}
-
       <Dialog open={shareOpen} onOpenChange={setShareOpen}>
         <DialogContent className="sm:max-w-lg">
           <DialogHeader>
             <DialogTitle>Share this trip</DialogTitle>
             <DialogDescription>
-              A private link anyone can open — no account needed. Revoke it and
-              it stops working.
+              A private link anyone can open, no account needed, or the trip
+              written out as a message to paste into a chat.
             </DialogDescription>
           </DialogHeader>
-          <TripSharePanel
-            trip={trip}
-            baseUrl={baseUrl}
-            // Only where the picker starts: the dialog asks for itself now.
-            scopeToMemberId={selected}
-          />
+          <Tabs defaultValue="link" className="gap-4">
+            <TabsList className="w-full">
+              <TabsTrigger value="link">
+                <Link2 />
+                Link
+              </TabsTrigger>
+              <TabsTrigger value="message">
+                <MessageSquareText />
+                Message
+              </TabsTrigger>
+            </TabsList>
+            <TabsContent value="link">
+              <TripSharePanel
+                trip={trip}
+                baseUrl={baseUrl}
+                // Only where the picker starts: the dialog asks for itself now.
+                scopeToMemberId={selected}
+              />
+            </TabsContent>
+            <TabsContent value="message">
+              <TripShareMessage trip={trip} baseUrl={baseUrl} scopeToMemberId={selected} />
+            </TabsContent>
+          </Tabs>
         </DialogContent>
       </Dialog>
 
-      <Dialog open={editOpen} onOpenChange={setEditOpen}>
+      <Dialog open={editTab !== null} onOpenChange={(open) => !open && setEditTab(null)}>
         <DialogContent className="sm:max-w-3xl">
           <DialogHeader>
             <DialogTitle>Edit trip</DialogTitle>
             <DialogDescription>
-              Update the basics, dates, or cover photo. Items and photos stay where they are.
+              The basics, dates and cover, and who is going. Items and photos stay where they are.
             </DialogDescription>
           </DialogHeader>
-          <Suspense>
-            <TripForm
-              trip={trip}
-              onCancel={() => setEditOpen(false)}
-              onSaved={() => setEditOpen(false)}
-            />
-          </Suspense>
+          {/* Both panels stay mounted (`forceMount`), or a look at the other
+              tab would throw away what was typed in this one. Each saves its
+              own: they are two different writes. */}
+          <Tabs
+            value={editTab ?? "details"}
+            onValueChange={(tab) => setEditTab(tab as EditTab)}
+            className="min-w-0 gap-4"
+          >
+            <TabsList>
+              <TabsTrigger value="details">Details</TabsTrigger>
+              <TabsTrigger value="travellers">
+                Travellers
+                {trip.members.length > 0 && (
+                  <span className="text-muted-foreground tabular-nums">{trip.members.length}</span>
+                )}
+              </TabsTrigger>
+            </TabsList>
+            <TabsContent value="details" forceMount className="data-[state=inactive]:hidden">
+              <Suspense>
+                <TripForm
+                  trip={trip}
+                  onCancel={() => setEditTab(null)}
+                  onSaved={() => setEditTab(null)}
+                />
+              </Suspense>
+            </TabsContent>
+            <TabsContent value="travellers" forceMount className="data-[state=inactive]:hidden">
+              <MembersForm
+                tripId={trip.id}
+                currency={trip.currency}
+                members={trip.members.map((m) => ({
+                  id: m.id,
+                  name: m.name,
+                  email: m.email ?? "",
+                  sharePercent: m.sharePercent === null ? "" : String(m.sharePercent),
+                  discountPercent: m.discountPercent ? String(m.discountPercent) : "",
+                  discountable: discountable.get(m.id),
+                }))}
+                onClose={() => setEditTab(null)}
+              />
+            </TabsContent>
+          </Tabs>
         </DialogContent>
       </Dialog>
 

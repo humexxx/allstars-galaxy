@@ -48,7 +48,7 @@ export function EmptyState({
             </div>
           )}
           <div className="flex flex-col gap-2">
-            <Heading level="h3" as={titleAs}>
+            <Heading level="h5" as={titleAs}>
               {title}
             </Heading>
             {description && (

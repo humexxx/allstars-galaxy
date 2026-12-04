@@ -12,10 +12,10 @@ import { cn } from "@/lib/utils";
  * constrain that block inside the container, not the page.
  *
  * Each route renders its own container. This used to live in
- * `app/portal/layout.tsx` and sniff `usePathname()` to widen `/portal/plans`,
+ * `app/portal/layout.tsx` and sniff `usePathname()` to widen `/portal/finance/plans`,
  * which made the whole shell a client component just to read the path. Add it
  * in a segment `layout.tsx` when several routes under it share it (see
- * `app/portal/plans/layout.tsx`), otherwise in the page.
+ * `app/portal/finance/plans/layout.tsx`), otherwise in the page.
  */
 type PortalPageContainerProps = {
   children: ReactNode;

@@ -2,7 +2,7 @@
 
 import { useState, useTransition } from "react";
 import Image from "next/image";
-import { ListOrdered, Trash2 } from "lucide-react";
+import { ListOrdered, Percent, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
@@ -21,6 +21,7 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { Spinner } from "@/components/ui/spinner";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { Text } from "@/components/ui/typography";
 import { MoneyInput } from "@/components/ui/money-input";
@@ -49,8 +50,25 @@ import { AirportPicker } from "@/components/travel/airport-picker";
 import { ItineraryEditor } from "@/components/travel/itinerary-editor";
 import { PhotoPicker } from "@/components/travel/photo-picker";
 import { CATEGORIES, categoryMeta, CategoryIcon } from "@/components/travel/category";
+import { DiscountField } from "@/components/travel/discount-field";
+import {
+  formatDiscount,
+  itemPayers,
+  paidFromPercent,
+  parsePercent,
+  type PayingTraveller,
+} from "@/lib/travel/discount";
+import { moneyRange } from "@/lib/travel/format";
 
-type FormErrors = Partial<Record<"title" | "price" | "priceMax" | "endsOn", string>>;
+type FormErrors = Partial<Record<"title" | "price" | "priceMax" | "endsOn" | "link" | "videoUrl", string>>;
+
+const isWebAddress = (text: string): boolean => {
+  try {
+    return ["http:", "https:"].includes(new URL(text).protocol);
+  } catch {
+    return false;
+  }
+};
 
 const PRICE_UNIT_LABELS: Record<TripPriceUnit, string> = {
   total: "a total",
@@ -65,7 +83,7 @@ const PRICE_UNIT_LABELS: Record<TripPriceUnit, string> = {
  * calendar from a bar — and reaching into the itinerary for it would drag the
  * whole list along with it.
  */
-type Traveller = { id: string; name: string };
+type Traveller = PayingTraveller;
 
 /** "Ana and Alejandra", or "Jason, Ana and Alejandra". */
 function names(ids: string[], travellers: Traveller[]): string {
@@ -136,6 +154,17 @@ function TravellerChips({
   );
 }
 
+type FormTab = "details" | "people" | "extras";
+
+/** How many things a tab holds, beside its name. */
+function TabCount({ children }: { children: number }): React.ReactElement {
+  return (
+    <span className="grid h-4 min-w-4 place-items-center rounded-full bg-primary/15 px-1 text-2xs font-medium text-primary tabular-nums">
+      {children}
+    </span>
+  );
+}
+
 export function ItemForm({
   tripId,
   item,
@@ -150,7 +179,7 @@ export function ItemForm({
   /** Drives the symbol shown inside the amount fields. */
   currency: string;
   /** Who is on the trip, so this item can name who is covering it. */
-  travellers?: { id: string; name: string }[];
+  travellers?: Traveller[];
   onDone: () => void;
 }) {
   const [isPending, startTransition] = useTransition();
@@ -188,13 +217,39 @@ export function ItemForm({
   const [payerIds, setPayerIds] = useState<string[]>(item?.payerIds ?? []);
   /** Empty means everybody is on it, which is also the common case. */
   const [attendeeIds, setAttendeeIds] = useState<string[]>(item?.attendeeIds ?? []);
+  /** A discount on this item per traveller, as typed percentages. */
+  const [discounts, setDiscounts] = useState<Record<string, string>>(() =>
+    Object.fromEntries(Object.entries(item?.discounts ?? {}).map(([id, pct]) => [id, String(pct)]))
+  );
+  const [discountsOpen, setDiscountsOpen] = useState(
+    () => Object.keys(item?.discounts ?? {}).length > 0
+  );
   const [errors, setErrors] = useState<FormErrors>({});
+  const [tab, setTab] = useState<FormTab>("details");
+
+  const payers = itemPayers(travellers, {
+    price,
+    priceMax,
+    priceUnit,
+    scheduledOn: scheduledOn || null,
+    endsOn: showEnd ? endsOn || null : null,
+    payerIds,
+    attendeeIds,
+  });
 
   /** Saved photos and picked-but-unsaved ones, shown as one strip. */
   const shownPhotos = [
     ...(item?.photos ?? []).map((p) => ({ key: p.id, url: p.url, id: p.id })),
     ...pending.map((p, i) => ({ key: `pending-${i}`, url: p.url, id: null })),
   ];
+
+  const hasPeople = travellers.length > 1;
+  // What each tab holds that is not the default, so nothing set is out of sight.
+  const peopleSet =
+    (attendeeIds.length > 0 ? 1 : 0) +
+    (payerIds.length > 0 ? 1 : 0) +
+    (payers.some((t) => parsePercent(discounts[t.id] ?? "") !== null) ? 1 : 0);
+  const extrasSet = (link.trim() ? 1 : 0) + (fields.video && videoUrl.trim() ? 1 : 0) + shownPhotos.length;
 
   const removePhoto = (photo: { id: string | null; url: string }) => {
     const photoId = photo.id;
@@ -244,8 +299,17 @@ export function ItemForm({
     if (showEnd && endsOn && scheduledOn && endsOn < scheduledOn) {
       found.endsOn = "Cannot be before the start day";
     }
+    // Checked here, not by the browser: its own bubble cannot open on a
+    // field in a tab that is not showing, and Save then did nothing at all.
+    if (link.trim() && !isWebAddress(link.trim())) found.link = "A full address, starting with https://";
+    if (fields.video && videoUrl.trim() && !isWebAddress(videoUrl.trim())) {
+      found.videoUrl = "A full address, starting with https://";
+    }
     setErrors(found);
     if (Object.keys(found).length > 0) {
+      // To the tab that holds the first thing wrong.
+      const elsewhere = Object.keys(found).every((key) => key === "link" || key === "videoUrl");
+      setTab(elsewhere ? "extras" : "details");
       // Take the reader to it. On a phone the form is a scrolled sheet and
       // the submit button sits a screen below the title: tapping it showed an
       // error nobody could see, and the button simply seemed to do nothing.
@@ -275,6 +339,12 @@ export function ItemForm({
         notes: notes.trim() || null,
         payerIds,
         attendeeIds,
+        // Only for somebody who pays it: a discount typed for a traveller
+        // since taken off the item has nothing to come off.
+        discounts: payers.flatMap((t) => {
+          const percent = parsePercent(discounts[t.id] ?? "");
+          return percent === null ? [] : [{ memberId: t.id, percent }];
+        }),
       };
       const res = item
         ? await updateTripItemAction(tripId, { id: item.id, ...payload })
@@ -311,10 +381,34 @@ export function ItemForm({
   return (
     <form
       onSubmit={handleSubmit}
+      noValidate
       // No panel of its own any more: it lives in a dialog, and a bordered
       // box inside a bordered box is one frame too many.
-      className="flex flex-col gap-3"
+      className="flex flex-col gap-4"
     >
+      {/* Three questions, three tabs: what it is and what it costs, who it is
+          for, and what there is to look at. As one column the dialog ran to
+          eleven groups of fields and the price sat a screen above the people
+          it is divided between. Save and Delete stay under all three. */}
+      <Tabs value={tab} onValueChange={(next) => setTab(next as FormTab)} className="gap-4">
+        <TabsList className="w-full sm:w-fit">
+          <TabsTrigger value="details">Details</TabsTrigger>
+          {hasPeople && (
+            <TabsTrigger value="people">
+              People
+              {peopleSet > 0 && <TabCount>{peopleSet}</TabCount>}
+            </TabsTrigger>
+          )}
+          <TabsTrigger value="extras">
+            {fields.photos || shownPhotos.length > 0 ? "Links & photos" : "Links"}
+            {extrasSet > 0 && <TabCount>{extrasSet}</TabCount>}
+          </TabsTrigger>
+        </TabsList>
+        {/* One cell for all three, each kept mounted: the dialog is as tall
+            as its tallest tab and does not jump between them, and a photo
+            half uploaded is still there on the way back. */}
+        <div className="grid">
+          <TabsContent forceMount value="details" inert={tab !== "details"} className="col-start-1 row-start-1 flex min-w-0 flex-col gap-3 data-[state=inactive]:invisible">
       {/* Category first, and on its own line. It decides which fields appear
           below it, what the price can be quoted in and what a good title
           looks like — so it is the question to answer first, not a control
@@ -519,37 +613,23 @@ export function ItemForm({
         </Field>
         </div>
 
-        {/* Two optional URLs, side by side: as full-width rows they took as
-            much of the dialog as the price did. A category with no video
-            field leaves the link the whole row. */}
-        <Field className={cn("gap-1", fields.video ? "" : "sm:col-span-2")}>
-          <FieldLabel htmlFor={`link-${item?.id ?? "new"}`} className="text-xs">Link</FieldLabel>
-          <Input
-            id={`link-${item?.id ?? "new"}`}
-            type="url"
-            value={link ?? ""}
-            onChange={(e) => setLink(e.target.value)}
-            placeholder="https://booking.com/…"
-          />
-        </Field>
-        {fields.video && (
-        <Field className="gap-1">
-          <FieldLabel htmlFor={`video-${item?.id ?? "new"}`} className="text-xs">
-            Video
-          </FieldLabel>
-          <Input
-            id={`video-${item?.id ?? "new"}`}
-            type="url"
-            value={videoUrl ?? ""}
-            onChange={(e) => setVideoUrl(e.target.value)}
-            placeholder="YouTube or Instagram link"
-          />
-        </Field>
-        )}
       </div>
 
-      {travellers.length > 1 && (
-        <div className="grid gap-2.5 sm:grid-cols-2">
+      <Field className="gap-1">
+        <FieldLabel htmlFor={`notes-${item?.id ?? "new"}`} className="text-xs">Notes</FieldLabel>
+        <Textarea
+          id={`notes-${item?.id ?? "new"}`}
+          value={notes ?? ""}
+          onChange={(e) => setNotes(e.target.value)}
+          placeholder="Reservation reference, confirmation code, what to pack…"
+          rows={2}
+        />
+      </Field>
+
+          </TabsContent>
+          {hasPeople && (
+            <TabsContent forceMount value="people" inert={tab !== "people"} className="col-start-1 row-start-1 flex min-w-0 flex-col gap-3 data-[state=inactive]:invisible">
+        <div className="grid gap-4 sm:grid-cols-2">
           {/* Who is on it and who pays for it are different questions, and
               answering only the second got both cases wrong: the festival all
               four are going to vanished off the two who are not paying for
@@ -579,8 +659,112 @@ export function ItemForm({
             }
           />
         </div>
-      )}
-
+      {payers.length > 0 &&
+        (discountsOpen ? (
+          <FieldSet className="gap-1">
+            <FieldLegend variant="label" className="mb-1 text-xs">
+              Discounts
+            </FieldLegend>
+            <ul className="flex flex-col gap-2">
+              {payers.map((t) => {
+                const typed = parsePercent(discounts[t.id] ?? "");
+                const inherited = t.discountPercent || null;
+                const percent = typed ?? inherited ?? 0;
+                // One figure to measure a paid amount against, or no amount box.
+                const exact = t.full && t.full.low > 0 && t.full.high === t.full.low ? t.full.low : null;
+                return (
+                  <li key={t.id} className="grid items-center gap-x-3 gap-y-1 sm:grid-cols-[minmax(0,1fr)_minmax(0,1.6fr)]">
+                    <span className="flex min-w-0 flex-col">
+                      <span className="truncate text-sm">{t.name}</span>
+                      {t.full && (
+                        <Text variant="small" className="tabular-nums">
+                          {percent > 0 ? (
+                            <>
+                              <span className="line-through">
+                                {moneyRange(t.full.low, t.full.high, currency)}
+                              </span>{" "}
+                              <span className="text-success">
+                                {moneyRange(
+                                  paidFromPercent(t.full.low, percent),
+                                  paidFromPercent(t.full.high, percent),
+                                  currency
+                                )}
+                              </span>
+                            </>
+                          ) : (
+                            moneyRange(t.full.low, t.full.high, currency)
+                          )}
+                          {typed === null && inherited && ` · ${formatDiscount(inherited)} on the whole trip`}
+                        </Text>
+                      )}
+                    </span>
+                    <DiscountField
+                      value={discounts[t.id] ?? ""}
+                      onChange={(value) => setDiscounts((prev) => ({ ...prev, [t.id]: value }))}
+                      full={exact}
+                      currency={currency}
+                      who={t.name}
+                      placeholder={inherited ? formatDiscount(inherited).slice(0, -1) : "0"}
+                    />
+                  </li>
+                );
+              })}
+            </ul>
+            <Text variant="small">
+              {price.trim() === ""
+                ? "Add a price to work a discount out from what was really paid."
+                : priceMax.trim() !== ""
+                  ? "Type a percentage. With one price instead of a range, you can type what was really paid."
+                  : "Type a percentage, or what they really paid and the percentage works itself out."}
+            </Text>
+          </FieldSet>
+        ) : (
+          <Button
+            type="button"
+            size="sm"
+            variant="ghost"
+            className="self-start"
+            onClick={() => setDiscountsOpen(true)}
+          >
+            <Percent /> Add a discount
+          </Button>
+        ))}
+            </TabsContent>
+          )}
+          <TabsContent forceMount value="extras" inert={tab !== "extras"} className="col-start-1 row-start-1 flex min-w-0 flex-col gap-3 data-[state=inactive]:invisible">
+            <div className="grid gap-2.5 sm:grid-cols-2">
+        {/* Two optional URLs, side by side: as full-width rows they took as
+            much of the dialog as the price did. A category with no video
+            field leaves the link the whole row. */}
+        <Field className={cn("gap-1", fields.video ? "" : "sm:col-span-2")} data-invalid={!!errors.link}>
+          <FieldLabel htmlFor={`link-${item?.id ?? "new"}`} className="text-xs">Link</FieldLabel>
+          <Input
+            id={`link-${item?.id ?? "new"}`}
+            type="url"
+            value={link ?? ""}
+            onChange={(e) => setLink(e.target.value)}
+            placeholder="https://booking.com/…"
+            aria-invalid={!!errors.link}
+          />
+          <FieldError>{errors.link}</FieldError>
+        </Field>
+        {fields.video && (
+        <Field className="gap-1" data-invalid={!!errors.videoUrl}>
+          <FieldLabel htmlFor={`video-${item?.id ?? "new"}`} className="text-xs">
+            Video
+          </FieldLabel>
+          <Input
+            id={`video-${item?.id ?? "new"}`}
+            type="url"
+            value={videoUrl ?? ""}
+            onChange={(e) => setVideoUrl(e.target.value)}
+            placeholder="YouTube or Instagram link"
+            aria-invalid={!!errors.videoUrl}
+          />
+          <FieldError>{errors.videoUrl}</FieldError>
+        </Field>
+        )}
+            </div>
       {/* The picker is hidden on a category that has nothing to photograph,
           but photos already attached still have to be reachable — an item
           re-categorised to Flight would otherwise keep them with no way to
@@ -641,7 +825,6 @@ export function ItemForm({
         )}
       </FieldSet>
       )}
-
       {fields.itinerary && item && (
         <div className="flex flex-col gap-1.5">
           {editingStops ? (
@@ -666,17 +849,9 @@ export function ItemForm({
           )}
         </div>
       )}
-
-      <Field className="gap-1">
-        <FieldLabel htmlFor={`notes-${item?.id ?? "new"}`} className="text-xs">Notes</FieldLabel>
-        <Textarea
-          id={`notes-${item?.id ?? "new"}`}
-          value={notes ?? ""}
-          onChange={(e) => setNotes(e.target.value)}
-          placeholder="Reservation reference, confirmation code, what to pack…"
-          rows={2}
-        />
-      </Field>
+          </TabsContent>
+        </div>
+      </Tabs>
 
       <div className="flex items-center justify-between gap-2">
         {/* Removing an item is something you decide once you are looking at

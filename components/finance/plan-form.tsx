@@ -231,7 +231,7 @@ export function PlanForm({
       toast.success(plan ? "Plan saved" : "Plan created");
       // The action revalidated the plans segment; the push alone lands on
       // fresh data.
-      router.push(`/portal/plans/${result.data.id}`);
+      router.push(`/portal/finance/plans/${result.data.id}`);
     } else {
       toast.error(result.error);
     }
@@ -244,7 +244,7 @@ export function PlanForm({
       : {};
 
   return (
-    <div className="flex flex-col gap-6">
+    <div className="flex w-full max-w-3xl flex-col gap-6">
       <Card>
         <CardHeader>
           <CardTitle as="h2">{plan ? "Plan settings" : "Basics"}</CardTitle>

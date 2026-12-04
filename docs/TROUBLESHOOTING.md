@@ -177,3 +177,22 @@ Do not make the app paper over this — no custom DNS resolver in the Postgres
 client, no retry-on-ENOTFOUND wrapper. `ENOTFOUND` from the database driver is
 a true signal that name resolution is broken, and it means the same thing in
 production. Hiding it locally would blind you to a real outage later.
+
+## A page stays on its skeleton forever — queries that never answer
+
+**Symptom.** A portal page hangs on its `loading.tsx` with nothing in the
+console and nothing in the server log; a few loads later every portal page
+hangs, until the dev server is restarted. In `pg_stat_activity` the queries
+show as finished (`idle`), and one backend sits `active` on `ClientRead`.
+
+**Cause.** postgres-js pipelines: it writes the next query onto a connection
+whose current query has not answered yet. Supabase's transaction pooler
+(`:6543`) loses the answers of those queued queries. It only happens when a
+request fires more queries at once than the pool has connections (10), so it
+looked random — and each lost query keeps its connection busy for good, which
+is why the whole portal eventually stops.
+
+**Fix (in place).** `max_pipeline: 0` in [`db/index.ts`](../db/index.ts), pinned
+by `db/index.test.ts`. Do not remove it while the app talks to the transaction
+pooler. Measured on 2026-12-04: 9 of 30 queries lost in one burst with the
+driver's default, 0 of 360 with it off.

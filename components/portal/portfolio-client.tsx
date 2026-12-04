@@ -20,7 +20,7 @@ import { toast } from "sonner";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent } from "@/components/ui/card";
+import { Card, CardContent, CardHeader } from "@/components/ui/card";
 import { EmptyState } from "@/components/ui/empty-state";
 import {
   InputGroup,
@@ -31,6 +31,7 @@ import {
 import { Spinner } from "@/components/ui/spinner";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { InvestmentMethodsView } from "@/components/portfolio/investment-methods-view";
+import { methodDistribution, type MethodShare } from "@/components/portfolio/method-distribution";
 import { MethodEditorDialog } from "@/components/portfolio/method-editor-dialog";
 import { AllocationDialog } from "@/components/portal/allocation-dialog";
 import { OwnerKpiGrid } from "@/components/portal/owner-kpi-grid";
@@ -39,7 +40,7 @@ import { PageHeader } from "@/components/portal/page-header";
 import { StatCard, maskValue, statToneClass } from "@/components/ui/stat-card";
 import { Sparkline } from "@/components/portfolio/sparkline";
 import { Skeleton } from "@/components/ui/skeleton";
-import { Heading, Text } from "@/components/ui/typography";
+import { Eyebrow, Heading, Mono, Text } from "@/components/ui/typography";
 import {
   Tabs,
   TabsContent,
@@ -388,7 +389,7 @@ export default function PortfolioClientPage({ data }: { data: PortfolioData }) {
   const chartSeries = data.chartData;
 
   const performanceChart =
-    chartSeries.length > 0 ? (
+    chartSeries.some((point) => point.value !== 0) ? (
       <PerformanceChart
         data={chartSeries}
         cashFlows={data.cashFlows}
@@ -474,7 +475,9 @@ export default function PortfolioClientPage({ data }: { data: PortfolioData }) {
           <TabsList>
             <TabsTrigger value="overview">Overview</TabsTrigger>
             <TabsTrigger value="transactions">Transactions</TabsTrigger>
-            <TabsTrigger value="methods">Methods</TabsTrigger>
+            {/* The catalogue is its owners' workbench; an investor's methods
+                are on the Overview, by what they hold in each. */}
+            {ownsMethods && <TabsTrigger value="methods">Methods</TabsTrigger>}
           </TabsList>
 
           <TabsContent value="overview" className="flex flex-col gap-6">
@@ -521,6 +524,7 @@ export default function PortfolioClientPage({ data }: { data: PortfolioData }) {
                   hideValues={hideValues}
                   onToggleHideValues={() => setHideValues((v) => !v)}
                   sparkline={data.chartData}
+                  methods={methodDistribution(data.transactions)}
                 />
               </>
             )}
@@ -645,16 +649,18 @@ export default function PortfolioClientPage({ data }: { data: PortfolioData }) {
 
           {/* The deep view of the methods catalogue, folded in from what used
               to be its own /portal/investment-methods page. */}
-          <TabsContent value="methods">
-            <InvestmentMethodsView
-              methods={data.methods}
-              ownedMethodIds={ownedMethodIds}
-              allocations={data.methodAllocations}
-              capital={methodCapital}
-              hideValues={hideValues}
-              onEditMethod={setEditingMethod}
-            />
-          </TabsContent>
+          {ownsMethods && (
+            <TabsContent value="methods">
+              <InvestmentMethodsView
+                methods={data.methods}
+                ownedMethodIds={ownedMethodIds}
+                allocations={data.methodAllocations}
+                capital={methodCapital}
+                hideValues={hideValues}
+                onEditMethod={setEditingMethod}
+              />
+            </TabsContent>
+          )}
         </Tabs>
       </div>
 
@@ -742,6 +748,65 @@ export default function PortfolioClientPage({ data }: { data: PortfolioData }) {
   );
 }
 
+/** Slots of the categorical palette, in order; a method past them is "Other". */
+const METHOD_COLORS = ["bg-chart-1", "bg-chart-2", "bg-chart-3", "bg-chart-4"];
+
+/**
+ * Where the money sits: one bar split by method, then each method's share.
+ * Shares, never amounts, so the card needs no masking. Past four methods the
+ * rest are one "Other" slice — the palette is five slots that are not cycled.
+ */
+function MethodDistributionCard({ methods }: { methods: MethodShare[] }): React.ReactElement {
+  const named = methods.slice(0, METHOD_COLORS.length);
+  const rest = methods.slice(METHOD_COLORS.length);
+  const slices = [
+    ...named.map((m, i) => ({ key: m.methodId, name: m.name, share: m.share, color: METHOD_COLORS[i] })),
+    ...(rest.length > 0
+      ? [{ key: "other", name: `${rest.length} more`, share: rest.reduce((s, m) => s + m.share, 0), color: "bg-chart-5" }]
+      : []),
+  ];
+  const positions = methods.reduce((sum, m) => sum + m.positions, 0);
+  return (
+    <Card size="sm">
+      <CardHeader>
+        <Eyebrow as="div">By method</Eyebrow>
+      </CardHeader>
+      <CardContent className="flex flex-col gap-3">
+        {slices.length === 0 ? (
+          <Text variant="small">Nothing held in a method yet.</Text>
+        ) : (
+          <>
+            <div
+              role="img"
+              aria-label={slices.map((s) => `${s.name} ${formatPercent(s.share * 100)}`).join(", ")}
+              className="flex h-2.5 gap-0.5 overflow-hidden rounded-full"
+            >
+              {slices.map((s) => (
+                <span key={s.key} className={s.color} style={{ width: `${Math.max(s.share * 100, 2)}%` }} />
+              ))}
+            </div>
+            <ul className="flex flex-col gap-1">
+              {slices.map((s) => (
+                <li key={s.key} className="flex items-center justify-between gap-3 text-xs">
+                  <span className="flex min-w-0 items-center gap-1.5">
+                    <span className={cn("size-2 shrink-0 rounded-full", s.color)} />
+                    <span className="truncate">{s.name}</span>
+                  </span>
+                  <Mono className="shrink-0 text-xs">{formatPercent(s.share * 100)}</Mono>
+                </li>
+              ))}
+            </ul>
+            <Text variant="small" as="p">
+              {positions} {positions === 1 ? "position" : "positions"} in {methods.length}{" "}
+              {methods.length === 1 ? "method" : "methods"}
+            </Text>
+          </>
+        )}
+      </CardContent>
+    </Card>
+  );
+}
+
 /** Any approved money at all — otherwise the KPI grid is four zeros. */
 const EMPTY_STATS: PortfolioStats = {
   totalValue: 0,
@@ -764,6 +829,7 @@ function PortfolioKpiGrid({
   hideValues,
   onToggleHideValues,
   sparkline,
+  methods,
 }: {
   stats: PortfolioStats;
   hideValues: boolean;
@@ -771,6 +837,8 @@ function PortfolioKpiGrid({
   /** Value history behind the headline figure — drawn as a bare trend line,
    *  no axes, so the number carries a direction without a second chart. */
   sparkline: ChartDataPoint[];
+  /** What is held in each method, biggest first. */
+  methods: MethodShare[];
 }) {
   // Nothing gained is not green: an empty book reads neutral, not as a win.
   const profitTone =
@@ -819,24 +887,22 @@ function PortfolioKpiGrid({
               : formatSignedCurrency(stats.allTimeProfit)
           }
           tone={profitTone}
-          sublabel={hideValues ? "All-time return" : profitSublabel}
+          sublabel={hideValues ? "All-time return" : <>{profitSublabel} on what you put in</>}
         />
         <StatCard
-          label="Cost basis"
+          label="Invested"
           value={
             hideValues
               ? maskValue(formatCurrency(stats.costBasis))
               : formatCurrency(stats.costBasis)
           }
-          sublabel="Total invested"
+          sublabel={
+            stats.totalWithdrawn > 0
+              ? `${hideValues ? maskValue(formatCurrency(stats.totalWithdrawn)) : formatCurrency(stats.totalWithdrawn)} withdrawn so far`
+              : "Put in so far, nothing withdrawn"
+          }
         />
-        <StatCard
-          label="Active positions"
-          value={String(stats.activeTransactions)}
-          sublabel={`${stats.totalInvestmentMethods} method${
-            stats.totalInvestmentMethods === 1 ? "" : "s"
-          }`}
-        />
+        <MethodDistributionCard methods={methods} />
       </div>
     </div>
   );

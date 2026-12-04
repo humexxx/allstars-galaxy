@@ -45,6 +45,8 @@ export type DashboardMatch = {
   label?: string;
   /** Football's live minute. */
   minute?: number;
+  /** ESPN's id for a finished game whose recap is out: what "Watch" opens. */
+  highlightsId?: string;
 };
 
 export type DashboardTableRow = {
@@ -100,9 +102,21 @@ export type DashboardBracket = {
       decided: boolean;
       /** When it was played, an instant or a calendar day, for the tie's tooltip. */
       playedAt?: string;
+      /**
+       * A home-and-away tie's games, each from the tie's first side; null
+       * scores for one still to play. The sides' own `score` is then the
+       * aggregate, and the tie prints each leg before it.
+       */
+      legs?: DashboardBracketLeg[];
+      /** A best-of series game by game; the sides' `score` is then its wins. */
+      games?: DashboardBracketLeg[];
+      /** The shoot-out that settled a tie level on aggregate. */
+      penalties?: { home: number; away: number };
     }[];
   }[];
 };
+
+export type DashboardBracketLeg = { home: number | null; away: number | null; playedAt?: string };
 
 /**
  * A side of a bracket tie. A team shows its crest. A player or a pair sets
@@ -267,6 +281,12 @@ export type Match = {
    * spoken form is what a screen reader hears.
    */
   statusText?: { short: string; spoken: string };
+  /**
+   * ESPN's id for the game, once it has published the game's recap: what
+   * "Watch" opens. Absent while there is nothing to watch, so no button
+   * promises clips that are not there.
+   */
+  highlightsId?: string;
 };
 
 /** League / group-stage row. */
@@ -338,7 +358,14 @@ export type BracketMatch = {
   date?: string;
   /** A series' format: an esports best-of, or an NBA playoff series' seven. */
   bestOf?: 1 | 3 | 5 | 7;
+  /**
+   * A best-of series game by game, in order, each score on the tie's own
+   * sides (not the game's home and away); null scores for one still to play.
+   */
+  games?: BracketGame[];
 };
+
+export type BracketGame = { date: string; homeScore: number | null; awayScore: number | null };
 
 /** A winner's way from one match (`from`) to the next (`to`), by match id. */
 export type BracketLink = { from: string; to: string };
@@ -1195,3 +1222,41 @@ export type NbaCup = {
   /** Group nights still to play. */
   groupNightsLeft: number;
 };
+
+/** The sports whose finished games ESPN publishes highlight clips for. */
+export const HIGHLIGHT_SPORTS = ["nba", "nfl", "mlb", "nhl"] as const satisfies readonly SportId[];
+
+export type HighlightSport = (typeof HIGHLIGHT_SPORTS)[number];
+
+/**
+ * Football's leagues with clips: the two ESPN holds the pictures of. It
+ * publishes none for the Champions League, the Premier League, Serie A,
+ * Ligue 1, the Bundesliga, Costa Rica or Concacaf's cups.
+ */
+export const HIGHLIGHT_FOOTBALL_LEAGUES = ["la-liga", "mls"] as const satisfies readonly FootballLeagueId[];
+
+export type HighlightFootballLeague = (typeof HIGHLIGHT_FOOTBALL_LEAGUES)[number];
+
+/** Where a game's clips are read from: a US league, or one of football's. */
+export type HighlightSource = { sport: HighlightSport } | { sport: "football"; league: HighlightFootballLeague };
+
+/** One clip of a finished game, as ESPN publishes it. */
+export type GameHighlight = {
+  id: string;
+  headline: string;
+  seconds?: number;
+  thumbnailUrl?: string;
+  /** An HLS playlist (Safari plays it as is) and the same clip as an MP4. */
+  streamUrl?: string;
+  videoUrl?: string;
+  /** The clip's page on espn.com. */
+  pageUrl?: string;
+  /** When ESPN published it: minutes after the play, which orders a game's moments. */
+  publishedAt?: string;
+};
+
+/**
+ * What there is to watch of a finished game: the recap of the whole game,
+ * and the single plays ESPN cut from it, in the order they happened.
+ */
+export type GameHighlights = { recap: GameHighlight | null; moments: GameHighlight[] };

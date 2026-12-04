@@ -1,4 +1,4 @@
-import { itemCost, type PricedItem } from "./pricing";
+import { listCost, type PricedItem } from "./pricing";
 
 export type SplitMember = {
   id: string;
@@ -6,6 +6,12 @@ export type SplitMember = {
   /** Share of anything not assigned to specific payers, 0–100. Null = take an
    *  equal share of whatever the explicit shares leave over. */
   sharePercent: number | null;
+  /**
+   * Taken off everything this person pays, 0–100: a staff rate, a child's
+   * fare. It lowers their bill and the trip's total with it; nobody else
+   * picks up the difference.
+   */
+  discountPercent?: number | null;
 };
 
 export type SplitItem = PricedItem & {
@@ -13,6 +19,12 @@ export type SplitItem = PricedItem & {
   title: string;
   /** Members covering THIS item. Empty means "however the trip splits". */
   payerIds: string[];
+  /**
+   * A discount on THIS item, by member id, 0–100. It wins over the member's
+   * trip-wide one, the way an item's payers win over the trip's split, so 0
+   * here means "full price on this one".
+   */
+  discounts?: Record<string, number>;
 };
 
 /**
@@ -27,6 +39,8 @@ export type ShareLine = {
   title: string;
   low: number;
   high: number;
+  /** Present only when a discount applied: its rate and what it took off. */
+  saved?: { percent: number; low: number; high: number };
 };
 
 export type MemberShare = {
@@ -35,6 +49,9 @@ export type MemberShare = {
   /** What this person owes across the whole trip, low and high. */
   owedLow: number;
   owedHigh: number;
+  /** What their discounts took off, already out of `owed`. */
+  savedLow: number;
+  savedHigh: number;
   /** Per item, so the figure can be explained rather than asserted. */
   lines: ShareLine[];
 };
@@ -99,23 +116,35 @@ export function splitTrip(items: SplitItem[], members: SplitMember[]): MemberSha
   const byMember = new Map<string, MemberShare>(
     members.map((m) => [
       m.id,
-      { memberId: m.id, name: m.name, owedLow: 0, owedHigh: 0, lines: [] },
+      { memberId: m.id, name: m.name, owedLow: 0, owedHigh: 0, savedLow: 0, savedHigh: 0, lines: [] },
     ])
   );
+  const tripDiscount = new Map(members.map((m) => [m.id, m.discountPercent ?? 0]));
 
   const partySize = Math.max(1, members.length);
 
   const charge = (id: string, item: SplitItem, low: number, high: number) => {
     const share = byMember.get(id);
     if (!share) return;
-    share.owedLow += low;
-    share.owedHigh += high;
-    share.lines.push({ itemId: item.id, title: item.title, low, high });
+    const percent = clampPercent(item.discounts?.[id] ?? tripDiscount.get(id) ?? 0);
+    if (percent === 0) {
+      share.owedLow += low;
+      share.owedHigh += high;
+      share.lines.push({ itemId: item.id, title: item.title, low, high });
+      return;
+    }
+    const keep = 1 - percent / 100;
+    const saved = { percent, low: low - low * keep, high: high - high * keep };
+    share.owedLow += low * keep;
+    share.owedHigh += high * keep;
+    share.savedLow += saved.low;
+    share.savedHigh += saved.high;
+    share.lines.push({ itemId: item.id, title: item.title, low: low * keep, high: high * keep, saved });
   };
 
   for (const item of items) {
     if (item.price === null) continue;
-    const cost = itemCost(item, partySize);
+    const cost = listCost(item, partySize);
     if (cost.high === 0) continue;
 
     // Naming nobody means whoever is ON it pays for it. Falling straight
@@ -161,4 +190,37 @@ export function splitTrip(items: SplitItem[], members: SplitMember[]): MemberSha
   }
 
   return members.map((m) => byMember.get(m.id)!);
+}
+
+function clampPercent(value: number): number {
+  return Number.isFinite(value) ? Math.min(100, Math.max(0, value)) : 0;
+}
+
+/**
+ * The same items, each carrying what the discounts take off it.
+ *
+ * Every total downstream — the banner, a day's subtotal, the calendar, a
+ * shared link — reads an item through `itemCost`, which subtracts this. So
+ * the discount is worked out once, here, and those figures cannot disagree
+ * with the bills they add up to. With no discount anywhere the items come
+ * back as they were.
+ */
+export function withSavings<T extends SplitItem>(items: T[], members: SplitMember[]): T[] {
+  const any =
+    members.some((m) => (m.discountPercent ?? 0) > 0) ||
+    items.some((i) => i.discounts && Object.keys(i.discounts).length > 0);
+  if (!any) return items;
+
+  const saved = new Map<string, { low: number; high: number }>();
+  for (const share of splitTrip(items, members)) {
+    for (const line of share.lines) {
+      if (!line.saved) continue;
+      const sum = saved.get(line.itemId) ?? { low: 0, high: 0 };
+      saved.set(line.itemId, { low: sum.low + line.saved.low, high: sum.high + line.saved.high });
+    }
+  }
+  return items.map((item) => {
+    const off = saved.get(item.id);
+    return off ? { ...item, saved: off } : item;
+  });
 }

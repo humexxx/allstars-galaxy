@@ -8,6 +8,7 @@ import type {
   TripMemberView,
   TripPhoto,
   TripWithRelations,
+  VisitArea,
 } from "./travel";
 
 /** Days something occupies, YYYY-MM-DD; `to` equals `from` for one day. */
@@ -16,8 +17,9 @@ export type TravelDaySpan = { from: string; to: string };
 /** One row of a proposal card, or of the receipt once it is applied. */
 export type TravelChangeLine = {
   action: "add" | "change" | "remove";
-  subject: "trip" | "item" | "member" | "photo" | "payment";
-  /** The trip the line belongs to; for a trip line, the trip itself. */
+  /** "order" is one day's items put in a new sequence: nothing added or removed. */
+  subject: "trip" | "item" | "member" | "photo" | "payment" | "order" | "visit";
+  /** The trip the line belongs to; for a trip line, the trip itself; "Your map" for a logged visit. */
   tripTitle: string;
   title: string;
   category?: TripItemCategory;
@@ -34,8 +36,12 @@ export type TravelChangeLine = {
   /** Its days before and after the change, for the card's timeline. */
   before?: TravelDaySpan | null;
   after?: TravelDaySpan | null;
+  /** An order line: the day's items as they will read, first to last. */
+  order?: { id: string; title: string; category: TripItemCategory; moved: boolean }[];
   /** A photo line's picture. */
   imageUrl?: string;
+  /** A visit line: the countries and regions the map fills for it, to show it there before it is applied. */
+  places?: VisitArea[];
 };
 
 export type TravelMark = "add" | "change" | "remove";

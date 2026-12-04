@@ -4,6 +4,7 @@ import { refresh, revalidatePath } from "next/cache";
 
 import { safe, type ActionResult } from "@/lib/actions/safe";
 import { logImpersonatedMutation } from "@/lib/services/impersonation";
+import { getGameHighlights } from "@/lib/services/espn-highlights-service";
 import { requireModuleContext } from "@/lib/services/module-access-service";
 import {
   setSportCompetition,
@@ -12,13 +13,16 @@ import {
 } from "@/lib/services/sports-service";
 import { SPORTS_PATH } from "@/lib/sports/paths";
 import {
+  gameHighlightsSchema,
   setSportCompetitionSchema,
   setSportFavoriteSchema,
   setSportTeamFilterSchema,
+  type GameHighlightsData,
   type SetSportCompetitionData,
   type SetSportFavoriteData,
   type SetSportTeamFilterData,
 } from "@/schemas/sports";
+import type { GameHighlights } from "@/types/sports";
 
 const DASHBOARD_PATH = "/portal";
 
@@ -108,5 +112,22 @@ export async function setSportTeamFilterAction(
     // provider feeds a revalidatePath would.
     refresh();
     return { success: true };
+  });
+}
+
+/**
+ * A finished game's recap and its single plays, read when its player is opened. A read,
+ * but an action: the clips are not worth a request per game with the page.
+ */
+export async function getGameHighlightsAction(
+  input: GameHighlightsData
+): Promise<ActionResult<GameHighlights>> {
+  return safe("sports", async () => {
+    await requireModuleContext("sports");
+    const parsed = gameHighlightsSchema.safeParse(input);
+    if (!parsed.success) {
+      return { success: false, error: "Invalid input" };
+    }
+    return { success: true, data: await getGameHighlights(parsed.data) };
   });
 }

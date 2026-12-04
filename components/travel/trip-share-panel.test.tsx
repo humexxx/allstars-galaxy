@@ -34,6 +34,7 @@ function share(overrides: Partial<TripShare> = {}): TripShare {
     revokedAt: null,
     showPrices: false,
     showMembers: false,
+    bundleToken: null,
     createdAt: new Date("2026-10-01T00:00:00Z"),
     ...overrides,
   };

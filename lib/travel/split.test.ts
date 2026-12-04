@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 
-import { defaultShares, itemConcerns, splitTrip } from "./split";
+import { itemCost, tripCost } from "./pricing";
+import { defaultShares, itemConcerns, splitTrip, withSavings } from "./split";
 import type { SplitItem, SplitMember } from "./split";
 
 const ana: SplitMember = { id: "ana", name: "Ana", sharePercent: null };
@@ -284,5 +285,55 @@ describe("splitTrip — remainder and seats", () => {
     expect(a.owedLow).toBe(5700);
     expect(b.owedLow).toBe(0);
     expect(c.owedLow).toBe(0);
+  });
+});
+
+describe("discounts", () => {
+  it("takes a trip-wide discount off that traveller alone, and off the total with it", () => {
+    // $300 three ways; Ana pays 20% less. Nobody picks up her $20.
+    const members = [{ ...ana, discountPercent: 20 }, bea, cid];
+    const [a, b, c] = splitTrip([item({ price: "300.00" })], members);
+    expect(a.owedLow).toBeCloseTo(80);
+    expect(a.savedLow).toBeCloseTo(20);
+    expect(a.lines[0].saved).toMatchObject({ percent: 20 });
+    expect(b.owedLow).toBeCloseTo(100);
+    expect(c.lines[0].saved).toBeUndefined();
+
+    const priced = withSavings([item({ price: "300.00" })], members);
+    expect(itemCost(priced[0], 3).low).toBeCloseTo(280);
+    expect(tripCost(priced, 3).low).toBeCloseTo(a.owedLow + b.owedLow + c.owedLow);
+  });
+
+  it("lets an item's own discount win over the trip-wide one, down to none", () => {
+    const members = [{ ...ana, discountPercent: 20 }, bea];
+    const [half, none] = [
+      splitTrip([item({ discounts: { ana: 50 } })], members)[0],
+      splitTrip([item({ discounts: { ana: 0 } })], members)[0],
+    ];
+    expect(half.owedLow).toBeCloseTo(25);
+    expect(none.owedLow).toBeCloseTo(50);
+    expect(none.savedLow).toBe(0);
+  });
+
+  it("discounts one fare of a per-person price, both ends of a range", () => {
+    const fare = item({ price: "200.00", priceMax: "300.00", priceUnit: "per_person", discounts: { bea: 25 } });
+    const [a, b] = splitTrip([fare], [ana, bea]);
+    expect([a.owedLow, a.owedHigh]).toEqual([200, 300]);
+    expect([b.owedLow, b.owedHigh]).toEqual([150, 225]);
+    const cost = itemCost(withSavings([fare], [ana, bea])[0], 2);
+    expect([cost.low, cost.high]).toEqual([350, 525]);
+    expect(cost.saved).toEqual({ low: 50, high: 75 });
+  });
+
+  it("ignores a discount for somebody who is not paying the item", () => {
+    const dinner = item({ payerIds: ["ana"], discounts: { bea: 50 } });
+    const shares = splitTrip([dinner], [ana, bea]);
+    expect(shares[0].owedLow).toBe(100);
+    expect(shares[1].savedLow).toBe(0);
+  });
+
+  it("hands the items back untouched when nobody has a discount", () => {
+    const items = [item()];
+    expect(withSavings(items, [ana, bea])).toBe(items);
   });
 });

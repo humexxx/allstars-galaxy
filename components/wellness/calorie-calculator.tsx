@@ -154,17 +154,18 @@ export function CalorieCalculator(): React.ReactElement {
     <div className="@container">
       <div className="grid grid-cols-1 gap-6 @4xl:grid-cols-5">
         <Card className="@4xl:col-span-3">
-          <CardHeader>
+          <CardHeader className="max-sm:has-data-[slot=card-action]:grid-cols-1">
             <CardTitle>About you</CardTitle>
             <CardDescription>Nothing leaves this device: it is remembered here for next time.</CardDescription>
-            <CardAction>
+            {/* On a phone the switch beside the title squeezed the description
+                onto three lines: it takes its own row under it instead. */}
+            <CardAction className="max-sm:col-start-1 max-sm:row-span-1 max-sm:row-start-3 max-sm:justify-self-start">
               <Controller
                 control={control}
                 name="units"
                 render={({ field }) => (
                   <ToggleGroup
                     type="single"
-                    size="sm"
                     value={field.value}
                     onValueChange={switchUnits}
                     aria-label="Units"
@@ -266,7 +267,7 @@ export function CalorieCalculator(): React.ReactElement {
                       <label
                         key={level.key}
                         htmlFor={`calories-activity-${level.key}`}
-                        className="flex cursor-pointer items-start gap-3 rounded-lg border p-3 has-data-checked:border-primary has-data-checked:bg-primary/5"
+                        className="flex cursor-pointer items-start gap-3 rounded-lg border p-3 has-data-checked:border-primary has-data-checked:bg-primary/5 @xl:last:odd:col-span-2"
                       >
                         <RadioGroupItem id={`calories-activity-${level.key}`} value={level.key} className="mt-0.5" />
                         <span className="flex min-w-0 flex-col">

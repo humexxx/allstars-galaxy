@@ -1,6 +1,6 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { __testing } from "./jolpica-f1-service";
+import { __testing, getF1SeasonWinners } from "./jolpica-f1-service";
 
 const { mergePodiumSteps, tallyPodiums, mapRaces, mapDrivers, mapConstructors, portraitLookup } =
   __testing;
@@ -466,5 +466,19 @@ describe("mapClassification", () => {
     expect(rows[2].team).toBe("Alpine");
     expect(rows[1].fastestLap).toBe(true);
     expect(rows[0].fastestLap).toBeUndefined();
+  });
+});
+
+describe("asking Jolpica", () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  it("says who is asking: its Cloudflare turns away a bare Node fetch with a 403", async () => {
+    const fetchMock = vi.fn(async () => Response.json({ MRData: { RaceTable: { Races: [] } } }));
+    vi.stubGlobal("fetch", fetchMock);
+    await getF1SeasonWinners(2025);
+    const init = (fetchMock.mock.calls[0] as unknown[])[1] as RequestInit;
+    expect(new Headers(init.headers).get("User-Agent")).toMatch(/AllstarsGalaxy/);
   });
 });

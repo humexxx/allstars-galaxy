@@ -3,7 +3,7 @@ import "server-only";
 import { randomBytes } from "node:crypto";
 import { cache } from "react";
 
-import { and, asc, desc, eq, inArray, isNotNull, isNull, notInArray } from "drizzle-orm";
+import { and, asc, desc, eq, inArray, isNotNull, isNull, notInArray, sql, type SQL } from "drizzle-orm";
 
 import { db } from "@/db";
 import { itemCost, tripCost } from "@/lib/travel/pricing";
@@ -26,6 +26,7 @@ import {
   tripContributions,
   tripItems,
   tripItemAttendees,
+  tripItemDiscounts,
   tripItemPayers,
   tripItemStops,
   tripMembers,
@@ -58,9 +59,16 @@ import type {
   UpdateTripItemData,
   UpdateTripShareExpiryData,
   MoveTripItemData,
+  ReorderTripItemsData,
 } from "@/schemas/travel";
 
-import { itemConcerns, splitTrip } from "@/lib/travel/split";
+import {
+  itemConcerns,
+  splitTrip,
+  withSavings,
+  type SplitItem,
+  type SplitMember,
+} from "@/lib/travel/split";
 
 import { ensureOwnedRow } from "./ownership";
 
@@ -135,6 +143,17 @@ export function tripRowValues(
   };
 }
 
+/**
+ * A new item's place: after everything already on the trip.
+ *
+ * Order only reads within a day, so the trip's highest is far enough — and it
+ * is one expression inside the insert, not a read before it. At the old flat
+ * 0 a new item landed above a day somebody had just put in order.
+ */
+export function nextItemOrder(tripId: string): SQL<number> {
+  return sql<number>`(select coalesce(max(sort_order), -1) + 1 from trip_items where trip_id = ${tripId})`;
+}
+
 /** An item's columns from validated input; see `tripRowValues`. */
 export function itemRowValues(
   data: TripItemData
@@ -192,7 +211,7 @@ export async function loadTripWithRelations(
     .where(and(eq(trips.id, tripId), eq(trips.userId, userId)));
   if (!trip) return null;
 
-  const [items, photos, shares, stops, members, contributions, payers, attendees] =
+  const [items, photos, shares, stops, members, contributions, payers, attendees, discounts] =
     await Promise.all([
     exec
       .select()
@@ -231,6 +250,7 @@ export async function loadTripWithRelations(
         name: tripMembers.name,
         email: tripMembers.email,
         sharePercent: tripMembers.sharePercent,
+        discountPercent: tripMembers.discountPercent,
       })
       .from(tripMembers)
       .where(eq(tripMembers.tripId, tripId))
@@ -256,6 +276,7 @@ export async function loadTripWithRelations(
       .from(tripItemAttendees)
       .innerJoin(tripItems, eq(tripItemAttendees.itemId, tripItems.id))
       .where(eq(tripItems.tripId, tripId)),
+    loadItemDiscounts(exec, tripId),
   ]);
 
   const stopsByItem = new Map<string, typeof stops>();
@@ -278,22 +299,29 @@ export async function loadTripWithRelations(
     photosByItem.set(photo.itemId, list);
   }
 
+  const memberViews = members.map((m) => ({
+    ...m,
+    sharePercent: m.sharePercent === null ? null : Number(m.sharePercent),
+    discountPercent: m.discountPercent === null ? null : Number(m.discountPercent),
+  }));
+
   return {
     ...trip,
-    items: items.map((i) => ({
-      ...i,
-      stops: stopsByItem.get(i.id) ?? [],
-      photos: photosByItem.get(i.id) ?? [],
-      payerIds: payersByItem.get(i.id) ?? [],
-      attendeeIds: attendeesByItem.get(i.id) ?? [],
-    })),
+    items: withSavings(
+      items.map((i) => ({
+        ...i,
+        stops: stopsByItem.get(i.id) ?? [],
+        photos: photosByItem.get(i.id) ?? [],
+        payerIds: payersByItem.get(i.id) ?? [],
+        attendeeIds: attendeesByItem.get(i.id) ?? [],
+        discounts: discounts.get(i.id) ?? {},
+      })),
+      memberViews
+    ),
     photos: photos.filter((p) => !p.itemId),
     shares,
     contributions,
-    members: members.map((m) => ({
-      ...m,
-      sharePercent: m.sharePercent === null ? null : Number(m.sharePercent),
-    })),
+    members: memberViews,
   };
 }
 
@@ -363,6 +391,59 @@ export async function setItemMembers(
   await tx.insert(table).values(memberIds.map((memberId) => ({ itemId, memberId })));
 }
 
+/**
+ * Each item's discounts for a trip, as `{ memberId: percent }` by item id.
+ * One query for the trip, like the payers and the attendees.
+ */
+async function loadItemDiscounts(
+  exec: typeof db | Tx,
+  tripId: string
+): Promise<Map<string, Record<string, number>>> {
+  const rows = await exec
+    .select({
+      itemId: tripItemDiscounts.itemId,
+      memberId: tripItemDiscounts.memberId,
+      percent: tripItemDiscounts.percent,
+    })
+    .from(tripItemDiscounts)
+    .innerJoin(tripItems, eq(tripItemDiscounts.itemId, tripItems.id))
+    .where(eq(tripItems.tripId, tripId));
+  const byItem = new Map<string, Record<string, number>>();
+  for (const row of rows) {
+    const map = byItem.get(row.itemId) ?? {};
+    map[row.memberId] = Number(row.percent);
+    byItem.set(row.itemId, map);
+  }
+  return byItem;
+}
+
+/**
+ * Replace an item's discounts. The members are checked against the trip for
+ * the reason `setItemMembers` gives: the foreign key proves the traveller
+ * exists, not that they are on this trip.
+ */
+export async function setItemDiscounts(
+  tx: Tx,
+  tripId: string,
+  itemId: string,
+  discounts: { memberId: string; percent: number }[]
+): Promise<void> {
+  await tx.delete(tripItemDiscounts).where(eq(tripItemDiscounts.itemId, itemId));
+  if (discounts.length === 0) return;
+
+  const ids = [...new Set(discounts.map((d) => d.memberId))];
+  if (ids.length !== discounts.length) throw new Error("A traveller has two discounts on this item");
+  const valid = await tx
+    .select({ id: tripMembers.id })
+    .from(tripMembers)
+    .where(and(eq(tripMembers.tripId, tripId), inArray(tripMembers.id, ids)));
+  if (valid.length !== ids.length) throw new Error("Traveller not found on this trip");
+
+  await tx
+    .insert(tripItemDiscounts)
+    .values(discounts.map((d) => ({ itemId, memberId: d.memberId, percent: String(d.percent) })));
+}
+
 export async function addTripItem(
   userId: string,
   tripId: string,
@@ -375,7 +456,7 @@ export async function addTripItem(
   return db.transaction(async (tx) => {
   const [row] = await tx
     .insert(tripItems)
-    .values({ tripId, ...itemRowValues(data), sortOrder: data.sortOrder ?? 0 })
+    .values({ tripId, ...itemRowValues(data), sortOrder: data.sortOrder ?? nextItemOrder(tripId) })
     .returning();
   // A brand-new row has nothing to clear, so only a named list is worth a
   // round trip here. On update it is unconditional — clearing is meaningful.
@@ -385,6 +466,7 @@ export async function addTripItem(
   if (data.attendeeIds?.length) {
     await setItemMembers(tripItemAttendees, tx, tripId, row.id, data.attendeeIds);
   }
+  if (data.discounts?.length) await setItemDiscounts(tx, tripId, row.id, data.discounts);
   return row;
   });
 }
@@ -409,6 +491,8 @@ export async function updateTripItem(
   // back to the trip's own split.
   await setItemMembers(tripItemPayers, tx, tripId, row.id, data.payerIds ?? []);
   await setItemMembers(tripItemAttendees, tx, tripId, row.id, data.attendeeIds ?? []);
+  // Unlike the lists above, absent means untouched: see the schema.
+  if (data.discounts) await setItemDiscounts(tx, tripId, row.id, data.discounts);
   return row;
   });
 }
@@ -427,6 +511,34 @@ export async function moveTripItem(
     .returning();
   if (!row) throw new Error("Item not found on this trip");
   return row;
+}
+
+/**
+ * One day's items, in the order given.
+ *
+ * A single statement: half a day renumbered is an order nobody chose. Ids that
+ * are not this trip's match nothing, so a list from a stale page cannot reach
+ * into another trip.
+ */
+export async function reorderTripItems(
+  userId: string,
+  tripId: string,
+  data: ReorderTripItemsData
+): Promise<void> {
+  await ensureTripOwnership(tripId, userId);
+  await setItemOrder(db, tripId, data.itemIds);
+}
+
+/** `itemIds` numbered in the order given; the caller has checked the trip. */
+export async function setItemOrder(exec: typeof db | Tx, tripId: string, itemIds: string[]): Promise<void> {
+  const places = sql.join(
+    itemIds.map((id, i) => sql`when ${tripItems.id} = ${id} then ${i}::real`),
+    sql` `
+  );
+  await exec
+    .update(tripItems)
+    .set({ sortOrder: sql`case ${places} else ${tripItems.sortOrder} end` })
+    .where(and(eq(tripItems.tripId, tripId), inArray(tripItems.id, itemIds)));
 }
 
 export async function deleteTripItem(
@@ -663,7 +775,7 @@ export const getPublicTripByToken = cache(async function getPublicTripByToken(
   // and payments do not depend on the items or the photos, so awaiting them
   // afterwards would have cost a second round trip for no ordering reason —
   // and at ~86ms each that is the whole budget of a small page.
-  const [items, photos, stops, payers, attendees, scopeRows, memberCount] = await Promise.all([
+  const [items, photos, stops, payers, attendees, scopeRows, memberCount, discounts] = await Promise.all([
     db
       .select()
       .from(tripItems)
@@ -712,6 +824,7 @@ export const getPublicTripByToken = cache(async function getPublicTripByToken(
     !scopedTo && share.showPrices
       ? db.$count(tripMembers, eq(tripMembers.tripId, trip.id))
       : null,
+    share.showPrices ? loadTripDiscounts(trip.id) : null,
   ]);
 
   const stopsByItem = new Map<string, typeof stops>();
@@ -732,13 +845,18 @@ export const getPublicTripByToken = cache(async function getPublicTripByToken(
     photosByItem.set(photo.itemId, list);
   }
 
-  const enriched = items.map((i) => ({
-    ...i,
-    stops: stopsByItem.get(i.id) ?? [],
-    photos: photosByItem.get(i.id) ?? [],
-    payerIds: payersByItem.get(i.id) ?? [],
-    attendeeIds: attendeesByItem.get(i.id) ?? [],
-  }));
+  const enriched = await discounted(
+    trip.id,
+    items.map((i) => ({
+      ...i,
+      stops: stopsByItem.get(i.id) ?? [],
+      photos: photosByItem.get(i.id) ?? [],
+      payerIds: payersByItem.get(i.id) ?? [],
+      attendeeIds: attendeesByItem.get(i.id) ?? [],
+    })),
+    discounts,
+    scopeRows?.members
+  );
 
   // A link made for one traveller shows that traveller's trip: Ana's flight
   // from Mexico is not a $0 line on Jafet's page, it is not on his page at
@@ -846,25 +964,89 @@ function toPublicItem(
  * Split from the arithmetic so the queries can join the page's one round of
  * IO instead of forming a second one behind it.
  */
+type SplitMemberRow = {
+  id: string;
+  name: string;
+  sharePercent: string | null;
+  discountPercent: string | null;
+};
+
 type ScopeRows = {
-  members: { id: string; name: string; sharePercent: string | null }[];
+  members: SplitMemberRow[];
   paidRows: { amount: string }[];
 };
+
+function toSplitMember(m: SplitMemberRow): SplitMember {
+  return {
+    id: m.id,
+    name: m.name,
+    sharePercent: m.sharePercent === null ? null : Number(m.sharePercent),
+    discountPercent: m.discountPercent === null ? null : Number(m.discountPercent),
+  };
+}
+
+/** What the split reads of a trip's travellers, in their order. */
+async function loadSplitMembers(tripId: string): Promise<SplitMemberRow[]> {
+  return db
+    .select({
+      id: tripMembers.id,
+      name: tripMembers.name,
+      sharePercent: tripMembers.sharePercent,
+      discountPercent: tripMembers.discountPercent,
+    })
+    .from(tripMembers)
+    .where(eq(tripMembers.tripId, tripId))
+    .orderBy(asc(tripMembers.sortOrder), asc(tripMembers.createdAt));
+}
+
+type TripDiscounts = {
+  byItem: Map<string, Record<string, number>>;
+  /** Whether any traveller has a trip-wide discount. */
+  anyMember: boolean;
+};
+
+/**
+ * A trip's discounts, read alongside everything else. Most trips have none,
+ * and saying so here is what lets a whole-trip total go on reading only the
+ * travellers' count.
+ */
+async function loadTripDiscounts(tripId: string): Promise<TripDiscounts> {
+  const [byItem, members] = await Promise.all([
+    loadItemDiscounts(db, tripId),
+    db
+      .select({ id: tripMembers.id })
+      .from(tripMembers)
+      .where(and(eq(tripMembers.tripId, tripId), isNotNull(tripMembers.discountPercent))),
+  ]);
+  return { byItem, anyMember: members.length > 0 };
+}
+
+/**
+ * The items with what the discounts take off each (`withSavings`).
+ *
+ * Only a trip that has a discount reads its travellers here — their shares
+ * decide how much a discount is worth — and none of them leaves the server.
+ */
+async function discounted<T extends Omit<SplitItem, "discounts">>(
+  tripId: string,
+  items: T[],
+  discounts: TripDiscounts | null,
+  members?: SplitMemberRow[]
+): Promise<(T & Pick<SplitItem, "discounts"> & { saved?: { low: number; high: number } })[]> {
+  if (!discounts || (discounts.byItem.size === 0 && !discounts.anyMember)) return items;
+  const rows = members ?? (await loadSplitMembers(tripId));
+  return withSavings(
+    items.map((i) => ({ ...i, discounts: discounts.byItem.get(i.id) ?? {} })),
+    rows.map(toSplitMember)
+  );
+}
 
 async function loadScopeRows(
   tripId: string,
   memberId: string
 ): Promise<ScopeRows> {
   const [members, paidRows] = await Promise.all([
-    db
-      .select({
-        id: tripMembers.id,
-        name: tripMembers.name,
-        sharePercent: tripMembers.sharePercent,
-      })
-      .from(tripMembers)
-      .where(eq(tripMembers.tripId, tripId))
-      .orderBy(asc(tripMembers.sortOrder), asc(tripMembers.createdAt)),
+    loadSplitMembers(tripId),
     db
       .select({ amount: tripContributions.amount })
       .from(tripContributions)
@@ -916,12 +1098,9 @@ function buildScope(
       endsOn: i.endsOn,
       payerIds: i.payerIds,
       attendeeIds: i.attendeeIds,
+      discounts: i.discounts,
     })),
-    members.map((m) => ({
-      id: m.id,
-      name: m.name,
-      sharePercent: m.sharePercent === null ? null : Number(m.sharePercent),
-    }))
+    members.map(toSplitMember)
   );
 
   const mine = shares.find((sh) => sh.memberId === memberId);
@@ -947,10 +1126,11 @@ function buildScope(
  */
 /** One trip as the dashboard card shows it: its state, items and estimate. */
 async function featuredTrip(pick: Trip, today: string): Promise<DashboardTravelFeaturedTrip> {
-  const [items, partySize, attendees] = await Promise.all([
+  const [items, partySize, attendees, discounts] = await Promise.all([
     db
       .select({
         id: tripItems.id,
+        title: tripItems.title,
         price: tripItems.price,
         priceMax: tripItems.priceMax,
         priceUnit: tripItems.priceUnit,
@@ -968,12 +1148,32 @@ async function featuredTrip(pick: Trip, today: string): Promise<DashboardTravelF
       .from(tripItemAttendees)
       .innerJoin(tripItems, eq(tripItemAttendees.itemId, tripItems.id))
       .where(eq(tripItems.tripId, pick.id)),
+    loadTripDiscounts(pick.id),
   ]);
   const attendeesByItem = groupByItem(attendees ?? []);
+  // Who pays what moves the total only once somebody has a discount.
+  const hasDiscounts = discounts.byItem.size > 0 || discounts.anyMember;
+  const payersByItem = groupByItem(
+    hasDiscounts
+      ? await db
+          .select({ itemId: tripItemPayers.itemId, memberId: tripItemPayers.memberId })
+          .from(tripItemPayers)
+          .innerJoin(tripItems, eq(tripItemPayers.itemId, tripItems.id))
+          .where(eq(tripItems.tripId, pick.id))
+      : []
+  );
   // Same maths as the trip page: summing the raw column reported a
   // three-night hotel at one night's price and a per-person fare once.
   const totalEstimate = tripCost(
-    items.map((i) => ({ ...i, attendeeIds: attendeesByItem.get(i.id) ?? [] })),
+    await discounted(
+      pick.id,
+      items.map((i) => ({
+        ...i,
+        attendeeIds: attendeesByItem.get(i.id) ?? [],
+        payerIds: payersByItem.get(i.id) ?? [],
+      })),
+      discounts
+    ),
     Math.max(1, partySize)
   ).low;
   return {
@@ -1085,7 +1285,13 @@ export async function setTripItemStops(
 export async function setTripMembers(
   userId: string,
   tripId: string,
-  members: { id?: string; name: string; email?: string | null; sharePercent?: number | null }[]
+  members: {
+    id?: string;
+    name: string;
+    email?: string | null;
+    sharePercent?: number | null;
+    discountPercent?: number | null;
+  }[]
 ): Promise<void> {
   const [owned] = await db
     .select({ id: trips.id })
@@ -1125,6 +1331,11 @@ export async function setTripMembers(
         sharePercent: m.sharePercent === null || m.sharePercent === undefined
           ? null
           : String(m.sharePercent),
+        // Absent leaves a stored discount alone: a caller that never showed
+        // it must not wipe it by saving the list.
+        ...(m.discountPercent === undefined
+          ? {}
+          : { discountPercent: m.discountPercent === null ? null : String(m.discountPercent) }),
         sortOrder: i,
       };
       if (m.id) {

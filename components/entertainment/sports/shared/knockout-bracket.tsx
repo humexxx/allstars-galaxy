@@ -516,6 +516,9 @@ function TieBox({
 
 const has = (n: number | null | undefined): n is number => n !== null && n !== undefined;
 
+/** A side's column in a series' game-by-game table: its code over its scores. */
+const SERIES_COLUMN = "w-8 shrink-0 text-right";
+
 /**
  * Both teams with the tie's score, and when it is in small print under them.
  *
@@ -574,7 +577,42 @@ function TieRows({ match, teams }: { match: BracketMatch; teams: Map<string, Tea
                   {has(leg.homeScore) && has(leg.awayScore) ? ` · ${leg.homeScore}–${leg.awayScore}` : ""}
                 </span>
               ))
-            : match.date && <span>{format.dayTime(match.date)}</span>}
+            : !match.games?.length && match.date && <span>{format.dayTime(match.date)}</span>}
+          {match.games && match.games.length > 0 && (
+            // A series game by game: the day, and each side's score under its own name.
+            <span role="table" aria-label="The series, game by game" className="mt-1 grid gap-0.5">
+              <span role="row" className="flex items-center gap-3 opacity-70">
+                <span role="columnheader" className="flex-1">
+                  Game
+                </span>
+                {[0, 1].map((i) => (
+                  <span key={i} role="columnheader" className={SERIES_COLUMN}>
+                    {name(i as 0 | 1)}
+                  </span>
+                ))}
+              </span>
+              {match.games.map((game, i) => {
+                const over = has(game.homeScore) && has(game.awayScore);
+                const scores = [game.homeScore, game.awayScore];
+                return (
+                  <span key={i} role="row" className={cn("flex items-center gap-3", !over && "opacity-70")}>
+                    <span role="cell" className="flex-1 whitespace-nowrap">
+                      {i + 1} · {format.shortDay(game.date)}
+                    </span>
+                    {scores.map((score, side) => (
+                      <Mono
+                        key={side}
+                        role="cell"
+                        className={cn(SERIES_COLUMN, "text-xs", over && score! > scores[1 - side]! && "font-semibold")}
+                      >
+                        {over ? score : "–"}
+                      </Mono>
+                    ))}
+                  </span>
+                );
+              })}
+            </span>
+          )}
           {(match.bestOf || decided) && (
             <span className="opacity-70">
               {[match.bestOf ? `Best of ${match.bestOf}` : null, decided ? "Final" : null]

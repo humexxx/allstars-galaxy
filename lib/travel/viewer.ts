@@ -13,7 +13,10 @@ export type ItineraryViewer = {
   memberId: string | null;
   name: string;
   isYou: boolean;
-  lines: Map<string, { low: number; high: number }>;
+  lines: Map<
+    string,
+    { low: number; high: number; saved?: { percent: number; low: number; high: number } }
+  >;
 };
 
 /**

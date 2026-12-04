@@ -10,6 +10,7 @@ import type { AiModel, AiTokenUsage } from "@/lib/ai/models";
 import {
   getAssistantTrip,
   listAssistantTrips,
+  listAssistantVisits,
   previewTravelChanges,
   TravelChangeError,
 } from "@/lib/services/travel-assistant-service";
@@ -85,6 +86,14 @@ const travelTools = toolbox<TravelToolContext, TravelAssistantEvent>(
       },
     }),
     defineTool({
+      name: "list_visits",
+      description:
+        "The places the user logged as already visited, outside any trip (they only mark the map): id, place, first and last day when known, note. Use it before removing one, or to avoid logging a place twice.",
+      input: z.object({}),
+      status: "Reading the places you've been",
+      run: (_input, { userId }) => listAssistantVisits(userId),
+    }),
+    defineTool({
       name: "open_trip",
       description:
         "Open a trip's page for the user. Do it first whenever the conversation turns to a trip that is not the one they have open, so they see the trip you are talking about.",
@@ -99,7 +108,7 @@ const travelTools = toolbox<TravelToolContext, TravelAssistantEvent>(
     defineTool({
       name: "propose_changes",
       description:
-        "Propose creating, changing or deleting trips, items, members, photos and payments. The user sees the changes on the trip's page and applies or discards them; nothing is written until they apply. Changes run in order, so a create_trip can be followed by add_item, add_member, add_photo or add_payment entries that name its ref.",
+        "Propose creating, changing or deleting trips, items, members, photos and payments, putting a day's items in a new order (reorder_day), or logging a place the user has already been (log_visit, remove_visit). The user sees the changes on the trip's page and applies or discards them; nothing is written until they apply. Changes run in order, so a create_trip can be followed by add_item, add_member, add_photo or add_payment entries that name its ref.",
       input: travelChangeSetSchema,
       // A whole trip's plan is a large input; stream it as it is written.
       eagerInput: true,

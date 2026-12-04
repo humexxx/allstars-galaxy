@@ -4,7 +4,7 @@ import { safeNextPath } from "./safe-next";
 
 describe("safeNextPath", () => {
   it("keeps a path on this site, with its query and hash", () => {
-    expect(safeNextPath("/portal/plans?view=table#top")).toBe("/portal/plans?view=table#top");
+    expect(safeNextPath("/portal/finance/plans?view=table#top")).toBe("/portal/finance/plans?view=table#top");
   });
 
   it.each([

@@ -24,7 +24,7 @@ describe("NflView", () => {
 
     expect(standings.parentElement).toBe(games.parentElement);
     expect(standings.parentElement).toHaveClass("@4xl:grid-cols-[2fr_1fr]");
-    expect(standings).toHaveClass("@4xl:sticky");
+    expect(standings).toHaveClass("@2xl:sticky");
     expect(within(standings).getByRole("group", { name: "Conference" })).toBeInTheDocument();
     expect(within(standings).getByRole("table", { name: "AFC standings" })).toBeInTheDocument();
   });

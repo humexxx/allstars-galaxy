@@ -38,8 +38,8 @@ export async function runDailySnapshotsAction(): Promise<
       console.error("[dev-tools:run-daily-snapshots] finance errors:", finance.errors);
     }
 
-    revalidatePath("/portal/portfolio");
-    revalidatePath("/portal/plans", "layout");
+    revalidatePath("/portal/finance/portfolio");
+    revalidatePath("/portal/finance/plans", "layout");
 
     return {
       success: true,

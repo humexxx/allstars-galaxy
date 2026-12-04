@@ -6,6 +6,14 @@ import { safe, type ActionResult } from "@/lib/actions/safe";
 import { logImpersonatedMutation } from "@/lib/services/impersonation";
 import { requireModuleContext } from "@/lib/services/module-access-service";
 import {
+  deleteVisit,
+  findVisitPlaces,
+  getTravelMap,
+  logVisit,
+  suggestVisitPlaces,
+} from "@/lib/services/travel-map-service";
+import type { PlaceSuggestion } from "@/lib/travel/place-suggest";
+import {
   addTripItem,
   addTripPhoto,
   createTrip,
@@ -19,6 +27,7 @@ import {
   updateTripItem,
   updateTripShareExpiry,
   moveTripItem,
+  reorderTripItems,
   setTripItemStops,
   setTripMembers,
   addTripContribution,
@@ -33,6 +42,7 @@ import {
   tripPhotoSchema,
   updateTripItemSchema,
   moveTripItemSchema,
+  reorderTripItemsSchema,
   updateTripSchema,
   updateTripShareExpirySchema,
   type CreateTripInput,
@@ -43,17 +53,22 @@ import {
   type UpdateTripInput,
   type UpdateTripItemInput,
   type MoveTripItemData,
+  type ReorderTripItemsData,
   setItemStopsSchema,
   type SetItemStopsData,
   setTripMembersSchema,
   type SetTripMembersData,
   tripChildIdsSchema,
+  logVisitSchema,
+  visitPlaceSchema,
+  type LogVisitInput,
   tripContributionSchema,
   updateTripContributionSchema,
   type TripContributionData,
   type UpdateTripContributionData,
 } from "@/schemas/travel";
-import type { Trip, TripContribution, TripItem, TripPhoto, TripShare } from "@/types/travel";
+import { getRequestTodayIso } from "@/lib/utils/request-today";
+import type { TravelMap, Trip, TripContribution, TripItem, TripPhoto, TripShare, VisitPlace } from "@/types/travel";
 
 const TRIP_LIST_PATH = "/portal/entertainment/travel-planner";
 /** The dashboard's travel card: trip dates, item count, estimate, party size. */
@@ -198,6 +213,30 @@ export async function moveTripItemAction(
     });
     revalidateTrip(idParsed.data, { dashboard: true });
     return { success: true, data: row };
+  });
+}
+
+/** One day's items put in the order the user dragged them into. */
+export async function reorderTripItemsAction(
+  tripId: string,
+  input: ReorderTripItemsData
+): Promise<ActionResult> {
+  return safe("travel", async () => {
+    const ctx = await requireModuleContext("travel");
+    const idParsed = idSchema.safeParse(tripId);
+    const parsed = reorderTripItemsSchema.safeParse(input);
+    if (!idParsed.success || !parsed.success) {
+      return { success: false, error: "Invalid input" };
+    }
+    await reorderTripItems(ctx.effectiveUserId, idParsed.data, parsed.data);
+    await logImpersonatedMutation({
+      action: "tripItem.reorder",
+      entityTable: "trips",
+      entityId: idParsed.data,
+      metadata: { itemIds: parsed.data.itemIds },
+    });
+    revalidateTrip(idParsed.data, { dashboard: false });
+    return { success: true };
   });
 }
 
@@ -535,6 +574,69 @@ export async function deleteTripContributionAction(
       entityId: ids.data.childId,
     });
     revalidateTrip(ids.data.tripId, { dashboard: false });
+    return { success: true };
+  });
+}
+
+/**
+ * The reader's trips placed on the world, read when the Map view is opened. A
+ * read, but an action: placing them is work the list and the calendar never
+ * need. It takes no input — whose trips, and which day is today, are the
+ * session's and the request's to say.
+ */
+export async function getTravelMapAction(): Promise<ActionResult<TravelMap>> {
+  return safe("travel", async () => {
+    const ctx = await requireModuleContext("travel");
+    return { success: true, data: await getTravelMap(ctx.effectiveUserId, await getRequestTodayIso()) };
+  });
+}
+
+/**
+ * Where the map would put a place as it is being typed, and what the
+ * half-typed name could be, so the form can offer "Kyoto, Japan" and say
+ * "Japan" back before anything is saved. A read; an unknown place is two
+ * empty lists, not an error.
+ */
+export async function findVisitPlacesAction(
+  text: string,
+  suggest = true
+): Promise<ActionResult<{ found: VisitPlace[]; suggestions: PlaceSuggestion[] }>> {
+  return safe("travel", async () => {
+    await requireModuleContext("travel");
+    const place = visitPlaceSchema.safeParse(text);
+    if (!place.success) return { success: true, data: { found: [], suggestions: [] } };
+    const [found, suggestions] = await Promise.all([
+      findVisitPlaces(place.data),
+      suggest === false ? [] : suggestVisitPlaces(place.data),
+    ]);
+    return { success: true, data: { found, suggestions } };
+  });
+}
+
+/** Logs a place the user has been, outside any trip, for the map to show. */
+export async function logVisitAction(input: LogVisitInput): Promise<ActionResult<VisitPlace[]>> {
+  return safe("travel", async () => {
+    const ctx = await requireModuleContext("travel");
+    const parsed = logVisitSchema.safeParse(input);
+    if (!parsed.success) {
+      return { success: false, error: parsed.error.issues[0]?.message ?? "Invalid input" };
+    }
+    const result = await logVisit(ctx.effectiveUserId, parsed.data, await getRequestTodayIso());
+    if ("error" in result) return { success: false, error: result.error };
+    await logImpersonatedMutation({ action: "tripVisit.create", entityTable: "trip_visits" });
+    revalidatePath(TRIP_LIST_PATH);
+    return { success: true, data: result.places };
+  });
+}
+
+export async function deleteVisitAction(visitId: string): Promise<ActionResult> {
+  return safe("travel", async () => {
+    const ctx = await requireModuleContext("travel");
+    const id = idSchema.safeParse(visitId);
+    if (!id.success) return { success: false, error: "Invalid input" };
+    await deleteVisit(ctx.effectiveUserId, id.data);
+    await logImpersonatedMutation({ action: "tripVisit.delete", entityTable: "trip_visits", entityId: id.data });
+    revalidatePath(TRIP_LIST_PATH);
     return { success: true };
   });
 }

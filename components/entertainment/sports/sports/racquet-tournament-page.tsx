@@ -104,6 +104,11 @@ export function RacquetTournamentPage({
                       {now}
                     </Text>
                   )}
+                  {draw.status === "pending" && (
+                    <Text as="p" variant="muted">
+                      The draw is made closer to the start. It will be on the Bracket tab.
+                    </Text>
+                  )}
                 </div>
               )}
             </TournamentCard>

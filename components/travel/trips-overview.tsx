@@ -1,16 +1,19 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import {
   ArrowRight,
   CalendarDays,
+  Check,
   ChevronLeft,
   ChevronRight,
   Image as ImageIcon,
   MapPin,
+  MapPinPlus,
   Plane,
   Plus,
+  Share2,
 } from "lucide-react";
 
 import { PageHeader } from "@/components/portal/page-header";
@@ -25,7 +28,7 @@ import {
 import { EmptyState } from "@/components/ui/empty-state";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
-import { Eyebrow, Heading, Mono } from "@/components/ui/typography";
+import { Eyebrow, Heading, Mono, Text } from "@/components/ui/typography";
 import {
   addMonths,
   daysBetween,
@@ -36,12 +39,20 @@ import {
 } from "@/lib/travel/calendar";
 import { cn } from "@/lib/utils";
 import { formatDay, formatDayRange, formatMonthLong } from "@/lib/utils/date";
+import { MAX_BUNDLE_TRIPS } from "@/schemas/travel";
 import type { Trip } from "@/types/travel";
 
 import { TripPhoto } from "./trip-photo";
+import { TripsShareDialog, preloadTripsShare } from "./trips-share-dialog";
+import { usePendingProposal } from "./assistant/pending-preview";
+import { LogVisitDialog } from "./map/log-visit-dialog";
+import { TravelMapView } from "./map/map-view";
+import { useTravelMap } from "./map/use-travel-map";
 
 type TripsOverviewProps = {
   trips: Trip[];
+  /** Places logged as visited outside any trip: with some, there is a map to show even with no trips. */
+  visitCount?: number;
   /**
    * Today as YYYY-MM-DD, decided once by the server. Reading the clock here
    * rendered "Tomorrow" on the server and "In 2 days" in the browser either
@@ -49,6 +60,7 @@ type TripsOverviewProps = {
    */
   today: string;
 };
+
 
 const NEW_TRIP_PATH = "/portal/entertainment/travel-planner/new";
 
@@ -121,14 +133,150 @@ function NewTripButton({ className }: { className?: string }) {
 }
 
 /**
+ * "I have been somewhere": a place for the map from before the trips were
+ * kept here. The Map view's one action, and the empty page's second.
+ */
+function LogVisitButton({ onClick }: { onClick: () => void }) {
+  return (
+    <Button variant="outline" onClick={onClick} aria-label="Log a place you've been" title="Log a place you've been">
+      <MapPinPlus />
+      Log a visit
+    </Button>
+  );
+}
+
+/**
+ * "Send these together": turns the cards into things to pick, for one link or
+ * one message covering several trips.
+ */
+function SelectTripsButton({ onClick }: { onClick: () => void }) {
+  return (
+    <Button variant="outline" onClick={onClick} aria-label="Share several trips" title="Share several trips">
+      <Share2 />
+      Share trips
+    </Button>
+  );
+}
+
+/**
+ * The header's actions while trips are being picked: how many, the way out,
+ * and Share — in the place of the buttons they stand in for, so nothing
+ * floats over the cards. Sharing one trip is what its own page is for, so the
+ * button waits for a second.
+ */
+function SelectionActions({
+  count,
+  onShare,
+  onCancel,
+}: {
+  count: number;
+  onShare: () => void;
+  onCancel: () => void;
+}) {
+  return (
+    // One pill for the three of them: loose in the header, a grey sentence
+    // and two buttons read as leftovers of the row rather than as a mode.
+    <div
+      role="group"
+      aria-label="Trips to share"
+      className="ml-auto flex w-full min-w-0 animate-in items-center sm:w-auto gap-1 rounded-full border bg-card p-1 pl-3 shadow-xs fade-in zoom-in-95 duration-200"
+    >
+      <Text as="p" role="status" className="mr-1 flex min-w-0 flex-1 items-center gap-1.5 truncate text-sm">
+        {count > 0 && (
+          <span className="grid h-5 min-w-5 place-items-center rounded-full bg-primary px-1.5 text-xs font-semibold text-primary-foreground tabular-nums">
+            {count}
+          </span>
+        )}
+        <span className={cn("truncate", count < 2 ? "text-muted-foreground" : "font-medium")}>
+          {count === 0
+            ? "Pick two or more"
+            : count === 1
+              ? "picked · one more"
+              : count >= MAX_BUNDLE_TRIPS
+                ? "picked · the most"
+                : "picked"}
+        </span>
+      </Text>
+      <Button variant="ghost" size="sm" onClick={onCancel}>
+        Cancel
+      </Button>
+      <Button size="sm" onClick={onShare} disabled={count < 2}>
+        <Share2 />
+        Share
+      </Button>
+    </div>
+  );
+}
+
+/**
  * The whole trips page under the shell: its header, then the list or the
  * month. The switch sits in the header row, next to the title, rather than on
  * a row of its own above the content.
  */
-export function TripsOverview({ trips, today }: TripsOverviewProps) {
+export function TripsOverview({ trips, visitCount = 0, today }: TripsOverviewProps) {
+  const [view, setView] = useState("list");
+  const [logging, setLogging] = useState(false);
+  // Bumped when a visit is logged or removed: the map on screen is out of date.
+  const [mapVersion, setMapVersion] = useState(0);
+  const [logged, setLogged] = useState(visitCount > 0);
+  // Places the assistant proposes to log are shown where they will land: the
+  // map opens once for each such proposal, and the reader may still leave it.
+  const pending = usePendingProposal();
+  const proposed = pending?.visits ?? [];
+  const proposal = proposed.length > 0 ? pending!.id : null;
+  const [shownProposal, setShownProposal] = useState<string | null>(null);
+  if (proposal !== shownProposal) {
+    setShownProposal(proposal);
+    if (proposal) setView("map");
+  }
+  // Asked for on the Map's first opening and kept, so coming back to it is instant.
+  // The page's own numbers are part of the version: the assistant logs a
+  // visit or adds a trip without this component hearing of it.
+  const map = useTravelMap(view === "map", `${mapVersion}|${visitCount}|${trips.length}`);
   const { upcoming, past } = useMemo(() => partition(trips, today), [trips, today]);
 
-  if (trips.length === 0) {
+  // Picking trips to share together. Null is the ordinary list, where a card
+  // opens its trip; a set — empty at first — is the list as things to pick.
+  const [picked, setPicked] = useState<ReadonlySet<string> | null>(null);
+  const [sharing, setSharing] = useState(false);
+  const selecting = picked !== null && view === "list";
+  // In the list's own order, so the dialog and the message read as the page does.
+  const pickedIds = useMemo(
+    () => [...upcoming, ...past].filter((trip) => picked?.has(trip.id)).map((trip) => trip.id),
+    [upcoming, past, picked]
+  );
+  const togglePick = (id: string): void =>
+    setPicked((current) => {
+      const next = new Set(current);
+      if (next.has(id)) next.delete(id);
+      else if (next.size < MAX_BUNDLE_TRIPS) next.add(id);
+      return next;
+    });
+  useEffect(() => {
+    if (!selecting || sharing) return;
+    const onKey = (event: KeyboardEvent): void => {
+      if (event.key === "Escape") setPicked(null);
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [selecting, sharing]);
+
+  const refreshMap = (): void => setMapVersion((v) => v + 1);
+  const logVisit = (
+    <LogVisitDialog
+      open={logging}
+      onOpenChange={setLogging}
+      onLogged={() => {
+        setLogging(false);
+        setLogged(true);
+        refreshMap();
+        // Where it just landed.
+        setView("map");
+      }}
+    />
+  );
+
+  if (trips.length === 0 && !logged && visitCount === 0 && proposed.length === 0) {
     return (
       <>
         <PageHeader title={TITLE} />
@@ -136,9 +284,15 @@ export function TripsOverview({ trips, today }: TripsOverviewProps) {
           variant="card"
           icon={Plane}
           title="No trips yet"
-          description="Create your first trip to start planning destinations, dates and bookings."
-          action={<NewTripButton />}
+          description="Create your first trip to start planning destinations, dates and bookings — or log the places you have already been and watch your map fill in."
+          action={
+            <div className="flex flex-wrap justify-center gap-2">
+              <NewTripButton />
+              <LogVisitButton onClick={() => setLogging(true)} />
+            </div>
+          }
         />
+        {logVisit}
       </>
     );
   }
@@ -146,7 +300,15 @@ export function TripsOverview({ trips, today }: TripsOverviewProps) {
   return (
     // `flex-1` down to the calendar, which fills what the shell leaves of the
     // window. The list just sits at the top of the same box.
-    <Tabs defaultValue="list" className="flex flex-1 flex-col gap-6">
+    <Tabs
+      value={view}
+      // Picking trips is the list's: leaving it ends it, or the list came back as checkboxes.
+      onValueChange={(next) => {
+        setView(next);
+        setPicked(null);
+      }}
+      className="flex flex-1 flex-col gap-6"
+    >
       <PageHeader
         title={TITLE}
         actions={
@@ -158,10 +320,28 @@ export function TripsOverview({ trips, today }: TripsOverviewProps) {
             <TabsList>
               <TabsTrigger value="list">List</TabsTrigger>
               <TabsTrigger value="calendar">Calendar</TabsTrigger>
+              <TabsTrigger value="map">Map</TabsTrigger>
             </TabsList>
             {/* Pushed to the far end on a phone, where the actions get a row
                 of their own under the title. */}
-            <NewTripButton className="ml-auto" />
+            {selecting ? (
+              <SelectionActions count={pickedIds.length} onShare={() => setSharing(true)} onCancel={() => setPicked(null)} />
+            ) : (
+              <div className="ml-auto flex items-center gap-2">
+                {/* Each view offers what is done on it, and nothing else: the
+                    cards are shared and added to, the month is planned on, and
+                    the map is where a place already visited goes. */}
+                {view === "list" && trips.length > 1 && (
+                  <SelectTripsButton
+                    onClick={() => {
+                      setPicked(new Set());
+                      void preloadTripsShare();
+                    }}
+                  />
+                )}
+                {view === "map" ? <LogVisitButton onClick={() => setLogging(true)} /> : <NewTripButton />}
+              </div>
+            )}
           </>
         }
       />
@@ -175,6 +355,8 @@ export function TripsOverview({ trips, today }: TripsOverviewProps) {
             trips={upcoming}
             today={today}
             empty={{ title: "No upcoming trips", description: "Create one to start planning." }}
+            picked={selecting ? picked : null}
+            onPick={togglePick}
           />
         </section>
         {past.length > 0 && (
@@ -182,7 +364,7 @@ export function TripsOverview({ trips, today }: TripsOverviewProps) {
             <Eyebrow asChild>
               <h2>Past</h2>
             </Eyebrow>
-            <TripGrid trips={past} today={today} dimmed />
+            <TripGrid trips={past} today={today} dimmed picked={selecting ? picked : null} onPick={togglePick} />
           </section>
         )}
       </TabsContent>
@@ -190,6 +372,14 @@ export function TripsOverview({ trips, today }: TripsOverviewProps) {
       <TabsContent value="calendar" className="flex flex-col">
         <TripsCalendar trips={trips} today={today} />
       </TabsContent>
+
+      <TabsContent value="map" className="flex flex-col">
+        <TravelMapView state={map} onChanged={refreshMap} proposed={proposed} settling={pending?.settling ?? false} />
+      </TabsContent>
+      {logVisit}
+      {pickedIds.length > 1 && (
+        <TripsShareDialog tripIds={pickedIds} open={sharing} onOpenChange={setSharing} />
+      )}
     </Tabs>
   );
 }
@@ -199,11 +389,16 @@ function TripGrid({
   today,
   empty,
   dimmed = false,
+  picked = null,
+  onPick,
 }: {
   trips: Trip[];
   today: string;
   empty?: { title: string; description?: string };
   dimmed?: boolean;
+  /** The trips picked to share together; null while the cards open their trips. */
+  picked?: ReadonlySet<string> | null;
+  onPick?: (id: string) => void;
 }): React.ReactElement | null {
   if (trips.length === 0) {
     if (!empty) return null;
@@ -212,9 +407,17 @@ function TripGrid({
     );
   }
   return (
-    <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+    <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
       {trips.map((trip) => (
-        <TripCard key={trip.id} trip={trip} today={today} dimmed={dimmed} />
+        <TripCard
+          key={trip.id}
+          trip={trip}
+          today={today}
+          dimmed={dimmed}
+          picked={picked ? picked.has(trip.id) : null}
+          full={picked !== null && picked.size >= MAX_BUNDLE_TRIPS}
+          onPick={onPick}
+        />
       ))}
     </div>
   );
@@ -224,18 +427,26 @@ function TripCard({
   trip,
   today,
   dimmed = false,
+  picked = null,
+  full = false,
+  onPick,
 }: {
   trip: Trip;
   today: string;
   dimmed?: boolean;
+  /** Whether it is picked to share; null while the card opens its trip. */
+  picked?: boolean | null;
+  /** No room for another pick. */
+  full?: boolean;
+  onPick?: (id: string) => void;
 }) {
-  return (
-    // `h-full` on both: the grid stretches the link to the row's height, and
-    // a card that did not follow it left a short card hanging beside a tall
-    // one whose title ran to two lines.
-    <Link href={tripPath(trip.id)} className="group block h-full">
+  const picking = picked !== null;
+  const body = (
       <Card
-        className="h-full overflow-hidden pt-0 transition-shadow hover:shadow-md hover:ring-foreground/15"
+        className={cn(
+          "h-full overflow-hidden pt-0 transition-shadow hover:shadow-md hover:ring-foreground/15",
+          picked && "ring-2 ring-primary hover:ring-primary"
+        )}
       >
         <div
           // A past trip greys its photo, not the card: dimming the whole card
@@ -265,6 +476,19 @@ function TripCard({
           <div className="absolute right-3 top-3 rounded-full bg-black/60 px-2 py-0.5 text-xs font-medium text-white backdrop-blur-sm">
             {relativeDays(trip, today)}
           </div>
+          {picking && (
+            // The box a checkbox is, on a photograph: solid either way, so
+            // it reads over snow and over night alike.
+            <span
+              aria-hidden
+              className={cn(
+                "absolute left-3 top-3 flex size-6 items-center justify-center rounded-full ring-2 ring-white transition-colors",
+                picked ? "bg-primary-fill text-primary-foreground" : "bg-black/60 backdrop-blur-sm"
+              )}
+            >
+              {picked && <Check className="assistant-pop size-4" />}
+            </span>
+          )}
         </div>
         <CardContent className="flex flex-col gap-2">
           <div className="flex items-start justify-between gap-2">
@@ -273,7 +497,9 @@ function TripCard({
             <Heading level="h6" as="h3" className="line-clamp-2">
               {trip.title}
             </Heading>
-            <ArrowRight className="mt-1 size-4 shrink-0 text-muted-foreground transition-transform group-hover:translate-x-0.5" />
+            {!picking && (
+              <ArrowRight className="mt-1 size-4 shrink-0 text-muted-foreground transition-transform group-hover:translate-x-0.5" />
+            )}
           </div>
           {trip.destination && (
             <div className="flex items-center gap-1.5 text-xs text-muted-foreground">
@@ -287,6 +513,32 @@ function TripCard({
           </div>
         </CardContent>
       </Card>
+  );
+  // `h-full` on both: the grid stretches the link to the row's height, and
+  // a card that did not follow it left a short card hanging beside a tall
+  // one whose title ran to two lines.
+  if (picking) {
+    return (
+      <button
+        type="button"
+        role="checkbox"
+        aria-checked={picked}
+        // Still focusable when the set is full: what it says is why it will not take another.
+        aria-disabled={full && !picked}
+        aria-label={`${trip.title}, ${formatDayRange(trip.startDate, trip.endDate)}`}
+        onClick={() => onPick?.(trip.id)}
+        className={cn(
+          "group block h-full w-full rounded-xl text-left outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background",
+          full && !picked && "cursor-not-allowed opacity-60"
+        )}
+      >
+        {body}
+      </button>
+    );
+  }
+  return (
+    <Link href={tripPath(trip.id)} className="group block h-full">
+      {body}
     </Link>
   );
 }
@@ -381,7 +633,7 @@ export function TripsCalendar({ trips, today }: { trips: Trip[]; today: string }
             {WEEKDAYS.map((d) => (
               <div
                 key={d}
-                className="bg-muted/40 px-1 py-1.5 text-center text-2xs font-medium uppercase tracking-wider text-muted-foreground"
+                className="bg-muted/40 px-1 py-1.5 text-center text-2xs font-medium text-muted-foreground"
               >
                 {d}
               </div>

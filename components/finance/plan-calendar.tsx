@@ -896,7 +896,7 @@ export function PlanCalendar({
       <CardContent className="flex flex-col gap-3 px-3 @2xl/cal:px-6 xl:min-h-0 xl:flex-1 xl:overflow-y-auto">
         <div
           aria-hidden="true"
-          className="grid grid-cols-7 gap-1 text-center text-2xs font-semibold uppercase tracking-wide text-muted-foreground"
+          className="grid grid-cols-7 gap-1 text-center text-2xs font-medium text-muted-foreground"
         >
           {["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"].map((d) => (
             <div key={d} className="py-1">
@@ -1567,7 +1567,7 @@ function DayEntriesTooltipBody({ entries }: { entries: DayEntry[] }) {
       </ul>
 
       <div className="flex flex-col gap-0.5 border-t border-background/20 pt-1.5 text-2xs">
-        <div className="text-2xs uppercase tracking-wide opacity-60">
+        <div className="text-2xs opacity-60">
           Day total
         </div>
         {totals.income > 0 && (

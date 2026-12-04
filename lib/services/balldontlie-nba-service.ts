@@ -30,6 +30,7 @@ import {
   type HeaderLeague,
 } from "./espn-scoreboard";
 import { fetchEspnJson } from "./espn-site";
+import { flagHighlights } from "./espn-highlights-service";
 import { cachedFeed, upstreamSignal } from "./upstream";
 
 const BASE_URL = "https://api.balldontlie.io/v1";
@@ -602,6 +603,8 @@ type PlayoffSide = {
   seed: number | null;
   won: boolean;
   seriesWins: number | null;
+  /** This side's points in the game; null before it is played. */
+  points: number | null;
 };
 
 type PlayoffGame = {
@@ -658,6 +661,7 @@ function sideFrom(c: EspnHeaderCompetitor | undefined): PlayoffSide {
     seed: typeof seed === "number" && seed > 0 ? seed : null,
     won: c?.winner === true,
     seriesWins: record ? Number(record[1]) : null,
+    points: headerScore(c),
   };
 }
 
@@ -803,6 +807,13 @@ function tieFrom(id: string, slot: Slot, upper: Tie | undefined, lower: Tie | un
       winnerTeamId: winner,
       ...(date ? { date } : {}),
       bestOf: 7,
+      games: games
+        .filter((g) => !g.canceled)
+        .map((g) => {
+          const points = (team: string | null): number | null =>
+            g.played ? (g.sides.find((s) => s.teamId === team)?.points ?? null) : null;
+          return { date: g.date, homeScore: points(home), awayScore: points(away) };
+        }),
     },
     teamIds: teamIds.length > 0 ? teamIds : [home, away].filter((t): t is string => t !== null),
     trusted: slot.trusted,
@@ -949,7 +960,7 @@ async function fetchNbaFromApi(today: Date): Promise<NbaFeed> {
 
   return {
     season,
-    games: own.map(matchFrom),
+    games: await flagHighlights({ sport: "nba" }, own.map(matchFrom), teams, today.getTime()),
     teams: [...teams.values()],
     ...(crowned ? { champion: crowned.champion } : {}),
     ...(tipOff ? { tipOff } : {}),

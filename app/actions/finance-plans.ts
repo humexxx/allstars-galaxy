@@ -54,7 +54,7 @@ import type {
   FinancePlanIncome,
 } from "@/types/finance";
 
-const PLAN_PATH = "/portal/plans";
+const PLAN_PATH = "/portal/finance/plans";
 
 /**
  * Every plan surface shows projections: the list and compare view chart each

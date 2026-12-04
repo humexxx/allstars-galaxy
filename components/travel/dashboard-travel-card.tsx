@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { ArrowRight, CalendarDays, ListChecks, MapPin, Plane, Plus } from "lucide-react";
+import { ArrowRight, CalendarDays, ListChecks, MapPin, Plane } from "lucide-react";
 
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -11,7 +11,7 @@ import {
   CardHeader,
   CardTitle,
 } from "@/components/ui/card";
-import { Eyebrow, Heading, Mono, Text } from "@/components/ui/typography";
+import { Eyebrow, Heading, Mono } from "@/components/ui/typography";
 import { formatDayRange } from "@/lib/utils/date";
 import { getDashboardTravelSummary } from "@/lib/services/travel-service";
 import { formatTripMoney } from "@/lib/travel/format";
@@ -23,7 +23,6 @@ import type { DashboardTravelFeaturedTrip, DashboardTravelTripState } from "@/ty
 import { TripPhoto } from "./trip-photo";
 
 const TRAVEL_PATH = "/portal/entertainment/travel-planner";
-const NEW_TRAVEL_PATH = `${TRAVEL_PATH}/new`;
 
 type DashboardTravelCardProps = {
   userId: string;
@@ -33,29 +32,9 @@ export async function DashboardTravelCard({ userId }: DashboardTravelCardProps) 
   const today = await getRequestTodayIso();
   const summary = await getDashboardTravelSummary(userId, today);
 
-  if (summary.featured.length === 0) {
-    return (
-      <Card className="col-span-full">
-        <CardHeader>
-          <CardTitle as="h2" className="flex items-center gap-2">
-            <Plane className="size-5" />
-            Travel Planner
-          </CardTitle>
-        </CardHeader>
-        <CardContent className="flex flex-col items-start gap-3 sm:flex-row sm:items-center sm:justify-between">
-          <Text variant="muted">
-            Plan your next trip — dates, lodging, transport and a shareable link, all
-            in one place.
-          </Text>
-          <Button asChild>
-            <Link href={NEW_TRAVEL_PATH}>
-              <Plus /> New trip
-            </Link>
-          </Button>
-        </CardContent>
-      </Card>
-    );
-  }
+  // No trips, no card: the dashboard shows what there is, and Travel Planner
+  // is where a first trip is made.
+  if (summary.featured.length === 0) return null;
 
   const { featured, totalTrips, upcomingCount, inProgressCount } = summary;
   const subtitle = buildSubtitle({ totalTrips, upcomingCount, inProgressCount });

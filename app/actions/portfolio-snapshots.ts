@@ -51,7 +51,7 @@ export async function createManualSnapshotAction(
     const { snapshotsCreated, totalValue } =
       await createManualSnapshotsForAllPortfolios(validated.date, validated.source);
 
-    revalidatePath("/portal/portfolio");
+    revalidatePath("/portal/finance/portfolio");
 
     return { success: true, data: { totalValue, snapshotsCreated } };
   });
@@ -69,7 +69,7 @@ export async function deleteManualSnapshotsAction(): Promise<
 
     const { portfoliosProcessed } = await deleteManualSnapshotsForAllPortfolios();
 
-    revalidatePath("/portal/portfolio");
+    revalidatePath("/portal/finance/portfolio");
 
     return { success: true, data: { portfoliosProcessed } };
   });

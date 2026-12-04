@@ -6,6 +6,9 @@ import type { BracketMatch, BracketRound, Match, MatchStatus, NbaStanding } from
 import gamesOct18 from "./__fixtures__/balldontlie-nba-games-2026-10-18.json";
 import postseason2026 from "./__fixtures__/espn-nba-postseason-2026.json";
 import preseason2026 from "./__fixtures__/espn-nba-preseason-2026.json";
+// The recap lookup is its own request and its own test; here the games pass through.
+vi.mock("./espn-highlights-service", () => ({ flagHighlights: async (_source: unknown, matches: unknown) => matches }));
+
 import { __testing, getNbaData } from "./balldontlie-nba-service";
 
 const {

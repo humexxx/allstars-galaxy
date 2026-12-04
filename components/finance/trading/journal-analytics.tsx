@@ -184,11 +184,11 @@ function EquityChart({ journal }: { journal: TradingJournal }): React.ReactEleme
         <AreaChart data={data} margin={{ top: 8, right: 8, bottom: 0, left: 0 }}>
           <defs>
             <linearGradient id={fill} x1="0" y1="0" x2="0" y2="1">
-              <stop offset="0%" stopColor={EQUITY} stopOpacity={0.3} />
+              <stop offset="0%" stopColor={EQUITY} stopOpacity={0.22} />
               <stop offset="100%" stopColor={EQUITY} stopOpacity={0} />
             </linearGradient>
           </defs>
-          <CartesianGrid vertical={false} strokeOpacity={0.25} />
+          <CartesianGrid vertical={false} strokeOpacity={0.15} />
           <XAxis
             dataKey="day"
             tickLine={false}
@@ -230,7 +230,7 @@ function EquityChart({ journal }: { journal: TradingJournal }): React.ReactEleme
             type="monotone"
             dataKey="balance"
             stroke={EQUITY}
-            strokeWidth={2.5}
+            strokeWidth={2}
             fill={`url(#${fill})`}
             dot={false}
             activeDot={{ r: 4 }}
@@ -260,7 +260,7 @@ function BarsChart({ title, rows }: { title: string; rows: JournalBreakdownRow[]
       </Eyebrow>
       <ChartContainer config={{ pnl: { label: "P&L", color: GAIN } }} className="aspect-auto h-40 w-full">
         <BarChart data={rows} margin={{ top: 8, right: 8, bottom: 0, left: 0 }}>
-          <CartesianGrid vertical={false} strokeOpacity={0.25} />
+          <CartesianGrid vertical={false} strokeOpacity={0.15} />
           <XAxis dataKey="key" tickLine={false} axisLine={false} tickMargin={8} interval={0} />
           <YAxis
             tickLine={false}

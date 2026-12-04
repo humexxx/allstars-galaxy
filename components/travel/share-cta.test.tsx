@@ -13,7 +13,7 @@ describe("ShareCta", () => {
       <ShareCta
         inviteeEmail="ana@example.com"
         currentUserEmail={null}
-        shareToken="tok"
+        nextPath="/trips/tok"
         signupsOpen
       />
     );
@@ -32,7 +32,7 @@ describe("ShareCta", () => {
       <ShareCta
         inviteeEmail="ana@example.com"
         currentUserEmail={null}
-        shareToken="tok"
+        nextPath="/trips/tok"
         signupsOpen={false}
       />
     );
@@ -46,7 +46,7 @@ describe("ShareCta", () => {
       <ShareCta
         inviteeEmail={null}
         currentUserEmail="jason@example.com"
-        shareToken="tok"
+        nextPath="/trips/tok"
         signupsOpen={false}
       />
     );

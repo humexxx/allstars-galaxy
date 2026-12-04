@@ -45,9 +45,14 @@ const nextConfig: NextConfig = {
     return [
       {
         source: "/portal/investment-methods",
-        destination: "/portal/portfolio",
+        destination: "/portal/finance/portfolio",
         permanent: true,
       },
+      // Finance moved under its own area, like Productivity and Entertainment.
+      ...["plans", "portfolio", "trading"].flatMap((page) => [
+        { source: `/portal/${page}`, destination: `/portal/finance/${page}`, permanent: true },
+        { source: `/portal/${page}/:path*`, destination: `/portal/finance/${page}/:path*`, permanent: true },
+      ]),
     ];
   },
   experimental: {

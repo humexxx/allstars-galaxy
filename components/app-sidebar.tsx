@@ -11,15 +11,23 @@ import {
   SidebarGroup,
   SidebarGroupContent,
   SidebarGroupLabel,
+  SidebarHeader,
   SidebarMenu,
   SidebarMenuButton,
   SidebarMenuItem,
+  SidebarTrigger,
   useSidebar,
 } from "@/components/ui/sidebar"
 import { visibleSections, isNavLeafActive } from "@/components/portal/nav-config"
 import type { AppModule } from "@/lib/access/modules"
 import type { UserRole } from "@/types/user"
 import { Mono } from "@/components/ui/typography"
+import { Logo } from "@/components/logo"
+import { OPEN_COMMAND_MENU } from "@/components/command-menu"
+import { Kbd } from "@/components/ui/kbd"
+import { Search, Settings } from "lucide-react"
+
+const SETTINGS_PATH = "/portal/settings"
 
 export function AppSidebar({
   role,
@@ -29,7 +37,7 @@ export function AppSidebar({
 }: React.ComponentProps<typeof Sidebar> & {
   role?: UserRole
   isImpersonating?: boolean
-  /** The effective account's modules an admin turned off (greyed out here). */
+  /** The effective account's modules an admin turned off (left out here). */
   disabledModules?: readonly AppModule[]
 }) {
   const pathname = usePathname()
@@ -52,18 +60,37 @@ export function AppSidebar({
   const isActive = (href: string) => isNavLeafActive(pathname, href)
 
   return (
-    // The `top-14` / matching height override pin the sidebar below the sticky
-    // AppHeader (see app-header.tsx). Keep this in sync with the header's
-    // `h-14` if you change either.
-    // The hairline on its right runs beside the nav and fades out towards
-    // both ends, as on the shadcn docs: a rule beside the links, not a wall
-    // from the header down.
-    <Sidebar
-      collapsible="offExamples"
-      className="top-14 h-[calc(100svh-3.5rem)] [&_[data-slot=sidebar-inner]]:bg-transparent after:absolute after:top-18 after:right-0 after:bottom-6 after:w-px after:bg-sidebar-border after:mask-y-from-75%"
-      {...props}
-    >
-      <SidebarContent className="gap-0 px-2 pt-18">
+    // A panel the full height of the window, a step of tone off the page,
+    // with the brand at its head: the header covers the content only.
+    <Sidebar collapsible="offExamples" {...props}>
+      <SidebarHeader className="h-14 flex-row items-center justify-between pr-2 pl-4">
+        <Link
+          href="/portal"
+          onClick={handleNavClick}
+          aria-label="Allstars Galaxy"
+          className="flex items-center gap-2 rounded-md transition-opacity hover:opacity-80"
+        >
+          <Logo className="size-5" decorative />
+          <span className="text-sm font-semibold tracking-tight">Allstars Galaxy</span>
+        </Link>
+        {/* Folds the panel away; the header then carries the way back. */}
+        <SidebarTrigger className="hidden size-8 text-muted-foreground lg:inline-flex" />
+      </SidebarHeader>
+      <div className="px-2 pb-1">
+        <button
+          type="button"
+          onClick={() => {
+            handleNavClick()
+            window.dispatchEvent(new Event(OPEN_COMMAND_MENU))
+          }}
+          className="flex h-9 w-full cursor-pointer items-center gap-2 rounded-full bg-sidebar-accent/60 px-3 text-sm text-muted-foreground outline-none transition-colors hover:bg-sidebar-accent hover:text-sidebar-accent-foreground focus-visible:ring-2 focus-visible:ring-sidebar-ring"
+        >
+          <Search aria-hidden="true" className="size-4" />
+          <span className="flex-1 text-left">Search</span>
+          <Kbd className="hidden border bg-sidebar lg:inline-flex">⌘K</Kbd>
+        </button>
+      </div>
+      <SidebarContent className="gap-0 px-2 pt-2">
         {/* A real landmark: the sidebar IS the app's primary navigation, and
             since the header's duplicate nav was dropped this was the only
             place left to carry it — the portal had no <nav> at all. */}
@@ -73,7 +100,7 @@ export function AppSidebar({
             {section.label && (
               // Docs-style section heading: muted + light, so the section
               // titles recede and the page links read as the primary text.
-              <SidebarGroupLabel className="font-mono text-2xs tracking-widest text-muted-foreground uppercase">
+              <SidebarGroupLabel className="px-3 text-xs text-muted-foreground">
                 {section.label}
               </SidebarGroupLabel>
             )}
@@ -87,21 +114,18 @@ export function AppSidebar({
                       {disabled ? (
                         <SidebarMenuButton
                           disabled
-                          title={item.locked ? "Not enabled for your account" : undefined}
-                          className="w-fit cursor-not-allowed opacity-60"
+                          className="cursor-not-allowed opacity-60"
                         >
                           <item.icon aria-hidden="true" />
                           {item.title}
                         </SidebarMenuButton>
                       ) : (
-                        // Body/`<p>` size (text-sm, the portal's default body
-                        // size); full-strength text idle, accent fill + medium
-                        // weight when active. `w-fit` so the hover/active fill
-                        // hugs the label instead of spanning the whole sidebar.
+                        // A full-width pill: idle at full strength, the
+                        // tonal fill and medium weight when active.
                         <SidebarMenuButton
                           asChild
                           isActive={active}
-                          className="w-fit max-w-full text-sidebar-foreground data-active:text-sidebar-accent-foreground [&_svg]:text-muted-foreground data-active:[&_svg]:text-sidebar-primary"
+                          className="text-sidebar-foreground data-active:text-sidebar-accent-foreground [&_svg]:text-muted-foreground data-active:[&_svg]:text-sidebar-accent-foreground"
                         >
                           <Link href={item.url} onClick={handleNavClick}>
                             <item.icon aria-hidden="true" />
@@ -123,8 +147,22 @@ export function AppSidebar({
           you need to know what you are actually looking at. Injected from
           package.json at build time (see next.config.ts), so every release
           rebuild surfaces the new number without anyone editing a string. */}
-      <SidebarFooter>
-        <Mono className="px-2 text-2xs text-muted-foreground">
+      <SidebarFooter className="gap-1 px-2">
+        <SidebarMenu>
+          <SidebarMenuItem>
+            <SidebarMenuButton
+              asChild
+              isActive={isActive(SETTINGS_PATH)}
+              className="text-sidebar-foreground data-active:text-sidebar-accent-foreground [&_svg]:text-muted-foreground data-active:[&_svg]:text-sidebar-accent-foreground"
+            >
+              <Link href={SETTINGS_PATH} onClick={handleNavClick}>
+                <Settings aria-hidden="true" />
+                Settings
+              </Link>
+            </SidebarMenuButton>
+          </SidebarMenuItem>
+        </SidebarMenu>
+        <Mono className="px-3 text-2xs text-muted-foreground">
           v{process.env.NEXT_PUBLIC_APP_VERSION ?? "dev"}
         </Mono>
       </SidebarFooter>

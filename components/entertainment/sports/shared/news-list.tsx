@@ -67,7 +67,7 @@ export function NewsList({
                 <Eyebrow size="sm" as="span">
                   Top story
                 </Eyebrow>
-                <Heading level="h3" as="h2" className="leading-snug">
+                <Heading level="h4" as="h2" className="leading-snug">
                   {lead.headline}
                 </Heading>
                 {tells(lead) && (

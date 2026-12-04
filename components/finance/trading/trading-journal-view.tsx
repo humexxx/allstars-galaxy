@@ -125,7 +125,10 @@ export function TradingJournalView({
             </Button>
             <Button variant="outline" onClick={() => setAdjusting(true)}>
               <Scale />
-              Adjust balance
+              {/* The whole label left a tablet's title 14px short, and it wrapped. */}
+              <span className="relative">
+                Adjust<span className="max-lg:sr-only"> balance</span>
+              </span>
             </Button>
             <Button onClick={newTrade}>
               <Plus />
@@ -157,7 +160,7 @@ export function TradingJournalView({
                     {formatSignedCurrency(monthPnl)} · this month
                   </Badge>
                 </div>
-                <Text variant="small" as="p" className="text-2xs">
+                <Text variant="small" as="p">
                   {formatCurrency(journal.deposited)} deposited · {formatCurrency(journal.withdrawn)} withdrawn ·{" "}
                   <span className={toneText(journal.realizedPnl)}>{formatSignedCurrency(journal.realizedPnl)}</span>{" "}
                   from trades
@@ -169,13 +172,13 @@ export function TradingJournalView({
                     </>
                   )}
                 </Text>
-                <Text variant="small" as="p" className="text-2xs">
+                <Text variant="small" as="p">
                   {stats.winRate == null ? "—" : `${Math.round(stats.winRate * 100)}%`} win rate · profit factor{" "}
                   {stats.profitFactor == null ? "—" : stats.profitFactor.toFixed(2)} · {open.length} open
                   {journal.openExposure > 0 && ` (${formatCurrency(journal.openExposure)})`}
                 </Text>
               </div>
-              <div className="flex flex-col items-end gap-2 max-sm:w-full max-sm:items-stretch">
+              <div className="flex flex-col items-start gap-2 max-sm:w-full max-sm:items-stretch xl:items-end">
                 <ToggleGroup
                   className="max-sm:w-full"
                   type="single"

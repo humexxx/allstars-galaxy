@@ -84,7 +84,7 @@ export function CarryOverDialog({
           </DialogDescription>
         </DialogHeader>
 
-        <ul className="flex max-h-80 flex-col gap-1 overflow-y-auto">
+        <ul className="flex max-h-80 flex-col sm:max-h-96 gap-1 overflow-y-auto">
           {tasks.map((task) => {
             const id = `carry-${task.id}`;
             return (

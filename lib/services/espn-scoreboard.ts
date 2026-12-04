@@ -76,6 +76,21 @@ export type HeaderEvent = {
   /** The national channels in one string, "Peacock/NBC"; "" for none. */
   broadcast?: string | null;
   broadcasts?: Array<{ name?: string; type?: string }>;
+  /** The game's recap, once ESPN has cut it: absent before, and for a league it has no pictures of. */
+  video?: HeaderVideo;
+};
+
+/** A clip as ESPN's feeds carry one, on the scores bar and in a game's summary alike. */
+export type HeaderVideo = {
+  id?: number | string;
+  headline?: string;
+  duration?: number;
+  thumbnail?: string;
+  originalPublishDate?: string;
+  links?: {
+    web?: { href?: string };
+    source?: { href?: string; HD?: { href?: string }; HLS?: { href?: string; HD?: { href?: string } } };
+  };
 };
 
 type HeaderScoreboard = {
@@ -241,6 +256,7 @@ export function headerMatch(
       kickoff: event.date ?? "",
       status,
       ...(broadcasts.length > 0 ? { broadcasts } : {}),
+      ...(status === "ft" && event.video ? { highlightsId: event.id } : {}),
     },
     teams: [homeTeam, awayTeam],
     home,
@@ -260,6 +276,9 @@ export type SeriesGame = {
   date: string;
   status: MatchStatus;
   winnerTeamId: string | null;
+  /** The game's own score, home and away as that night had them. */
+  homeScore?: number | null;
+  awayScore?: number | null;
 };
 
 export type Series = {
@@ -332,6 +351,12 @@ export function seriesTie(series: Series | undefined, id: string, bestOf: Series
     winnerTeamId: winner,
     ...(date ? { date } : {}),
     bestOf,
+    // Home changes hands through a series; the tie's sides do not.
+    games: series.games.map((g) => {
+      const over = FINISHED.has(g.status);
+      const [own, other] = over ? [g.homeScore ?? null, g.awayScore ?? null] : [null, null];
+      return { date: g.date, homeScore: g.homeTeamId === home ? own : other, awayScore: g.homeTeamId === home ? other : own };
+    }),
   };
 }
 

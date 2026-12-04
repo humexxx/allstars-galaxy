@@ -88,7 +88,7 @@ export function LoginForm({
     >
       <FieldGroup>
         <div className="flex flex-col items-center gap-1 text-center">
-          <Heading level="h3" as="h1">Log in to your account</Heading>
+          <Heading level="title" as="h1">Log in to your account</Heading>
           <Text variant="muted" className="text-balance">
             Enter your email below to log in
           </Text>

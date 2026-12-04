@@ -68,16 +68,25 @@ feel oversized. **Tailwind class** is the exact string in `headingVariants`.
 | --------- | ----------------------- | ----------------------------------------------- | ------ | ----------- | ----------------------------------- |
 | `display` | 36 → 48 → 60 px         | `text-4xl sm:text-5xl lg:text-6xl`              | 700    | `h1`        | Landing hero only                   |
 | `hero`    | 24 → 36 px              | `text-2xl font-bold sm:text-4xl`                | 700    | `h1`        | Detail-page titles that are long names (a trip, an article) |
-| `h1`      | 30 → 36 px              | `text-3xl sm:text-4xl`                          | 700    | `h1`        | Page titles (iOS large-title weight) |
+| `title`   | 20 → 24 px              | `text-xl sm:text-2xl`                           | 600    | `h1`        | **Every portal page title**: `PageHeader` (both sizes), a sport's name, the dashboard greeting, the auth forms |
+| `h1`      | 30 → 36 px              | `text-3xl sm:text-4xl`                          | 700    | `h1`        | Marketing pages only (the landing) |
 | `h2`      | 24 → 30 px              | `text-2xl sm:text-3xl`                          | 500    | `h2`        | Major section headings              |
 | `h3`      | 20 → 24 px              | `text-xl sm:text-2xl`                           | 500    | `h3`        | Subsection headings, plan titles    |
 | `h4`      | 18 → 20 px              | `text-lg sm:text-xl`                            | 500    | `h4`        | Card titles                         |
 | `h5`      | 16 → 18 px              | `text-base sm:text-lg`                          | 500    | `h5`        | Small card titles, dialog titles    |
 | `h6`      | 14 → 16 px              | `text-sm sm:text-base`                          | 500    | `h6`        | List-item headings, table captions  |
 
-Weights: hero and page title `font-bold` (the iOS large-title weight),
-sub-levels `font-medium` — deliberately lighter than a typical bold heading ramp
-below the title.
+**The portal's hierarchy, top to bottom** (measured across every page,
+2026-12-02): the page title is `title` (24px semibold) — one style, never a
+bigger or lighter one; a card or section title is 18px medium (`CardTitle`,
+`h5`); a title inside a card (a featured race, a tournament, a lead story, an
+empty state) is at most 20px medium (`h4`), so nothing in a page outranks its
+title; a sub-heading is 16px medium (`h6`); a label is `Eyebrow` (12px medium,
+muted, sentence case — table headers included); body is 14px. `h1`–`h3` are the
+landing's sizes and are not used inside the portal.
+
+Weights: the portal's page title is `font-semibold`, every level under it
+`font-medium`; `font-bold` is the landing's (`display`, `hero`, `h1`).
 
 All levels carry `tracking-tight`. When you need a number/stat to read like a
 heading (KPI hero values), don't use `<Heading>` — apply the same mobile-first
@@ -120,22 +129,20 @@ import { Text } from "@/components/ui/typography";
 
 ### Eyebrows — use `<Eyebrow>`
 
-Small uppercase labels above section headings (e.g., the "FINANCE",
-"PRODUCTIVITY" labels on the landing page).
+Small muted labels above a section or a figure (the "Finance", "Productivity"
+labels on the landing page, "Net worth" over a KPI). Sentence case, as the
+flat tonal look reads: no uppercase, no letter-spacing.
 
 ```tsx
 <Eyebrow>Finance</Eyebrow>
 <Heading level="h2">Track your portfolio</Heading>
 ```
 
-Equivalent classes: `text-xs font-semibold uppercase tracking-[0.18em] text-muted-foreground`.
+Equivalent classes: `text-xs font-medium text-muted-foreground`.
 
 `<Eyebrow>` is also the **KPI label** everywhere (stat cards, dashboard tiles).
-Dense rails (standings, landing mock tiles) use `size="sm"` (10px) — never a
-`className="text-2xs"` override. On a phone `size="sm"` is 12px with
-`tracking-wider` instead of 0.18em, which makes the label as wide as it was at
-10px: a rail sized for one line of it still holds one. The figure under it is `<Mono>` with
-`text-xl font-semibold sm:text-2xl` (`Mono` already sets `tabular-nums`).
+`size="sm"` is kept for its callers and is the same 12px: sentence case does
+not read at 10px.
 
 ### Page headers — use `<PageHeader>`
 

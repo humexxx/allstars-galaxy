@@ -8,6 +8,12 @@ export type PricedItem = {
   endsOn: string | null;
   /** Who is on it. Empty (or absent) means the whole party. */
   attendeeIds?: string[];
+  /**
+   * What the travellers' discounts take off this item, across everybody who
+   * pays for it. Worked out by the split (`withSavings`), because a discount
+   * is a share of one person's part and only the split knows the parts.
+   */
+  saved?: { low: number; high: number };
 };
 
 /**
@@ -48,14 +54,27 @@ export type ItemCost = {
   /** Unit price as entered. */
   unitLow: number | null;
   unitHigh: number | null;
-  /** What it actually costs once the unit is applied. */
+  /** What it actually costs once the unit is applied, discounts taken off. */
   low: number;
   high: number;
   times: number;
   ranged: boolean;
+  /** What the discounts took off; zero on an item without one. */
+  saved: { low: number; high: number };
 };
 
+/** An item's cost with its discounts taken off: what the trip really pays. */
 export function itemCost(item: PricedItem, partySize: number): ItemCost {
+  const list = listCost(item, partySize);
+  const off = item.saved;
+  if (!off || (off.low <= 0 && off.high <= 0)) return list;
+  const low = Math.max(0, list.low - off.low);
+  const high = Math.max(low, list.high - off.high);
+  return { ...list, low, high, ranged: high > low, saved: { low: list.low - low, high: list.high - high } };
+}
+
+/** An item's cost as priced, before anybody's discount. The split starts here. */
+export function listCost(item: PricedItem, partySize: number): ItemCost {
   const unitLow = item.price === null ? null : Number(item.price);
   const unitHigh = item.priceMax === null ? null : Number(item.priceMax);
   const low = Number.isFinite(unitLow as number) ? (unitLow as number) : 0;
@@ -72,6 +91,7 @@ export function itemCost(item: PricedItem, partySize: number): ItemCost {
     high: high * times,
     times,
     ranged: high > low,
+    saved: { low: 0, high: 0 },
   };
 }
 

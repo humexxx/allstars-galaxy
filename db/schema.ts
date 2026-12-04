@@ -297,11 +297,19 @@ export const tripMembers = pgTable(
     /** Share of the trip's cost, 0-100. NULL = split the remainder equally,
      *  which is what most trips want and what nobody should have to type. */
     sharePercent: numeric("share_percent", { precision: 6, scale: 3 }),
+    /** Taken off everything this traveller pays, 0-100. NULL = none. Six
+     *  decimals because it is often worked back from the amount really paid,
+     *  and three lost cents on a four-figure fare. */
+    discountPercent: numeric("discount_percent", { precision: 9, scale: 6 }),
     sortOrder: real("sort_order").notNull().default(0),
     createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
   },
   (t) => [
     index("trip_members_trip_id_idx").on(t.tripId),
+    check(
+      "trip_members_discount_chk",
+      sql`${t.discountPercent} IS NULL OR (${t.discountPercent} >= 0 AND ${t.discountPercent} <= 100)`
+    ),
     check(
       "trip_members_share_chk",
       sql`${t.sharePercent} IS NULL OR (${t.sharePercent} >= 0 AND ${t.sharePercent} <= 100)`
@@ -363,6 +371,33 @@ export const tripItemPayers = pgTable(
   (t) => [
     index("trip_item_payers_item_id_idx").on(t.itemId),
     uniqueIndex("trip_item_payers_item_member_uq").on(t.itemId, t.memberId),
+  ]
+).enableRLS();
+
+/**
+ * One traveller's discount on ONE item.
+ *
+ * A row wins over the traveller's trip-wide `discount_percent`, the way an
+ * item's payers win over the trip's split — so 0 is a real value here: full
+ * price on this item for somebody discounted everywhere else.
+ */
+export const tripItemDiscounts = pgTable(
+  "trip_item_discounts",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    itemId: uuid("item_id")
+      .notNull()
+      .references(() => tripItems.id, { onDelete: "cascade" }),
+    memberId: uuid("member_id")
+      .notNull()
+      .references(() => tripMembers.id, { onDelete: "cascade" }),
+    percent: numeric("percent", { precision: 9, scale: 6 }).notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+  },
+  (t) => [
+    index("trip_item_discounts_item_id_idx").on(t.itemId),
+    uniqueIndex("trip_item_discounts_item_member_uq").on(t.itemId, t.memberId),
+    check("trip_item_discounts_percent_chk", sql`${t.percent} >= 0 AND ${t.percent} <= 100`),
   ]
 ).enableRLS();
 
@@ -1221,6 +1256,33 @@ export const trips = pgTable(
   ]
 ).enableRLS();
 
+// trip_visits: places the user has been that were never planned here — a
+// country from years ago, logged so the map can show it. Only the place is
+// required; it is kept as the user wrote it and resolved against the gazetteer
+// when the map is drawn, the same way a trip's destination is.
+export const tripVisits = pgTable(
+  "trip_visits",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    userId: uuid("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    place: text("place").notNull(),
+    startedOn: date("started_on"),
+    endedOn: date("ended_on"),
+    note: text("note"),
+    createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow().notNull(),
+  },
+  (t) => [
+    index("trip_visits_user_id_idx").on(t.userId),
+    check(
+      "trip_visits_date_range_chk",
+      sql`${t.endedOn} IS NULL OR (${t.startedOn} IS NOT NULL AND ${t.endedOn} >= ${t.startedOn})`
+    ),
+  ]
+).enableRLS();
+
 // trip_items: planned activities, reservations, transport, food stops, etc.
 // Each item can carry a link (booking URL), a price, and an optional scheduled
 // datetime so the detail view can render a day-by-day itinerary.
@@ -1334,11 +1396,16 @@ export const tripShares = pgTable(
     // trip": the plan, not the money and not who else is coming.
     showPrices: boolean("show_prices").notNull().default(false),
     showMembers: boolean("show_members").notNull().default(false),
+    // Links made together for several trips carry one token between them:
+    // `/trips/set/{bundleToken}` lists whichever of them still resolve. Each
+    // stays an ordinary link, with its own expiry and its own revoke.
+    bundleToken: text("bundle_token"),
     createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
   },
   (t) => [
     uniqueIndex("trip_shares_token_uniq").on(t.token),
     index("trip_shares_trip_id_idx").on(t.tripId),
+    index("trip_shares_bundle_token_idx").on(t.bundleToken),
   ]
 ).enableRLS();
 

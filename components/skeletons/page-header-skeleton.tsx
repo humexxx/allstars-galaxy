@@ -45,7 +45,7 @@ export function PageHeaderSkeleton({
             <Skeleton
               className={cn(
                 "w-48",
-                size === "compact" ? "h-7 sm:h-8" : "h-9 sm:h-10"
+                "h-7 sm:h-8"
               )}
             />
           </div>

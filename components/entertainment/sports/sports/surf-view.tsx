@@ -248,7 +248,7 @@ function FeaturedEvent({
           <Badge variant="outline">Event {event.stop}</Badge>
           <StatusPill status={event.status} />
         </div>
-        <Heading level="h3">{event.name}</Heading>
+        <Heading level="h4" as="h3">{event.name}</Heading>
         <EventFacts event={event} />
         {(line || onOpenDraw) && (
           <div className="mt-auto flex items-center justify-end gap-3 pt-2">

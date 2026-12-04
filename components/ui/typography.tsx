@@ -25,6 +25,10 @@ const headingVariants = cva("text-foreground text-balance", {
       // Long names that open a page (a trip, an article): one step smaller
       // than h1 on phones so a two-line name still fits the hero.
       hero: "text-2xl font-bold tracking-tight sm:text-4xl",
+      // The portal's page title, one style on every page: a default header,
+      // a compact one, a sport's name, the dashboard's greeting. Semibold, so
+      // it outranks every title below it, which are medium.
+      title: "text-xl font-semibold tracking-tight sm:text-2xl",
       h1: "text-3xl font-bold tracking-tight sm:text-4xl",
       h2: "text-2xl font-medium tracking-tight sm:text-3xl",
       h3: "text-xl font-medium tracking-tight sm:text-2xl",
@@ -72,6 +76,7 @@ function defaultTagForLevel(level: HeadingProps["level"]): HeadingTag {
     case "display":
     case "hero":
       return "h1";
+    case "title":
     case "h1":
       return "h1";
     case "h2":
@@ -139,15 +144,14 @@ function Text({
 }
 
 const eyebrowVariants = cva(
-  "font-semibold uppercase tracking-[0.18em] text-muted-foreground",
+  "font-medium text-muted-foreground",
   {
     variants: {
       size: {
         default: "text-xs",
-        // Dense rails (KPI tiles, bracket labels) — the 10px step. On a phone
-        // `text-2xs` is 12px, and the tighter tracking keeps the label as wide
-        // as it was at 10px, so a rail sized for one line still holds one.
-        sm: "text-2xs max-sm:tracking-wider",
+        // Kept for its callers: sentence case does not read at 10px, so the
+        // dense step is the same 12px.
+        sm: "text-xs",
       },
     },
     defaultVariants: { size: "default" },

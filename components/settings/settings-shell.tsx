@@ -98,7 +98,7 @@ export function SettingsShell({
           skill. */}
       <TabsList
         aria-label="Settings categories"
-        className="relative h-auto! w-full flex-row! justify-start gap-1.5 overflow-x-auto bg-transparent p-0 pb-1 lg:w-52 lg:shrink-0 lg:flex-col! lg:overflow-visible lg:pb-0"
+        className="relative h-auto! w-full flex-row! justify-start gap-1.5 overflow-x-auto rounded-none bg-transparent p-0 pb-1 lg:w-52 lg:shrink-0 lg:flex-col! lg:overflow-visible lg:pb-0"
       >
         {categories.map((c) => {
           const Icon = c.icon;

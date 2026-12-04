@@ -36,6 +36,7 @@ import {
   deleteExpense,
   deleteIncome,
   deletePlan,
+  LastPlanError,
   getPlanWithLines,
   setMainPlan,
   updateDebt,
@@ -175,7 +176,12 @@ export async function updatePlanOperation(c: PlanOperationContext, input: unknow
 
 export async function deletePlanOperation(c: PlanOperationContext, planId: unknown): Promise<void> {
   const target = id(planId);
-  await deletePlan(c.userId, target);
+  try {
+    await deletePlan(c.userId, target);
+  } catch (error) {
+    if (error instanceof LastPlanError) throw new PlanOperationError(error.message);
+    throw error;
+  }
   await logImpersonatedMutation({ action: "financePlan.delete", entityTable: "finance_plans", entityId: target });
 }
 

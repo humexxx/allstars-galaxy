@@ -35,8 +35,8 @@ import type { JournalAdjustment, JournalTrade, TradingInstrument } from "@/types
 
 /** The journal, the plans (their trading card and net worth) and the dashboard. */
 function revalidateJournal(): void {
-  revalidatePath("/portal/trading");
-  revalidatePath("/portal/plans", "layout");
+  revalidatePath("/portal/finance/trading");
+  revalidatePath("/portal/finance/plans", "layout");
   revalidatePath("/portal");
 }
 

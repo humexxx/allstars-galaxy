@@ -19,8 +19,10 @@ import type {
   DashboardMatch,
   DashboardSide,
   DashboardSportCard as DashboardSportCardData,
+  HighlightSource,
   SportId,
 } from "@/types/sports";
+import { HIGHLIGHT_FOOTBALL_LEAGUES, HIGHLIGHT_SPORTS } from "@/types/sports";
 
 import { DashboardBracket } from "./dashboard-bracket";
 import { DashboardCardSwitch } from "./dashboard-card-switch";
@@ -31,6 +33,7 @@ import { DashboardSwiss } from "./dashboard-swiss";
 import { CardPendingProvider, PendingArea } from "./shared/card-pending";
 import { SPORT_CARD_HEADER, SPORT_CARD_ROWS, SPORT_CARD_SECTION } from "./shared/dashboard-card-rows";
 import { FeatureBox } from "./shared/feature-box";
+import { GameHighlightsButton } from "./shared/game-highlights";
 import { LeadCarousel } from "./shared/lead-carousel";
 import { matchTimeFormat, type MatchTimeFormat } from "./shared/match-time";
 import { NewsRail } from "./shared/news-rail";
@@ -66,6 +69,7 @@ export async function DashboardSportCard({
   // Rica is that evening, not tomorrow.
   const format = matchTimeFormat(timeZone);
   const href = hubHref(card);
+  const watch = highlightsOf(card);
   const groups = groupCardMatches(card.matches);
 
   const list =
@@ -182,11 +186,11 @@ export async function DashboardSportCard({
               <LeadCarousel key={card.featured.id} label={`${card.label} games`}>
                 {[card.featured, ...(card.following ?? [])].map((m) => (
                   // Room under the teams for the carousel's dots.
-                  <FeaturedMatch key={m.id} match={m} format={format} href={href} className="pb-6" />
+                  <FeaturedMatch key={m.id} match={m} format={format} href={href} watch={watch} className="pb-6" />
                 ))}
               </LeadCarousel>
             ) : (
-              <FeaturedMatch match={card.featured} format={format} href={href} />
+              <FeaturedMatch match={card.featured} format={format} href={href} watch={watch} />
             ))}
           {card.event && (
             <FeaturedEvent
@@ -214,6 +218,14 @@ export async function DashboardSportCard({
 function hubHref(card: DashboardSportCardData): string {
   const league = card.sportId === "football" ? card.competitions?.value : null;
   return league ? sportPath("football", { league }) : sportPath(card.sportId);
+}
+
+/** Where the card's finished games have clips: a US league, or football on La Liga or MLS. */
+function highlightsOf(card: DashboardSportCardData): HighlightSource | undefined {
+  const sport = HIGHLIGHT_SPORTS.find((s) => s === card.sportId);
+  if (sport) return { sport };
+  const league = card.sportId === "football" && HIGHLIGHT_FOOTBALL_LEAGUES.find((id) => id === card.competitions?.value);
+  return league ? { sport: "football", league } : undefined;
 }
 
 type MatchGroup = { label: string; matches: DashboardMatch[] };
@@ -267,23 +279,28 @@ function FeaturedMatch({
   match,
   format,
   href,
+  watch,
   className,
 }: {
   match: DashboardMatch;
   format: MatchTimeFormat;
   href: string;
+  /** Set where the league's finished games have highlights to watch. */
+  watch?: HighlightSource;
   className?: string;
 }): React.ReactElement {
+  const watchable = watch && match.status === "result" && match.highlightsId;
   const decided = match.status === "result";
   // A shoot-out stays out of the score, so two level sides with a winner went to penalties.
   const shootOut =
     decided && match.home.score !== null && match.home.score === match.away.score
       ? [match.home, match.away].find((side) => side.winner)
       : undefined;
-  return (
+  const box = (
     <FeatureBox
       href={href}
-      className={className}
+      // Room at the foot for "Watch", where a carousel already leaves it for its dots.
+      className={cn(className, watchable && "pb-9")}
       label={match.label ?? MATCH_LABEL[match.status]}
       status={<MatchStatus match={match} format={format} />}
     >
@@ -311,6 +328,22 @@ function FeaturedMatch({
         </Text>
       )}
     </FeatureBox>
+  );
+  if (!watchable || !match.highlightsId) return box;
+  // Beside the box, not in it: the box is one link, and a button cannot sit inside a link.
+  return (
+    <div className="relative h-full">
+      {box}
+      <GameHighlightsButton
+        source={watch}
+        className="absolute bottom-2 left-2.5"
+        game={{
+          eventId: match.highlightsId,
+          kickoff: match.startsAt,
+          title: `${match.home.name} vs ${match.away.name}`,
+        }}
+      />
+    </div>
   );
 }
 

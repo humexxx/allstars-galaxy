@@ -1,5 +1,6 @@
 "use client";
 
+import { stagger } from "@/components/assistant/spark";
 import { Text } from "@/components/ui/typography";
 import { cn } from "@/lib/utils";
 import { formatDay } from "@/lib/utils/date";
@@ -14,16 +15,22 @@ const AFTER_TONE = {
   remove: "bg-destructive",
 } as const;
 
+const sameDays = (a?: TravelDaySpan | null, b?: TravelDaySpan | null): boolean =>
+  Boolean(a && b && a.from === b.from && a.to === b.to);
+
 /**
  * The proposal drawn on a strip of days: where each thing sits before (a
  * dashed outline) and after (a solid bar). A trip that moves a week, or a
  * cruise swapped ahead of a hotel, reads at a glance — the list under it
  * says the same in words.
  *
- * Only lines with days take part; a proposal that moves nothing draws nothing.
+ * Only lines whose days change take part; a proposal that moves nothing draws nothing.
  */
 export function ChangeTimeline({ lines }: { lines: TravelChangeLine[] }) {
-  const rows = lines.filter((l) => l.before || l.after);
+  // Only what the proposal puts on different days: a renamed trip or a new
+  // price sits exactly where it sat, and a full bar over its own outline says
+  // nothing a reader can use.
+  const rows = lines.filter((l) => (l.before || l.after) && !sameDays(l.before, l.after));
   if (rows.length === 0) return null;
 
   // The trip's own days set the strip, so one new day shows where in the
@@ -45,7 +52,7 @@ export function ChangeTimeline({ lines }: { lines: TravelChangeLine[] }) {
   });
 
   return (
-    <figure data-slot="change-timeline" className="flex flex-col gap-1.5 rounded-lg bg-muted/50 p-2">
+    <figure data-slot="change-timeline" className="flex flex-col gap-1.5 rounded-xl bg-muted/50 p-3">
       <figcaption className="flex justify-between">
         <Text variant="small" className="tabular-nums">
           {formatDay(firstDay)}
@@ -59,12 +66,12 @@ export function ChangeTimeline({ lines }: { lines: TravelChangeLine[] }) {
           <span className="w-24 shrink-0 truncate text-2xs text-muted-foreground" title={line.title}>
             {line.title}
           </span>
-          <div className="relative h-3 flex-1 rounded-sm bg-background">
+          <div className="relative h-3 flex-1 overflow-hidden rounded-full bg-background">
             {line.before && (
               <span
                 aria-hidden
                 className={cn(
-                  "absolute inset-y-0 rounded-sm border border-dashed border-muted-foreground/60",
+                  "absolute inset-y-0 rounded-full border border-dashed border-muted-foreground/60",
                   line.action === "remove" && "border-destructive bg-destructive/15"
                 )}
                 style={place(line.before)}
@@ -73,8 +80,8 @@ export function ChangeTimeline({ lines }: { lines: TravelChangeLine[] }) {
             {line.after && (
               <span
                 aria-hidden
-                className={cn("absolute inset-y-0.5 rounded-sm", AFTER_TONE[line.action])}
-                style={place(line.after)}
+                className={cn("assistant-grow absolute inset-y-0.5 rounded-full", AFTER_TONE[line.action])}
+                style={{ ...place(line.after), ...stagger(i + 1, 90) }}
               />
             )}
           </div>

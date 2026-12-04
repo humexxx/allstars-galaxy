@@ -49,7 +49,7 @@ export function DataError({
       <div className="max-w-md space-y-2">
         {/* The error boundary replaces the whole page, header included, so
             this is the page's only heading. */}
-        <Heading level="h3" as="h1">
+        <Heading level="title" as="h1">
           {offline ? "Couldn't reach the database" : title}
         </Heading>
 

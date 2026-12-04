@@ -262,6 +262,7 @@ describe("playoffsFrom", () => {
       winnerTeamId: null,
       date: "2026-10-27T00:00:00Z",
       bestOf: 7,
+      games: expect.any(Array),
     });
   });
 

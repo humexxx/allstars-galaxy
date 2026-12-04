@@ -89,7 +89,7 @@ export async function createTransactionAction(
 
     // Refresh both the portfolio page (which shows it for the user) and the
     // admin approvals queue (where pending transactions appear).
-    revalidatePath("/portal/portfolio");
+    revalidatePath("/portal/finance/portfolio");
     revalidatePath("/portal/admin/transactions");
 
     return { success: true, data: transaction };

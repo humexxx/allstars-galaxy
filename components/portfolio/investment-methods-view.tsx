@@ -117,7 +117,7 @@ export function InvestmentMethodsView({
   return (
     <section className="flex flex-col gap-6">
       <div className="flex flex-col gap-1">
-        <Heading level="h3" as="h2">
+        <Heading level="h5" as="h2">
           Investment methods
         </Heading>
         <Text variant="muted">

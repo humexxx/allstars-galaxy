@@ -45,4 +45,25 @@ describe("travelChangeSetSchema", () => {
     });
     expect(parsed.changes[0]).toMatchObject({ item: { price: "450.00", priceMax: "512.50" } });
   });
+
+  it("takes a day's new order as one change, and refuses an item listed twice", () => {
+    const A = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
+    const B = "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb";
+    const set = (itemIds: string[]) =>
+      travelChangeSetSchema.safeParse({ summary: "Park first", changes: [{ op: "reorder_day", tripId: TRIP, itemIds }] });
+
+    expect(set([B, A]).success).toBe(true);
+    expect(set([A, A]).success).toBe(false);
+    expect(set([A]).success).toBe(false);
+  });
+
+  it("takes a place already visited with nothing but its name, and no trip", () => {
+    const set = travelChangeSetSchema.parse({
+      summary: "Kyoto on the map",
+      changes: [{ op: "log_visit", visit: { place: " Kyoto, Japan " } }],
+    });
+    expect(set.changes[0]).toEqual({ op: "log_visit", visit: { place: "Kyoto, Japan" } });
+    expect(travelChangeSetSchema.safeParse({ summary: "x", changes: [{ op: "log_visit", visit: { place: "K" } }] }).success).toBe(false);
+    expect(travelChangeSetSchema.safeParse({ summary: "x", changes: [{ op: "remove_visit", visitId: "not-an-id" }] }).success).toBe(false);
+  });
 });

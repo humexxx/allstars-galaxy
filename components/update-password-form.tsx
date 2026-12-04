@@ -59,7 +59,7 @@ export function UpdatePasswordForm({
     >
       <FieldGroup>
         <div className="flex flex-col items-center gap-1 text-center">
-          <Heading level="h3" as="h1">Choose a new password</Heading>
+          <Heading level="title" as="h1">Choose a new password</Heading>
           <Text variant="muted" className="text-balance">
             You&apos;ll use it the next time you log in.
           </Text>

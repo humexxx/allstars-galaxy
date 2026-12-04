@@ -8,10 +8,11 @@ import { Button } from "@/components/ui/button";
 
 import { GalaxyLogo } from "./galaxy-logo";
 
+// Rooted at "/", so they work from the Modules page as well as the landing.
 const NAV_LINKS = [
-  { href: "#modules", label: "Product" },
-  { href: "#how", label: "How it works" },
-  { href: "#galaxy", label: "Manifesto" },
+  { href: "/modules", label: "Modules" },
+  { href: "/#how", label: "How it works" },
+  { href: "/#galaxy", label: "Manifesto" },
 ];
 
 // Sticky translucent nav with backdrop blur — same treatment as trim-success

@@ -65,7 +65,7 @@ export function TradingProposalCard({
   return (
     <div
       data-slot="trading-proposal-card"
-      className={cn("flex flex-col gap-3 rounded-xl border bg-card p-3", state === "cancelled" && "opacity-60")}
+      className={cn("assistant-rise flex flex-col gap-3 rounded-2xl border bg-card p-4 transition-opacity duration-300", state === "cancelled" && "opacity-60")}
     >
       <div className="flex items-start justify-between gap-2">
         <Text weight="medium" className="min-w-0">

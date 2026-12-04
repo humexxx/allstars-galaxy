@@ -3,7 +3,7 @@ import { TableCell, TableHead } from "@/components/ui/table";
 import { Eyebrow, Mono } from "@/components/ui/typography";
 import { cn } from "@/lib/utils";
 
-/** Standard sports table header cell: the uppercase muted micro-label used by
+/** Standard sports table header cell: the muted micro-label used by
  *  every standings/results table in the sports views. */
 export function SportsTh({
   className,
@@ -19,7 +19,7 @@ export function SportsTh({
     <TableHead
       aria-label={label}
       className={cn(
-        "text-xs uppercase tracking-wide text-muted-foreground",
+        "text-xs font-medium text-muted-foreground",
         className,
       )}
     >

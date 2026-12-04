@@ -45,7 +45,7 @@ describe("refreshPricesAction", () => {
       success: true,
       data: { status: "refreshed", fetched: 2, missed: 0 },
     });
-    expect(revalidatePath).toHaveBeenCalledWith("/portal/portfolio");
+    expect(revalidatePath).toHaveBeenCalledWith("/portal/finance/portfolio");
   });
 
   it("reports a partial refresh as the count that did not come back", async () => {

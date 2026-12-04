@@ -10,7 +10,7 @@ import {
 } from "@/lib/sports/wsl-parse";
 import type { SurfData, SurfDraw, SurfEvent, SurfFinal, SurfRanking } from "@/types/sports";
 
-import { cachedFeed, UPSTREAM_TIMEOUT_MS, upstreamSignal } from "./upstream";
+import { cachedFeed, UPSTREAM_TIMEOUT_MS, upstreamSignal, USER_AGENT } from "./upstream";
 
 /**
  * The men's Championship Tour off the World Surf League's own pages — no
@@ -22,7 +22,6 @@ import { cachedFeed, UPSTREAM_TIMEOUT_MS, upstreamSignal } from "./upstream";
  */
 
 const SITE = "https://www.worldsurfleague.com";
-const USER_AGENT = "AllstarsGalaxy/1.0 (personal sports dashboard)";
 const HOUR_SECONDS = 3_600;
 const LIVE_DRAW_SECONDS = 300;
 /** A settled stop's result never changes. */

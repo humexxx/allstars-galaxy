@@ -9,8 +9,8 @@ type ShareCtaProps = {
   inviteeEmail: string | null;
   /** Email of the currently signed-in user, or null when anonymous. */
   currentUserEmail: string | null;
-  /** Token from the URL; we pass it back through ?next= so post-login lands here. */
-  shareToken: string;
+  /** The shared page; passed back through ?next= so post-login lands here. */
+  nextPath: string;
   /**
    * `signupsAllowed()`, read by the layout because it is server-only. While
    * signups are closed a sign-up button lands on the closed notice, so the bar
@@ -29,10 +29,9 @@ type ShareCtaProps = {
 export function ShareCta({
   inviteeEmail,
   currentUserEmail,
-  shareToken,
+  nextPath,
   signupsOpen,
 }: ShareCtaProps) {
-  const nextPath = `/trips/${shareToken}`;
 
   // Signed in already → no signup nudge. Quietly point them at their planner.
   if (currentUserEmail) {

@@ -24,6 +24,14 @@ vi.mock("@/lib/services/travel-service", () => ({
   updateTripShareExpiry: vi.fn(),
 }));
 
+vi.mock("@/lib/services/travel-map-service", () => ({
+  getTravelMap: vi.fn(),
+}));
+
+vi.mock("@/lib/utils/request-today", () => ({
+  getRequestTodayIso: vi.fn(async () => "2026-12-03"),
+}));
+
 import { revalidatePath } from "next/cache";
 import {
   logImpersonatedMutation,
@@ -43,8 +51,10 @@ import {
   updateTripItem,
   updateTripShareExpiry,
 } from "@/lib/services/travel-service";
+import { getTravelMap } from "@/lib/services/travel-map-service";
 
 import {
+  getTravelMapAction,
   addTripItemAction,
   addTripPhotoAction,
   createTripAction,
@@ -632,5 +642,21 @@ describe("deleteTripShareAction", () => {
       })
     );
     expect(revalidatePath).toHaveBeenCalledWith(tripPath(TRIP_ID));
+  });
+});
+
+describe("getTravelMapAction", () => {
+  it("places the effective user's trips as of the reader's today", async () => {
+    const map = { trips: {}, countries: {}, regions: {}, unplaced: [] };
+    vi.mocked(getTravelMap).mockResolvedValueOnce(map);
+    expect(await getTravelMapAction()).toEqual({ success: true, data: map });
+    expect(getTravelMap).toHaveBeenCalledWith(USER_ID, "2026-12-03");
+  });
+
+  it("reads nothing for somebody not signed in", async () => {
+    vi.mocked(requireEffectiveContext).mockRejectedValueOnce(new Error("Unauthorized"));
+    const result = await getTravelMapAction();
+    expect(result.success).toBe(false);
+    expect(getTravelMap).not.toHaveBeenCalled();
   });
 });

@@ -1,6 +1,6 @@
 import { z } from "zod";
 
-import { FOOTBALL_COMPETITION_IDS, SPORT_COMPETITIONS, SPORT_IDS } from "@/types/sports";
+import { FOOTBALL_COMPETITION_IDS, HIGHLIGHT_FOOTBALL_LEAGUES, HIGHLIGHT_SPORTS, SPORT_COMPETITIONS, SPORT_IDS } from "@/types/sports";
 
 // Rejects unknown sport keys before they reach the service / DB.
 export const sportIdSchema = z.enum(SPORT_IDS);
@@ -65,3 +65,18 @@ export const setSportTeamFilterSchema = z.discriminatedUnion("sportId", [
 ]);
 
 export type SetSportTeamFilterData = z.infer<typeof setSportTeamFilterSchema>;
+
+// A finished game to read the recap and plays of, by ESPN's own id: the feed
+// carries it on a game whose recap is out (`Match.highlightsId`).
+const highlightGameFields = {
+  /** ESPN's event id, as the feed gave it (`Match.highlightsId`). */
+  eventId: z.string().regex(/^\d{1,15}$/),
+  kickoff: z.string().refine((v) => !Number.isNaN(Date.parse(v)), "Not a date"),
+};
+
+export const gameHighlightsSchema = z.union([
+  z.object({ sport: z.enum(HIGHLIGHT_SPORTS), ...highlightGameFields }),
+  z.object({ sport: z.literal("football"), league: z.enum(HIGHLIGHT_FOOTBALL_LEAGUES), ...highlightGameFields }),
+]);
+
+export type GameHighlightsData = z.infer<typeof gameHighlightsSchema>;

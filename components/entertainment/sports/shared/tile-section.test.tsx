@@ -11,7 +11,7 @@ describe("TileSection", () => {
         <div>Tile</div>
       </TileSection>
     );
-    expect(screen.getByRole("heading", { level: 2, name: "Coming up" })).toHaveClass("text-2xs", "py-1");
+    expect(screen.getByRole("heading", { level: 2, name: "Coming up" })).toHaveClass("text-xs", "py-1");
   });
 
   it("rings a focused tile in the full ring colour, the only cue it has", () => {

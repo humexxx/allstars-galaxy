@@ -1,8 +1,9 @@
 "use client";
 
 import Link from "next/link";
+import { usePathname } from "next/navigation";
 import { toast } from "sonner";
-import { useTransition } from "react";
+import { useMemo, useTransition } from "react";
 import { UserCog, X } from "lucide-react";
 import type { SessionUser } from "@/lib/auth/session-header";
 
@@ -10,9 +11,10 @@ import { Logo } from "@/components/logo";
 import { ModeToggle } from "@/components/mode-toggle";
 import type { AppModule } from "@/lib/access/modules";
 import { CommandMenu } from "@/components/command-menu";
-import { SidebarTrigger } from "@/components/ui/sidebar";
+import { SidebarTrigger, useSidebar } from "@/components/ui/sidebar";
+import { AreaTabs } from "@/components/portal/area-tabs";
+import { visibleSections } from "@/components/portal/nav-config";
 import { Button } from "@/components/ui/button";
-import { Badge } from "@/components/ui/badge";
 import { NavUser } from "./nav-user";
 import { stopImpersonationAction } from "@/app/actions/impersonation";
 import type { UserRole } from "@/types/user";
@@ -26,6 +28,9 @@ type ImpersonatedUser = {
 };
 
 type AppHeaderProps = {
+  /** "Good evening, Jason", worked out on the server in the reader's zone: the
+   *  dashboard's title, shown here so its cards start at the top of the page. */
+  greeting?: string;
   realUser: SessionUser;
   impersonatedUser: ImpersonatedUser | null;
   /** Effective role from the server context (DB-backed). Drives whether the
@@ -36,15 +41,12 @@ type AppHeaderProps = {
   disabledModules?: readonly AppModule[];
 };
 
-// The section links that used to sit here were the sidebar's own groups
-// repeated a second time, three inches away and always visible. One list of
-// places to go is enough; the header keeps the things the sidebar has no room
-// for — search, theme, account, and the impersonation banner.
-//
-// Header height is 56px (`h-14`). The sidebar offsets itself by the same
-// amount via `top-14 h-[calc(100svh-3.5rem)]` in app-sidebar.tsx — keep them
-// in sync if you adjust this.
+// Laid out as Google's AI surfaces are: the pages of the current area as plain
+// words on the left, the account's few controls on the right, nothing between
+// but the impersonation notice. The sidebar holds the map and the search.
+// Header height is 56px (`h-14`), the same as the sidebar's own head.
 export function AppHeader({
+  greeting,
   realUser,
   impersonatedUser,
   role,
@@ -56,6 +58,14 @@ export function AppHeader({
   // the dashboard's "now" figures) follows their calendar, not UTC's.
   useTimeZoneCookie();
   const isImpersonating = isImpersonatingProp ?? impersonatedUser !== null;
+  const pathname = usePathname();
+  const showGreeting = Boolean(greeting) && pathname === "/portal";
+  const { state } = useSidebar();
+  const sidebarAway = state === "collapsed";
+  const sections = useMemo(
+    () => visibleSections(role, isImpersonating, disabledModules ?? []),
+    [role, isImpersonating, disabledModules]
+  );
 
   const userData = {
     name:
@@ -83,80 +93,77 @@ export function AppHeader({
   return (
     <header
       className={cn(
-        "sticky top-0 z-40 flex h-14 shrink-0 items-center gap-3 px-3 sm:gap-4 sm:px-6",
-        // Frosted bar like the shadcn docs site — flat, no bottom divider, with
-        // a solid fallback where backdrop-filter isn't supported. Only from
-        // `md`: on a phone the document scrolls under the bar, and a page's
-        // title and controls (the sport picker) showed through it as a smear.
-        // The only time we frame it is while impersonating, to keep that
-        // state obvious.
+        "sticky top-0 z-40 flex h-14 shrink-0 items-center gap-2 px-3 sm:px-6 lg:px-10",
+        // Flat, the page's own colour, no divider: only impersonating frames
+        // it, to keep that state obvious.
         isImpersonating
           ? "border-b border-warning/30 bg-warning/10"
-          : "bg-background md:bg-background/95 md:backdrop-blur md:supports-[backdrop-filter]:bg-background/60"
+          : "bg-background"
       )}
     >
-      {/* Trigger only under `lg` — phones and tablets — where it opens the
-          sidebar sheet. From `lg` the sidebar is always visible (like the
-          shadcn docs), so no collapse control is shown. */}
-      <SidebarTrigger className="size-9 shrink-0 lg:hidden" />
+      {/* The way back to the sidebar where it is away: a sheet under `lg`, and
+          from `lg` only once the reader has folded it. The brand rides with
+          it, since the sidebar that carries it is gone. */}
+      <div className={cn("flex shrink-0 items-center gap-2", !sidebarAway && "lg:hidden")}>
+        <SidebarTrigger className="size-9 shrink-0" />
+        <Link
+          href="/portal"
+          aria-label="Allstars Galaxy"
+          // On the dashboard the greeting takes this room on a phone: the
+          // brand is the page you are already on.
+          className={cn(
+            "flex shrink-0 items-center gap-2 rounded-md p-2 transition-opacity hover:opacity-80 md:hidden",
+            showGreeting && "hidden"
+          )}
+        >
+          <Logo className="size-5" decorative />
+        </Link>
+      </div>
 
-      {/* Brand: compact mark + wordmark, the first inline element of one flat
-          strip (no separators, no "zone" wrapper) — matches shadcn's header. */}
-      <Link
-        href="/portal"
-        aria-label="Allstars Galaxy"
-        // Below sm the wordmark is hidden, so the link would collapse to the
-        // 20px mark — under the 24px minimum tap target. The negative margin
-        // cancels the padding, so the hit area grows to 36px without moving
-        // the mark; from sm up the box is exactly what it was.
-        className="-m-2 flex shrink-0 items-center gap-2 rounded-md p-2 transition-opacity hover:opacity-80 sm:m-0 sm:p-0"
-      >
-        <Logo className="size-5" decorative />
-        <span className="hidden text-sm font-semibold tracking-tight sm:inline">
-          Allstars Galaxy
-        </span>
-      </Link>
+      <AreaTabs sections={sections} className="hidden md:flex" />
+      {showGreeting && (
+        <p className="min-w-0 truncate text-lg font-semibold tracking-tight sm:text-xl">{greeting}</p>
+      )}
 
-      {/* Flexible spacer pushes utilities to the far right; the impersonation
-          banner sits centred when active. */}
+      {/* Takes the room between the tabs and the utilities; while
+          impersonating it says who, at its end, beside the way out. */}
       {/* `min-w-0` down the chain so a long name truncates on a phone instead
           of pushing the header 200–300px past the screen edge. */}
-      <div className="flex min-w-0 flex-1 items-center justify-center gap-2">
+      <div className="flex min-w-0 flex-1 items-center justify-end gap-2">
         {isImpersonating && (
-          <div className="flex min-w-0 items-center gap-2">
-            <Badge variant="warning" className="shrink-0">
-              <UserCog />
-              <span className="sr-only sm:not-sr-only">Impersonating</span>
-            </Badge>
-            <span className="min-w-0 truncate whitespace-nowrap text-sm font-medium text-foreground">
+          // One pill: who is being impersonated, and in the same shape the way
+          // out. Two things side by side read as a label and a stray button.
+          <div className="flex min-w-0 items-center rounded-full border border-warning/30 bg-warning/10 py-0.5 pr-0.5 pl-3 text-warning">
+            <UserCog className="size-4 shrink-0" aria-hidden="true" />
+            <span className="sr-only">Impersonating</span>
+            <span className="ml-2 min-w-0 truncate text-sm font-medium whitespace-nowrap text-foreground">
               {impersonatedDisplayName}
             </span>
             {impersonatedUser?.email && impersonatedUser?.fullName && (
-              <span className="hidden min-w-0 truncate whitespace-nowrap text-xs text-foreground/70 xl:inline">
+              <span className="ml-1.5 hidden min-w-0 truncate text-xs whitespace-nowrap text-foreground/70 xl:inline">
                 ({impersonatedUser.email})
               </span>
             )}
+            <Button
+              variant="ghost"
+              size="sm"
+              onClick={handleStop}
+              disabled={isStopping}
+              aria-label={isStopping ? "Stopping impersonation" : "Stop impersonating"}
+              className="ml-2 shrink-0 text-warning hover:bg-warning/15 hover:text-warning"
+            >
+              <X />
+              <span className="hidden lg:inline">{isStopping ? "Stopping…" : "Stop"}</span>
+            </Button>
           </div>
         )}
       </div>
 
-      <div className="flex shrink-0 items-center gap-2">
-        {isImpersonating && (
-          <Button
-            variant="outline"
-            size="sm"
-            onClick={handleStop}
-            disabled={isStopping}
-            aria-label={isStopping ? "Stopping impersonation" : "Stop impersonating"}
-            className="border-warning/30 text-warning hover:bg-warning/10 hover:text-warning"
-          >
-            <X />
-            <span className="hidden lg:inline">
-              {isStopping ? "Stopping…" : "Stop impersonating"}
-            </span>
-          </Button>
-        )}
-        <CommandMenu role={role} isImpersonating={isImpersonating} disabledModules={disabledModules} />
+      <div className="flex shrink-0 items-center gap-1">
+        {/* The sidebar has the Search row while it is there. */}
+        <div className={cn(!sidebarAway && "lg:hidden")}>
+          <CommandMenu role={role} isImpersonating={isImpersonating} disabledModules={disabledModules} />
+        </div>
         <ModeToggle />
         <NavUser user={userData} />
       </div>

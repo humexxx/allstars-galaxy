@@ -52,6 +52,8 @@ type EspnEvent = {
     status?: EspnStatus;
     notes?: Array<{ headline?: string }>;
     competitors?: EspnCompetitor[];
+    /** The game's recap, once ESPN has cut one. */
+    highlights?: unknown[];
     broadcasts?: Array<{ market?: string; names?: string[] }>;
     geoBroadcasts?: Array<{ media?: { shortName?: string }; type?: { shortName?: string } }>;
   }>;
@@ -182,6 +184,7 @@ function matchFrom(event: EspnEvent): { match: Match; teams: Team[] } | null {
       status,
       stageLabel: stageLabel(event),
       ...(broadcasts.length > 0 ? { broadcasts } : {}),
+      ...(status === "ft" && competition?.highlights?.length ? { highlightsId: event.id } : {}),
     },
     teams: [homeTeam, awayTeam],
   };

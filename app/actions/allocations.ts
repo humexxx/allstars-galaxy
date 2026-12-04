@@ -33,7 +33,7 @@ import {
   type UpdateMethodData,
 } from "@/schemas/allocations";
 
-const PORTFOLIO_PATH = "/portal/portfolio";
+const PORTFOLIO_PATH = "/portal/finance/portfolio";
 
 /**
  * Set a method's allocation policy.

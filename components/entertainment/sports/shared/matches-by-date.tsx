@@ -300,7 +300,12 @@ export function MatchesByDate({
                     {/* The day alone: the controls beside it stay out of its name. */}
                     <h2 className="min-w-0">
                       {heading(day)}
-                      {stage && ` · ${stage}`}
+                      {stage && (
+                        <>
+                          {" · "}
+                          <span className="whitespace-nowrap">{stage}</span>
+                        </>
+                      )}
                     </h2>
                     {/* On the first day's line: the teams, then the days before. */}
                     {i === 0 && (filtering || earlier > 0) && (

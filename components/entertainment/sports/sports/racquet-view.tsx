@@ -202,7 +202,7 @@ function RankingsTable({ data }: { data: RacquetData }): React.ReactElement {
               <SportsTh>
                 Player
               </SportsTh>
-              <SportsTh className="text-right">
+              <SportsTh className={cn("text-right", !showsMovement && "pr-3")}>
                 Points
               </SportsTh>
               {/* Left out on the narrowest phones (320px), where it pushed the
@@ -235,7 +235,7 @@ function RankingsTable({ data }: { data: RacquetData }): React.ReactElement {
                     <Text as="span" weight="medium">{p.shortName}</Text>
                   </div>
                 </TableCell>
-                <TableCell className="text-right">
+                <TableCell className={cn("text-right", !showsMovement && "pr-3")}>
                   <Mono className="text-sm font-semibold">{p.points.toLocaleString("en-US")}</Mono>
                 </TableCell>
                 {showsMovement ? (

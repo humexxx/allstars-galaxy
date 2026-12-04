@@ -19,10 +19,10 @@ test.describe("Portal smoke", () => {
   });
 
   const portalRoutes: Array<{ path: string; label: string }> = [
-    { path: "/portal/portfolio", label: "Portfolio" },
+    { path: "/portal/finance/portfolio", label: "Portfolio" },
     { path: "/portal/investment-methods", label: "Investment methods" },
-    { path: "/portal/plans", label: "Finance plans" },
-    { path: "/portal/plans/new", label: "New finance plan" },
+    { path: "/portal/finance/plans", label: "Finance plans" },
+    { path: "/portal/finance/plans/new", label: "New finance plan" },
     { path: "/portal/productivity/board", label: "Board" },
     { path: "/portal/productivity/road-paths", label: "Road paths" },
     { path: "/portal/entertainment/travel-planner", label: "Travel planner" },

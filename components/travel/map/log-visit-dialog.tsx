@@ -41,27 +41,27 @@ type Answer = { found: VisitPlace[]; suggestions: PlaceSuggestion[] };
  * after the typing stops. The answer carries its text, so a slow one never
  * speaks for a newer word.
  */
-function usePlaceAnswer(text: string): Answer | null {
+function usePlaceAnswer(text: string, suggest: boolean): Answer | null {
   const [answer, setAnswer] = useState<(Answer & { text: string }) | null>(null);
   const wanted = text.trim();
   useEffect(() => {
     if (wanted.length < 2) return;
     let live = true;
     const timer = window.setTimeout(() => {
-      findVisitPlacesAction(wanted).then(
+      findVisitPlacesAction(wanted, suggest).then(
         (result) => live && setAnswer({ text: wanted, ...(result.success ? result.data : { found: [], suggestions: [] }) }),
         () => undefined
       );
-    }, 200);
+    }, 300);
     return () => {
       live = false;
       window.clearTimeout(timer);
     };
-  }, [wanted]);
+  }, [wanted, suggest]);
   return answer && answer.text === wanted && wanted.length >= 2 ? answer : null;
 }
 
-const KIND_LABEL = { country: "Country", region: "Region", city: "City" } as const;
+const KIND_LABEL = { country: "Country", region: "Region", city: "City", place: "Place" } as const;
 
 /**
  * Logs a place the user has been, from before their trips were kept here. Only
@@ -90,11 +90,12 @@ export function LogVisitDialog({
 
   const place = useWatch({ control, name: "place" }) ?? "";
   const startedOn = useWatch({ control, name: "startedOn" });
-  const answer = usePlaceAnswer(open ? place : "");
+  const [settled, setSettled] = useState<string | null>(null);
+  // A name just picked from the list needs its place confirmed, not the list again.
+  const answer = usePlaceAnswer(open ? place : "", place !== settled);
   const found = answer?.found ?? null;
   // The line a suggestion wrote into the box: it is an answer, not a question,
   // so the list steps aside until the text is changed again.
-  const [settled, setSettled] = useState<string | null>(null);
   const [active, setActive] = useState(-1);
   const options = place === settled ? [] : (answer?.suggestions ?? []);
   const listed = options.length > 0;
@@ -156,59 +157,61 @@ export function LogVisitDialog({
         <form onSubmit={handleSubmit(onSubmit)} className="@container flex flex-col gap-4">
           <Field className="gap-2" data-invalid={!!errors.place}>
             <FieldLabel htmlFor="visit-place">Where</FieldLabel>
-            <Input
-              id="visit-place"
-              placeholder="Tokyo, Japan"
-              autoComplete="off"
-              role="combobox"
-              aria-expanded={listed}
-              aria-controls="visit-place-options"
-              aria-autocomplete="list"
-              aria-activedescendant={listed && active >= 0 ? `visit-place-option-${active}` : undefined}
-              aria-invalid={!!errors.place}
-              aria-describedby="visit-place-found"
-              onKeyDown={onPlaceKey}
-              {...register("place", { onChange: () => setActive(-1) })}
-            />
-            {/* In the flow of the form, not floating over it: the dialog is a
-                sheet on a phone, and a popover there fights the keyboard. */}
-            {listed && (
-              <ul
-                id="visit-place-options"
-                role="listbox"
-                aria-label="Places"
-                className="assistant-rise flex flex-col overflow-hidden rounded-lg border bg-popover p-1"
-              >
-                {options.map((option, n) => (
-                  <li
-                    key={option.text}
-                    id={`visit-place-option-${n}`}
-                    role="option"
-                    aria-selected={n === active}
-                    className={cn(
-                      "flex cursor-pointer items-center gap-2 rounded-md px-2 py-1.5 text-sm",
-                      n === active ? "bg-accent text-accent-foreground" : "hover:bg-muted"
-                    )}
-                    // Before the input's blur, so the press is not lost to it.
-                    onPointerDown={(event) => event.preventDefault()}
-                    onClick={() => pick(option)}
-                    onPointerMove={() => setActive(n)}
-                  >
-                    <span aria-hidden>{countryFlag(option.country)}</span>
-                    <span className="flex min-w-0 flex-1 items-baseline gap-2">
-                      <span className="shrink-0 font-medium">{option.label}</span>
-                      {option.detail && <span className="truncate text-xs text-muted-foreground">{option.detail}</span>}
-                    </span>
-                    <span className="shrink-0 text-2xs text-muted-foreground">{KIND_LABEL[option.kind]}</span>
-                  </li>
-                ))}
-              </ul>
-            )}
+            <div className="relative">
+              <Input
+                id="visit-place"
+                placeholder="Tokyo, Japan"
+                autoComplete="off"
+                role="combobox"
+                aria-expanded={listed}
+                aria-controls="visit-place-options"
+                aria-autocomplete="list"
+                aria-activedescendant={listed && active >= 0 ? `visit-place-option-${active}` : undefined}
+                aria-invalid={!!errors.place}
+                aria-describedby="visit-place-found"
+                onKeyDown={onPlaceKey}
+                {...register("place", { onChange: () => setActive(-1) })}
+              />
+              {/* Over the fields below, inside the dialog: the form keeps its
+                  height while the list comes and goes. */}
+              {listed && (
+                <ul
+                  id="visit-place-options"
+                  role="listbox"
+                  aria-label="Places"
+                  className="assistant-rise absolute inset-x-0 top-full z-20 mt-1 flex max-h-64 flex-col overflow-y-auto rounded-lg border bg-popover p-1 shadow-lg"
+                >
+                  {options.map((option, n) => (
+                    <li
+                      key={option.text}
+                      id={`visit-place-option-${n}`}
+                      role="option"
+                      aria-selected={n === active}
+                      className={cn(
+                        "flex cursor-pointer items-center gap-2 rounded-md px-2 py-1.5 text-sm",
+                        n === active ? "bg-accent text-accent-foreground" : "hover:bg-muted"
+                      )}
+                      // Before the input's blur, so the press is not lost to it.
+                      onPointerDown={(event) => event.preventDefault()}
+                      onClick={() => pick(option)}
+                      onPointerMove={() => setActive(n)}
+                    >
+                      <span aria-hidden>{countryFlag(option.country)}</span>
+                      <span className="flex min-w-0 flex-1 items-baseline gap-2">
+                        <span className="max-w-full shrink-0 truncate font-medium">{option.label}</span>
+                        {option.detail && <span className="truncate text-xs text-muted-foreground">{option.detail}</span>}
+                      </span>
+                      <span className="shrink-0 text-2xs text-muted-foreground">{KIND_LABEL[option.kind]}</span>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </div>
             {/* One line always, so the form does not jump as the answer comes. */}
             <div
               id="visit-place-found"
               aria-live="polite"
-              className={cn("flex min-h-6 flex-wrap items-center gap-2 text-xs", listed && "sr-only")}
+              className="flex min-h-6 flex-wrap items-center gap-2 text-xs"
             >
               {found === null ? (
                 <span className="flex items-center gap-1.5 text-muted-foreground">

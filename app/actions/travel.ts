@@ -598,13 +598,17 @@ export async function getTravelMapAction(): Promise<ActionResult<TravelMap>> {
  * empty lists, not an error.
  */
 export async function findVisitPlacesAction(
-  text: string
+  text: string,
+  suggest = true
 ): Promise<ActionResult<{ found: VisitPlace[]; suggestions: PlaceSuggestion[] }>> {
   return safe("travel", async () => {
     await requireModuleContext("travel");
     const place = visitPlaceSchema.safeParse(text);
     if (!place.success) return { success: true, data: { found: [], suggestions: [] } };
-    const [found, suggestions] = await Promise.all([findVisitPlaces(place.data), suggestVisitPlaces(place.data)]);
+    const [found, suggestions] = await Promise.all([
+      findVisitPlaces(place.data),
+      suggest === false ? [] : suggestVisitPlaces(place.data),
+    ]);
     return { success: true, data: { found, suggestions } };
   });
 }

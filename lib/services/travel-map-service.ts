@@ -5,6 +5,7 @@ import { and, asc, count, eq, inArray, sql } from "drizzle-orm";
 import { db } from "@/db";
 import { tripItems, tripItemStops, trips, tripVisits } from "@/db/schema";
 import { buildTravelMap } from "@/lib/travel/map";
+import { foundSuggestions, mergeSuggestions, searchPlaces } from "@/lib/travel/place-search";
 import { buildSuggestIndex, suggestPlaces, type PlaceSuggestion, type SuggestIndex } from "@/lib/travel/place-suggest";
 import { buildPlaceIndex, visitPlaces, type PlaceIndex } from "@/lib/travel/places";
 import type { LogVisitData } from "@/schemas/travel";
@@ -92,12 +93,18 @@ function named(index: PlaceIndex, text: string): VisitPlace[] {
 let suggestIndex: Promise<SuggestIndex> | null = null;
 
 /**
- * What a half-typed place could be, from the app's own names — the same ones
- * the map places a trip by, so whatever is offered is something it can mark.
+ * What a half-typed place could be: the app's own names — the ones the map
+ * places a trip by — and, for the towns and islands too small for them, the
+ * world search. Whatever is offered is something the map can mark.
  */
 export async function suggestVisitPlaces(text: string): Promise<PlaceSuggestion[]> {
   suggestIndex ??= import("@/lib/travel/data/gazetteer").then(({ GAZETTEER }) => buildSuggestIndex(GAZETTEER));
-  return suggestPlaces(await suggestIndex, text);
+  const [own, places, found] = await Promise.all([
+    suggestIndex.then((names) => suggestPlaces(names, text)),
+    placeIndex(),
+    searchPlaces(text.split(",")[0] ?? ""),
+  ]);
+  return mergeSuggestions(text, own, foundSuggestions(places, found));
 }
 
 /** Where the map would put a place as written; empty when it knows no such place. */

@@ -170,8 +170,14 @@ export function resolvePlace(index: PlaceIndex, raw: string, near: ReadonlySet<s
 
   // Nothing in the name itself: what follows the comma is still where it is.
   const [country] = inCountries;
-  if (country) return { country, region: null };
-  return best(inRegions, near);
+  if (!country) return best(inRegions, near);
+  // "Monteverde, Puntarenas, Costa Rica": the province is named even when the town is unknown.
+  // A qualifier that is the country's own name is not also its namesake state ("Cozumel, Mexico").
+  const inside = qualifiers
+    .filter((q) => index.countries.get(q) !== country)
+    .flatMap((q) => index.regions.get(q) ?? [])
+    .filter((r) => r.country === country);
+  return best(inside, near) ?? { country, region: null };
 }
 
 /** A destination line as its places: "Reykjavik - Rovaniemi · Alpe d'Huez" is three. */

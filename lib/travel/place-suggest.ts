@@ -6,8 +6,10 @@ export type PlaceSuggestion = {
   label: string;
   /** Where that is, for the names that need saying: "Kyōto Prefecture, Japan". */
   detail: string | null;
-  kind: "country" | "region" | "city";
+  kind: "country" | "region" | "city" | "place";
   country: string;
+  /** A big city or a place of note, listed before the hamlets that share its start. */
+  major?: true;
   /** What is saved when it is picked: a line the map's resolver reads back to this very place. */
   text: string;
 };
@@ -44,11 +46,11 @@ export function buildSuggestIndex(gazetteer: Gazetteer): SuggestIndex {
   }
 
   const cities: Entry[] = [];
-  for (const [name, country, region, , other] of gazetteer.cities) {
+  for (const [name, country, region, thousands, other] of gazetteer.cities) {
     const inCountry = countryName.get(country) ?? country;
     const inRegion = region ? regionName.get(region) : undefined;
     const detail = inRegion ? `${inRegion}, ${inCountry}` : inCountry;
-    const entry = { detail, kind: "city" as const, country, text: `${name}, ${detail}` };
+    const entry = { detail, kind: "city" as const, country, text: `${name}, ${detail}`, ...(thousands >= 100 ? { major: true as const } : {}) };
     cities.push({ ...entry, key: foldPlace(name), label: name });
     if (other && foldPlace(other) !== foldPlace(name)) cities.push({ ...entry, key: foldPlace(other), label: other });
   }
@@ -84,5 +86,5 @@ export function suggestPlaces(index: SuggestIndex, query: string, limit = 6): Pl
   const exact = ranked.filter((e) => e.key === key);
   return [...exact, ...ranked.filter((e) => e.key !== key)]
     .slice(0, limit)
-    .map(({ label, detail, kind, country, text }) => ({ label, detail, kind, country, text }));
+    .map(({ key: _key, ...suggestion }) => suggestion);
 }

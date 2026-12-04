@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 
-import type { FinancePlanWithLines, Projection, TodayState } from "@/types/finance";
+import type { Projection, TodayState } from "@/types/finance";
 import { idSchema } from "@/schemas/common";
 
 import { PlanEditor } from "@/components/finance/plan-editor";
@@ -19,7 +19,6 @@ import {
   calibratePlan,
   getRecentMonthlySnapshots,
   loadCalibratedView,
-  type CalibratedView,
 } from "@/lib/services/finance-snapshot-service";
 import {
   getConfirmationStatus,
@@ -30,7 +29,6 @@ import { getTradingSummary } from "@/lib/services/trading-journal-service";
 import { getRequestTimeZone } from "@/lib/utils/request-today";
 import { todayInTimeZone } from "@/lib/utils/date";
 import { parsePlanView } from "@/lib/finance/plan-view";
-import type { ProjectOptions } from "@/lib/finance/projection";
 
 export const dynamic = "force-dynamic";
 
@@ -38,67 +36,6 @@ type PageProps = {
   params: Promise<{ id: string }>;
   searchParams: Promise<{ view?: string | string[] }>;
 };
-
-type Ghost = {
-  name: string;
-  color: string;
-  projection: Projection;
-  today: TodayState | null;
-};
-
-type PlanProjections = {
-  /** The calibrated plan (latest confirmation as the opening, on its day):
-   *  what every figure on the page projects. The raw `plan` is what the line
-   *  and debt editors mutate. */
-  view: CalibratedView;
-  /** The plan as written (no confirmation applied): the hover fallback for
-   *  periods before the calibration start, the chart's past while the plan has
-   *  never been confirmed, and the scenario comparison basis. */
-  rawPlan: FinancePlanWithLines;
-  rawOptions: ProjectOptions;
-  /** Scenario overlay: the base plan as its own page shows it. */
-  ghost: Ghost | null;
-};
-
-async function loadProjections(
-  plan: FinancePlanWithLines,
-  userId: string,
-  now: Date,
-  timeZone: string
-): Promise<PlanProjections> {
-  // A scenario opens on its base plan's as-of day, so an unchanged scenario
-  // and its base project identically (see `compareScenario`).
-  const basePlan = plan.basedOnPlanId ? await getPlanWithLines(plan.basedOnPlanId, userId) : null;
-  const baseRaw = basePlan ? calibratePlan(basePlan, null, { timeZone }) : null;
-  const calibration = { timeZone, asOfFallback: baseRaw?.asOf ?? null };
-  const rawPlan = calibratePlan(plan, null, calibration);
-
-  // Both plans calibrate from the user's confirmations, so the scenario
-  // differs from its base only where its lines do.
-  const [view, rawOptions, baseView] = await Promise.all([
-    loadCalibratedView(plan, userId, now, calibration),
-    projectionOptionsFor(rawPlan, userId),
-    basePlan ? loadCalibratedView(basePlan, userId, now, { timeZone }) : null,
-  ]);
-  const ghost =
-    basePlan && baseView
-      ? {
-          name: basePlan.name,
-          color: basePlan.color,
-          projection: baseView.projection,
-          today: baseView.today,
-        }
-      : null;
-  return { view, rawPlan, rawOptions, ghost };
-}
-
-/** The live portfolio's recorded value over time: the past of the Portfolio series. */
-async function portfolioHistoryOf(userId: string): Promise<{ date: Date; value: number }[]> {
-  const portfolio = await getUserPortfolio(userId);
-  if (!portfolio) return [];
-  const points = await getPortfolioPerformanceData(portfolio.id, "All");
-  return points.map((p) => ({ date: new Date(p.date), value: p.value }));
-}
 
 export async function generateMetadata({ params }: PageProps): Promise<Metadata> {
   const { id } = await params;
@@ -115,64 +52,100 @@ export default async function PlanDetailPage({ params, searchParams }: PageProps
   const [{ id }, { view: viewParam }] = await Promise.all([params, searchParams]);
   if (!idSchema.safeParse(id).success) notFound();
   const ctx = await requireModulePage("plans");
-  const userId = ctx.effectiveUserId;
-  const [plan, timeZone, off] = await Promise.all([
-    getPlanWithLines(id, userId),
-    getRequestTimeZone(),
-    getDisabledModules(userId),
-  ]);
+  const plan = await getPlanWithLines(id, ctx.effectiveUserId);
   if (!plan) notFound();
 
   // One "today" for the whole render, in the READER'S time zone (the tz
   // cookie): the current period, the KPIs and the chart all derive from it.
+  const timeZone = await getRequestTimeZone();
   const now = todayInTimeZone(timeZone);
-  const portfolioOn = !off.includes("portfolio");
 
-  // Everything below waits only on the plan, so it is one round of reads: the
-  // base plan is the single extra hop, and only the projections sit behind it.
-  const [
-    projections,
-    preferences,
-    investmentMethods,
-    history,
-    confirmationDue,
-    lastConfirmedDay,
-    trading,
-    managesMoney,
-    portfolioHistory,
-  ] = await Promise.all([
-    loadProjections(plan, userId, now, timeZone),
-    getUserPreferences(userId),
+  // A scenario opens on its base plan's as-of day, so an unchanged scenario
+  // and its base project identically (see `compareScenario`).
+  const basePlan = plan.basedOnPlanId
+    ? await getPlanWithLines(plan.basedOnPlanId, ctx.effectiveUserId)
+    : null;
+  const baseRaw = basePlan ? calibratePlan(basePlan, null, { timeZone }) : null;
+  const calibration = { timeZone, asOfFallback: baseRaw?.asOf ?? null };
+
+  // The calibrated plan (latest confirmation as the opening, on its day) is
+  // what every figure on the page projects; the raw `plan` is what the line
+  // and debt editors mutate.
+  const [view, preferences, investmentMethods, history] = await Promise.all([
+    loadCalibratedView(plan, ctx.effectiveUserId, now, calibration),
+    getUserPreferences(ctx.effectiveUserId),
     listInvestmentMethods({ includeDisabled: true }),
     // Real recorded history for the chart's past. 36 months covers the
     // largest horizon's ~25% past budget.
-    getRecentMonthlySnapshots(plan.id, userId, 36, now, plan.confirmationDayOfMonth),
-    // Only the main plan is confirmed; the warning beside its chart says when
-    // the current period still waits for one.
-    plan.isMain ? getConfirmationStatus(plan, userId, now).then((s) => s.isDue) : false,
-    getLastConfirmedDay(userId),
+    getRecentMonthlySnapshots(
+      plan.id,
+      ctx.effectiveUserId,
+      36,
+      now,
+      plan.confirmationDayOfMonth
+    ),
+  ]);
+  const { baseline, projection, options, today } = view;
+  // Only the main plan is confirmed; the warning beside its chart says when
+  // the current period still waits for one.
+  const off = await getDisabledModules(ctx.effectiveUserId);
+  const portfolioOn = !off.includes("portfolio");
+  const [confirmationDue, lastConfirmedDay, trading, managesMoney] = await Promise.all([
+    plan.isMain
+      ? getConfirmationStatus(plan, ctx.effectiveUserId, now).then((s) => s.isDue)
+      : false,
+    getLastConfirmedDay(ctx.effectiveUserId),
     // With the module on, the Trading card shows even before the first
     // trade: an empty journal is the same card at $0.
     off.includes("trading")
       ? null
-      : getTradingSummary(userId, timeZone).then(
+      : getTradingSummary(ctx.effectiveUserId, timeZone).then(
           (summary) =>
             summary ?? { balance: 0, asOf: now.toISOString().slice(0, 10), monthlyGrowthRate: 0, growthMonths: 0 }
         ),
-    portfolioOn ? ownsAnyMethod(userId) : false,
-    // Recorded portfolio history feeds the chart's past segment of the
-    // portfolio series when the plan includes the portfolio. Calibration
-    // never changes `includePortfolio`, so the raw plan answers it.
-    plan.includePortfolio && portfolioOn ? portfolioHistoryOf(userId) : [],
+    portfolioOn ? ownsAnyMethod(ctx.effectiveUserId) : false,
   ]);
-  const { view, rawPlan, rawOptions, ghost } = projections;
-  const { baseline, projection, options, today } = view;
 
+  // The plan as written (no confirmation applied): the hover fallback for
+  // periods before the calibration start, the chart's past while the plan has
+  // never been confirmed, and the scenario comparison basis.
+  const rawPlan = calibratePlan(plan, null, calibration);
+  const rawOptions = await projectionOptionsFor(rawPlan, ctx.effectiveUserId);
   const pastProjection =
     baseline.baselineSource === "plan"
       ? projection
       : projectPlan(rawPlan, rawPlan.incomes, rawPlan.expenses, rawPlan.debts, rawOptions);
+
+  // Scenario overlay: the base plan as its own page shows it. Both plans
+  // calibrate from the user's confirmations, so the scenario differs from its
+  // base only where its lines do.
+  let ghost: {
+    name: string;
+    color: string;
+    projection: Projection;
+    today: TodayState | null;
+  } | null = null;
+  if (basePlan) {
+    const baseView = await loadCalibratedView(basePlan, ctx.effectiveUserId, now, { timeZone });
+    ghost = {
+      name: basePlan.name,
+      color: basePlan.color,
+      projection: baseView.projection,
+      today: baseView.today,
+    };
+  }
   const scenarioBasis = ghost ? projection : null;
+
+  // Recorded portfolio history feeds the chart's past segment of the portfolio
+  // series when the plan includes the portfolio.
+  let portfolioHistory: { date: Date; value: number }[] = [];
+  if (baseline.includePortfolio && portfolioOn) {
+    const portfolio = await getUserPortfolio(ctx.effectiveUserId);
+    if (portfolio) {
+      const points = await getPortfolioPerformanceData(portfolio.id, "All");
+      portfolioHistory = points.map((p) => ({ date: new Date(p.date), value: p.value }));
+    }
+  }
 
   // Strategy comparison, with exactly the options the chart beside it used
   // (portfolio growth included) and the plan's own surplus-to-debts share.

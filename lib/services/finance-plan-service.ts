@@ -21,7 +21,6 @@ import type {
   FinancePlanExpense,
   FinancePlanIncome,
   FinancePlanWithLines,
-  Projection,
 } from "@/types/finance";
 import { createFinancePlanSchema } from "@/schemas/finance";
 import type {
@@ -37,7 +36,7 @@ import type {
   UpdatePlanIncomeData,
 } from "@/schemas/finance";
 
-import { projectPlan, type ProjectOptions } from "@/lib/finance/projection";
+import type { ProjectOptions } from "@/lib/finance/projection";
 import type { OpeningRestatement } from "@/lib/finance/opening-balances";
 import { nextPlanColor } from "@/lib/finance/plan-colors";
 import { isoDay } from "@/lib/finance/schedule";
@@ -491,15 +490,6 @@ export const getMainPlan = cache(async function getMainPlan(
 });
 
 type CloneOptions = { asScenario?: boolean };
-
-export async function clonePlan(
-  userId: string,
-  sourcePlanId: string,
-  newName: string,
-  options: CloneOptions = {}
-): Promise<FinancePlan> {
-  return (await clonePlanWithLineIds(userId, sourcePlanId, newName, options)).plan;
-}
 
 /**
  * `clonePlan`, also returning where each line went: `"income:<old id>"` →
@@ -1187,10 +1177,3 @@ export async function projectionOptionsFor(
   };
 }
 
-export async function projectPlanWithPortfolio(
-  plan: FinancePlanWithLines,
-  userId: string
-): Promise<Projection> {
-  const options = await projectionOptionsFor(plan, userId);
-  return projectPlan(plan, plan.incomes, plan.expenses, plan.debts, options);
-}

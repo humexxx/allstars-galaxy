@@ -379,16 +379,6 @@ export async function getNextTaskOrder(columnId: string, userId: string, day: st
   return tasks.length > 0 ? tasks[0].order + 1 : 0;
 }
 
-export async function getNextColumnOrder(userId: string): Promise<number> {
-  const columns = await db.query.boardColumns.findMany({
-    where: eq(boardColumns.userId, userId),
-    orderBy: [desc(boardColumns.order)],
-    limit: 1,
-  });
-
-  return columns.length > 0 ? columns[0].order + 1 : 0;
-}
-
 /**
  * What is still open on an earlier day and has not been answered for:
  * not finished, not a habit's task (each due day gets its own, so carrying

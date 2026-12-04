@@ -302,23 +302,3 @@ export async function insertManualQuote(assetId: string, price: number): Promise
   await db.insert(priceQuotes).values({ assetId, price: price.toFixed(8) });
 }
 
-/** Month-end price per asset, keyed `assetId|YYYY-MM`. */
-export async function getMonthlyPrices(
-  assetIds: string[]
-): Promise<Map<string, number>> {
-  if (assetIds.length === 0) return new Map();
-
-  const quotes = await db
-    .select()
-    .from(priceQuotes)
-    .where(inArray(priceQuotes.assetId, assetIds))
-    .orderBy(priceQuotes.fetchedAt);
-
-  const out = new Map<string, number>();
-  // Ascending, so the last quote in a month overwrites earlier ones and the
-  // month ends up carrying its closing price.
-  for (const q of quotes) {
-    out.set(`${q.assetId}|${q.fetchedAt.toISOString().slice(0, 7)}`, parseFloat(q.price));
-  }
-  return out;
-}

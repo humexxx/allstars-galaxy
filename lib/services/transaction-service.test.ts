@@ -68,9 +68,14 @@ vi.mock("@/db", () => ({
       transactions: {
         findFirst: (...args: unknown[]) => findFirst(...args),
       },
+      investmentMethods: {
+        findFirst: (...args: unknown[]) => findMethod(...args),
+      },
     },
   },
 }));
+
+const findMethod = vi.fn<(...args: unknown[]) => unknown>(async () => ({ enabled: true }));
 
 const dialect = new PgDialect();
 const render = (fragment: SQL): { sql: string; params: unknown[] } => dialect.sqlToQuery(fragment);
@@ -187,6 +192,19 @@ describe("calculateTotal", () => {
 // ---------- createTransaction ----------
 
 describe("createTransaction", () => {
+  it("refuses a method that is disabled or does not exist", async () => {
+    findMethod.mockResolvedValueOnce({ enabled: false });
+    await expect(
+      createTransaction(USER_ID, USER_ID, {
+        investmentMethodId: "m1",
+        type: "buy",
+        amount: "10.00",
+        date: new Date("2026-01-01T00:00:00Z"),
+      } as never)
+    ).rejects.toThrow("Investment method is not available");
+    expect(insertMock).not.toHaveBeenCalled();
+  });
+
   it("creates a pending buy transaction for the caller's own portfolio", async () => {
     getUserRoleMock.mockResolvedValueOnce("user");
     getUserPortfolioMock.mockResolvedValueOnce(makePortfolio());

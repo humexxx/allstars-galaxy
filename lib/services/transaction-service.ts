@@ -1,7 +1,7 @@
 import "server-only";
 
 import { db } from "@/db";
-import { transactions } from "@/db/schema";
+import { investmentMethods, transactions } from "@/db/schema";
 import { and, eq, sql } from "drizzle-orm";
 
 import { getUserRole } from "./auth-server";
@@ -19,6 +19,15 @@ export async function createTransaction(
 
   if (targetUserId !== callerId && !isAdmin) {
     throw new Error("Forbidden: only admins can create transactions for other users");
+  }
+
+  // The form only lists enabled methods; a direct call could name any id.
+  const method = await db.query.investmentMethods.findFirst({
+    where: eq(investmentMethods.id, data.investmentMethodId),
+    columns: { enabled: true },
+  });
+  if (!method?.enabled) {
+    throw new Error("Investment method is not available");
   }
 
   let portfolio = await getUserPortfolio(targetUserId);

@@ -137,27 +137,26 @@ function NewTripButton({ className }: { className?: string }) {
 
 /**
  * "I have been somewhere": a place for the map from before the trips were
- * kept here. Second to New trip, which is what the page is for; `compact`
- * drops the words on a phone, where the header row has no room for both.
+ * kept here. The Map view's one action, and the empty page's second.
  */
-function LogVisitButton({ compact = false, onClick }: { compact?: boolean; onClick: () => void }) {
+function LogVisitButton({ onClick }: { onClick: () => void }) {
   return (
     <Button variant="outline" onClick={onClick} aria-label="Log a place you've been" title="Log a place you've been">
       <MapPinPlus />
-      <span className={cn(compact && "max-sm:hidden")}>Log a visit</span>
+      Log a visit
     </Button>
   );
 }
 
 /**
  * "Send these together": turns the cards into things to pick, for one link or
- * one message covering several trips. Words only where there is room.
+ * one message covering several trips.
  */
 function SelectTripsButton({ onClick }: { onClick: () => void }) {
   return (
     <Button variant="outline" onClick={onClick} aria-label="Share several trips" title="Share several trips">
       <Share2 />
-      <span className="max-lg:hidden">Share trips</span>
+      Share trips
     </Button>
   );
 }
@@ -316,12 +315,13 @@ export function TripsOverview({ trips, visitCount = 0, today }: TripsOverviewPro
             {/* Pushed to the far end on a phone, where the actions get a row
                 of their own under the title. */}
             <div className="ml-auto flex items-center gap-2">
-              {/* Two trips at least, and only where the cards are. */}
-              {trips.length > 1 && view === "list" && !selecting && (
+              {/* Each view offers what is done on it, and nothing else: the
+                  cards are shared and added to, the month is planned on, and
+                  the map is where a place already visited goes. */}
+              {view === "list" && trips.length > 1 && !selecting && (
                 <SelectTripsButton onClick={() => setPicked(new Set())} />
               )}
-              <LogVisitButton compact onClick={() => setLogging(true)} />
-              <NewTripButton />
+              {view === "map" ? <LogVisitButton onClick={() => setLogging(true)} /> : <NewTripButton />}
             </div>
           </>
         }

@@ -156,6 +156,21 @@ describe("TripsOverview", () => {
     expect(getTravelMapAction).toHaveBeenCalledOnce();
   });
 
+  it("offers on each view what is done there, and nothing else", async () => {
+    render(<TripsOverview trips={[CHARLOTTE, ORLANDO]} today="2027-01-05" />);
+    const open = (name: string): boolean => fireEvent.mouseDown(screen.getByRole("tab", { name }), { button: 0 });
+    const actions = (): string[] =>
+      ["Share several trips", "New trip", "Log a place you've been"].filter(
+        (name) => screen.queryByRole("button", { name }) ?? screen.queryByRole("link", { name })
+      );
+    expect(actions()).toEqual(["Share several trips", "New trip"]);
+    open("Calendar");
+    expect(actions()).toEqual(["New trip"]);
+    open("Map");
+    expect(await screen.findByText("the map")).toBeInTheDocument();
+    expect(actions()).toEqual(["Log a place you've been"]);
+  });
+
   it("offers New trip once when there are no trips yet", () => {
     render(<TripsOverview trips={[]} today="2027-01-05" />);
     expect(screen.getByText("No trips yet")).toBeInTheDocument();

@@ -4,10 +4,13 @@ import { describe, expect, it, vi } from "vitest";
 
 const getTravelMapAction = vi.fn(async () => ({ success: true, data: { trips: {}, countries: {}, regions: {}, unplaced: [] } }));
 vi.mock("@/app/actions/travel", () => ({ getTravelMapAction: () => getTravelMapAction() }));
-vi.mock("./map/trips-map", () => ({ TripsMap: () => <div>the map</div> }));
+vi.mock("./map/trips-map", () => ({
+  TripsMap: ({ proposed = [] }: { proposed?: { title: string }[] }) => <div>the map{proposed.map((p) => ` · ${p.title}`)}</div>,
+}));
 
 import type { Trip } from "@/types/travel";
 
+import { PendingProposalProvider, type PendingProposal } from "./assistant/pending-preview";
 import { relativeDays, TripsCalendar, TripsOverview } from "./trips-overview";
 
 const today = "2026-09-30";
@@ -158,5 +161,45 @@ describe("TripsOverview", () => {
     expect(screen.getByText("No trips yet")).toBeInTheDocument();
     expect(screen.queryByRole("tab")).toBeNull();
     expect(screen.getAllByRole("link", { name: "New trip" })).toHaveLength(1);
+  });
+});
+
+describe("a proposal that logs places already visited", () => {
+  const pending = (id: string): PendingProposal => ({
+    id,
+    summary: "Kyoto on the map",
+    previews: [],
+    visits: [{ id: "v1", action: "add", title: "Kyoto, Japan", places: [{ country: "JP", region: null }] }],
+    count: 1,
+    applying: false,
+    settling: false,
+    apply: vi.fn(),
+    discard: vi.fn(),
+  });
+
+  it("opens the map with them on it, once: the reader may go back to the list", async () => {
+    const { rerender } = render(
+      <PendingProposalProvider value={pending("p1")}>
+        <TripsOverview trips={[trip({ id: "a", title: "Orlando" })]} today={today} />
+      </PendingProposalProvider>
+    );
+    expect(await screen.findByText("the map · Kyoto, Japan")).toBeInTheDocument();
+
+    fireEvent.mouseDown(screen.getByRole("tab", { name: "List" }));
+    rerender(
+      <PendingProposalProvider value={pending("p1")}>
+        <TripsOverview trips={[trip({ id: "a", title: "Orlando" })]} today={today} />
+      </PendingProposalProvider>
+    );
+    expect(screen.getByRole("tab", { name: "List" })).toHaveAttribute("aria-selected", "true");
+  });
+
+  it("has a map to show them on even with no trip and no visit yet", async () => {
+    render(
+      <PendingProposalProvider value={pending("p2")}>
+        <TripsOverview trips={[]} today={today} />
+      </PendingProposalProvider>
+    );
+    expect(await screen.findByText("the map · Kyoto, Japan")).toBeInTheDocument();
   });
 });

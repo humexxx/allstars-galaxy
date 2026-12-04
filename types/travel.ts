@@ -217,6 +217,9 @@ export type TravelMapTrip = {
 };
 
 /** Where the map puts a place somebody wrote: its country, and its state or province when the text says. */
+/** One area a place falls in, by the codes the map's shapes carry: ISO alpha-2, and ISO 3166-2 when known. */
+export type VisitArea = { country: string; region: string | null };
+
 export type VisitPlace = { country: string; countryName: string; regionName: string | null };
 
 /** A place logged as visited, outside any trip: where, and when if it was said. */

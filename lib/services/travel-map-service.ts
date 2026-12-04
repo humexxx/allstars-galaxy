@@ -9,7 +9,7 @@ import { foundSuggestions, mergeSuggestions, searchPlaces } from "@/lib/travel/p
 import { buildSuggestIndex, suggestPlaces, type PlaceSuggestion, type SuggestIndex } from "@/lib/travel/place-suggest";
 import { buildPlaceIndex, visitPlaces, type PlaceIndex } from "@/lib/travel/places";
 import type { LogVisitData } from "@/schemas/travel";
-import type { TravelMap, VisitPlace } from "@/types/travel";
+import type { TravelMap, VisitArea, VisitPlace } from "@/types/travel";
 
 let index: Promise<PlaceIndex> | null = null;
 
@@ -105,6 +105,11 @@ export async function suggestVisitPlaces(text: string): Promise<PlaceSuggestion[
     searchPlaces(text.split(",")[0] ?? ""),
   ]);
   return mergeSuggestions(text, own, foundSuggestions(places, found));
+}
+
+/** A place as written, as the areas the map fills for it: ISO codes, the region's when the text reaches it. */
+export async function placeVisit(text: string): Promise<VisitArea[]> {
+  return visitPlaces(await placeIndex(), text);
 }
 
 /** Where the map would put a place as written; empty when it knows no such place. */

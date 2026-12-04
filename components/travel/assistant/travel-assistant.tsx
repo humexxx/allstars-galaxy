@@ -168,7 +168,9 @@ export function TravelAssistant({ children }: { children?: ReactNode }) {
   function showOnPage(proposal: TravelProposal): void {
     const fresh = proposal.previews.find((p) => p.isNew);
     const first = proposal.previews[0];
-    const target = fresh ? `${TRAVEL}/preview` : first ? `${TRAVEL}/${first.tripId}` : null;
+    // A place already visited has no trip page: it is shown on the trips' map.
+    const onMap = proposal.lines.some((l) => l.subject === "visit");
+    const target = fresh ? `${TRAVEL}/preview` : first ? `${TRAVEL}/${first.tripId}` : onMap ? TRAVEL : null;
     if (!target) return;
     if (target !== pathname) router.push(target);
     if (phone) {
@@ -258,6 +260,11 @@ export function TravelAssistant({ children }: { children?: ReactNode }) {
         id: shown.id,
         summary: shown.proposal.set.summary,
         previews: shown.proposal.previews,
+        visits: (shown.applied ?? shown.proposal.lines).flatMap((l) =>
+          l.subject === "visit" && l.action !== "change"
+            ? [{ id: l.entityId ?? l.title, action: l.action, title: l.title, detail: l.detail, places: l.places ?? [] }]
+            : []
+        ),
         count: shown.proposal.lines.length,
         applying: shown.state === "applying",
         settling: shown === settled,

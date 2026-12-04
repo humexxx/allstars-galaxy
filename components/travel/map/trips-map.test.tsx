@@ -258,4 +258,46 @@ describe("TripsMap", () => {
     render(<Fresh map={MAP} />);
     expect(await screen.findByText(/The map could not be drawn/)).toBeInTheDocument();
   });
+
+  it("draws the places a waiting proposal would log, without counting them as visited yet", async () => {
+    const proposed = [
+      { id: "v1", action: "add" as const, title: "Rio de Janeiro, Brazil", detail: "Feb 22 – Mar 1, 2025", places: [{ country: "BR", region: "BR-RJ" }] },
+      { id: "v2", action: "add" as const, title: "Porto, Portugal", places: [{ country: "PT", region: null }] },
+    ];
+    const { container, rerender } = render(<TripsMap map={MAP} proposed={proposed} />);
+    await screen.findByRole("group", { name: "Map of the world" });
+    await act(async () => {});
+
+    // A country new to the map is proposed, not visited; one already on it keeps its state.
+    expect(country(container, "BR")).toHaveAttribute("data-pending", "add");
+    expect(country(container, "BR")).not.toHaveAttribute("data-state");
+    expect(screen.getByRole("button", { name: "Brazil: proposed" })).toBe(country(container, "BR"));
+    expect(screen.getByRole("button", { name: "Portugal: visited, 1 trip, more proposed" })).toBe(country(container, "PT"));
+    const legend = container.querySelector("ul")!;
+    expect(legend).toHaveTextContent("Visited1");
+    expect(legend).toHaveTextContent("Proposed");
+
+    const list = screen.getByRole("region", { name: "Places the assistant proposes" });
+    expect(within(list).getByText("Rio de Janeiro, Brazil")).toBeInTheDocument();
+    expect(within(list).getByText("Feb 22 – Mar 1, 2025")).toBeInTheDocument();
+    expect(list).toHaveTextContent("Nothing is saved until you press Apply.");
+
+    rerender(<TripsMap map={MAP} proposed={proposed} settling />);
+    expect(screen.getByRole("heading", { name: "Added to your map" })).toBeInTheDocument();
+    expect(container.querySelector("ul")).toHaveTextContent("Added");
+  });
+
+  it("marks a place as going only when nothing else keeps it on the map", async () => {
+    const visited: TravelMap = {
+      ...MAP,
+      visits: { k: { id: "k", place: "Rio", startedOn: null, endedOn: null, note: null } },
+      countries: { ...MAP.countries, BR: { name: "Brazil", tripIds: [], visitIds: ["k"] }, PT: { ...MAP.countries.PT, visitIds: ["k"] } },
+    };
+    const gone = [{ id: "k", action: "remove" as const, title: "Rio", places: [{ country: "BR", region: null }, { country: "PT", region: null }] }];
+    const { container } = render(<TripsMap map={visited} proposed={gone} />);
+    await screen.findByRole("group", { name: "Map of the world" });
+    await act(async () => {});
+    expect(country(container, "BR")).toHaveAttribute("data-pending", "remove");
+    expect(country(container, "PT")).not.toHaveAttribute("data-pending");
+  });
 });

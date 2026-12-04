@@ -9,7 +9,20 @@ import { areaCount, STATE_FILL, STATE_LABEL } from "./map-style";
 export type AreaKind = "country" | "region";
 
 /** What the map knows of a shape: its state, and how many trips touch it. */
-export type AreaInfo = { state: NonNullable<AreaState>; trips: number; visits?: number };
+export type AreaInfo = {
+  state: NonNullable<AreaState>;
+  trips: number;
+  visits?: number;
+  /** A proposal waiting to be applied would put this area on the map, or take it off. */
+  pending?: "add" | "remove";
+};
+
+const PENDING_FILL = { add: "fill-success assistant-area-proposed", remove: "fill-destructive assistant-area-proposed" } as const;
+
+const areaLabel = (name: string, area: AreaInfo): string =>
+  area.pending === "add" && area.trips === 0 && !area.visits
+    ? `${name}: proposed`
+    : `${name}: ${STATE_LABEL[area.state].toLowerCase()}, ${areaCount(area.trips, area.visits)}${area.pending ? `, ${area.pending === "add" ? "more proposed" : "removal proposed"}` : ""}`;
 
 type LayerHandlers = {
   /** The pointer rests on, or moves over, a shape. */
@@ -49,11 +62,12 @@ export const CountryLayer = memo(function CountryLayer({
             d={shape.d}
             vectorEffect="non-scaling-stroke"
             data-country={shape.id}
-            data-state={area?.state}
+            data-state={area?.pending === "add" && area.trips === 0 && !area.visits ? undefined : area?.state}
+            data-pending={area?.pending}
             {...(area && {
               tabIndex: 0,
               role: "button",
-              "aria-label": `${shape.name}: ${STATE_LABEL[area.state].toLowerCase()}, ${areaCount(area.trips, area.visits)}`,
+              "aria-label": areaLabel(shape.name, area),
               onFocus: () => onFocusShape("country", shape),
               onBlur: () => onFocusShape("country", null),
               onKeyDown: (event: React.KeyboardEvent) => {
@@ -64,7 +78,7 @@ export const CountryLayer = memo(function CountryLayer({
             })}
             className={cn(
               "cursor-pointer stroke-card outline-none transition-opacity duration-500 focus-visible:stroke-ring motion-reduce:transition-none",
-              area ? STATE_FILL[area.state] : "fill-muted-foreground/25",
+              area?.pending ? PENDING_FILL[area.pending] : area ? STATE_FILL[area.state] : "fill-muted-foreground/25",
               // Its regions are drawn over it; the rest of the world steps back.
               shape.id === focus && split
                 ? "opacity-0"
@@ -101,17 +115,18 @@ export const RegionLayer = memo(function RegionLayer({
             d={shape.d}
             vectorEffect="non-scaling-stroke"
             data-region={shape.id}
-            data-state={area?.state}
+            data-state={area?.pending === "add" && area.trips === 0 && !area.visits ? undefined : area?.state}
+            data-pending={area?.pending}
             {...(area && {
               tabIndex: 0,
               role: "img",
-              "aria-label": `${shape.name}: ${STATE_LABEL[area.state].toLowerCase()}, ${areaCount(area.trips, area.visits)}`,
+              "aria-label": areaLabel(shape.name, area),
               onFocus: () => onFocusShape("region", shape),
               onBlur: () => onFocusShape("region", null),
             })}
             className={cn(
               "animate-in stroke-card outline-none duration-700 fade-in-0 hover:opacity-80 focus-visible:stroke-ring motion-reduce:animate-none",
-              area ? STATE_FILL[area.state] : "fill-muted-foreground/35"
+              area?.pending ? PENDING_FILL[area.pending] : area ? STATE_FILL[area.state] : "fill-muted-foreground/35"
             )}
             onPointerMove={(event) => onRest("region", shape.id, event)}
           />

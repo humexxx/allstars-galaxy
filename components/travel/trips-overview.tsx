@@ -40,6 +40,7 @@ import { formatDay, formatDayRange, formatMonthLong } from "@/lib/utils/date";
 import type { Trip } from "@/types/travel";
 
 import { TripPhoto } from "./trip-photo";
+import { usePendingProposal } from "./assistant/pending-preview";
 import { LogVisitDialog } from "./map/log-visit-dialog";
 import { TravelMapView } from "./map/map-view";
 import { useTravelMap } from "./map/use-travel-map";
@@ -151,6 +152,16 @@ export function TripsOverview({ trips, visitCount = 0, today }: TripsOverviewPro
   // Bumped when a visit is logged or removed: the map on screen is out of date.
   const [mapVersion, setMapVersion] = useState(0);
   const [logged, setLogged] = useState(visitCount > 0);
+  // Places the assistant proposes to log are shown where they will land: the
+  // map opens once for each such proposal, and the reader may still leave it.
+  const pending = usePendingProposal();
+  const proposed = pending?.visits ?? [];
+  const proposal = proposed.length > 0 ? pending!.id : null;
+  const [shownProposal, setShownProposal] = useState<string | null>(null);
+  if (proposal !== shownProposal) {
+    setShownProposal(proposal);
+    if (proposal) setView("map");
+  }
   // Asked for on the Map's first opening and kept, so coming back to it is instant.
   // The page's own numbers are part of the version: the assistant logs a
   // visit or adds a trip without this component hearing of it.
@@ -172,7 +183,7 @@ export function TripsOverview({ trips, visitCount = 0, today }: TripsOverviewPro
     />
   );
 
-  if (trips.length === 0 && !logged && visitCount === 0) {
+  if (trips.length === 0 && !logged && visitCount === 0 && proposed.length === 0) {
     return (
       <>
         <PageHeader title={TITLE} />
@@ -246,7 +257,7 @@ export function TripsOverview({ trips, visitCount = 0, today }: TripsOverviewPro
       </TabsContent>
 
       <TabsContent value="map" className="flex flex-col">
-        <TravelMapView state={map} onChanged={refreshMap} />
+        <TravelMapView state={map} onChanged={refreshMap} proposed={proposed} settling={pending?.settling ?? false} />
       </TabsContent>
       {logVisit}
     </Tabs>

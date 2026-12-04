@@ -59,6 +59,7 @@ vi.mock("@/lib/services/travel-map-service", () => ({
   findVisitPlaces: vi.fn(async (text: string) =>
     /atlantis/i.test(text) ? [] : [{ country: "JP", countryName: "Japan", regionName: "Kyōto Prefecture" }]
   ),
+  placeVisit: vi.fn(async () => [{ country: "JP", region: "JP-26" }]),
 }));
 
 import { trips, tripItems, tripMembers, tripItemStops, tripPhotos, tripShares, tripVisits } from "@/db/schema";
@@ -450,6 +451,7 @@ describe("places already visited", () => {
         title: "Kyoto, Japan",
         detail: "Mar 4 – 9, 2019 · Kyōto Prefecture, Japan",
         entityId: VISIT,
+        places: [{ country: "JP", region: "JP-26" }],
       },
     ]);
     expect(readUndo(applied.undoToken!, USER)).toEqual([{ kind: "delete_visit", visitId: VISIT }]);

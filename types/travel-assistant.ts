@@ -8,6 +8,7 @@ import type {
   TripMemberView,
   TripPhoto,
   TripWithRelations,
+  VisitArea,
 } from "./travel";
 
 /** Days something occupies, YYYY-MM-DD; `to` equals `from` for one day. */
@@ -39,6 +40,8 @@ export type TravelChangeLine = {
   order?: { id: string; title: string; category: TripItemCategory; moved: boolean }[];
   /** A photo line's picture. */
   imageUrl?: string;
+  /** A visit line: the countries and regions the map fills for it, to show it there before it is applied. */
+  places?: VisitArea[];
 };
 
 export type TravelMark = "add" | "change" | "remove";

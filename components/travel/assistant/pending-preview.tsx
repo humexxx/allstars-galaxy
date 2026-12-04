@@ -5,7 +5,7 @@ import { Check } from "lucide-react";
 
 import { Badge } from "@/components/ui/badge";
 import { cn } from "@/lib/utils";
-import type { TripItemWithStops, TripWithRelations } from "@/types/travel";
+import type { TripItemWithStops, TripWithRelations, VisitArea } from "@/types/travel";
 import type { TravelMark, TripPreview } from "@/types/travel-assistant";
 
 /**
@@ -16,10 +16,21 @@ import type { TravelMark, TripPreview } from "@/types/travel-assistant";
  * pending row lit up. Applying or discarding from the page goes back through
  * the same handlers the chat uses.
  */
+/** A place the proposal logs or removes, with the areas the map fills for it. */
+export type PendingVisit = {
+  id: string;
+  action: "add" | "remove";
+  title: string;
+  detail?: string;
+  places: VisitArea[];
+};
+
 export type PendingProposal = {
   id: string;
   summary: string;
   previews: TripPreview[];
+  /** Places already visited that it logs or removes: drawn on the trips' map, which has no trip page. */
+  visits: PendingVisit[];
   /** How many rows it touches, for the review bar. */
   count: number;
   applying: boolean;

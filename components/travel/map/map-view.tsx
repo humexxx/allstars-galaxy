@@ -6,6 +6,8 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { Text } from "@/components/ui/typography";
 import { MAP_HEIGHT, MAP_WIDTH } from "@/lib/travel/map-size";
 
+import type { PendingVisit } from "../assistant/pending-preview";
+
 import type { TravelMapState } from "./use-travel-map";
 
 /** The map's own shape while it loads: the same box, so nothing jumps when it arrives. */
@@ -23,8 +25,14 @@ const TripsMap = dynamic(() => import("./trips-map").then((m) => m.TripsMap), { 
 export function TravelMapView({
   state,
   onChanged,
+  proposed,
+  settling,
 }: {
   state: TravelMapState;
+  /** Places the assistant proposes to log or remove, not saved yet. */
+  proposed?: PendingVisit[];
+  /** That proposal was applied a moment ago. */
+  settling?: boolean;
   /** A visit was removed: the map is out of date. */
   onChanged?: () => void;
 }): React.ReactElement {
@@ -35,5 +43,5 @@ export function TravelMapView({
       </Text>
     );
   }
-  return state.status === "ready" ? <TripsMap map={state.map} onChanged={onChanged} /> : <MapSkeleton />;
+  return state.status === "ready" ? <TripsMap map={state.map} onChanged={onChanged} proposed={proposed} settling={settling} /> : <MapSkeleton />;
 }

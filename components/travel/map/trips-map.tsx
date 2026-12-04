@@ -4,7 +4,8 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ArrowLeft, Minus, Plus, RotateCcw } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
-import { Mono, Text } from "@/components/ui/typography";
+import { stagger } from "@/components/assistant/spark";
+import { Eyebrow, Mono, Text } from "@/components/ui/typography";
 import { countryFlag } from "@/lib/travel/airports";
 import { areaState } from "@/lib/travel/map";
 import {
@@ -22,6 +23,8 @@ import {
 } from "@/lib/travel/map-geometry";
 import { cn } from "@/lib/utils";
 import type { TravelMap, TravelMapArea } from "@/types/travel";
+
+import type { PendingVisit } from "../assistant/pending-preview";
 
 import { AreaSummary } from "./area-summary";
 import { CountryLayer, RegionLayer, type AreaInfo, type AreaKind } from "./map-layers";
@@ -51,6 +54,46 @@ function infoOf(areas: Record<string, TravelMapArea>, map: TravelMap): Record<st
   return info;
 }
 
+type Marks = Record<string, "add" | "remove">;
+
+/** The areas a waiting proposal touches, countries and regions apart: adding wins where both are asked. */
+function proposedMarks(proposed: PendingVisit[]): { countries: Marks; regions: Marks; removed: Record<string, number> } {
+  const countries: Marks = {};
+  const regions: Marks = {};
+  const removed: Record<string, number> = {};
+  for (const visit of proposed) {
+    for (const place of visit.places) {
+      for (const [marks, id] of [[countries, place.country], [regions, place.region]] as const) {
+        if (!id) continue;
+        if (visit.action === "remove") removed[id] = (removed[id] ?? 0) + 1;
+        if (marks[id] !== "add") marks[id] = visit.action;
+      }
+    }
+  }
+  return { countries, regions, removed };
+}
+
+/**
+ * The map's areas as the proposal would leave them: a new place appears, and
+ * one is marked as going only when nothing else would keep it on the map.
+ */
+function withProposed(info: Record<string, AreaInfo>, marks: Marks, removed: Record<string, number>): Record<string, AreaInfo> {
+  const ids = Object.keys(marks);
+  if (ids.length === 0) return info;
+  const out = { ...info };
+  for (const id of ids) {
+    const area = out[id];
+    if (marks[id] === "add") out[id] = area ? { ...area, pending: "add" } : { state: "visited", trips: 0, visits: 0, pending: "add" };
+    else if (area && area.trips === 0 && (area.visits ?? 0) <= (removed[id] ?? 0)) out[id] = { ...area, pending: "remove" };
+  }
+  return out;
+}
+
+const NO_VISITS: PendingVisit[] = [];
+
+/** On the map only because a proposal would put it there: not yet a place visited. */
+const onlyProposed = (info: AreaInfo): boolean => info.pending === "add" && info.trips === 0 && !info.visits;
+
 /**
  * The trips on a map of the world: a country filled once a trip there has
  * begun, in a second colour while it is only planned. Resting on one tells its
@@ -60,8 +103,14 @@ function infoOf(areas: Record<string, TravelMapArea>, map: TravelMap): Record<st
 export function TripsMap({
   map,
   onChanged = () => undefined,
+  proposed = NO_VISITS,
+  settling = false,
 }: {
   map: TravelMap;
+  /** Places the assistant proposes to log or remove: drawn before they are saved. */
+  proposed?: PendingVisit[];
+  /** That proposal was applied a moment ago: its places stop asking and read as done. */
+  settling?: boolean;
   /** A logged visit was removed here. */
   onChanged?: () => void;
 }): React.ReactElement {
@@ -73,8 +122,9 @@ export function TripsMap({
   const country = focus ? (world.shapes?.find((shape) => shape.id === focus) ?? null) : null;
   const regions = useMapShapes(country?.hasRegions ? regionShapes(country.id) : null).shapes;
 
-  const countries = useMemo(() => infoOf(map.countries, map), [map]);
-  const regionAreas = useMemo(() => infoOf(map.regions, map), [map]);
+  const marks = useMemo(() => proposedMarks(proposed), [proposed]);
+  const countries = useMemo(() => withProposed(infoOf(map.countries, map), marks.countries, marks.removed), [map, marks]);
+  const regionAreas = useMemo(() => withProposed(infoOf(map.regions, map), marks.regions, marks.removed), [map, marks]);
 
   const view = useMemo(() => {
     if (!country) return WORLD_VIEW;
@@ -297,11 +347,17 @@ export function TripsMap({
               {STATE_LABEL[state]}
               {!country && (
                 <Mono className="text-xs text-muted-foreground">
-                  {Object.values(countries).filter((info) => info.state === state).length}
+                  {Object.values(countries).filter((info) => info.state === state && !onlyProposed(info)).length}
                 </Mono>
               )}
             </li>
           ))}
+          {proposed.length > 0 && (
+            <li className="flex items-center gap-1.5">
+              <span aria-hidden className="size-2.5 rounded-sm bg-success" />
+              {settling ? "Added" : "Proposed"}
+            </li>
+          )}
         </ul>
 
         {!world.shapes && (
@@ -328,11 +384,22 @@ export function TripsMap({
               state={hovered.info?.state ?? null}
               trips={(hovered.area?.tripIds ?? []).map((id) => map.trips[id])}
               visits={(hovered.area?.visitIds ?? []).flatMap((id) => map.visits?.[id] ?? [])}
-              hint={hover.kind === "country" && hovered.shape.hasRegions && hover.id !== focus ? "Click to see its regions" : null}
+              hint={
+                hovered.info?.pending
+                  ? `${hovered.info.pending === "add" ? "Proposed" : "Proposed to remove"}: ${proposed
+                      .filter((v) => v.places.some((p) => (hover.kind === "country" ? p.country : p.region) === hover.id))
+                      .map((v) => v.title)
+                      .join(" · ")}`
+                  : hover.kind === "country" && hovered.shape.hasRegions && hover.id !== focus
+                    ? "Click to see its regions"
+                    : null
+              }
             />
           </div>
         )}
       </div>
+
+      {proposed.length > 0 && <ProposedVisits visits={proposed} settling={settling} />}
 
       {country ? (
         <CountryPanel country={country} map={map} area={countries[country.id]} onChanged={onChanged} />
@@ -340,5 +407,38 @@ export function TripsMap({
         <WorldPanel map={map} areas={countries} onOpen={open} />
       )}
     </div>
+  );
+}
+
+/** What a waiting proposal would put on the map, or take off it, said in words under the map that shows it. */
+function ProposedVisits({ visits, settling }: { visits: PendingVisit[]; settling: boolean }): React.ReactElement {
+  return (
+    <section aria-label="Places the assistant proposes" className="flex flex-col gap-3">
+      <Eyebrow asChild>
+        <h2>{settling ? "Added to your map" : "Proposed by the assistant"}</h2>
+      </Eyebrow>
+      <ul className="flex flex-wrap gap-2">
+        {visits.map((visit, n) => (
+          <li
+            key={visit.id}
+            style={stagger(n)}
+            className={cn(
+              "assistant-rise flex items-center gap-2 rounded-lg border border-dashed px-3 py-2",
+              visit.action === "add" ? "border-success/50 bg-success/10" : "border-destructive/50 bg-destructive/10"
+            )}
+          >
+            <span aria-hidden>{visit.places[0] ? countryFlag(visit.places[0].country) : ""}</span>
+            <span className="flex min-w-0 flex-col">
+              <span className={cn("truncate text-sm font-medium", visit.action === "remove" && "line-through")}>
+                <span className="sr-only">{visit.action === "add" ? "Add: " : "Remove: "}</span>
+                {visit.title}
+              </span>
+              {visit.detail && <Text variant="small">{visit.detail}</Text>}
+            </span>
+          </li>
+        ))}
+      </ul>
+      {!settling && <Text variant="small">Nothing is saved until you press Apply.</Text>}
+    </section>
   );
 }

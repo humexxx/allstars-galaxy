@@ -660,6 +660,21 @@ body {
     animation: none;
   }
 }
+/* An area of the map a waiting proposal would fill: it breathes until it is decided. */
+@keyframes assistant-area-breathe {
+  50% {
+    fill-opacity: 0.4;
+  }
+}
+@utility assistant-area-proposed {
+  animation: assistant-area-breathe 1.8s ease-in-out infinite;
+  @media (prefers-reduced-motion: reduce) {
+    animation: none;
+  }
+  :root[data-assistant-settling] & {
+    animation: none;
+  }
+}
 /* A pending row arriving on the page: it rises, and light crosses it once. */
 @utility assistant-pending-in {
   background-image: linear-gradient(
@@ -687,3 +702,4 @@ body {
     }
   }
 }
+

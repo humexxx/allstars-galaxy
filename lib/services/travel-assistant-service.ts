@@ -52,7 +52,7 @@ import {
   tripRowValues,
   type Tx,
 } from "./travel-service";
-import { findVisitPlaces } from "./travel-map-service";
+import { findVisitPlaces, placeVisit } from "./travel-map-service";
 
 /**
  * The travel assistant's side of the database.
@@ -867,6 +867,7 @@ async function runChanges(tx: Tx, userId: string, set: TravelChangeSetData): Pro
           title: visit.place,
           detail: visitDetail(visit, places),
           entityId: visit.id,
+          places: await placeVisit(visit.place),
         });
         break;
       }
@@ -886,6 +887,7 @@ async function runChanges(tx: Tx, userId: string, set: TravelChangeSetData): Pro
           title: visit.place,
           detail: visitDetail(visit, []),
           entityId: visit.id,
+          places: await placeVisit(visit.place),
         });
         break;
       }

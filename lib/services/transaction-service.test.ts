@@ -1,4 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import type { SQL } from "drizzle-orm";
+import { PgDialect } from "drizzle-orm/pg-core";
 
 // transaction-service mixes raw Drizzle chains (insert/update/select), the
 // query builder (`db.query.transactions.findFirst`), and a transactional
@@ -66,9 +68,17 @@ vi.mock("@/db", () => ({
       transactions: {
         findFirst: (...args: unknown[]) => findFirst(...args),
       },
+      investmentMethods: {
+        findFirst: (...args: unknown[]) => findMethod(...args),
+      },
     },
   },
 }));
+
+const findMethod = vi.fn<(...args: unknown[]) => unknown>(async () => ({ enabled: true }));
+
+const dialect = new PgDialect();
+const render = (fragment: SQL): { sql: string; params: unknown[] } => dialect.sqlToQuery(fragment);
 
 const getUserRoleMock = vi.fn<(...args: unknown[]) => unknown>();
 vi.mock("./auth-server", () => ({
@@ -182,6 +192,19 @@ describe("calculateTotal", () => {
 // ---------- createTransaction ----------
 
 describe("createTransaction", () => {
+  it("refuses a method that is disabled or does not exist", async () => {
+    findMethod.mockResolvedValueOnce({ enabled: false });
+    await expect(
+      createTransaction(USER_ID, USER_ID, {
+        investmentMethodId: "m1",
+        type: "buy",
+        amount: "10.00",
+        date: new Date("2026-01-01T00:00:00Z"),
+      } as never)
+    ).rejects.toThrow("Investment method is not available");
+    expect(insertMock).not.toHaveBeenCalled();
+  });
+
   it("creates a pending buy transaction for the caller's own portfolio", async () => {
     getUserRoleMock.mockResolvedValueOnce("user");
     getUserPortfolioMock.mockResolvedValueOnce(makePortfolio());
@@ -325,69 +348,48 @@ describe("approveTransactionById", () => {
     });
   });
 
-  it("links a withdrawal to its source and decrements the source currentValue", async () => {
+  it("debits the source and links the withdrawal in one guarded statement", async () => {
     // The service stores withdrawal totals as positive numbers and subtracts
     // them from the source's currentValue (see approveTransactionById).
-    const withdrawalTx = makeTransaction({
-      id: TX_ID,
-      type: "withdrawal",
-      total: "200.00",
-      status: "pending",
-      sourceTransactionId: SOURCE_TX_ID,
-    });
-    const sourceTx = makeTransaction({
-      id: SOURCE_TX_ID,
-      type: "buy",
-      total: "1000.00",
-      initialValue: "1000.00",
-      currentValue: "1000.00",
-      status: "approved",
-    });
-
-    findFirst.mockResolvedValueOnce(withdrawalTx);
-    txFindFirst.mockResolvedValueOnce(sourceTx);
+    findFirst.mockResolvedValueOnce(
+      makeTransaction({
+        id: TX_ID,
+        type: "withdrawal",
+        total: "200.00",
+        status: "pending",
+        sourceTransactionId: SOURCE_TX_ID,
+      })
+    );
 
     await approveTransactionById(ADMIN_ID, TX_ID);
 
     // Two update() calls: one against the source, one against the withdrawal.
     expect(txUpdate).toHaveBeenCalledTimes(2);
+    // The balance is never read into JS: two approvals at once would both
+    // pass a check made on the same stale figure.
+    expect(txFindFirst).not.toHaveBeenCalled();
 
-    const sourcePayload = txUpdateSet.mock.calls[0][0] as Record<string, unknown>;
-    // 1000 - 200 = 800
-    expect(sourcePayload.currentValue).toBe("800.00");
-    // 800 > 0 → stays approved (not closed).
-    expect(sourcePayload.status).toBe("approved");
+    const sourcePayload = txUpdateSet.mock.calls[0][0] as Record<string, SQL>;
+    expect(render(sourcePayload.currentValue)).toMatchObject({
+      sql: 'COALESCE("transactions"."current_value", 0) - $1::numeric',
+      params: ["200.00"],
+    });
+    // Drained to zero closes the buy; anything left keeps it approved.
+    expect(render(sourcePayload.status).sql).toBe(
+      `(CASE WHEN COALESCE("transactions"."current_value", 0) - $1::numeric <= 0 THEN 'closed' ELSE 'approved' END)::transaction_status`
+    );
     expect(sourcePayload.withdrawalTransactionIds).toBeTruthy();
+
+    const guard = render(txUpdateWhere.mock.calls[0][0] as SQL);
+    expect(guard.sql).toBe(
+      '("transactions"."id" = $1 and COALESCE("transactions"."current_value", 0) >= $2::numeric)'
+    );
+    expect(guard.params).toEqual([SOURCE_TX_ID, "200.00"]);
 
     const withdrawalPayload = txUpdateSet.mock.calls[1][0] as Record<string, unknown>;
     expect(withdrawalPayload.status).toBe("approved");
     expect(withdrawalPayload.approvedBy).toBe(ADMIN_ID);
     expect(withdrawalPayload.approvedAt).toBeInstanceOf(Date);
-  });
-
-  it("marks the source as 'closed' when the withdrawal drains it to zero", async () => {
-    const withdrawalTx = makeTransaction({
-      id: TX_ID,
-      type: "withdrawal",
-      total: "1000.00",
-      sourceTransactionId: SOURCE_TX_ID,
-    });
-    const sourceTx = makeTransaction({
-      id: SOURCE_TX_ID,
-      type: "buy",
-      total: "1000.00",
-      initialValue: "1000.00",
-      currentValue: "1000.00",
-    });
-
-    findFirst.mockResolvedValueOnce(withdrawalTx);
-    txFindFirst.mockResolvedValueOnce(sourceTx);
-
-    await approveTransactionById(ADMIN_ID, TX_ID);
-
-    const sourcePayload = txUpdateSet.mock.calls[0][0] as Record<string, unknown>;
-    expect(sourcePayload.currentValue).toBe("0.00");
-    expect(sourcePayload.status).toBe("closed");
   });
 
   it("throws when a withdrawal has no sourceTransactionId", async () => {
@@ -408,17 +410,30 @@ describe("approveTransactionById", () => {
         sourceTransactionId: SOURCE_TX_ID,
       })
     );
-    txFindFirst.mockResolvedValueOnce(
-      makeTransaction({
-        id: SOURCE_TX_ID,
-        type: "buy",
-        total: "100.00",
-        currentValue: "100.00",
-      })
-    );
+    // The guarded debit matched no row, and the source is there.
+    txUpdateReturning.mockResolvedValueOnce([]);
+    txFindFirst.mockResolvedValueOnce({ id: SOURCE_TX_ID });
 
     await expect(approveTransactionById(ADMIN_ID, TX_ID)).rejects.toThrow(
       /Insufficient funds/
+    );
+    // The withdrawal itself is left pending.
+    expect(txUpdate).toHaveBeenCalledOnce();
+  });
+
+  it("throws when the source transaction is gone", async () => {
+    findFirst.mockResolvedValueOnce(
+      makeTransaction({
+        type: "withdrawal",
+        total: "500.00",
+        sourceTransactionId: SOURCE_TX_ID,
+      })
+    );
+    txUpdateReturning.mockResolvedValueOnce([]);
+    txFindFirst.mockResolvedValueOnce(undefined);
+
+    await expect(approveTransactionById(ADMIN_ID, TX_ID)).rejects.toThrow(
+      /Source transaction not found/
     );
   });
 });

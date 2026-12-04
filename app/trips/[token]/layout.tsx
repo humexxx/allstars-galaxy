@@ -8,6 +8,9 @@ import { getPublicTripByToken } from "@/lib/services/travel-service";
  * token-specific — the sign-up prefills the email the link was labelled with,
  * and returns the reader here afterwards. `getPublicTripByToken` is
  * `React.cache`d, so sharing it with the page costs nothing.
+ *
+ * The trip is read by the bar's buttons, not here: a layout that waited for
+ * it would sit above `loading.tsx` and keep the skeleton from painting.
  */
 export default async function PublicTripLayout({
   children,
@@ -15,11 +18,12 @@ export default async function PublicTripLayout({
 }: {
   children: ReactNode;
   params: Promise<{ token: string }>;
-}) {
+}): Promise<React.ReactElement> {
   const { token } = await params;
-  const view = await getPublicTripByToken(token);
+  const loadInviteeEmail = async (): Promise<string | null> =>
+    (await getPublicTripByToken(token))?.share.inviteeEmail ?? null;
   return (
-    <PublicTripShell inviteeEmail={view?.share.inviteeEmail ?? null} path={`/trips/${token}`}>
+    <PublicTripShell loadInviteeEmail={loadInviteeEmail} path={`/trips/${token}`}>
       {children}
     </PublicTripShell>
   );

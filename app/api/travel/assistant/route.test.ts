@@ -64,6 +64,15 @@ describe("POST /api/travel/assistant", () => {
     expect(converse).not.toHaveBeenCalled();
   });
 
+  it("refuses a body over the ceiling with a 413, after the admin gate", async () => {
+    const big = { messages: [{ role: "user", content: "a".repeat(600 * 1024) }] };
+    as("user");
+    expect((await post(big)).status).toBe(403);
+    as("admin");
+    expect((await post(big)).status).toBe(413);
+    expect(converse).not.toHaveBeenCalled();
+  });
+
   it("refuses a body with no conversation", async () => {
     as("admin");
     expect((await post({ messages: [] })).status).toBe(400);

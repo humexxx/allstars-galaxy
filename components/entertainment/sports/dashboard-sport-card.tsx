@@ -1,5 +1,6 @@
 import { Fragment, type ComponentProps, type ReactElement } from "react";
 import Link from "next/link";
+import { unstable_rethrow } from "next/navigation";
 import { ArrowRight } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
@@ -63,7 +64,16 @@ export async function DashboardSportCard({
 }): Promise<ReactElement | null> {
   // The reader's zone first, a cookie: "yesterday" and "today" are theirs.
   const timeZone = await getRequestTimeZone();
-  const card = await getDashboardSportCard(sportId, competition, timeZone);
+  // A provider payload that fails to map is this card's loss, not the
+  // dashboard's: uncaught, it replaced the whole page with the error page.
+  let card: DashboardSportCardData | null;
+  try {
+    card = await getDashboardSportCard(sportId, competition, timeZone);
+  } catch (error) {
+    unstable_rethrow(error);
+    console.warn(`dashboard ${sportId} card unavailable:`, error);
+    return null;
+  }
   if (!card) return null;
   // The reader's zone, not the server's (UTC): an evening kickoff in Costa
   // Rica is that evening, not tomorrow.

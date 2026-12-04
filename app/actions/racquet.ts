@@ -1,7 +1,7 @@
 "use server";
 
 import { safe, type ActionResult } from "@/lib/actions/safe";
-import { requireAuth } from "@/lib/services/auth-server";
+import { requireModuleContext } from "@/lib/services/module-access-service";
 import { getRacquetDraw } from "@/lib/services/racquet-draw-service";
 import { racquetDrawSchema, type RacquetDrawData } from "@/schemas/racquet";
 import type { RacquetDraw } from "@/types/sports";
@@ -11,14 +11,14 @@ import type { RacquetDraw } from "@/types/sports";
  * tournament's page reads its own on the server.
  *
  * Read through a cache per tournament (a day once it is finished, five
- * minutes while it is played). Signed-in only: it is not anybody's data, but
- * each miss spends a provider's daily budget.
+ * minutes while it is played). Gated on the sports module: it is not anybody's
+ * data, but each miss spends a provider's daily budget.
  */
 export async function getRacquetDrawAction(
   input: RacquetDrawData
 ): Promise<ActionResult<RacquetDraw>> {
   return safe("sports", async () => {
-    await requireAuth();
+    await requireModuleContext("sports");
     const parsed = racquetDrawSchema.safeParse(input);
     if (!parsed.success) return { success: false, error: "Tournament not found" };
     const { sport, tournamentId } = parsed.data;

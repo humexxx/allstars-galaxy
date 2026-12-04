@@ -99,6 +99,7 @@ vi.mock("@/db", () => ({
 
 import { db } from "@/db";
 import {
+  addTripContribution,
   addTripItem,
   addTripPhoto,
   createTrip,
@@ -975,13 +976,50 @@ describe("getPublicTripByToken", () => {
   });
 });
 
+// ---------- addTripContribution ----------
+
+describe("addTripContribution", () => {
+  const MEMBER_ID = "00000000-0000-4000-8000-0000000000c1";
+
+  it("dates an undated payment on the reader's day, not the server's", async () => {
+    // 20:00 on Dec 2 in Costa Rica: the server's clock already reads Dec 3.
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date("2026-12-03T02:00:00Z"));
+    queueSelect([{ id: TRIP_ID, userId: USER_ID }]);
+    queueSelect([{ id: MEMBER_ID }]);
+    insertQueue.push([{ id: "p-1" }]);
+
+    await addTripContribution(USER_ID, TRIP_ID, { memberId: MEMBER_ID, amount: "50.00" }, "2026-12-02");
+
+    const insert = vi.mocked(db.insert).mock.results.at(-1)?.value as { values: ReturnType<typeof vi.fn> };
+    expect(insert.values.mock.calls[0][0]).toMatchObject({ paidOn: "2026-12-02" });
+    vi.useRealTimers();
+  });
+
+  it("keeps the day the payment was made on", async () => {
+    queueSelect([{ id: TRIP_ID, userId: USER_ID }]);
+    queueSelect([{ id: MEMBER_ID }]);
+    insertQueue.push([{ id: "p-1" }]);
+
+    await addTripContribution(
+      USER_ID,
+      TRIP_ID,
+      { memberId: MEMBER_ID, amount: "50.00", paidOn: "2026-11-20" },
+      "2026-12-02"
+    );
+
+    const insert = vi.mocked(db.insert).mock.results.at(-1)?.value as { values: ReturnType<typeof vi.fn> };
+    expect(insert.values.mock.calls[0][0]).toMatchObject({ paidOn: "2026-11-20" });
+  });
+});
+
 // ---------- getDashboardTravelSummary ----------
 
 describe("getDashboardTravelSummary", () => {
   it("returns empty totals when the user has no trips", async () => {
     queueSelect([]);
 
-    const out = await getDashboardTravelSummary(USER_ID);
+    const out = await getDashboardTravelSummary(USER_ID, "2026-06-05");
     expect(out).toEqual({
       totalTrips: 0,
       upcomingCount: 0,
@@ -991,10 +1029,6 @@ describe("getDashboardTravelSummary", () => {
   });
 
   it("features the in-progress trip, then the next one, and folds item prices into a total", async () => {
-    // Pin "today" so the date-comparison branches in the service are deterministic.
-    vi.useFakeTimers();
-    vi.setSystemTime(new Date("2026-06-05T12:00:00Z"));
-
     const inProgress = tripFixture({
       id: "ip-1",
       startDate: "2026-06-01",
@@ -1015,7 +1049,7 @@ describe("getDashboardTravelSummary", () => {
     // Item prices for the featured trip
     queueSelect([{ price: "100.50" }, { price: "49.50" }, { price: null }, { price: "not-a-number" }]);
 
-    const out = await getDashboardTravelSummary(USER_ID);
+    const out = await getDashboardTravelSummary(USER_ID, "2026-06-05");
 
     expect(out.totalTrips).toBe(3);
     expect(out.inProgressCount).toBe(1);
@@ -1026,8 +1060,6 @@ describe("getDashboardTravelSummary", () => {
     ]);
     expect(out.featured[0].itemCount).toBe(4);
     expect(out.featured[0].totalEstimate).toBeCloseTo(150);
-
-    vi.useRealTimers();
   });
 
   it("prices a per-person item by its own attendees, on the reader's day", async () => {
@@ -1055,9 +1087,6 @@ describe("getDashboardTravelSummary", () => {
   });
 
   it("leads with the next upcoming trip and fills the second slot with the latest past one", async () => {
-    vi.useFakeTimers();
-    vi.setSystemTime(new Date("2026-05-15T12:00:00Z"));
-
     const upcoming = tripFixture({
       id: "up-1",
       startDate: "2026-07-01",
@@ -1071,7 +1100,7 @@ describe("getDashboardTravelSummary", () => {
     queueSelect([past, upcoming]);
     queueSelect([]); // no items for the featured trip
 
-    const out = await getDashboardTravelSummary(USER_ID);
+    const out = await getDashboardTravelSummary(USER_ID, "2026-05-15");
 
     expect(out.inProgressCount).toBe(0);
     expect(out.upcomingCount).toBe(1);
@@ -1081,14 +1110,9 @@ describe("getDashboardTravelSummary", () => {
     ]);
     expect(out.featured[0].itemCount).toBe(0);
     expect(out.featured[0].totalEstimate).toBe(0);
-
-    vi.useRealTimers();
   });
 
   it("shows the most recent past trips when nothing is upcoming", async () => {
-    vi.useFakeTimers();
-    vi.setSystemTime(new Date("2026-05-15T12:00:00Z"));
-
     const older = tripFixture({
       id: "past-old",
       startDate: "2026-01-01",
@@ -1102,11 +1126,9 @@ describe("getDashboardTravelSummary", () => {
     queueSelect([older, newerPast]);
     queueSelect([]);
 
-    const out = await getDashboardTravelSummary(USER_ID);
+    const out = await getDashboardTravelSummary(USER_ID, "2026-05-15");
 
     expect(out.featured.map((t) => t.id)).toEqual(["past-new", "past-old"]);
     expect(out.featured[0].state).toBe("past");
-
-    vi.useRealTimers();
   });
 });

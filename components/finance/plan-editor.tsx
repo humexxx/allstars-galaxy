@@ -639,6 +639,7 @@ export function PlanEditor({
           calendar={(header) => (
             <PlanCalendar
               plan={plan}
+              today={now}
               header={header}
               projections={[projection, pastProjection]}
               onAddIncome={(input) =>

@@ -1,4 +1,4 @@
-import type { ReactNode } from "react";
+import { Suspense, type ReactNode } from "react";
 import Link from "next/link";
 
 import { Logo } from "@/components/logo";
@@ -15,19 +15,22 @@ import { getCurrentUser } from "@/lib/services/auth-server";
  * Sign in and sign up used to be a card above the trip, which is a lot of
  * furniture in front of the thing somebody was sent to look at. On the bar
  * they are available without being the first thing read.
+ *
+ * The shell itself awaits nothing: it sits above the segment's `loading.tsx`,
+ * so anything it waited for would hold the skeleton back too. Who is reading
+ * and who was invited only change the buttons, which stream in behind it.
  */
-export async function PublicTripShell({
+export function PublicTripShell({
   children,
-  inviteeEmail,
+  loadInviteeEmail,
   path,
 }: {
   children: ReactNode;
   /** The address the link was labelled with: the sign-up prefills it. */
-  inviteeEmail: string | null;
+  loadInviteeEmail: () => Promise<string | null>;
   /** This page, where signing in returns the reader. */
   path: string;
-}): Promise<React.ReactElement> {
-  const currentUser = await getCurrentUser();
+}): React.ReactElement {
   return (
     <>
       <header className="border-b">
@@ -42,12 +45,9 @@ export async function PublicTripShell({
             {/* Theme first, then the way in. The buttons that take somebody
                 somewhere belong at the end of the bar, where the eye stops. */}
             <ModeToggle />
-            <ShareCta
-              inviteeEmail={inviteeEmail}
-              currentUserEmail={currentUser?.email ?? null}
-              nextPath={path}
-              signupsOpen={signupsAllowed()}
-            />
+            <Suspense fallback={null}>
+              <WayIn loadInviteeEmail={loadInviteeEmail} path={path} />
+            </Suspense>
           </div>
         </div>
       </header>
@@ -59,5 +59,23 @@ export async function PublicTripShell({
         <PortalPageContainer className="max-w-5xl">{children}</PortalPageContainer>
       </main>
     </>
+  );
+}
+
+async function WayIn({
+  loadInviteeEmail,
+  path,
+}: {
+  loadInviteeEmail: () => Promise<string | null>;
+  path: string;
+}): Promise<React.ReactElement> {
+  const [inviteeEmail, currentUser] = await Promise.all([loadInviteeEmail(), getCurrentUser()]);
+  return (
+    <ShareCta
+      inviteeEmail={inviteeEmail}
+      currentUserEmail={currentUser?.email ?? null}
+      nextPath={path}
+      signupsOpen={signupsAllowed()}
+    />
   );
 }

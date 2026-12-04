@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import type { SQL } from "drizzle-orm";
+import { getTableName, type SQL } from "drizzle-orm";
 import { PgDialect } from "drizzle-orm/pg-core";
 
 // The module pulls in `@/db` at the top, but `projectPlan` and
@@ -24,6 +24,9 @@ import { db } from "@/db";
 import {
   cloneOverrides,
   compareDebtStrategies,
+  deleteDebt,
+  deleteExpense,
+  deleteIncome,
   deleteLineOverride,
   deriveFinanceMood,
   getAutoInvestRate,
@@ -1113,6 +1116,45 @@ describe("per-month line overrides: the line must be the plan's", () => {
     const { sql, params } = render(cond as SQL);
     expect(sql).toContain('"finance_plan_line_overrides"."plan_id"');
     expect(params).toEqual(expect.arrayContaining(["plan-1", VICTIM_INCOME]));
+  });
+});
+
+describe("deleting a line takes its overrides with it, or neither goes", () => {
+  // Overrides point at their line with no foreign key, so the service deletes
+  // them itself. Outside a transaction a failure between the two left the
+  // line standing with its per-month amounts gone.
+  function stage(): string[] {
+    const deleted: string[] = [];
+    const tx = {
+      delete: (table: Parameters<typeof getTableName>[0]) => ({
+        where: () => {
+          deleted.push(getTableName(table));
+          return Promise.resolve();
+        },
+      }),
+    };
+    vi.mocked(db.transaction).mockImplementationOnce((async (fn: (tx: unknown) => Promise<unknown>) =>
+      fn(tx)) as never);
+    return deleted;
+  }
+
+  afterEach(() => {
+    vi.mocked(db.transaction).mockReset();
+  });
+
+  it.each([
+    ["income", deleteIncome, "finance_plan_incomes"],
+    ["expense", deleteExpense, "finance_plan_expenses"],
+    ["debt", deleteDebt, "finance_plan_debts"],
+  ] as const)("%s: both deletes run on the transaction", async (_side, remove, table) => {
+    const deleted = stage();
+    vi.mocked(db.delete).mockClear();
+
+    await remove("user-1", "plan-1", "line-1");
+
+    expect(db.transaction).toHaveBeenCalledOnce();
+    expect(deleted).toEqual(["finance_plan_line_overrides", table]);
+    expect(db.delete).not.toHaveBeenCalled();
   });
 });
 

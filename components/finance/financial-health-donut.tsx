@@ -7,6 +7,7 @@ import { cn } from "@/lib/utils";
 import { formatCurrency } from "@/lib/utils/format";
 import { periodHealthBand, type PeriodHealthBand } from "@/lib/finance/period-health";
 
+import { COUNT_MS, countEasing } from "@/components/finance/dashboard-motion";
 import { usePrefersReducedMotion } from "@/hooks/use-prefers-reduced-motion";
 
 type FinancialHealthDonutProps = {
@@ -38,8 +39,8 @@ export function FinancialHealthDonut({
   const targetRatio = hasIncome ? Math.max(0, obligations) / income : 0;
   const status = statusFor(targetRatio, hasIncome);
 
-  // Animated ratio for the ring fill + percentage label. Same easeOutQuint
-  // we use everywhere else so the page feels unified on first paint. With
+  // Animated ratio for the ring fill + percentage label, on the clock and
+  // curve every figure of the dashboard counts up on. With
   // reduced motion the ring is simply drawn at its value.
   const reducedMotion = usePrefersReducedMotion();
   const [animatedRatio, setDisplayedRatio] = useState(0);
@@ -48,8 +49,8 @@ export function FinancialHealthDonut({
     let cancelled = false;
     let startRatio: number | null = null;
     const startTime = performance.now();
-    const duration = 900;
-    const ease = (t: number) => 1 - Math.pow(1 - t, 5);
+    const duration = COUNT_MS;
+    const ease = countEasing;
 
     const tick = (now: number) => {
       if (cancelled) return;

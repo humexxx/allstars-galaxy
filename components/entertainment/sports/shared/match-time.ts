@@ -13,7 +13,7 @@
  * printed as that day whatever the zone.
  */
 
-import { isCalendarDay } from "@/lib/utils/date";
+import { isCalendarDay, isValidTimeZone } from "@/lib/utils/date";
 
 export type MatchTimeFormat = {
   /** "Jul 5" */
@@ -49,13 +49,7 @@ const DAY_TIME: Intl.DateTimeFormatOptions = {
 };
 
 function validZone(timeZone: string | undefined): string | undefined {
-  if (!timeZone) return undefined;
-  try {
-    new Intl.DateTimeFormat("en-US", { timeZone });
-    return timeZone;
-  } catch {
-    return undefined;
-  }
+  return isValidTimeZone(timeZone) ? timeZone : undefined;
 }
 
 const cache = new Map<string, MatchTimeFormat>();

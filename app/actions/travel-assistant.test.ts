@@ -12,6 +12,10 @@ vi.mock("@/lib/services/travel-assistant-service", () => {
   return { TravelChangeError, applyTravelChanges: vi.fn(), undoTravelChanges: vi.fn() };
 });
 
+vi.mock("@/lib/utils/request-today", () => ({
+  getRequestTodayIso: vi.fn(async () => "2026-12-02"),
+}));
+
 import { revalidatePath } from "next/cache";
 import { requireEffectiveContext } from "@/lib/services/impersonation";
 import {
@@ -53,7 +57,11 @@ describe("applyTravelChangesAction", () => {
     vi.mocked(applyTravelChanges).mockResolvedValue({ lines: [], undoToken: "t" });
     const result = await applyTravelChangesAction(SET);
     expect(result).toEqual({ success: true, data: { lines: [], undoToken: "t" } });
-    expect(applyTravelChanges).toHaveBeenCalledWith("user-1", expect.objectContaining({ summary: "Tickets" }));
+    expect(applyTravelChanges).toHaveBeenCalledWith(
+      "user-1",
+      expect.objectContaining({ summary: "Tickets" }),
+      "2026-12-02"
+    );
     expect(revalidatePath).toHaveBeenCalledWith("/portal/entertainment/travel-planner", "layout");
   });
 

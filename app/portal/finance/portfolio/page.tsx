@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
+import { isActingAdmin } from "@/lib/access/acting-admin";
 import {
   getUserPortfolio,
   getPortfolioStats,
@@ -46,7 +47,7 @@ export default async function PortfolioPage() {
   const ctx = await requireModulePage("portfolio");
   // As the transaction actions decide it: while impersonating, the admin acts
   // as that account, so no picker for putting money in for someone else.
-  const isAdmin = ctx.realRole === "admin" && !ctx.isImpersonating;
+  const isAdmin = isActingAdmin(ctx);
 
   // When impersonating, show the impersonated user's portfolio. Otherwise show the real user's.
   const userId = ctx.effectiveUserId;
@@ -62,6 +63,13 @@ export default async function PortfolioPage() {
   const managedOverviewPromise = getManagedOverview(userId);
   const investorTxPromise = getInvestorTransactions(userId);
   const priceAssetsPromise = listPriceAssets();
+  // The quotes need only the assets, so they leave as soon as those are back
+  // instead of behind the two stages below. Awaited last; the empty catch
+  // keeps an earlier throw from leaving this one unhandled.
+  const latestPricesPromise = priceAssetsPromise.then((assets) =>
+    getLatestPrices(assets.map((a) => a.id))
+  );
+  latestPricesPromise.catch(() => {});
   // The prices behind the owner's margin, and how old they are. Empty for
   // anyone who runs no method: an investor's value is a fixed return.
   const heldQuotesPromise = getHeldQuotes(userId);
@@ -127,7 +135,7 @@ export default async function PortfolioPage() {
   ];
   const [allocationsByTx, latestPrices] = await Promise.all([
     getAllocationsByTransaction(allTxIds),
-    getLatestPrices(priceAssets.map((a) => a.id)),
+    latestPricesPromise,
   ]);
   const priceBySymbol = new Map(
     priceAssets.map((a) => [a.symbol, latestPrices.get(a.id) ?? null])

@@ -163,7 +163,9 @@ async function backfillMethods(methodIds: string[], maxCalls: number = MASSIVE_C
       assetId: transactionAllocations.assetId,
       amount: transactionAllocations.amount,
     })
-    .from(transactionAllocations);
+    .from(transactionAllocations)
+    .innerJoin(transactions, eq(transactionAllocations.transactionId, transactions.id))
+    .where(inArray(transactions.investmentMethodId, methodIds));
   for (const r of existingRows) {
     const byAsset = existing.get(r.transactionId) ?? new Map<string, string>();
     byAsset.set(r.assetId, r.amount);

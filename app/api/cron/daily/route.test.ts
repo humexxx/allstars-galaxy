@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("@/lib/cron-auth", () => ({ isCronAuthorized: () => true }));
 vi.mock("@/lib/services/app-state-service", () => ({
+  claimAppStateDay: vi.fn(async () => true),
   getAppStateValue: vi.fn(),
   setAppState: vi.fn(),
 }));
@@ -17,7 +18,7 @@ vi.mock("@/lib/services/rapidapi-f1-news-service", () => ({
   refreshF1News: vi.fn(async () => ({ fetched: 0, stored: 0 })),
 }));
 
-import { getAppStateValue, setAppState } from "@/lib/services/app-state-service";
+import { claimAppStateDay, getAppStateValue, setAppState } from "@/lib/services/app-state-service";
 import { applyMonthlyInterest } from "@/lib/services/interest-service";
 import { refreshF1News } from "@/lib/services/rapidapi-f1-news-service";
 
@@ -160,7 +161,21 @@ describe("GET /api/cron/daily — F1 news", () => {
     expect(setAppState).toHaveBeenCalledWith("last_f1_news_run", OCT_16.toISOString());
   });
 
-  it("records a failure under its own key, so a re-run the same day tries again", async () => {
+  it("claims the day before asking, and spends nothing when the day is already claimed", async () => {
+    vi.setSystemTime(OCT_16);
+    stored({ last_interest_run: "2026-10-01T06:00:00.000Z", last_f1_news_run: "2026-10-15T00:00:04.000Z" });
+    // A run that failed earlier today holds the claim and stamped no success.
+    vi.mocked(claimAppStateDay).mockResolvedValueOnce(false);
+
+    const body = await run();
+
+    expect(claimAppStateDay).toHaveBeenCalledWith("last_f1_news_attempt", OCT_16);
+    expect(refreshF1News).not.toHaveBeenCalled();
+    expect(body.f1News).toEqual({ fetched: 0, stored: 0, skipped: true });
+    expect(body.failedOperations).toEqual([]);
+  });
+
+  it("records a failure under its own key, never as the day's successful run", async () => {
     vi.setSystemTime(OCT_16);
     stored({ last_interest_run: "2026-10-01T06:00:00.000Z", last_f1_news_run: "2026-10-15T00:00:04.000Z" });
     vi.mocked(refreshF1News).mockRejectedValueOnce(new Error("rapidapi f1 503 on /news"));
@@ -168,6 +183,7 @@ describe("GET /api/cron/daily — F1 news", () => {
     const body = await run();
 
     expect(body.failedOperations).toEqual(["f1_news"]);
+    expect(refreshF1News).toHaveBeenCalledTimes(1);
     expect(setAppState).toHaveBeenCalledWith("last_f1_news_error", OCT_16.toISOString(), "rapidapi f1 503 on /news");
     expect(vi.mocked(setAppState).mock.calls.some(([key]) => key === "last_f1_news_run")).toBe(false);
   });

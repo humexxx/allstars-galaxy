@@ -26,6 +26,7 @@ const tasksFindMany = vi.fn();
 const tasksFindFirst = vi.fn();
 const selectRows = vi.fn();
 const returningRows = vi.fn();
+const transactions = vi.fn();
 
 /** A builder that can also be awaited, the way drizzle's are. */
 function settled<T extends object>(chain: T): T & PromiseLike<undefined> {
@@ -78,7 +79,10 @@ vi.mock("@/db", () => {
       writes.push({ kind: "execute", where: render(query) });
       return Promise.resolve();
     },
-    transaction: (cb: (tx: unknown) => Promise<unknown>) => cb(db),
+    transaction: (cb: (tx: unknown) => Promise<unknown>) => {
+      transactions();
+      return cb(db);
+    },
   };
   return { db };
 });
@@ -279,6 +283,15 @@ describe("deleteBoardTask", () => {
     const [gap] = writesTo("board_tasks", "update");
     expect(gap.where?.sql).toContain('"board_date" = ');
     expect(gap.where?.params).toEqual([USER_ID, TODO.id, DAY, 1]);
+  });
+
+  it("deletes and closes the gap together, so a failure leaves no hole", async () => {
+    returningRows.mockReturnValueOnce([{ columnId: TODO.id, order: 1, boardDate: DAY }]);
+
+    await deleteBoardTask("t-1", USER_ID);
+
+    expect(transactions).toHaveBeenCalledOnce();
+    expect(writes.map((w) => w.kind)).toEqual(["delete", "update"]);
   });
 
   it("does nothing more when the task did not exist", async () => {

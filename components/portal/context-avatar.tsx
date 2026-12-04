@@ -49,8 +49,6 @@ export type ContextAvatarProps = { character?: MascotCharacter; className?: stri
   | { variant: "travel" | "portfolio" | "trading" | "board" | "road-paths" }
 );
 
-export type ContextAvatarVariant = NonNullable<ContextAvatarProps["variant"]>;
-
 export function ContextAvatar(props: ContextAvatarProps): ReactElement {
   const { character, className } = props;
   switch (props.variant) {

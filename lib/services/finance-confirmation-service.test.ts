@@ -1,4 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import type { SQL } from "drizzle-orm";
+import { PgDialect } from "drizzle-orm/pg-core";
 
 // The service exercises three db shapes:
 //   - chainable selects: db.select().from().where()[.orderBy().limit()]
@@ -200,6 +202,12 @@ function buildDebtConfirmation(
   return base as unknown as FinancePlanDebtConfirmation;
 }
 
+beforeEach(() => {
+  // A read nobody queued rows for finds none. `getLatestConfirmation` names
+  // its debt rows' confirmation by a subquery, which is a select of its own.
+  selectImpl.mockImplementation(() => makeSelectChain([]));
+});
+
 afterEach(() => {
   // Reset both call history AND any queued mockReturnValueOnce / mockResolvedValueOnce
   // values so leftover queue entries from one test don't bleed into the next.
@@ -219,14 +227,12 @@ afterEach(() => {
 
 describe("getLatestConfirmation", () => {
   it("returns null when there is no prior confirmation", async () => {
-    // First select (latest confirmation): chain ends in .limit() → []
     const first = makeSelectChain([]);
     selectImpl.mockReturnValueOnce(first);
 
     const result = await getLatestConfirmation(USER_ID);
 
     expect(result).toBeNull();
-    expect(selectImpl).toHaveBeenCalledTimes(1);
     expect(first.from).toHaveBeenCalledOnce();
     expect(first.where).toHaveBeenCalledOnce();
     expect(first.orderBy).toHaveBeenCalledOnce();
@@ -236,13 +242,12 @@ describe("getLatestConfirmation", () => {
   it("returns the latest row merged with its per-debt confirmations", async () => {
     const latest = buildConfirmation();
     const debtRows = [
-      buildDebtConfirmation({ debtId: "debt-A" }),
-      buildDebtConfirmation({ debtId: "debt-B", id: "debt-conf-2" }),
+      buildDebtConfirmation({ id: "dc-1", debtId: "debt-A" }),
+      buildDebtConfirmation({ id: "dc-2", debtId: "debt-B" }),
     ];
 
-    // First call: ends on .limit() returning [latest].
+    // In the order the service asks: the latest row, then its debt rows.
     const first = makeSelectChain([latest]);
-    // Second call: ends on .where() returning the debt rows.
     const second = makeSelectChain(debtRows);
 
     selectImpl.mockReturnValueOnce(first).mockReturnValueOnce(second);
@@ -253,7 +258,28 @@ describe("getLatestConfirmation", () => {
     expect(result?.id).toBe(latest.id);
     expect(result?.debtConfirmations).toHaveLength(2);
     expect(result?.debtConfirmations[0].debtId).toBe("debt-A");
-    expect(selectImpl).toHaveBeenCalledTimes(2);
+  });
+
+  it("asks for the debt rows without waiting for the latest row's id", async () => {
+    // The first read never answers: the second must already be on its way.
+    const pending = { ...makeSelectChain([]), then: () => new Promise(() => undefined) };
+    pending.from.mockReturnValue(pending);
+    pending.where.mockReturnValue(pending);
+    pending.orderBy.mockReturnValue(pending);
+    pending.limit.mockReturnValue(pending);
+    const debts = makeSelectChain([]);
+    const newest = makeSelectChain([]);
+    selectImpl
+      .mockReturnValueOnce(pending)
+      .mockReturnValueOnce(debts)
+      .mockReturnValueOnce(newest);
+
+    void getLatestConfirmation(USER_ID);
+    await vi.waitFor(() => expect(debts.where).toHaveBeenCalledOnce());
+
+    // The confirmation is named by a subquery: the user's newest, one row.
+    expect(newest.orderBy).toHaveBeenCalledOnce();
+    expect(newest.limit).toHaveBeenCalledWith(1);
   });
 });
 
@@ -401,12 +427,21 @@ describe("getConfirmationStatus", () => {
   });
 
   it("a confirmation from an earlier period doesn't count for this one", async () => {
+    // The database is asked for the period's days only (Apr 15 – May 14, both
+    // inclusive), newest first, one row — so Apr 14 never comes back.
     const plan = buildPlan({ confirmationDayOfMonth: 15 });
-    selectImpl.mockReturnValueOnce(
-      makeSelectChain([buildConfirmation({ confirmationMonth: "2026-04-14" })])
-    );
+    const chain = makeSelectChain([]);
+    selectImpl.mockReturnValueOnce(chain);
+
     const status = await getConfirmationStatus(plan, USER_ID, new Date(Date.UTC(2026, 4, 10)));
+
     expect(status.isDue).toBe(true);
+    const where = new PgDialect().sqlToQuery(chain.where.mock.calls[0][0] as SQL);
+    expect(where.sql).toContain('"finance_plan_confirmations"."confirmation_month" >= ');
+    expect(where.sql).toContain('"finance_plan_confirmations"."confirmation_month" <= ');
+    expect(where.params.slice(-2)).toEqual(["2026-04-15", "2026-05-14"]);
+    expect(chain.orderBy).toHaveBeenCalledOnce();
+    expect(chain.limit).toHaveBeenCalledWith(1);
   });
 });
 

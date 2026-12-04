@@ -16,5 +16,15 @@ export type IsoDateData = z.infer<typeof isoDateSchema>;
 /** Non-negative money, up to 2 decimals — mirrors the DB CHECK constraints. */
 export const moneySchema = z
   .string()
-  .regex(/^\d+(\.\d{1,2})?$/, "Must be a non-negative number with up to 2 decimals");
+  .regex(/^\d{1,13}(\.\d{1,2})?$/, "Must be a non-negative number with up to 2 decimals");
 export type MoneyData = z.infer<typeof moneySchema>;
+
+/**
+ * A web address a page may link to. `z.url()` alone takes `javascript:` and
+ * `data:`, and these end up in an `href` on pages anyone with a link can open.
+ */
+export const httpUrlSchema = z
+  .url()
+  .max(2000)
+  .refine((value) => /^https?:\/\//i.test(value), "Must be an http(s) address");
+export type HttpUrlData = z.infer<typeof httpUrlSchema>;

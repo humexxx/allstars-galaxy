@@ -121,6 +121,9 @@ export function VoiceButton({
   const [levels, setLevels] = useState<number[]>(() => Array(BARS).fill(0));
   const recognition = useRef<Recognition | null>(null);
   const stopMeter = useRef<(() => void) | null>(null);
+  // Counts dictations begun and ended, so a microphone granted late knows
+  // whether it is still wanted.
+  const meterRun = useRef(0);
 
   useImperativeHandle(ref, () => ({
     cancel: () => {
@@ -136,6 +139,7 @@ export function VoiceButton({
   useEffect(
     () => () => {
       recognition.current?.stop();
+      meterRun.current += 1;
       stopMeter.current?.();
     },
     []
@@ -143,7 +147,14 @@ export function VoiceButton({
 
   async function startMeter(): Promise<void> {
     try {
+      const run = ++meterRun.current;
       const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      // The grant can land after the dictation it was for has already ended
+      // (or the button is gone): nothing is left to stop this microphone.
+      if (meterRun.current !== run) {
+        stream.getTracks().forEach((t) => t.stop());
+        return;
+      }
       const context = new AudioContext();
       const analyser = context.createAnalyser();
       analyser.fftSize = 64;
@@ -186,6 +197,7 @@ export function VoiceButton({
     };
     rec.onend = () => {
       setListening(false);
+      meterRun.current += 1;
       stopMeter.current?.();
       stopMeter.current = null;
     };

@@ -91,6 +91,15 @@ describe("POST /api/sports/assistant", () => {
     expect(converse).not.toHaveBeenCalled();
   });
 
+  it("refuses a body over the ceiling with a 413, after the admin gate", async () => {
+    const big = { messages: [{ role: "user", content: "a".repeat(600 * 1024) }] };
+    as("user");
+    expect((await post(big)).status).toBe(403);
+    as("admin");
+    expect((await post(big)).status).toBe(413);
+    expect(converse).not.toHaveBeenCalled();
+  });
+
   it("is off without an API key, even for an admin", async () => {
     as("admin");
     delete process.env.ANTHROPIC_API_KEY;

@@ -1,4 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import type { SQL } from "drizzle-orm";
+import { PgDialect } from "drizzle-orm/pg-core";
 
 // snapshot-service mixes several DB shapes:
 //   - db.select({...}).from().where().groupBy()              (createDailySnapshots balances)
@@ -572,22 +574,28 @@ describe("createManualSnapshotsForAllPortfolios", () => {
 // ---------- deleteManualSnapshotsForAllPortfolios ----------
 
 describe("deleteManualSnapshotsForAllPortfolios", () => {
-  it("returns processed count of 0 when no portfolios exist", async () => {
-    selectQueue = [[]];
-
-    const result = await deleteManualSnapshotsForAllPortfolios();
-
-    expect(result).toEqual({ portfoliosProcessed: 0 });
-    expect(deleteMock).not.toHaveBeenCalled();
-  });
-
-  it("issues one delete per portfolio", async () => {
-    selectQueue = [[{ id: PORTFOLIO_A }, { id: PORTFOLIO_B }]];
+  it("reports how many portfolios there are", async () => {
+    selectQueue = [[{ count: 2 }]];
 
     const result = await deleteManualSnapshotsForAllPortfolios();
 
     expect(result).toEqual({ portfoliosProcessed: 2 });
-    expect(deleteMock).toHaveBeenCalledTimes(2);
-    expect(deleteWhere).toHaveBeenCalledTimes(2);
+  });
+
+  it("deletes every manual snapshot in one statement, whatever the portfolio", async () => {
+    selectQueue = [[{ count: 2 }]];
+
+    await deleteManualSnapshotsForAllPortfolios();
+
+    expect(deleteMock).toHaveBeenCalledOnce();
+    const where = new PgDialect().sqlToQuery(deleteWhere.mock.calls[0][0] as SQL);
+    expect(where.sql).toBe('"portfolio_snapshots"."source" = $1');
+    expect(where.params).toEqual(["manual"]);
+  });
+
+  it("reports 0 when no portfolios exist", async () => {
+    selectQueue = [[{ count: 0 }]];
+
+    expect(await deleteManualSnapshotsForAllPortfolios()).toEqual({ portfoliosProcessed: 0 });
   });
 });

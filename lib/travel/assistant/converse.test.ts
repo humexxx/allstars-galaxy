@@ -70,6 +70,7 @@ async function run(turns: Turn[], modelId = "claude-opus-5-5") {
     client,
     model: aiModel(modelId),
     userId: USER,
+    today: "2026-12-02",
     history: [{ role: "user", content: "Plan Orlando" }],
     added,
     send: (e) => events.push(e),
@@ -109,6 +110,7 @@ describe("converse", () => {
       { content: [text("Revisá la tarjeta")], stop_reason: "end_turn" },
     ]);
     expect(previewTravelChanges).toHaveBeenCalledOnce();
+    expect(vi.mocked(previewTravelChanges).mock.calls[0][2]).toBe("2026-12-02");
     expect(events).toContainEqual({
       type: "proposal",
       proposal: { id: "toolu_9", set, lines: [expect.objectContaining({ title: "Universal Studios" })], previews: [] },
@@ -178,6 +180,7 @@ describe("converse's model and spend", () => {
       client,
       model: aiModel("claude-opus-5-5"),
       userId: USER,
+      today: "2026-12-02",
       history: [{ role: "user", content: "Hola" }],
       added,
       send: () => undefined,

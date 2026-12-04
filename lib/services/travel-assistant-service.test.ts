@@ -67,11 +67,20 @@ import { readUndo, signUndo } from "@/lib/travel/assistant/undo-token";
 import { loadTripWithRelations, setItemMembers } from "@/lib/services/travel-service";
 
 import {
-  applyTravelChanges,
-  previewTravelChanges,
+  applyTravelChanges as applyOn,
+  previewTravelChanges as previewOn,
   TravelChangeError,
   undoTravelChanges,
 } from "./travel-assistant-service";
+
+// The reader's day, which is not the server's: Dec 2 in Costa Rica is already
+// Dec 3 in UTC.
+const TODAY = "2026-12-02";
+type ChangeSet = Parameters<typeof applyOn>[1];
+const applyTravelChanges = (userId: string, set: ChangeSet): ReturnType<typeof applyOn> =>
+  applyOn(userId, set, TODAY);
+const previewTravelChanges = (userId: string, set: ChangeSet): ReturnType<typeof previewOn> =>
+  previewOn(userId, set, TODAY);
 
 const USER = "11111111-1111-4111-8111-111111111111";
 const TRIP = "22222222-2222-4222-8222-222222222222";

@@ -429,13 +429,13 @@ function BundleMessage({
 
   return (
     <div className="flex flex-col gap-4">
-      <div className="flex flex-wrap items-end gap-x-6 gap-y-3">
-        <Field className="w-40 gap-1.5">
-          <FieldLabel htmlFor="trips-message-language" className="text-xs">
-            Language
-          </FieldLabel>
+      {/* One setting a row, its name on the left and its control on the
+          right: a select beside three switches wrapped differently at every
+          width, and none of them lined up. */}
+      <div className="divide-y rounded-lg border">
+        <OptionRow id="trips-message-language" label="Language">
           <Select value={language} onValueChange={(v) => setLanguage(v as MessageLanguage)}>
-            <SelectTrigger id="trips-message-language" className="w-full">
+            <SelectTrigger id="trips-message-language" size="sm" className="w-32">
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
@@ -445,41 +445,44 @@ function BundleMessage({
               </SelectGroup>
             </SelectContent>
           </Select>
-        </Field>
-        <label className="flex h-9 items-center gap-2 text-sm">
-          <Switch checked={prices} onCheckedChange={setPrices} />
-          Prices and payments
-        </label>
+        </OptionRow>
+        <OptionRow
+          id="trips-message-prices"
+          label="Prices and payments"
+          hint={person ? `${person.name.split(" ")[0]}'s part of each thing` : "What each thing costs its trip"}
+        >
+          <Switch id="trips-message-prices" checked={prices} onCheckedChange={setPrices} />
+        </OptionRow>
         {prices && oneTotal && (
-          <label className="flex h-9 items-center gap-2 text-sm">
-            <Switch checked={subtotals} onCheckedChange={setSubtotals} />
-            Subtotal for each trip
-          </label>
+          <OptionRow
+            id="trips-message-subtotals"
+            label="Subtotal for each trip"
+            hint="Besides the one total at the end"
+          >
+            <Switch id="trips-message-subtotals" checked={subtotals} onCheckedChange={setSubtotals} />
+          </OptionRow>
         )}
-        {link && (
-          <label className="flex h-9 items-center gap-2 text-sm">
-            <Switch checked={withLink} onCheckedChange={setWithLink} />
-            End with the link
-          </label>
-        )}
+        <OptionRow
+          id="trips-message-link"
+          label="End with the link"
+          hint={link ? "The one that opens these trips" : "Create one in the Link tab first"}
+        >
+          <Switch
+            id="trips-message-link"
+            checked={link !== null && withLink}
+            onCheckedChange={setWithLink}
+            disabled={link === null}
+          />
+        </OptionRow>
       </div>
 
-      <div className="flex flex-col gap-2">
-        <pre
-          aria-label="The message"
-          tabIndex={0}
-          className="max-h-72 overflow-y-auto rounded-lg border bg-muted/30 p-3 font-sans text-sm whitespace-pre-wrap outline-none focus-visible:ring-2 focus-visible:ring-ring"
-        >
-          {message}
-        </pre>
-        <Text variant="small">
-          {person
-            ? "Prices are this traveller's part of each thing, not what it costs in all."
-            : "Prices are what each thing costs its trip. A range is an estimate."}
-          {prices && oneTotal && !subtotals && " The total at the end adds up every trip."}
-          {!link && " Create a link in the Link tab and the message can end with it."}
-        </Text>
-      </div>
+      <pre
+        aria-label="The message"
+        tabIndex={0}
+        className="max-h-64 overflow-y-auto rounded-lg border bg-muted/30 p-3 font-sans text-sm whitespace-pre-wrap outline-none focus-visible:ring-2 focus-visible:ring-ring"
+      >
+        {message}
+      </pre>
 
       <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
         {canShare && (
@@ -493,6 +496,29 @@ function BundleMessage({
           {copied ? "Copied" : "Copy message"}
         </Button>
       </div>
+    </div>
+  );
+}
+
+/** A setting of the message: what it is, a word on what it does, and its control at the end of the row. */
+function OptionRow({
+  id,
+  label,
+  hint,
+  children,
+}: {
+  id: string;
+  label: string;
+  hint?: string;
+  children: React.ReactNode;
+}): React.ReactElement {
+  return (
+    <div className="flex min-h-12 items-center justify-between gap-3 px-3 py-2">
+      <label htmlFor={id} className="flex min-w-0 flex-col">
+        <span className="text-sm font-medium">{label}</span>
+        {hint && <span className="truncate text-xs text-muted-foreground">{hint}</span>}
+      </label>
+      <div className="shrink-0">{children}</div>
     </div>
   );
 }

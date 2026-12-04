@@ -37,6 +37,12 @@ if (process.env.NODE_ENV === "development") {
 // the pool has connections (10) then waits forever on a few of them, and each
 // one takes its connection out of the pool for good. Measured: 9 of 30 lost in
 // one burst with the default, 0 of 360 with this.
+//
+// It needs patches/postgres@3.4.9.patch: unpatched, the driver reserves a
+// transaction's connection only on the far side of that pipeline check, so
+// with pipelining off every `db.transaction` threw after `begin` had gone out
+// and handed the connection back mid-transaction. `db/wire.test.ts` fails
+// without the patch; a driver upgrade has to carry it or drop this option.
 export const client = postgres(url, {
   prepare: false,
   // Read by the driver, missing from its typings.

@@ -429,7 +429,8 @@ export async function deletePlan(userId: string, planId: string): Promise<void> 
       }
     }
   });
-  // The plan's confirmations went with it.
+  // Its confirmations stay (the plan id is set null), but which plan is main
+  // may have changed, and with it which legacy rows count.
   noteConfirmationWrite();
 }
 

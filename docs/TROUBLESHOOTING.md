@@ -196,3 +196,15 @@ is why the whole portal eventually stops.
 by `db/index.test.ts`. Do not remove it while the app talks to the transaction
 pooler. Measured on 2026-12-04: 9 of 30 queries lost in one burst with the
 driver's default, 0 of 360 with it off.
+
+The option alone breaks every transaction: the driver reserves a transaction's
+connection only after its pipeline check, so with pipelining off `begin` goes
+out, the callback throws (`Cannot set properties of undefined (setting
+'onclose')`) and the connection returns to the pool mid-transaction.
+[`patches/postgres@3.4.9.patch`](../patches/postgres@3.4.9.patch) moves the
+reservation first (pnpm applies it on install, `pnpm-workspace.yaml`), and
+`db/wire.test.ts` runs the driver against a fake Postgres to prove both halves:
+transactions commit and roll back, and no query is written to a waiting
+connection. Upgrading `postgres` means re-making the patch for the new version;
+the install fails loudly if it no longer applies. `pnpm build` runs
+`scripts/check-driver-patch.mjs` first and refuses to build an unpatched driver.

@@ -247,10 +247,10 @@ describe("picking trips to share together", () => {
     expect(share.disabled).toBe(true);
 
     fireEvent.click(boxes[0]);
-    expect(screen.getByRole("status").textContent).toBe("1 picked — one more");
+    expect(screen.getByRole("status").textContent).toBe("1picked · one more");
     expect(share.disabled).toBe(true);
     fireEvent.click(boxes[1]);
-    expect(screen.getByRole("status").textContent).toBe("2 picked");
+    expect(screen.getByRole("status").textContent).toBe("2picked");
     expect(share.disabled).toBe(false);
     expect(screen.getByRole("banner")).toContainElement(share);
     fireEvent.click(share);

@@ -174,18 +174,33 @@ function SelectionActions({
   onCancel: () => void;
 }) {
   return (
-    <div role="group" aria-label="Trips to share" className="ml-auto flex min-w-0 items-center gap-2">
-      <Text as="p" role="status" className="min-w-0 truncate text-sm text-muted-foreground">
-        {count === 0
-          ? "Pick two or more"
-          : count === 1
-            ? "1 picked — one more"
-            : `${count} picked${count >= MAX_BUNDLE_TRIPS ? ` — the most` : ""}`}
+    // One pill for the three of them: loose in the header, a grey sentence
+    // and two buttons read as leftovers of the row rather than as a mode.
+    <div
+      role="group"
+      aria-label="Trips to share"
+      className="ml-auto flex w-full min-w-0 animate-in items-center sm:w-auto gap-1 rounded-full border bg-card p-1 pl-3 shadow-xs fade-in zoom-in-95 duration-200"
+    >
+      <Text as="p" role="status" className="mr-1 flex min-w-0 flex-1 items-center gap-1.5 truncate text-sm">
+        {count > 0 && (
+          <span className="grid h-5 min-w-5 place-items-center rounded-full bg-primary px-1.5 text-xs font-semibold text-primary-foreground tabular-nums">
+            {count}
+          </span>
+        )}
+        <span className={cn("truncate", count < 2 ? "text-muted-foreground" : "font-medium")}>
+          {count === 0
+            ? "Pick two or more"
+            : count === 1
+              ? "picked · one more"
+              : count >= MAX_BUNDLE_TRIPS
+                ? "picked · the most"
+                : "picked"}
+        </span>
       </Text>
-      <Button variant="outline" onClick={onCancel}>
+      <Button variant="ghost" size="sm" onClick={onCancel}>
         Cancel
       </Button>
-      <Button onClick={onShare} disabled={count < 2}>
+      <Button size="sm" onClick={onShare} disabled={count < 2}>
         <Share2 />
         Share
       </Button>

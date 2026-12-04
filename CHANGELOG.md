@@ -1,5 +1,71 @@
 # Changelog
 
+## [0.24.0](https://github.com/humexxx/allstars-galaxy/compare/v0.23.0...v0.24.0) (2026-12-04)
+
+
+### Features
+
+* **entertainment:** a home-and-away tie shows each leg beside its aggregate ([4f3a02b](https://github.com/humexxx/allstars-galaxy/commit/4f3a02b6e2da1d456dcd213b28e9c4d17012b3c1))
+* **entertainment:** highlights for La Liga and MLS, and on the dashboard's sport cards ([670bcc1](https://github.com/humexxx/allstars-galaxy/commit/670bcc1209ab6399df657e6a1b98c90adb0e28b7))
+* **entertainment:** the whole game's recap first, Watch only where one exists, a series by game ([04f9303](https://github.com/humexxx/allstars-galaxy/commit/04f9303b93d5552fe5c9d71432c8ddc60eb6cfb2))
+* **entertainment:** watch a finished game's highlights, for the NBA, NFL, MLB and NHL ([7b2cfdc](https://github.com/humexxx/allstars-galaxy/commit/7b2cfdc3bcd9ed69db310fa208e007f0a31492f5))
+* **finance:** every account has a plan, and empty dashboard widgets stay out ([b119de5](https://github.com/humexxx/allstars-galaxy/commit/b119de5cd0e7ce21513931025f1796a28a23855b))
+* **landing:** show the product itself: a drawn dashboard, a module mosaic, how they connect ([cf1e000](https://github.com/humexxx/allstars-galaxy/commit/cf1e000366e96bb57ee5b506ffbce551c4baa0d7))
+* **portal:** a public Modules page, hidden switched-off modules, one impersonation pill ([0344700](https://github.com/humexxx/allstars-galaxy/commit/0344700016895fbd4bd73841051667438e671cab))
+* **portal:** area tabs in the header, a folding sidebar with search, finance under its own area ([473e1bd](https://github.com/humexxx/allstars-galaxy/commit/473e1bda94391da1d983f2299fee089602045727))
+* **portal:** the dashboard's greeting in the header, and charts drawn light ([c216eed](https://github.com/humexxx/allstars-galaxy/commit/c216eed00d293a5fe268f41f29a3798325e297ec))
+* **portfolio:** a by-method card, and the Methods tab only for a method's owner ([d460dbc](https://github.com/humexxx/allstars-galaxy/commit/d460dbcf6f67398390ab6eb99afe07ae455a2940))
+* **travel:** a day's items can be dragged into the order they happen ([1fa18d8](https://github.com/humexxx/allstars-galaxy/commit/1fa18d89a3215ae04c9286be9938680f18adb1b1))
+* **travel:** a map of the trips, countries visited and planned, each opening into its regions ([02f8994](https://github.com/humexxx/allstars-galaxy/commit/02f8994ccaf68cd0de4fd91a5e6311ee83efe22d))
+* **travel:** a traveller's discount, on the whole trip or on one item ([29e62a5](https://github.com/humexxx/allstars-galaxy/commit/29e62a57bb87b09da962de6924d3a12f3a895d0e))
+* **travel:** a trip can be shared as a message, not only as a link ([bbbca5e](https://github.com/humexxx/allstars-galaxy/commit/bbbca5e716dd6c130bf9cee7079c2a955fde814c))
+* **travel:** an applied proposal settles into the page instead of blinking out ([780ce75](https://github.com/humexxx/allstars-galaxy/commit/780ce754bb86d27ad3854fcfab533e82d81773e3))
+* **travel:** picking trips to share is one pill in the header ([586a756](https://github.com/humexxx/allstars-galaxy/commit/586a7567bf29557c4245ac9fd580a7765be0a523))
+* **travel:** picking trips to share lives in the header, and the message ends with one total ([cd7f64b](https://github.com/humexxx/allstars-galaxy/commit/cd7f64bca9307b22ecdc430303f5c833159e0f5d))
+* **travel:** places the assistant proposes are shown on the map before they are applied ([9b65a68](https://github.com/humexxx/allstars-galaxy/commit/9b65a68a09d3a489394688566843bb34eb589e25))
+* **travel:** places visited before the trips were kept here can be logged onto the map ([a79e089](https://github.com/humexxx/allstars-galaxy/commit/a79e08990e53e4f1e7463aca47b17fa461bc0c9e))
+* **travel:** several trips can be shared together, behind one link or in one message ([f0a9065](https://github.com/humexxx/allstars-galaxy/commit/f0a9065b9a3d1a31670879748697760ff7cdd485))
+* **travel:** the assistant logs and removes places already visited ([58cb825](https://github.com/humexxx/allstars-galaxy/commit/58cb8250fc42a5dcff8da19528bd0a5af29f5f93))
+* **travel:** the assistant reorders a day as one change, shown as a numbered list ([90156f0](https://github.com/humexxx/allstars-galaxy/commit/90156f09c8cd6f159e21506ac7212df79c70351a))
+* **travel:** the assistants' chat moves like an AI surface, and a proposal arrives on the page ([9f1dd29](https://github.com/humexxx/allstars-galaxy/commit/9f1dd29d5fb89e00d5d5adc0f0b7450c9e52d158))
+* **travel:** the item dialog sorts its fields into three tabs ([e07357a](https://github.com/humexxx/allstars-galaxy/commit/e07357a693f0354a4749b44725a8e633903cddb2))
+* **travel:** the place list floats over the form and reaches small towns ([8ddf87c](https://github.com/humexxx/allstars-galaxy/commit/8ddf87c7808d4071c063e22b25bf32b586fc5fa3))
+* **travel:** the several-trips message lists its settings one a row ([916a727](https://github.com/humexxx/allstars-galaxy/commit/916a727f243cc9047723ad3f3efc79d659db79b5))
+* **travel:** the single-trip message lists its settings like the several-trips one ([98bbc5a](https://github.com/humexxx/allstars-galaxy/commit/98bbc5a62430d09384e98bca04e0a6d9b230061a))
+* **travel:** the trips map zooms by hand, and a trip's view switch moves to its itinerary ([5c892a1](https://github.com/humexxx/allstars-galaxy/commit/5c892a19ddd3d0abeb38ef574945bef8e4b854c1))
+* **travel:** the trips page header offers each view its own actions ([268d563](https://github.com/humexxx/allstars-galaxy/commit/268d5638de32a5c868900b8d5a06b0592261297a))
+* **travel:** the visit form suggests places as they are typed ([f644bef](https://github.com/humexxx/allstars-galaxy/commit/f644befbdeb1499003bc37ac6fbcfc5fafc6cd3a))
+* **travel:** trips shared together, a map of places, steadier assistant proposals, and a new look ([1a1799e](https://github.com/humexxx/allstars-galaxy/commit/1a1799e6f78cf7db2234ed8fd8a8331d63fae94f))
+* **ui:** a flat tonal look in the manner of Google's AI surfaces ([ac50a6f](https://github.com/humexxx/allstars-galaxy/commit/ac50a6f2d933f850b0d63b24589b498fdfbd6e04))
+* **ui:** a press on the page puts an assistant's window away ([d0c82fc](https://github.com/humexxx/allstars-galaxy/commit/d0c82fcb0e1ce7faacecae0118e0e754acabef46))
+
+
+### Bug Fixes
+
+* **entertainment:** a tour's next event in a gap, a tie's goals so far, a way back from a race ([7214ae1](https://github.com/humexxx/allstars-galaxy/commit/7214ae1065560df69e09f23adcfbc97f81bec72b))
+* **entertainment:** identify the app to Jolpica, whose Cloudflare now refuses a bare fetch ([33d6801](https://github.com/humexxx/allstars-galaxy/commit/33d6801642b450a3da4c07154ae7b069add91c61))
+* **travel:** a price a proposal changes reads as a soft chip with its direction ([4dd0d47](https://github.com/humexxx/allstars-galaxy/commit/4dd0d475d2f064918f8a40724a5ea728643c9ad3))
+* **travel:** a proposal's day strip leaves out what stays on its days ([6dd7d51](https://github.com/humexxx/allstars-galaxy/commit/6dd7d5137385e5c07cb7cf79e0ef9adf8474ab8f))
+* **travel:** a proposal's pending rows stand apart, each with a whole outline ([4999379](https://github.com/humexxx/allstars-galaxy/commit/499937952c9efe7931785f69a2fefdcb97b2e661))
+* **travel:** an applied proposal no longer shows the old trip for a moment ([832cf2c](https://github.com/humexxx/allstars-galaxy/commit/832cf2cc7b17831033114cb66d2db382390d77e8))
+* **travel:** an applied proposal settles into the page without a jump at the end ([0bbbfbb](https://github.com/humexxx/allstars-galaxy/commit/0bbbfbb0269321ed49f1b74b8892fd1389325c12))
+* **travel:** an item whose photos a proposal changes is lit up, the new pictures marked ([906f320](https://github.com/humexxx/allstars-galaxy/commit/906f320c399729ea97db2677180bf76e512cb1c6))
+* **travel:** the trip message leaves out the estimate label and the nights ([223d05a](https://github.com/humexxx/allstars-galaxy/commit/223d05a895ebce29b0899983b0adb1adaebf1713))
+* **travel:** what the pre-merge review found, in sharing, the map, the item form and highlights ([2f4a9c2](https://github.com/humexxx/allstars-galaxy/commit/2f4a9c24edc0b50816be9320600bd4274d60ee79))
+* **ui:** a proposal card closes the assistant's answer, its text reads above it ([a5050f9](https://github.com/humexxx/allstars-galaxy/commit/a5050f979ea5831c6b5d6cbbea7016f11ebbb883))
+* **ui:** every page reads right at phone, tablet and laptop widths ([8518531](https://github.com/humexxx/allstars-galaxy/commit/851853150c4eefaa4f54a252df0bdcd9efc4110e))
+* **ui:** one page-title style and a hierarchy nothing in a page outranks ([3718a58](https://github.com/humexxx/allstars-galaxy/commit/3718a58e2779f5d4de06a2d42efc0d139126edc8))
+* **ui:** sending a message ends the dictation, the language switch sits over the send arrow ([c25125c](https://github.com/humexxx/allstars-galaxy/commit/c25125c22c1e7d022010f7d4ed9406489dff957e))
+* **ui:** the assistant's Apply sits at the card's right edge, toasts show at the top ([55387ce](https://github.com/humexxx/allstars-galaxy/commit/55387cecbacf51c8a352e30cb29403adc77fbd5f))
+* **ui:** the dev-tools wrench sits over the assistant button, not under it ([308d296](https://github.com/humexxx/allstars-galaxy/commit/308d296e87ae9b1e2877ee539bafa165a2bc924a))
+* **ui:** toasts show at the top right, under the header ([09fa438](https://github.com/humexxx/allstars-galaxy/commit/09fa438855e8098824ce21333ea53ec2f6657fb8))
+
+
+### Refactor
+
+* **travel:** the map loads when its tab opens, in files of one job each, tested and documented ([653eec8](https://github.com/humexxx/allstars-galaxy/commit/653eec8056664d61cb273c08d455c96f6a9ea388))
+* **travel:** travellers are a tab of Edit, not a button of their own on the banner ([c2431ef](https://github.com/humexxx/allstars-galaxy/commit/c2431ef5f10416134c248d8e57bca29b65950a00))
+
 ## [0.23.0](https://github.com/humexxx/allstars-galaxy/compare/v0.22.0...v0.23.0) (2026-11-23)
 
 

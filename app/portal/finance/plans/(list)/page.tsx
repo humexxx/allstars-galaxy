@@ -9,7 +9,8 @@ import type { PlanSummary } from "@/types/finance";
 import type { PlanTimeline } from "@/lib/finance/chart-series";
 
 import { requireModulePage } from "@/lib/services/module-access-service";
-import { ensureDefaultPlan, listUserPlansWithLines } from "@/lib/services/finance-plan-service";
+import { ensureDefaultPlanLogged } from "@/lib/services/finance-default-plan";
+import { listUserPlansWithLines } from "@/lib/services/finance-plan-service";
 import { getLastConfirmedDay } from "@/lib/services/finance-confirmation-service";
 import { loadPlanOverviews } from "@/lib/services/finance-snapshot-service";
 import { getRequestTimeZone, readRequestTimeZone } from "@/lib/utils/request-today";
@@ -27,7 +28,7 @@ export default async function FinancePlansPage() {
   // Every account has a plan: one without gets its empty default before the
   // list is read, once the reader's zone is known (it dates the plan).
   const knownZone = await readRequestTimeZone();
-  if (knownZone) await ensureDefaultPlan(ctx.effectiveUserId, todayInTimeZone(knownZone));
+  if (knownZone) await ensureDefaultPlanLogged(ctx.effectiveUserId, todayInTimeZone(knownZone));
   const plans = await listUserPlansWithLines(ctx.effectiveUserId);
 
   // Every plan calibrated and projected exactly as its own page does it

@@ -8,6 +8,7 @@ type Candidate = PlaceRef & { weight: number };
 export type PlaceIndex = {
   countries: Map<string, string>;
   countryNames: Map<string, string>;
+  countryWeight: Map<string, number>;
   regions: Map<string, Candidate[]>;
   regionNames: Map<string, string>;
   cities: Map<string, Candidate[]>;
@@ -69,9 +70,11 @@ export function buildPlaceIndex(gazetteer: Gazetteer, cityNamesOfAirports: Itera
   for (const [alias, cc] of Object.entries(COUNTRY_ALIASES)) countries.set(alias, cc);
 
   const regionWeight = new Map<string, number>();
+  const countryWeight = new Map<string, number>();
   const cities = new Map<string, Candidate[]>();
   for (const [name, country, region, thousands, other] of gazetteer.cities) {
     if (region) regionWeight.set(region, (regionWeight.get(region) ?? 0) + thousands);
+    countryWeight.set(country, (countryWeight.get(country) ?? 0) + thousands);
     const candidate = { country, region: region || null, weight: thousands };
     const key = foldPlace(name);
     push(cities, key, candidate);
@@ -92,7 +95,7 @@ export function buildPlaceIndex(gazetteer: Gazetteer, cityNamesOfAirports: Itera
     const candidate = { country: code.slice(0, 2), region: code, weight: regionWeight.get(code) ?? 0 };
     for (const key of new Set([name, ...others].map(foldPlace))) push(regions, key, candidate);
   }
-  return { countries, countryNames, regions, regionNames, cities, airports: gazetteer.airports };
+  return { countries, countryNames, countryWeight, regions, regionNames, cities, airports: gazetteer.airports };
 }
 
 function airportPlace(index: PlaceIndex, code: string): PlaceRef | null {
@@ -174,6 +177,18 @@ export function resolvePlace(index: PlaceIndex, raw: string, near: ReadonlySet<s
   // Nothing in the name itself: what follows the comma is still where it is.
   const [country] = inCountries;
   if (!country) return best(inRegions, near);
+  // "Helen, Georgia": one word that is a country and somebody else's state. The
+  // trip's other places settle it; without them, the one more people live in.
+  if (inCountries.size === 1 && !near.has(country)) {
+    const [namesake] = qualifiers
+      .filter((q) => index.countries.get(q) === country)
+      .flatMap((q) => index.regions.get(q) ?? [])
+      .filter((r) => r.country !== country)
+      .sort((a, b) => Number(near.has(b.country)) - Number(near.has(a.country)) || b.weight - a.weight);
+    if (namesake && (near.has(namesake.country) || namesake.weight > (index.countryWeight.get(country) ?? 0))) {
+      return { country: namesake.country, region: namesake.region };
+    }
+  }
   // "Monteverde, Puntarenas, Costa Rica": the province is named even when the town is unknown.
   // A qualifier that is the country's own name is not also its namesake state ("Cozumel, Mexico").
   const inside = qualifiers

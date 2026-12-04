@@ -204,6 +204,11 @@ async function fetchHighlights(game: HighlightGame): Promise<GameHighlights> {
   return highlightsFrom(summary, events.find((e) => e.id === game.eventId)?.video);
 }
 
+/** The game as the cache keys it: its day, not the instant the caller sent. */
+function keyed(game: HighlightGame): HighlightGame {
+  return { ...game, kickoff: `${easternDay(game.kickoff)}T17:00:00Z` };
+}
+
 const cachedHighlights = unstable_cache(fetchHighlights, ["espn:game-highlights:v2"], {
   revalidate: REVALIDATE_SECONDS,
   tags: ["sports:highlights"],
@@ -218,8 +223,10 @@ const cachedHighlights = unstable_cache(fetchHighlights, ["espn:game-highlights:
  * clips".
  */
 export async function getGameHighlights(game: HighlightGame): Promise<GameHighlights> {
-  return cachedHighlights(game);
+  // The kickoff only says which day's scores bar to read: kept whole in the key,
+  // every instant a caller could send would be its own entry and its own fetch.
+  return cachedHighlights(keyed(game));
 }
 
 /** Pure helpers, exported for their tests. */
-export const __testing = { highlightsFrom, easternDay, eventOf };
+export const __testing = { highlightsFrom, easternDay, eventOf, keyed };

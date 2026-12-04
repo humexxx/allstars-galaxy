@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import type { TripWithRelations } from "@/types/travel";
 
-import { messageDays, tripMessage, tripsMessage } from "./share-message";
+import { messageDays, tripMessage, tripsBill, tripsMessage } from "./share-message";
 
 type Trip = Parameters<typeof tripMessage>[0];
 const item = (over: Record<string, unknown>): Trip["items"][number] =>
@@ -129,9 +129,36 @@ describe("tripsMessage", () => {
   };
   const ANA = { name: "Ana", memberIds: { t1: "ana", t2: "ana2" } };
 
-  it("puts one traveller's part of each trip, then what they come to together", () => {
+  it("gives one total at the end, and none of each trip's own", () => {
+    expect(tripsMessage([CHARLOTTE, ORLANDO], { person: ANA, language: "es", prices: true })).toBe(
+      [
+        "🧳 2 viajes para Ana",
+        "",
+        "🌍 Charlotte",
+        "📅 12 – 16 ene 2027 · 5 días",
+        "",
+        "🏨 Hotel · 12 – 16 ene · $400",
+        "",
+        "➖➖➖",
+        "",
+        "🌍 Orlando",
+        "📅 5 – 9 mar 2027 · 5 días",
+        "",
+        "🎢 Theme park · 6 mar · ≈ $150 – $200",
+        "",
+        "➖➖➖",
+        "",
+        "🧮 Los 2 viajes",
+        "💰 Parte de Ana: ≈ $550 – $600",
+        "💵 Aportado: $250",
+        "⏳ Falta: $300 (hasta $350)",
+      ].join("\n")
+    );
+  });
+
+  it("adds each trip's subtotal when asked", () => {
     expect(
-      tripsMessage([CHARLOTTE, ORLANDO], { person: ANA, language: "es", prices: true, link: "https://x.test/trips/set/abc" })
+      tripsMessage([CHARLOTTE, ORLANDO], { person: ANA, language: "es", prices: true, subtotals: true, link: "https://x.test/trips/set/abc" })
     ).toBe(
       [
         "🧳 2 viajes para Ana",
@@ -171,13 +198,20 @@ describe("tripsMessage", () => {
   it("adds the trips whole when it is for everyone", () => {
     const text = tripsMessage([CHARLOTTE, ORLANDO], { person: null, language: "en", prices: true });
     expect(text.startsWith("🧳 2 trips\n")).toBe(true);
+    expect(text).not.toContain("Trip total");
+    expect(text).not.toContain("👥");
     expect(text).toContain("🧮 Both trips\n💰 Total: ≈ $1,100 – $1,200\n💵 Paid so far: $250\n⏳ Still to go: $850 (up to $950)");
     expect(text).not.toContain("🔗");
   });
 
   it("does not add dollars to euros, nor any money with the prices off", () => {
     const euros = { ...ORLANDO, currency: "EUR" };
-    expect(tripsMessage([CHARLOTTE, euros], { person: ANA, language: "en", prices: true })).not.toContain("🧮");
+    const mixed = tripsMessage([CHARLOTTE, euros], { person: ANA, language: "en", prices: true });
+    expect(mixed).not.toContain("🧮");
+    // With no single figure to give, each trip keeps its own.
+    expect(mixed).toContain("💰 Ana's part: $400");
+    expect(mixed).toContain("💰 Ana M.'s part: ≈ €150 – €200");
+    expect(tripsBill([CHARLOTTE, euros], ANA)).toBeNull();
     const plain = tripsMessage([CHARLOTTE, ORLANDO], { person: ANA, language: "en", prices: false });
     expect(plain).not.toContain("$");
     expect(plain).not.toContain("🧮");

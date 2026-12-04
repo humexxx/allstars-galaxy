@@ -1,7 +1,6 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
-import dynamic from "next/dynamic";
 import Link from "next/link";
 import {
   ArrowRight,
@@ -15,7 +14,6 @@ import {
   Plane,
   Plus,
   Share2,
-  X,
 } from "lucide-react";
 
 import { PageHeader } from "@/components/portal/page-header";
@@ -45,6 +43,7 @@ import { MAX_BUNDLE_TRIPS } from "@/schemas/travel";
 import type { Trip } from "@/types/travel";
 
 import { TripPhoto } from "./trip-photo";
+import { TripsShareDialog, preloadTripsShare } from "./trips-share-dialog";
 import { usePendingProposal } from "./assistant/pending-preview";
 import { LogVisitDialog } from "./map/log-visit-dialog";
 import { TravelMapView } from "./map/map-view";
@@ -62,8 +61,6 @@ type TripsOverviewProps = {
   today: string;
 };
 
-// Behind a button most visits never press, and it carries the QR encoder.
-const TripsShareDialog = dynamic(() => import("./trips-share-dialog").then((m) => m.TripsShareDialog));
 
 const NEW_TRIP_PATH = "/portal/entertainment/travel-planner/new";
 
@@ -162,11 +159,12 @@ function SelectTripsButton({ onClick }: { onClick: () => void }) {
 }
 
 /**
- * What is picked and what to do with it, over the foot of the list while
- * trips are being picked. Sharing one trip is what its own page is for, so
- * the button waits for a second.
+ * The header's actions while trips are being picked: how many, the way out,
+ * and Share — in the place of the buttons they stand in for, so nothing
+ * floats over the cards. Sharing one trip is what its own page is for, so the
+ * button waits for a second.
  */
-function SelectionBar({
+function SelectionActions({
   count,
   onShare,
   onCancel,
@@ -175,28 +173,17 @@ function SelectionBar({
   onShare: () => void;
   onCancel: () => void;
 }) {
-  const full = count >= MAX_BUNDLE_TRIPS;
   return (
-    <div
-      role="region"
-      aria-label="Trips to share"
-      className="assistant-rise sticky bottom-safe-4 z-30 mx-auto flex w-full max-w-md items-center gap-2 rounded-xl border bg-popover p-2 pl-4 shadow-lg"
-    >
-      <Text as="p" role="status" className="min-w-0 flex-1 text-sm">
-        {count === 0 ? (
-          "Pick the trips to send together"
-        ) : (
-          <>
-            <span className="font-medium tabular-nums">{count}</span> {count === 1 ? "trip" : "trips"} picked
-            <span className="text-muted-foreground">
-              {count === 1 ? " — pick one more" : full ? ` — ${MAX_BUNDLE_TRIPS} is the most` : ""}
-            </span>
-          </>
-        )}
+    <div role="group" aria-label="Trips to share" className="ml-auto flex min-w-0 items-center gap-2">
+      <Text as="p" role="status" className="min-w-0 truncate text-sm text-muted-foreground">
+        {count === 0
+          ? "Pick two or more"
+          : count === 1
+            ? "1 picked — one more"
+            : `${count} picked${count >= MAX_BUNDLE_TRIPS ? ` — the most` : ""}`}
       </Text>
-      <Button variant="ghost" onClick={onCancel}>
-        <X className="sm:hidden" />
-        <span className="max-sm:sr-only">Cancel</span>
+      <Button variant="outline" onClick={onCancel}>
+        Cancel
       </Button>
       <Button onClick={onShare} disabled={count < 2}>
         <Share2 />
@@ -314,15 +301,24 @@ export function TripsOverview({ trips, visitCount = 0, today }: TripsOverviewPro
             </TabsList>
             {/* Pushed to the far end on a phone, where the actions get a row
                 of their own under the title. */}
-            <div className="ml-auto flex items-center gap-2">
-              {/* Each view offers what is done on it, and nothing else: the
-                  cards are shared and added to, the month is planned on, and
-                  the map is where a place already visited goes. */}
-              {view === "list" && trips.length > 1 && !selecting && (
-                <SelectTripsButton onClick={() => setPicked(new Set())} />
-              )}
-              {view === "map" ? <LogVisitButton onClick={() => setLogging(true)} /> : <NewTripButton />}
-            </div>
+            {selecting ? (
+              <SelectionActions count={pickedIds.length} onShare={() => setSharing(true)} onCancel={() => setPicked(null)} />
+            ) : (
+              <div className="ml-auto flex items-center gap-2">
+                {/* Each view offers what is done on it, and nothing else: the
+                    cards are shared and added to, the month is planned on, and
+                    the map is where a place already visited goes. */}
+                {view === "list" && trips.length > 1 && (
+                  <SelectTripsButton
+                    onClick={() => {
+                      setPicked(new Set());
+                      void preloadTripsShare();
+                    }}
+                  />
+                )}
+                {view === "map" ? <LogVisitButton onClick={() => setLogging(true)} /> : <NewTripButton />}
+              </div>
+            )}
           </>
         }
       />
@@ -347,9 +343,6 @@ export function TripsOverview({ trips, visitCount = 0, today }: TripsOverviewPro
             </Eyebrow>
             <TripGrid trips={past} today={today} dimmed picked={selecting ? picked : null} onPick={togglePick} />
           </section>
-        )}
-        {selecting && (
-          <SelectionBar count={pickedIds.length} onShare={() => setSharing(true)} onCancel={() => setPicked(null)} />
         )}
       </TabsContent>
 

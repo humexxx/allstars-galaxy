@@ -15,6 +15,8 @@ export type TripMessageOptions = {
   link?: string | null;
   /** Off where the traveller is already named above the trip: in a message of several. */
   named?: boolean;
+  /** Off where the money is added up once for several trips: the items keep their prices, the trip has no total of its own. */
+  close?: boolean;
 };
 
 export type MessageTrip = Pick<
@@ -226,7 +228,7 @@ export function tripMessage(trip: MessageTrip, options: TripMessageOptions): str
     lines.push(parts.join(" · "));
   }
 
-  if (prices) {
+  if (prices && options.close !== false) {
     const balance = (low: number, high: number, paid: number): string =>
       balanceLine({ low, high, paid }, trip.currency, language);
     // With nobody on the trip there is no split to add up: the items' own costs are the total.
@@ -275,40 +277,55 @@ export type TripsMessageOptions = {
   person: { name: string; memberIds: Record<string, string> } | null;
   language: MessageLanguage;
   prices: boolean;
+  /** Each trip's own total above the one for all of them. Off by default: one total reads better than three. */
+  subtotals?: boolean;
   link?: string | null;
 };
 
 const DIVIDER = "➖➖➖";
 
+type TripsTrip = MessageTrip & { id: string };
+
 /**
- * Several trips as one text: who it is for, each trip as its own message
- * would put it, and — when they are in one currency — what they come to
- * together, paid and left. One link at the end opens all of them.
+ * What several trips come to together, when that is one figure: in one
+ * currency, and with a figure on more than one of them — a total of a single
+ * trip's would only repeat it. Null otherwise, and then each trip keeps its own.
  */
-export function tripsMessage(trips: (MessageTrip & { id: string })[], options: TripsMessageOptions): string {
+export function tripsBill(trips: TripsTrip[], person: TripsMessageOptions["person"]): (TripBill & { currency: string }) | null {
+  const currencies = new Set(trips.map((trip) => trip.currency));
+  if (currencies.size !== 1) return null;
+  const bills = trips.map((trip) => tripBill(trip, person?.memberIds[trip.id] ?? null)).filter((bill) => bill !== null);
+  if (bills.length < 2) return null;
+  const all = bills.reduce((sum, b) => ({ low: sum.low + b.low, high: sum.high + b.high, paid: sum.paid + b.paid }));
+  return { ...all, currency: trips[0].currency };
+}
+
+/**
+ * Several trips as one text: who it is for, each trip's bookings with their
+ * prices, and one total at the end — paid and left — for all of them. Each
+ * trip's own total is there only when asked for, or when there is no single
+ * figure to give (two currencies). One link at the end opens all of them.
+ */
+export function tripsMessage(trips: TripsTrip[], options: TripsMessageOptions): string {
   const { person, language, prices } = options;
   const words = WORDS[language];
-  const memberOf = (trip: { id: string }): string | null => person?.memberIds[trip.id] ?? null;
+  const all = prices ? tripsBill(trips, person) : null;
+  const close = options.subtotals === true || all === null;
 
-  const blocks = trips.map((trip) => tripMessage(trip, { memberId: memberOf(trip), language, prices, named: false }));
+  const blocks = trips.map((trip) =>
+    tripMessage(trip, { memberId: person?.memberIds[trip.id] ?? null, language, prices, named: false, close })
+  );
   const lines = [`🧳 ${words.trips(trips.length, person?.name ?? null)}`, "", blocks.join(`\n\n${DIVIDER}\n\n`)];
 
-  const currencies = new Set(trips.map((trip) => trip.currency));
-  if (prices && trips.length > 1 && currencies.size === 1) {
-    const bills = trips.map((trip) => tripBill(trip, memberOf(trip))).filter((bill) => bill !== null);
-    // A total of one trip's figure would only repeat it.
-    if (bills.length > 1) {
-      const [currency] = currencies;
-      const all = bills.reduce((sum, b) => ({ low: sum.low + b.low, high: sum.high + b.high, paid: sum.paid + b.paid }));
-      // With nobody on a trip there are no payments to hold its total against.
-      const tracked = person !== null || trips.every((trip) => trip.members.length > 0);
-      lines.push("", DIVIDER, "");
-      lines.push(`🧮 ${words.together(trips.length)}`);
-      lines.push(`💰 ${person ? words.yourPart(person.name) : words.allTotal}: ${money(all.low, all.high, currency)}`);
-      if (tracked) {
-        lines.push(`💵 ${words.paid}: ${formatTripMoney(all.paid, currency)}`);
-        lines.push(balanceLine(all, currency, language));
-      }
+  if (all) {
+    // With nobody on a trip there are no payments to hold its total against.
+    const tracked = person !== null || trips.every((trip) => trip.members.length > 0);
+    lines.push("", DIVIDER, "");
+    lines.push(`🧮 ${words.together(trips.length)}`);
+    lines.push(`💰 ${person ? words.yourPart(person.name) : words.allTotal}: ${money(all.low, all.high, all.currency)}`);
+    if (tracked) {
+      lines.push(`💵 ${words.paid}: ${formatTripMoney(all.paid, all.currency)}`);
+      lines.push(balanceLine(all, all.currency, language));
     }
   }
 

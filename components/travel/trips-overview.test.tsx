@@ -219,6 +219,11 @@ describe("a proposal that logs places already visited", () => {
   });
 });
 
+vi.mock("./trips-share-dialog", () => ({
+  preloadTripsShare: vi.fn(async () => undefined),
+  TripsShareDialog: ({ tripIds, open }: { tripIds: string[]; open: boolean }) => (open ? <div>sharing {tripIds.join("+")}</div> : null),
+}));
+
 describe("picking trips to share together", () => {
   const TRIPS = [
     trip({ id: "a", title: "Charlotte", startDate: "2027-02-10" }),
@@ -242,11 +247,14 @@ describe("picking trips to share together", () => {
     expect(share.disabled).toBe(true);
 
     fireEvent.click(boxes[0]);
-    expect(screen.getByRole("status").textContent).toBe("1 trip picked — pick one more");
+    expect(screen.getByRole("status").textContent).toBe("1 picked — one more");
     expect(share.disabled).toBe(true);
     fireEvent.click(boxes[1]);
-    expect(screen.getByRole("status").textContent).toBe("2 trips picked");
+    expect(screen.getByRole("status").textContent).toBe("2 picked");
     expect(share.disabled).toBe(false);
+    expect(screen.getByRole("banner")).toContainElement(share);
+    fireEvent.click(share);
+    expect(screen.getByText("sharing a+b")).toBeTruthy();
     fireEvent.click(boxes[0]);
     expect(boxes[0].getAttribute("aria-checked")).toBe("false");
   });

@@ -20,7 +20,14 @@ function MapSkeleton(): React.ReactElement {
 // The projection and the TopoJSON reader are only worth their weight to somebody who opens the map.
 const TripsMap = dynamic(() => import("./trips-map").then((m) => m.TripsMap), { ssr: false, loading: MapSkeleton });
 
-export function TravelMapView({ state }: { state: TravelMapState }): React.ReactElement {
+export function TravelMapView({
+  state,
+  onChanged,
+}: {
+  state: TravelMapState;
+  /** A visit was removed: the map is out of date. */
+  onChanged?: () => void;
+}): React.ReactElement {
   if (state.status === "error") {
     return (
       <Text variant="small" role="alert">
@@ -28,5 +35,5 @@ export function TravelMapView({ state }: { state: TravelMapState }): React.React
       </Text>
     );
   }
-  return state.status === "ready" ? <TripsMap map={state.map} /> : <MapSkeleton />;
+  return state.status === "ready" ? <TripsMap map={state.map} onChanged={onChanged} /> : <MapSkeleton />;
 }

@@ -6,6 +6,9 @@ import type { TravelMap, TravelMapTrip } from "@/types/travel";
 
 import { TripsMap } from "./trips-map";
 
+const deleteVisitAction = vi.hoisted(() => vi.fn(async () => ({ success: true as const })));
+vi.mock("@/app/actions/travel", () => ({ deleteVisitAction }));
+
 const square = (lon: number, lat: number, size: number): number[][] => [
   [lon, lat],
   [lon, lat + size],
@@ -208,6 +211,43 @@ describe("TripsMap", () => {
   it("says how to get on the map when no trip is placed", async () => {
     await draw({ trips: {}, countries: {}, regions: {}, unplaced: [] });
     expect(screen.getByText(/None of your trips is on the map yet/)).toBeInTheDocument();
+  });
+
+  it("counts a logged visit as having been there, and lets it be taken back", async () => {
+    const changed = vi.fn();
+    const visit = { id: "v1", place: "Reykjavik", startedOn: "2019-03-04", endedOn: null, note: "Northern lights, the first time" };
+    render(
+      <TripsMap
+        map={{ ...MAP, visits: { v1: visit }, countries: { ...MAP.countries, IS: { ...MAP.countries.IS, visitIds: ["v1"] } } }}
+        onChanged={changed}
+      />
+    );
+    await screen.findByRole("group", { name: "Map of the world" });
+    await act(async () => {});
+    // Its only trip is still ahead, but somebody has been.
+    const iceland = document.querySelector("[data-country=IS]")!;
+    expect(iceland).toHaveAttribute("data-state", "visited");
+    expect(iceland).toHaveAttribute("aria-label", "Iceland: visited, 1 trip · 1 visit");
+
+    fireEvent.click(iceland);
+    await screen.findByRole("group", { name: "Map of Iceland" });
+    expect(screen.getByText("Northern lights, the first time")).toBeInTheDocument();
+    await act(async () => {
+      fireEvent.click(screen.getByRole("button", { name: "Remove Reykjavik from your map" }));
+    });
+    expect(deleteVisitAction).toHaveBeenCalledWith("v1");
+    expect(changed).toHaveBeenCalledOnce();
+  });
+
+  it("zooms from the buttons and comes back with reset", async () => {
+    const container = await draw();
+    const moved = (): string => (container.querySelector("svg > g") as SVGGElement).style.transform;
+    expect(screen.getByRole("button", { name: "Zoom out" })).toBeDisabled();
+    fireEvent.click(screen.getByRole("button", { name: "Zoom in" }));
+    expect(moved()).toContain("scale(1.6)");
+    fireEvent.click(screen.getByRole("button", { name: "Reset the view" }));
+    expect(moved()).toContain("scale(1)");
+    expect(screen.queryByRole("button", { name: "Reset the view" })).not.toBeInTheDocument();
   });
 
   it("says the map could not be drawn when its shapes do not arrive", async () => {

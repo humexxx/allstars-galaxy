@@ -103,3 +103,11 @@ describe("buildTravelMap", () => {
     expect(buildTravelMap(index, [], [], [], TODAY)).toEqual({ trips: {}, countries: {}, regions: {}, unplaced: [] });
   });
 });
+
+describe("areaState with logged visits", () => {
+  it("counts a place as visited once a visit is logged there, even if its only trip is still ahead", () => {
+    expect(areaState([], 1)).toBe("visited");
+    expect(areaState(["upcoming"], 1)).toBe("visited");
+    expect(areaState(["upcoming"])).toBe("upcoming");
+  });
+});

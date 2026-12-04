@@ -15,9 +15,11 @@ const FAILED = "The map could not be loaded. Reload the page to try again.";
 /**
  * The trips placed on the world, asked for once `wanted` first turns true and
  * kept from then on: placing them means reading every trip's itinerary against
- * 80,000 names, which the list and the calendar have no use for.
+ * 80,000 names, which the list and the calendar have no use for. A new
+ * `version` asks again — something on it changed — and the map on screen stays
+ * until the new one arrives.
  */
-export function useTravelMap(wanted: boolean): TravelMapState {
+export function useTravelMap(wanted: boolean, version = 0): TravelMapState {
   const [settled, setSettled] = useState<Settled | null>(null);
   const [asked, setAsked] = useState(false);
   if (wanted && !asked) setAsked(true);
@@ -35,7 +37,7 @@ export function useTravelMap(wanted: boolean): TravelMapState {
     return () => {
       live = false;
     };
-  }, [asked]);
+  }, [asked, version]);
 
   return settled ?? { status: asked ? "loading" : "idle" };
 }

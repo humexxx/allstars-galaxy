@@ -1,12 +1,14 @@
+import { MapPin } from "lucide-react";
+
 import { Mono } from "@/components/ui/typography";
 import type { AreaState } from "@/lib/travel/map";
 import { cn } from "@/lib/utils";
 import { formatDayRange, formatShortDay } from "@/lib/utils/date";
-import type { TravelMapTrip } from "@/types/travel";
+import type { TravelMapTrip, TravelMapVisit } from "@/types/travel";
 
 import { CategoryIcon } from "../category";
 
-import { STATE_DOT, STATE_LABEL, tripCount } from "./map-style";
+import { STATE_DOT, STATE_LABEL, tripCount, visitWhen } from "./map-style";
 
 const SUMMARY_TRIPS = 3;
 
@@ -25,6 +27,7 @@ export function AreaSummary({
   flag,
   state,
   trips,
+  visits = [],
   hint,
 }: {
   name: string;
@@ -32,6 +35,8 @@ export function AreaSummary({
   state: AreaState;
   /** Earliest first, as the map holds them. */
   trips: TravelMapTrip[];
+  /** Visits logged here outside any trip. */
+  visits?: TravelMapVisit[];
   hint: string | null;
 }): React.ReactElement {
   const ordered = byRelevance(trips);
@@ -49,7 +54,9 @@ export function AreaSummary({
           </span>
         )}
       </div>
-      {ordered.length === 0 && <span className="text-xs text-muted-foreground">No trips here yet</span>}
+      {ordered.length === 0 && visits.length === 0 && (
+        <span className="text-xs text-muted-foreground">No trips here yet</span>
+      )}
       {ordered.slice(0, SUMMARY_TRIPS).map((trip, n) => (
         <div key={trip.id} className="flex flex-col gap-1 border-t pt-2">
           <span className="flex items-center gap-1.5 text-xs font-medium">
@@ -76,6 +83,19 @@ export function AreaSummary({
       ))}
       {ordered.length > SUMMARY_TRIPS && (
         <span className="text-2xs text-muted-foreground">and {tripCount(ordered.length - SUMMARY_TRIPS)} more</span>
+      )}
+      {visits.slice(0, SUMMARY_TRIPS).map((visit) => (
+        <div key={visit.id} className="flex flex-col gap-0.5 border-t pt-2">
+          <span className="flex items-center gap-1.5 text-xs font-medium">
+            <MapPin aria-hidden className="size-3 shrink-0 text-muted-foreground" />
+            <span className="truncate">{visit.place}</span>
+          </span>
+          <span className="text-xs text-muted-foreground">{visitWhen(visit) ?? "Been there"}</span>
+          {visit.note && <span className="line-clamp-2 text-xs text-muted-foreground">{visit.note}</span>}
+        </div>
+      ))}
+      {visits.length > SUMMARY_TRIPS && (
+        <span className="text-2xs text-muted-foreground">and {visits.length - SUMMARY_TRIPS} more logged</span>
       )}
       {hint && <span className="text-2xs text-muted-foreground">{hint}</span>}
     </div>

@@ -1,9 +1,11 @@
-import type { TravelMap, TravelMapTrip, TravelMapTripState, Trip, TripItem } from "@/types/travel";
+import type { TravelMap, TravelMapTrip, TravelMapTripState, Trip, TripItem, TripVisit } from "@/types/travel";
 
-import { homeOrigin, tripPlaces, type PlaceIndex } from "./places";
+import { homeOrigin, tripPlaces, visitPlaces, type PlaceIndex } from "./places";
 
 export type MapItem = Pick<TripItem, "tripId" | "title" | "category" | "fromCode" | "toCode" | "scheduledOn" | "roundTrip">;
 export type MapTripRow = Pick<Trip, "id" | "title" | "destination" | "startDate" | "endDate" | "color">;
+
+export type MapVisitRow = Pick<TripVisit, "id" | "place" | "startedOn" | "endedOn" | "note">;
 
 const HIGHLIGHTS = 4;
 
@@ -15,7 +17,9 @@ export function tripState(trip: Pick<Trip, "startDate" | "endDate">, today: stri
 /** A country counts as visited once a trip there has begun; until then it is only planned. */
 export type AreaState = "visited" | "upcoming" | null;
 
-export function areaState(states: TravelMapTripState[]): AreaState {
+/** `visits` is how many logged visits the area has: one is enough to have been there. */
+export function areaState(states: TravelMapTripState[], visits = 0): AreaState {
+  if (visits > 0) return "visited";
   if (states.length === 0) return null;
   return states.some((state) => state !== "upcoming") ? "visited" : "upcoming";
 }
@@ -39,7 +43,9 @@ export function buildTravelMap(
   trips: MapTripRow[],
   items: MapItem[],
   stops: Array<{ tripId: string; place: string }>,
-  today: string
+  today: string,
+  /** Places logged as visited outside any trip, earliest first. */
+  visits: MapVisitRow[] = []
 ): TravelMap {
   const itemsOf = groupBy(items, (item) => item.tripId, (item) => item);
   const stopsOf = groupBy(stops, (stop) => stop.tripId, (stop) => stop.place);
@@ -80,6 +86,20 @@ export function buildTravelMap(
       const area = (map.regions[region] ??= { name: index.regionNames.get(region) ?? region, tripIds: [] });
       area.tripIds.push(trip.id);
       entry.regions.push(region);
+    }
+  }
+
+  for (const visit of visits) {
+    const places = visitPlaces(index, visit.place);
+    if (places.length === 0) continue;
+    (map.visits ??= {})[visit.id] = visit;
+    for (const country of new Set(places.map((p) => p.country))) {
+      const area = (map.countries[country] ??= { name: index.countryNames.get(country) ?? country, tripIds: [] });
+      (area.visitIds ??= []).push(visit.id);
+    }
+    for (const region of new Set(places.flatMap((p) => p.region ?? []))) {
+      const area = (map.regions[region] ??= { name: index.regionNames.get(region) ?? region, tripIds: [] });
+      (area.visitIds ??= []).push(visit.id);
     }
   }
   return map;

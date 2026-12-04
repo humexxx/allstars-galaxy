@@ -41,8 +41,12 @@ type Drag = { pointer: number; x: number; y: number; from: MapView; moved: boole
 function infoOf(areas: Record<string, TravelMapArea>, map: TravelMap): Record<string, AreaInfo> {
   const info: Record<string, AreaInfo> = {};
   for (const [id, area] of Object.entries(areas)) {
-    const state = areaState(area.tripIds.map((trip) => map.trips[trip].state));
-    if (state) info[id] = { state, trips: area.tripIds.length };
+    const visits = area.visitIds?.length ?? 0;
+    const state = areaState(
+      area.tripIds.map((trip) => map.trips[trip].state),
+      visits
+    );
+    if (state) info[id] = { state, trips: area.tripIds.length, visits };
   }
   return info;
 }
@@ -53,7 +57,14 @@ function infoOf(areas: Record<string, TravelMapArea>, map: TravelMap): Record<st
  * trips; opening one zooms to it and splits it into its states or provinces,
  * filled the same way.
  */
-export function TripsMap({ map }: { map: TravelMap }): React.ReactElement {
+export function TripsMap({
+  map,
+  onChanged = () => undefined,
+}: {
+  map: TravelMap;
+  /** A logged visit was removed here. */
+  onChanged?: () => void;
+}): React.ReactElement {
   const [focus, setFocus] = useState<string | null>(null);
   const [hover, setHover] = useState<Hover | null>(null);
   const box = useRef<HTMLDivElement>(null);
@@ -316,6 +327,7 @@ export function TripsMap({ map }: { map: TravelMap }): React.ReactElement {
               flag={hover.kind === "country" ? countryFlag(hover.id) : ""}
               state={hovered.info?.state ?? null}
               trips={(hovered.area?.tripIds ?? []).map((id) => map.trips[id])}
+              visits={(hovered.area?.visitIds ?? []).flatMap((id) => map.visits?.[id] ?? [])}
               hint={hover.kind === "country" && hovered.shape.hasRegions && hover.id !== focus ? "Click to see its regions" : null}
             />
           </div>
@@ -323,7 +335,7 @@ export function TripsMap({ map }: { map: TravelMap }): React.ReactElement {
       </div>
 
       {country ? (
-        <CountryPanel country={country} map={map} area={countries[country.id]} />
+        <CountryPanel country={country} map={map} area={countries[country.id]} onChanged={onChanged} />
       ) : (
         <WorldPanel map={map} areas={countries} onOpen={open} />
       )}

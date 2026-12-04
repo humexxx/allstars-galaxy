@@ -9,6 +9,7 @@ import {
   ChevronRight,
   Image as ImageIcon,
   MapPin,
+  MapPinPlus,
   Plane,
   Plus,
 } from "lucide-react";
@@ -39,11 +40,14 @@ import { formatDay, formatDayRange, formatMonthLong } from "@/lib/utils/date";
 import type { Trip } from "@/types/travel";
 
 import { TripPhoto } from "./trip-photo";
+import { LogVisitDialog } from "./map/log-visit-dialog";
 import { TravelMapView } from "./map/map-view";
 import { useTravelMap } from "./map/use-travel-map";
 
 type TripsOverviewProps = {
   trips: Trip[];
+  /** Places logged as visited outside any trip: with some, there is a map to show even with no trips. */
+  visitCount?: number;
   /**
    * Today as YYYY-MM-DD, decided once by the server. Reading the clock here
    * rendered "Tomorrow" on the server and "In 2 days" in the browser either
@@ -123,17 +127,50 @@ function NewTripButton({ className }: { className?: string }) {
 }
 
 /**
+ * "I have been somewhere": a place for the map from before the trips were
+ * kept here. Second to New trip, which is what the page is for; `compact`
+ * drops the words on a phone, where the header row has no room for both.
+ */
+function LogVisitButton({ compact = false, onClick }: { compact?: boolean; onClick: () => void }) {
+  return (
+    <Button variant="outline" onClick={onClick} aria-label="Log a place you've been" title="Log a place you've been">
+      <MapPinPlus />
+      <span className={cn(compact && "max-sm:hidden")}>Log a visit</span>
+    </Button>
+  );
+}
+
+/**
  * The whole trips page under the shell: its header, then the list or the
  * month. The switch sits in the header row, next to the title, rather than on
  * a row of its own above the content.
  */
-export function TripsOverview({ trips, today }: TripsOverviewProps) {
+export function TripsOverview({ trips, visitCount = 0, today }: TripsOverviewProps) {
   const [view, setView] = useState("list");
+  const [logging, setLogging] = useState(false);
+  // Bumped when a visit is logged or removed: the map on screen is out of date.
+  const [mapVersion, setMapVersion] = useState(0);
+  const [logged, setLogged] = useState(visitCount > 0);
   // Asked for on the Map's first opening and kept, so coming back to it is instant.
-  const map = useTravelMap(view === "map");
+  const map = useTravelMap(view === "map", mapVersion);
   const { upcoming, past } = useMemo(() => partition(trips, today), [trips, today]);
 
-  if (trips.length === 0) {
+  const refreshMap = (): void => setMapVersion((v) => v + 1);
+  const logVisit = (
+    <LogVisitDialog
+      open={logging}
+      onOpenChange={setLogging}
+      onLogged={() => {
+        setLogging(false);
+        setLogged(true);
+        refreshMap();
+        // Where it just landed.
+        setView("map");
+      }}
+    />
+  );
+
+  if (trips.length === 0 && !logged) {
     return (
       <>
         <PageHeader title={TITLE} />
@@ -141,9 +178,15 @@ export function TripsOverview({ trips, today }: TripsOverviewProps) {
           variant="card"
           icon={Plane}
           title="No trips yet"
-          description="Create your first trip to start planning destinations, dates and bookings."
-          action={<NewTripButton />}
+          description="Create your first trip to start planning destinations, dates and bookings — or log the places you have already been and watch your map fill in."
+          action={
+            <div className="flex flex-wrap justify-center gap-2">
+              <NewTripButton />
+              <LogVisitButton onClick={() => setLogging(true)} />
+            </div>
+          }
         />
+        {logVisit}
       </>
     );
   }
@@ -167,7 +210,10 @@ export function TripsOverview({ trips, today }: TripsOverviewProps) {
             </TabsList>
             {/* Pushed to the far end on a phone, where the actions get a row
                 of their own under the title. */}
-            <NewTripButton className="ml-auto" />
+            <div className="ml-auto flex items-center gap-2">
+              <LogVisitButton compact onClick={() => setLogging(true)} />
+              <NewTripButton />
+            </div>
           </>
         }
       />
@@ -198,8 +244,9 @@ export function TripsOverview({ trips, today }: TripsOverviewProps) {
       </TabsContent>
 
       <TabsContent value="map" className="flex flex-col">
-        <TravelMapView state={map} />
+        <TravelMapView state={map} onChanged={refreshMap} />
       </TabsContent>
+      {logVisit}
     </Tabs>
   );
 }

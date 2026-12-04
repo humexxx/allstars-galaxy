@@ -1256,6 +1256,33 @@ export const trips = pgTable(
   ]
 ).enableRLS();
 
+// trip_visits: places the user has been that were never planned here — a
+// country from years ago, logged so the map can show it. Only the place is
+// required; it is kept as the user wrote it and resolved against the gazetteer
+// when the map is drawn, the same way a trip's destination is.
+export const tripVisits = pgTable(
+  "trip_visits",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    userId: uuid("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    place: text("place").notNull(),
+    startedOn: date("started_on"),
+    endedOn: date("ended_on"),
+    note: text("note"),
+    createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow().notNull(),
+  },
+  (t) => [
+    index("trip_visits_user_id_idx").on(t.userId),
+    check(
+      "trip_visits_date_range_chk",
+      sql`${t.endedOn} IS NULL OR (${t.startedOn} IS NOT NULL AND ${t.endedOn} >= ${t.startedOn})`
+    ),
+  ]
+).enableRLS();
+
 // trip_items: planned activities, reservations, transport, food stops, etc.
 // Each item can carry a link (booking URL), a price, and an optional scheduled
 // datetime so the detail view can render a day-by-day itinerary.

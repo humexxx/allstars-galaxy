@@ -1,12 +1,13 @@
 import "server-only";
 
-import { asc, eq, inArray } from "drizzle-orm";
+import { and, asc, count, eq, inArray, sql } from "drizzle-orm";
 
 import { db } from "@/db";
-import { tripItems, tripItemStops, trips } from "@/db/schema";
+import { tripItems, tripItemStops, trips, tripVisits } from "@/db/schema";
 import { buildTravelMap } from "@/lib/travel/map";
-import { buildPlaceIndex, type PlaceIndex } from "@/lib/travel/places";
-import type { TravelMap } from "@/types/travel";
+import { buildPlaceIndex, visitPlaces, type PlaceIndex } from "@/lib/travel/places";
+import type { LogVisitData } from "@/schemas/travel";
+import type { TravelMap, VisitPlace } from "@/types/travel";
 
 let index: Promise<PlaceIndex> | null = null;
 
@@ -24,19 +25,34 @@ function placeIndex(): Promise<PlaceIndex> {
  * the map the moment its destination, a stop or a flight is edited.
  */
 export async function getTravelMap(userId: string, today: string): Promise<TravelMap> {
-  const own = await db
-    .select({
-      id: trips.id,
-      title: trips.title,
-      destination: trips.destination,
-      startDate: trips.startDate,
-      endDate: trips.endDate,
-      color: trips.color,
-    })
-    .from(trips)
-    .where(eq(trips.userId, userId))
-    .orderBy(asc(trips.startDate));
-  if (own.length === 0) return { trips: {}, countries: {}, regions: {}, unplaced: [] };
+  const [own, visits] = await Promise.all([
+    db
+      .select({
+        id: trips.id,
+        title: trips.title,
+        destination: trips.destination,
+        startDate: trips.startDate,
+        endDate: trips.endDate,
+        color: trips.color,
+      })
+      .from(trips)
+      .where(eq(trips.userId, userId))
+      .orderBy(asc(trips.startDate)),
+    db
+      .select({
+        id: tripVisits.id,
+        place: tripVisits.place,
+        startedOn: tripVisits.startedOn,
+        endedOn: tripVisits.endedOn,
+        note: tripVisits.note,
+      })
+      .from(tripVisits)
+      .where(eq(tripVisits.userId, userId))
+      // Dated ones in order, then the ones nobody put a date on.
+      .orderBy(sql`${tripVisits.startedOn} asc nulls last`, asc(tripVisits.createdAt)),
+  ]);
+  if (own.length === 0 && visits.length === 0) return { trips: {}, countries: {}, regions: {}, unplaced: [] };
+  if (own.length === 0) return buildTravelMap(await placeIndex(), [], [], [], today, visits);
 
   const ids = own.map((trip) => trip.id);
   const [items, stops, places] = await Promise.all([
@@ -61,5 +77,48 @@ export async function getTravelMap(userId: string, today: string): Promise<Trave
       .orderBy(asc(tripItemStops.dayNumber)),
     placeIndex(),
   ]);
-  return buildTravelMap(places, own, items, stops, today);
+  return buildTravelMap(places, own, items, stops, today, visits);
+}
+
+function named(index: PlaceIndex, text: string): VisitPlace[] {
+  return visitPlaces(index, text).map((place) => ({
+    country: place.country,
+    countryName: index.countryNames.get(place.country) ?? place.country,
+    regionName: place.region ? (index.regionNames.get(place.region) ?? null) : null,
+  }));
+}
+
+/** Where the map would put a place as written; empty when it knows no such place. */
+export async function findVisitPlaces(text: string): Promise<VisitPlace[]> {
+  return named(await placeIndex(), text);
+}
+
+export async function countVisits(userId: string): Promise<number> {
+  const [row] = await db.select({ n: count() }).from(tripVisits).where(eq(tripVisits.userId, userId));
+  return row?.n ?? 0;
+}
+
+/**
+ * Logs a place the user has been. Refused when the map could not place it —
+ * a visit nobody can see is not what they asked for — and when it has not
+ * happened yet, which is a trip to plan, not a visit to log.
+ */
+export async function logVisit(
+  userId: string,
+  data: LogVisitData,
+  today: string
+): Promise<{ places: VisitPlace[] } | { error: string }> {
+  if ((data.startedOn && data.startedOn > today) || (data.endedOn && data.endedOn > today)) {
+    return { error: "That is still ahead. Plan it as a trip instead." };
+  }
+  const places = await findVisitPlaces(data.place);
+  if (places.length === 0) {
+    return { error: "We could not find that place. Try a city or a country, like “Tokyo, Japan”." };
+  }
+  await db.insert(tripVisits).values({ userId, ...data });
+  return { places };
+}
+
+export async function deleteVisit(userId: string, visitId: string): Promise<void> {
+  await db.delete(tripVisits).where(and(eq(tripVisits.id, visitId), eq(tripVisits.userId, userId)));
 }

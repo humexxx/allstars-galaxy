@@ -5,6 +5,7 @@ import type {
   tripItems,
   tripPhotos,
   tripShares,
+  tripVisits,
 } from "@/db/schema";
 
 export type Trip = typeof trips.$inferSelect;
@@ -12,6 +13,7 @@ export type TripItem = typeof tripItems.$inferSelect;
 export type TripPhoto = typeof tripPhotos.$inferSelect;
 export type TripShare = typeof tripShares.$inferSelect;
 export type TripContribution = typeof tripContributions.$inferSelect;
+export type TripVisit = typeof tripVisits.$inferSelect;
 
 /** Derived from the `trip_item_category` enum so a new category cannot be
  *  half-added — the union used to be spelled out by hand right beside it. */
@@ -214,8 +216,24 @@ export type TravelMapTrip = {
   more: number;
 };
 
-/** A country or a region with the trips that touch it, earliest first. */
-export type TravelMapArea = { name: string; tripIds: string[] };
+/** Where the map puts a place somebody wrote: its country, and its state or province when the text says. */
+export type VisitPlace = { country: string; countryName: string; regionName: string | null };
+
+/** A place logged as visited, outside any trip: where, and when if it was said. */
+export type TravelMapVisit = {
+  id: string;
+  /** As the user wrote it. */
+  place: string;
+  startedOn: string | null;
+  endedOn: string | null;
+  note: string | null;
+};
+
+/**
+ * A country or a region with the trips that touch it, earliest first, and the
+ * visits logged there. `visitIds` is absent where there are none.
+ */
+export type TravelMapArea = { name: string; tripIds: string[]; visitIds?: string[] };
 
 /**
  * The trips laid on a map. Places are read from what a trip already says —
@@ -224,6 +242,8 @@ export type TravelMapArea = { name: string; tripIds: string[] };
  */
 export type TravelMap = {
   trips: Record<string, TravelMapTrip>;
+  /** Logged visits by id; absent when there are none. */
+  visits?: Record<string, TravelMapVisit>;
   /** By ISO 3166-1 alpha-2 code. */
   countries: Record<string, TravelMapArea>;
   /** By ISO 3166-2 code. */

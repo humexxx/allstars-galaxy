@@ -1,17 +1,29 @@
+"use client";
+
+import { useTransition } from "react";
 import Link from "next/link";
-import { MapPinOff } from "lucide-react";
+import { MapPin, MapPinOff, Trash2 } from "lucide-react";
+import { toast } from "sonner";
+
+import { deleteVisitAction } from "@/app/actions/travel";
 
 import { Button } from "@/components/ui/button";
 import { Eyebrow, Heading, Mono, Text } from "@/components/ui/typography";
 import { countryFlag } from "@/lib/travel/airports";
 import type { MapShape } from "@/lib/travel/map-geometry";
 import { formatDayRange } from "@/lib/utils/date";
-import type { TravelMap } from "@/types/travel";
+import type { TravelMap, TravelMapVisit } from "@/types/travel";
 
 import type { AreaInfo } from "./map-layers";
-import { MAP_STATES, STATE_LABEL, tripCount, tripPath } from "./map-style";
+import { areaCount, MAP_STATES, STATE_LABEL, tripPath, visitWhen } from "./map-style";
 
 const TRIP_STATE_LABEL = { past: "Visited", current: "There now", upcoming: "Upcoming" } as const;
+
+/** What the number on a country's button counts: trips, or times once logged visits are among them. */
+function timesNoun(trips: number, visits: number): string {
+  if (visits === 0) return trips === 1 ? "trip" : "trips";
+  return trips + visits === 1 ? "visit" : "times";
+}
 
 /** Under the whole world: the countries as a list, which is also how a keyboard or a phone opens one. */
 export function WorldPanel({
@@ -35,7 +47,8 @@ export function WorldPanel({
     <div className="flex flex-col gap-6">
       {groups.length === 0 && (
         <Text variant="small">
-          None of your trips is on the map yet. Write a city or a country in a trip&apos;s destination and it appears here.
+          None of your trips is on the map yet. Write a city or a country in a trip&apos;s destination, or log a place
+          you have been, and it appears here.
         </Text>
       )}
       {groups.map(({ state, countries: list }) => (
@@ -51,8 +64,8 @@ export function WorldPanel({
                   {area.name}
                   <Mono className="text-xs text-muted-foreground">
                     <span className="sr-only">, </span>
-                    {area.tripIds.length}
-                    <span className="sr-only"> {area.tripIds.length === 1 ? "trip" : "trips"}</span>
+                    {area.tripIds.length + (area.visitIds?.length ?? 0)}
+                    <span className="sr-only"> {timesNoun(area.tripIds.length, area.visitIds?.length ?? 0)}</span>
                   </Mono>
                 </Button>
               </li>
@@ -77,12 +90,16 @@ export function CountryPanel({
   country,
   map,
   area,
+  onChanged,
 }: {
   country: MapShape;
   map: TravelMap;
   area: AreaInfo | undefined;
+  /** A visit was removed from the list. */
+  onChanged: () => void;
 }): React.ReactElement {
   const trips = (map.countries[country.id]?.tripIds ?? []).map((id) => map.trips[id]);
+  const visits = (map.countries[country.id]?.visitIds ?? []).flatMap((id) => map.visits?.[id] ?? []);
   return (
     <section className="flex flex-col gap-3">
       <div className="flex flex-wrap items-baseline gap-x-3">
@@ -92,7 +109,7 @@ export function CountryPanel({
             {country.name}
           </h2>
         </Heading>
-        <Text variant="small">{area ? `${STATE_LABEL[area.state]} · ${tripCount(trips.length)}` : "No trips here yet"}</Text>
+        <Text variant="small">{area ? `${STATE_LABEL[area.state]} · ${areaCount(trips.length, visits.length)}` : "No trips here yet"}</Text>
       </div>
       {trips.length > 0 && (
         <ul className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
@@ -118,6 +135,52 @@ export function CountryPanel({
           })}
         </ul>
       )}
+      {visits.length > 0 && (
+        <ul className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
+          {visits.map((visit) => (
+            <VisitCard key={visit.id} visit={visit} onRemoved={onChanged} />
+          ))}
+        </ul>
+      )}
     </section>
+  );
+}
+
+/** A logged visit: no trip behind it to open, so what it offers is a way to take it back. */
+function VisitCard({ visit, onRemoved }: { visit: TravelMapVisit; onRemoved: () => void }): React.ReactElement {
+  const [removing, startRemoving] = useTransition();
+  const remove = (): void => {
+    startRemoving(async () => {
+      const result = await deleteVisitAction(visit.id);
+      if (!result.success) {
+        toast.error(result.error);
+        return;
+      }
+      toast.success(`${visit.place} removed from your map`);
+      onRemoved();
+    });
+  };
+  return (
+    <li className="flex items-start gap-2 rounded-lg border border-dashed p-3">
+      <span className="flex min-w-0 flex-1 flex-col gap-1">
+        <span className="flex items-center gap-2 text-sm font-medium">
+          <MapPin aria-hidden className="size-3.5 shrink-0 text-muted-foreground" />
+          <span className="truncate">{visit.place}</span>
+        </span>
+        <span className="text-xs text-muted-foreground">Logged visit{visitWhen(visit) ? ` · ${visitWhen(visit)}` : ""}</span>
+        {visit.note && <span className="line-clamp-2 text-xs text-muted-foreground">{visit.note}</span>}
+      </span>
+      <Button
+        variant="ghost"
+        size="icon-sm"
+        className="-mt-1 -mr-1 shrink-0 text-muted-foreground"
+        aria-label={`Remove ${visit.place} from your map`}
+        title="Remove from your map"
+        disabled={removing}
+        onClick={remove}
+      >
+        <Trash2 />
+      </Button>
+    </li>
   );
 }

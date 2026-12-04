@@ -257,3 +257,16 @@ export function homeOrigin(trips: Array<TripPlaceSource["legs"]>): string | null
   for (const [origin, count] of counts) if (count > most) [home, most] = [origin, count];
   return home;
 }
+
+/**
+ * Where a logged visit was: "Tokyo, Japan" is one place, "Peru · Bolivia" two.
+ * Empty when nothing in the text is a place the gazetteer knows.
+ */
+export function visitPlaces(index: PlaceIndex, text: string): PlaceRef[] {
+  const places = new Map<string, PlaceRef>();
+  for (const part of splitPlaces(text)) {
+    const place = resolvePlace(index, part);
+    if (place) places.set(place.region ?? place.country, place);
+  }
+  return [...places.values()];
+}

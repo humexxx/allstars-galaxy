@@ -339,3 +339,30 @@ export const setTripMembersSchema = z.object({
 });
 
 export type SetTripMembersData = z.infer<typeof setTripMembersSchema>;
+
+/**
+ * A place the user has been, logged for the map. Only the place is needed;
+ * the days are for whoever remembers them, and an end needs a start.
+ */
+export const visitPlaceSchema = z.string().trim().min(2, "Say where you went").max(120, "Keep it under 120 characters");
+
+export const logVisitSchema = z
+  .object({
+    place: visitPlaceSchema,
+    startedOn: isoDateSchema.nullable().default(null),
+    endedOn: isoDateSchema.nullable().default(null),
+    note: z
+      .string()
+      .trim()
+      .max(280, "Keep it under 280 characters")
+      .transform((v) => v || null)
+      .nullable()
+      .default(null),
+  })
+  .refine((v) => !v.endedOn || Boolean(v.startedOn), { path: ["startedOn"], message: "Say when it started too" })
+  .refine((v) => !v.endedOn || !v.startedOn || v.endedOn >= v.startedOn, {
+    path: ["endedOn"],
+    message: "It cannot end before it starts",
+  });
+export type LogVisitInput = z.input<typeof logVisitSchema>;
+export type LogVisitData = z.infer<typeof logVisitSchema>;

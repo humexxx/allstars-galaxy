@@ -4,12 +4,12 @@ import type { AreaState } from "@/lib/travel/map";
 import type { MapShape } from "@/lib/travel/map-geometry";
 import { cn } from "@/lib/utils";
 
-import { STATE_FILL, STATE_LABEL, tripCount } from "./map-style";
+import { areaCount, STATE_FILL, STATE_LABEL } from "./map-style";
 
 export type AreaKind = "country" | "region";
 
 /** What the map knows of a shape: its state, and how many trips touch it. */
-export type AreaInfo = { state: NonNullable<AreaState>; trips: number };
+export type AreaInfo = { state: NonNullable<AreaState>; trips: number; visits?: number };
 
 type LayerHandlers = {
   /** The pointer rests on, or moves over, a shape. */
@@ -53,7 +53,7 @@ export const CountryLayer = memo(function CountryLayer({
             {...(area && {
               tabIndex: 0,
               role: "button",
-              "aria-label": `${shape.name}: ${STATE_LABEL[area.state].toLowerCase()}, ${tripCount(area.trips)}`,
+              "aria-label": `${shape.name}: ${STATE_LABEL[area.state].toLowerCase()}, ${areaCount(area.trips, area.visits)}`,
               onFocus: () => onFocusShape("country", shape),
               onBlur: () => onFocusShape("country", null),
               onKeyDown: (event: React.KeyboardEvent) => {
@@ -105,7 +105,7 @@ export const RegionLayer = memo(function RegionLayer({
             {...(area && {
               tabIndex: 0,
               role: "img",
-              "aria-label": `${shape.name}: ${STATE_LABEL[area.state].toLowerCase()}, ${tripCount(area.trips)}`,
+              "aria-label": `${shape.name}: ${STATE_LABEL[area.state].toLowerCase()}, ${areaCount(area.trips, area.visits)}`,
               onFocus: () => onFocusShape("region", shape),
               onBlur: () => onFocusShape("region", null),
             })}

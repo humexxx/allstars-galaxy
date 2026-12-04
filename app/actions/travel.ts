@@ -5,7 +5,7 @@ import { revalidatePath } from "next/cache";
 import { safe, type ActionResult } from "@/lib/actions/safe";
 import { logImpersonatedMutation } from "@/lib/services/impersonation";
 import { requireModuleContext } from "@/lib/services/module-access-service";
-import { getTravelMap } from "@/lib/services/travel-map-service";
+import { deleteVisit, findVisitPlaces, getTravelMap, logVisit } from "@/lib/services/travel-map-service";
 import {
   addTripItem,
   addTripPhoto,
@@ -52,13 +52,16 @@ import {
   setTripMembersSchema,
   type SetTripMembersData,
   tripChildIdsSchema,
+  logVisitSchema,
+  visitPlaceSchema,
+  type LogVisitInput,
   tripContributionSchema,
   updateTripContributionSchema,
   type TripContributionData,
   type UpdateTripContributionData,
 } from "@/schemas/travel";
 import { getRequestTodayIso } from "@/lib/utils/request-today";
-import type { TravelMap, Trip, TripContribution, TripItem, TripPhoto, TripShare } from "@/types/travel";
+import type { TravelMap, Trip, TripContribution, TripItem, TripPhoto, TripShare, VisitPlace } from "@/types/travel";
 
 const TRIP_LIST_PATH = "/portal/entertainment/travel-planner";
 /** The dashboard's travel card: trip dates, item count, estimate, party size. */
@@ -578,5 +581,46 @@ export async function getTravelMapAction(): Promise<ActionResult<TravelMap>> {
   return safe("travel", async () => {
     const ctx = await requireModuleContext("travel");
     return { success: true, data: await getTravelMap(ctx.effectiveUserId, await getRequestTodayIso()) };
+  });
+}
+
+/**
+ * Where the map would put a place as it is being typed, so the form can say
+ * "Japan" back before anything is saved. A read; an unknown place is an empty
+ * list, not an error.
+ */
+export async function findVisitPlacesAction(text: string): Promise<ActionResult<VisitPlace[]>> {
+  return safe("travel", async () => {
+    await requireModuleContext("travel");
+    const place = visitPlaceSchema.safeParse(text);
+    return { success: true, data: place.success ? await findVisitPlaces(place.data) : [] };
+  });
+}
+
+/** Logs a place the user has been, outside any trip, for the map to show. */
+export async function logVisitAction(input: LogVisitInput): Promise<ActionResult<VisitPlace[]>> {
+  return safe("travel", async () => {
+    const ctx = await requireModuleContext("travel");
+    const parsed = logVisitSchema.safeParse(input);
+    if (!parsed.success) {
+      return { success: false, error: parsed.error.issues[0]?.message ?? "Invalid input" };
+    }
+    const result = await logVisit(ctx.effectiveUserId, parsed.data, await getRequestTodayIso());
+    if ("error" in result) return { success: false, error: result.error };
+    await logImpersonatedMutation({ action: "tripVisit.create", entityTable: "trip_visits" });
+    revalidatePath(TRIP_LIST_PATH);
+    return { success: true, data: result.places };
+  });
+}
+
+export async function deleteVisitAction(visitId: string): Promise<ActionResult> {
+  return safe("travel", async () => {
+    const ctx = await requireModuleContext("travel");
+    const id = idSchema.safeParse(visitId);
+    if (!id.success) return { success: false, error: "Invalid input" };
+    await deleteVisit(ctx.effectiveUserId, id.data);
+    await logImpersonatedMutation({ action: "tripVisit.delete", entityTable: "trip_visits", entityId: id.data });
+    revalidatePath(TRIP_LIST_PATH);
+    return { success: true };
   });
 }

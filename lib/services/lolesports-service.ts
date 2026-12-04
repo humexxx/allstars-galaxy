@@ -1228,6 +1228,8 @@ async function fetchLolDataFromApi(): Promise<LolData> {
  * split on screen. Only a tournament of that league, of this season and
  * started, is read — the id arrives from the browser. A day's cache: a split
  * that is over does not change, and the one being played is the feed's.
+ * A league or a split Lolesports does not list is thrown, not answered null:
+ * a null would be kept for the day, past the moment the split appears.
  */
 async function fetchLeagueSplit(region: LolRegion, tournamentId: string): Promise<LolSplit | null> {
   const target = TARGET_LEAGUES.find((t) => t.region === region && !t.international);
@@ -1235,10 +1237,10 @@ async function fetchLeagueSplit(region: LolRegion, tournamentId: string): Promis
   const signal = upstreamSignal();
   const leagues = await fetchLolesports<{ data: { leagues: LolesportsLeague[] } }>("/getLeagues", signal);
   const league = leagues.data.leagues.find((l) => l.slug.toLowerCase() === target.slug);
-  if (!league) return null;
+  if (!league) throw new Error(`Lolesports lists no league ${target.slug}`);
   const { season } = await getLeagueTournaments(league.id, todayIso(), signal);
   const tournament = season.find((t) => t.id === tournamentId);
-  if (!tournament) return null;
+  if (!tournament) throw new Error(`Lolesports lists no split ${tournamentId} for ${target.slug} this season`);
   return fetchSplit(target, league, tournament, season, signal);
 }
 
@@ -1260,6 +1262,7 @@ export const getLolData = cachedFeed(
 
 /** Pure mappers, exported for their tests — nothing here touches the network. */
 export const __testing = {
+  fetchLeagueSplit,
   buildLolBracket,
   buildStageBracket,
   buildSwissStage,

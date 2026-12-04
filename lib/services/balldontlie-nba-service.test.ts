@@ -1192,3 +1192,44 @@ describe("the NBA Cup", () => {
     expect(labelled.map((g) => g.stageLabel)).toEqual(["NBA Cup · Group play", undefined]);
   });
 });
+
+describe("fetchBdl and the minute's budget", () => {
+  const { fetchBdl, noteBudget, budget } = __testing;
+
+  beforeEach(() => {
+    budget.spentUntil = 0;
+    vi.stubEnv("BALLDONTLIE_API_KEY", "test-key");
+  });
+
+  afterEach(() => {
+    budget.spentUntil = 0;
+    vi.unstubAllEnvs();
+    vi.stubGlobal("fetch", vi.fn(() => Promise.reject(new Error("fetch is disabled in unit tests"))));
+  });
+
+  it("honours Retry-After on a 429, and a minute without one", () => {
+    noteBudget(new Response("", { status: 429, headers: { "retry-after": "20" } }), 1_000);
+    expect(budget.spentUntil).toBe(21_000);
+    noteBudget(new Response("", { status: 429 }), 1_000);
+    expect(budget.spentUntil).toBe(61_000);
+  });
+
+  it("leaves the budget alone on any other answer", () => {
+    noteBudget(new Response("", { status: 500 }), 1_000);
+    noteBudget(new Response("{}", { status: 200 }), 1_000);
+    expect(budget.spentUntil).toBe(0);
+  });
+
+  it("refuses without fetching until the refused minute is over", async () => {
+    const spy = vi.fn(() => Promise.resolve(new Response("", { status: 429, headers: { "retry-after": "30" } })));
+    vi.stubGlobal("fetch", spy);
+
+    await expect(fetchBdl("/games")).rejects.toThrow("balldontlie 429");
+    await expect(fetchBdl("/games")).rejects.toThrow("minute spent");
+    expect(spy).toHaveBeenCalledTimes(1);
+
+    budget.spentUntil = Date.now() - 1;
+    await expect(fetchBdl("/games")).rejects.toThrow("balldontlie 429");
+    expect(spy).toHaveBeenCalledTimes(2);
+  });
+});

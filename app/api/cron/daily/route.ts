@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { isCronAuthorized } from "@/lib/cron-auth";
-import { getAppStateValue, setAppState } from "@/lib/services/app-state-service";
+import { claimAppStateDay, getAppStateValue, setAppState } from "@/lib/services/app-state-service";
 import { applyMonthlyInterest, LAST_INTEREST_RUN_KEY } from "@/lib/services/interest-service";
 import { createDailySnapshots } from "@/lib/services/snapshot-service";
 import { refreshF1News } from "@/lib/services/rapidapi-f1-news-service";
@@ -11,6 +11,7 @@ import { refreshF1News } from "@/lib/services/rapidapi-f1-news-service";
 export const maxDuration = 300;
 
 const LAST_F1_NEWS_RUN_KEY = "last_f1_news_run";
+const LAST_F1_NEWS_ATTEMPT_KEY = "last_f1_news_attempt";
 
 type InterestRun = { applied: boolean; result: { processed: number; closed: number } | null };
 type SnapshotRun = Awaited<ReturnType<typeof createDailySnapshots>>;
@@ -71,14 +72,18 @@ async function processDailySnapshots(today: Date): Promise<SnapshotRun> {
  * quota and the archive.
  *
  * The quota is 40 requests a month, so a manual re-run or a double fire must
- * not spend another. Only a success is stamped on `last_f1_news_run`; a
- * failure goes to its own key, as interest's does, so it is retried the same
- * day rather than read as the day's run.
+ * not spend another — after a failure either. The day is claimed on
+ * `last_f1_news_attempt` BEFORE the request: a failed run retried all day
+ * would spend the month in a week. Only a success is stamped on
+ * `last_f1_news_run`; a failure goes to its own key and waits for tomorrow.
  */
 async function processF1News(today: Date): Promise<F1NewsRun> {
   const day = today.toISOString().slice(0, 10);
   const lastRun = await getAppStateValue(LAST_F1_NEWS_RUN_KEY);
   if (lastRun?.slice(0, 10) === day) return { fetched: 0, stored: 0, skipped: true };
+  if (!(await claimAppStateDay(LAST_F1_NEWS_ATTEMPT_KEY, today))) {
+    return { fetched: 0, stored: 0, skipped: true };
+  }
   try {
     const result = await refreshF1News();
     await setAppState(LAST_F1_NEWS_RUN_KEY, today.toISOString());

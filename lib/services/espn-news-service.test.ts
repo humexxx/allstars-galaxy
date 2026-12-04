@@ -141,3 +141,23 @@ describe("getEspnNews", () => {
     expect(await getEspnNews("nba")).toEqual([]);
   });
 });
+
+describe("fetchNews", () => {
+  afterEach(() => {
+    vi.stubGlobal("fetch", vi.fn(() => Promise.reject(new Error("fetch is disabled in unit tests"))));
+  });
+
+  const serve = (body: unknown): void => {
+    vi.stubGlobal("fetch", vi.fn(async () => new Response(JSON.stringify(body), { status: 200 })));
+  };
+
+  it("reads the stories off an answer that has them", async () => {
+    serve({ articles: [article()] });
+    await expect(__testing.fetchNews("nba")).resolves.toHaveLength(1);
+  });
+
+  it("throws on an answer with no story in it, so the last good list is kept", async () => {
+    serve({ articles: [] });
+    await expect(__testing.fetchNews("nba")).rejects.toThrow("no stories parsed");
+  });
+});

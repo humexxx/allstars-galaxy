@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { unstable_rethrow } from "next/navigation";
 import { ArrowRight } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
@@ -49,11 +50,25 @@ export async function DashboardF1Card({ userId }: { userId: string }): Promise<R
   // The reader's zone first, a cookie: the race just run stays until the day
   // after it on their calendar.
   const timeZone = await getRequestTimeZone();
-  const [highlight, news, standings] = await Promise.all([
-    getF1DashboardHighlight(undefined, timeZone),
-    getF1News(SHOWN),
-    getF1DashboardStandings(3),
-  ]);
+  // A failed read is this card's loss, not the dashboard's: uncaught, it
+  // replaced the whole page with the error page.
+  let read: [
+    Awaited<ReturnType<typeof getF1DashboardHighlight>>,
+    Awaited<ReturnType<typeof getF1News>>,
+    Awaited<ReturnType<typeof getF1DashboardStandings>>,
+  ];
+  try {
+    read = await Promise.all([
+      getF1DashboardHighlight(undefined, timeZone),
+      getF1News(SHOWN),
+      getF1DashboardStandings(3),
+    ]);
+  } catch (error) {
+    unstable_rethrow(error);
+    console.warn("dashboard f1 card unavailable:", error);
+    return null;
+  }
+  const [highlight, news, standings] = read;
   // The reader's day, not the server's (UTC): a story from 22:00 in Costa
   // Rica belongs to that evening, not tomorrow.
   const format = matchTimeFormat(timeZone);

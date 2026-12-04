@@ -156,6 +156,9 @@ async function fetchNews(feed: NewsFeed): Promise<NewsStory[]> {
     const story = storyFrom(article);
     if (story && !byId.has(story.id)) byId.set(story.id, story);
   }
+  // An answer with no story in it has changed shape or is a blip: thrown, so
+  // the last good list is kept instead of an empty one for the quarter hour.
+  if (byId.size === 0) throw new Error(`espn news: no stories parsed for ${feed}`);
   return inReadingOrder(feed, [...byId.values()]);
 }
 
@@ -172,4 +175,4 @@ export const getEspnNews = cachedFeed(
 );
 
 /** The mappers, exported for their tests — nothing here touches the network. */
-export const __testing = { newsUrl, storyFrom, inReadingOrder };
+export const __testing = { newsUrl, storyFrom, inReadingOrder, fetchNews };

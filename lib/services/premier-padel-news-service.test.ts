@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { __testing } from "./premier-padel-news-service";
 
@@ -37,5 +37,25 @@ describe("storyFrom", () => {
     expect(storyFrom(item({ slug: undefined }))).toBeNull();
     expect(storyFrom(item({ published_at: undefined }))).toBeNull();
     expect(storyFrom(item({ hero_media_thumbnail: undefined }))?.image).toBeNull();
+  });
+});
+
+describe("fetchNews", () => {
+  afterEach(() => {
+    vi.stubGlobal("fetch", vi.fn(() => Promise.reject(new Error("fetch is disabled in unit tests"))));
+  });
+
+  const serve = (body: unknown): void => {
+    vi.stubGlobal("fetch", vi.fn(async () => new Response(JSON.stringify(body), { status: 200 })));
+  };
+
+  it("reads the stories off an answer that has them", async () => {
+    serve({ data: [item()] });
+    await expect(__testing.fetchNews()).resolves.toHaveLength(1);
+  });
+
+  it("throws on an answer with no story in it, so the last good list is kept", async () => {
+    serve({ data: [] });
+    await expect(__testing.fetchNews()).rejects.toThrow("no stories parsed");
   });
 });

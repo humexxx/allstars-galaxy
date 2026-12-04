@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-vi.mock("@/lib/services/auth-server", () => ({
-  requireAuth: vi.fn(),
+vi.mock("@/lib/services/impersonation", () => ({
+  requireEffectiveContext: vi.fn(),
 }));
 
 vi.mock("@/lib/services/padel-api-service", () => ({
@@ -12,8 +12,8 @@ vi.mock("@/lib/services/espn-tennis-service", () => ({
   getTennisDraw: vi.fn(),
 }));
 
-import { requireAuth } from "@/lib/services/auth-server";
 import { getTennisDraw } from "@/lib/services/espn-tennis-service";
+import { requireEffectiveContext } from "@/lib/services/impersonation";
 import { getPadelDraw } from "@/lib/services/padel-api-service";
 import type { RacquetDraw } from "@/types/sports";
 
@@ -22,7 +22,7 @@ import { getRacquetDrawAction } from "./racquet";
 const DRAW: RacquetDraw = { tournamentId: "padelapi-747", rounds: [], players: [] };
 
 beforeEach(() => {
-  vi.mocked(requireAuth).mockResolvedValue({ id: "user-1" } as never);
+  vi.mocked(requireEffectiveContext).mockResolvedValue({ effectiveUserId: "user-1" } as never);
 });
 
 afterEach(() => {
@@ -66,7 +66,7 @@ describe("getRacquetDrawAction", () => {
   });
 
   it("asks nothing of a provider for somebody signed out", async () => {
-    vi.mocked(requireAuth).mockRejectedValue(new Error("Unauthorized"));
+    vi.mocked(requireEffectiveContext).mockRejectedValue(new Error("Unauthorized"));
     const result = await getRacquetDrawAction({ sport: "padel", tournamentId: "padelapi-747" });
     expect(result).toEqual({ success: false, error: "Action failed" });
     expect(getPadelDraw).not.toHaveBeenCalled();

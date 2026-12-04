@@ -45,6 +45,9 @@ async function fetchNews(): Promise<NewsStory[]> {
   if (!res.ok) throw new Error(`premier padel news ${res.status}`);
   const json = (await res.json()) as { data?: PremierPadelStory[] };
   const stories = (json.data ?? []).map(storyFrom).filter((s): s is NewsStory => s !== null);
+  // Undocumented, so an empty answer is a changed shape: thrown, so the last
+  // good list is kept instead of an empty one.
+  if (stories.length === 0) throw new Error("premier padel news: no stories parsed");
   return stories.sort((a, b) => b.at.localeCompare(a.at));
 }
 
@@ -54,5 +57,5 @@ export const getPadelNews = cachedFeed("Premier Padel news", fetchNews, (): News
   tags: ["sports:news"],
 });
 
-/** Pure mapper, exported for its test. */
-export const __testing = { storyFrom };
+/** The mapper and the uncached read, exported for their tests. */
+export const __testing = { storyFrom, fetchNews };

@@ -147,14 +147,29 @@ function gameWindow(today: Date): { start: string; end: string } {
   };
 }
 
+/**
+ * The free tier allows five requests a minute per key, shared by production,
+ * previews and every dev server. A request sent into a refused minute only
+ * earns another 429, so a 429 is remembered until the provider says to retry.
+ */
+const budget = { spentUntil: 0 };
+
+function noteBudget(res: Response, now = Date.now()): void {
+  if (res.status !== 429) return;
+  const retry = Number(res.headers.get("retry-after"));
+  budget.spentUntil = now + (Number.isFinite(retry) && retry > 0 ? retry : 60) * 1000;
+}
+
 async function fetchBdl<T>(path: string): Promise<T> {
   const token = process.env.BALLDONTLIE_API_KEY;
   if (!token) throw new Error("BALLDONTLIE_API_KEY not configured");
+  if (Date.now() < budget.spentUntil) throw new Error(`balldontlie minute spent, skipped ${path}`);
   const res = await fetch(`${BASE_URL}${path}`, {
     signal: upstreamSignal(),
     headers: { Authorization: token },
     next: { revalidate: REVALIDATE_SECONDS },
   });
+  noteBudget(res);
   if (!res.ok) throw new Error(`balldontlie ${res.status} on ${path}`);
   return (await res.json()) as T;
 }
@@ -1417,6 +1432,9 @@ export async function getNbaData(): Promise<NbaData> {
 
 /** Pure helpers, exported for their tests — nothing here touches the network. */
 export const __testing = {
+  fetchBdl,
+  noteBudget,
+  budget,
   currentSeason,
   seasonLabel,
   recentAndNext,

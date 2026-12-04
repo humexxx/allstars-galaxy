@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { z } from "zod";
 
 import { canUseAssistant } from "@/lib/ai/assistant/access";
+import { bodyTooLarge, readAssistantBody } from "@/lib/ai/assistant/body";
 import { assistantClient } from "@/lib/ai/assistant/converse";
 import { streamAssistantTurn } from "@/lib/ai/assistant/respond";
 import { aiModel } from "@/lib/ai/models";
@@ -47,7 +48,9 @@ export async function POST(request: Request): Promise<Response> {
     return NextResponse.json({ error: "The travel assistant is not available" }, { status: 403 });
   }
 
-  const parsed = bodySchema.safeParse(await request.json().catch(() => null));
+  const body = await readAssistantBody(request);
+  if (body.tooLarge) return bodyTooLarge();
+  const parsed = bodySchema.safeParse(body.json);
   if (!parsed.success) return NextResponse.json({ error: "Invalid request" }, { status: 400 });
 
   const userId = ctx.effectiveUserId;

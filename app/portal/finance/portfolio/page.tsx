@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
+import { isActingAdmin } from "@/lib/access/acting-admin";
 import {
   getUserPortfolio,
   getPortfolioStats,
@@ -46,7 +47,7 @@ export default async function PortfolioPage() {
   const ctx = await requireModulePage("portfolio");
   // As the transaction actions decide it: while impersonating, the admin acts
   // as that account, so no picker for putting money in for someone else.
-  const isAdmin = ctx.realRole === "admin" && !ctx.isImpersonating;
+  const isAdmin = isActingAdmin(ctx);
 
   // When impersonating, show the impersonated user's portfolio. Otherwise show the real user's.
   const userId = ctx.effectiveUserId;

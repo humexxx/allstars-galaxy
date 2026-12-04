@@ -92,4 +92,20 @@ describe("ProposalCard", () => {
       "3Drive to the port",
     ]);
   });
+
+  it("lists a place already visited under the map, with no trip page to link to", () => {
+    const proposal: TravelProposal = {
+      id: "p3",
+      set: { summary: "Kyoto on the map", changes: [] } as unknown as TravelProposal["set"],
+      previews: [],
+      lines: [
+        { action: "add", subject: "visit", tripTitle: "Your map", title: "Kyoto, Japan", detail: "Mar 4 – 9, 2019 · Kyōto Prefecture, Japan", entityId: "v1" },
+      ],
+    };
+    render(<ProposalCard proposal={proposal} state="applied" applied={proposal.lines} canUndo onApply={vi.fn()} onCancel={vi.fn()} onUndo={vi.fn()} />);
+    const el = [...document.querySelectorAll<HTMLElement>('[data-slot="proposal-card"]')].at(-1)!;
+    expect(el).toHaveTextContent("1 new");
+    expect(el).toHaveTextContent("Your map · Mar 4 – 9, 2019 · Kyōto Prefecture, Japan");
+    expect(el.querySelector("a")).toBeNull();
+  });
 });

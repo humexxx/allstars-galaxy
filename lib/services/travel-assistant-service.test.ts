@@ -55,7 +55,13 @@ vi.mock("@/lib/services/travel-service", async (importActual) => ({
   loadTripWithRelations: vi.fn(async (_tx: unknown, tripId: string) => ({ id: tripId, title: "Orlando", items: [], members: [], photos: [], contributions: [] })),
 }));
 
-import { trips, tripItems, tripMembers, tripItemStops, tripPhotos, tripShares } from "@/db/schema";
+vi.mock("@/lib/services/travel-map-service", () => ({
+  findVisitPlaces: vi.fn(async (text: string) =>
+    /atlantis/i.test(text) ? [] : [{ country: "JP", countryName: "Japan", regionName: "Kyōto Prefecture" }]
+  ),
+}));
+
+import { trips, tripItems, tripMembers, tripItemStops, tripPhotos, tripShares, tripVisits } from "@/db/schema";
 import { readUndo, signUndo } from "@/lib/travel/assistant/undo-token";
 import { loadTripWithRelations, setItemMembers } from "@/lib/services/travel-service";
 
@@ -415,6 +421,91 @@ describe("previewTravelChanges", () => {
       expect.objectContaining({ tripId: TRIP, isNew: false, marks: { [ITEM]: "add" } }),
     ]);
     expect(loadTripWithRelations).toHaveBeenCalledTimes(2);
+  });
+});
+
+describe("places already visited", () => {
+  const VISIT = "66666666-6666-4666-8666-666666666666";
+  const visitRow = (over: Record<string, unknown> = {}) => ({
+    id: VISIT, userId: USER, place: "Kyoto, Japan", startedOn: "2019-03-04", endedOn: "2019-03-09", note: null,
+    createdAt: new Date("2026-12-01T00:00:00Z"), updatedAt: new Date("2026-12-01T00:00:00Z"), ...over,
+  });
+
+  it("logs one with no trip, says where the map marks it, and can take it back", async () => {
+    selects.push([]);
+    inserts.push([visitRow()]);
+    const applied = await applyTravelChanges(USER, {
+      summary: "Kyoto",
+      changes: [{ op: "log_visit", visit: { place: "Kyoto, Japan", startedOn: "2019-03-04", endedOn: "2019-03-09" } }],
+    });
+    expect(calls.insert[0]).toMatchObject({
+      table: tripVisits,
+      values: { userId: USER, place: "Kyoto, Japan", startedOn: "2019-03-04", endedOn: "2019-03-09", note: null },
+    });
+    expect(applied.lines).toEqual([
+      {
+        action: "add",
+        subject: "visit",
+        tripTitle: "Your map",
+        title: "Kyoto, Japan",
+        detail: "Mar 4 – 9, 2019 · Kyōto Prefecture, Japan",
+        entityId: VISIT,
+      },
+    ]);
+    expect(readUndo(applied.undoToken!, USER)).toEqual([{ kind: "delete_visit", visitId: VISIT }]);
+
+    await undoTravelChanges(USER, applied.undoToken!);
+    expect(calls.delete).toEqual([tripVisits]);
+  });
+
+  it("needs only the place", async () => {
+    selects.push([]);
+    inserts.push([visitRow({ startedOn: null, endedOn: null })]);
+    const applied = await applyTravelChanges(USER, { summary: "Kyoto", changes: [{ op: "log_visit", visit: { place: "Kyoto, Japan" } }] });
+    expect(applied.lines[0].detail).toBe("Kyōto Prefecture, Japan");
+  });
+
+  it("refuses a place the map cannot find, and one still ahead, writing nothing", async () => {
+    selects.push([]);
+    await expect(
+      applyTravelChanges(USER, { summary: "x", changes: [{ op: "log_visit", visit: { place: "Atlantis" } }] })
+    ).rejects.toThrow(/knows no place called "Atlantis"/);
+    selects.push([]);
+    await expect(
+      applyTravelChanges(USER, { summary: "x", changes: [{ op: "log_visit", visit: { place: "Kyoto, Japan", startedOn: "2999-01-01" } }] })
+    ).rejects.toThrow(/still ahead/);
+    selects.push([]);
+    await expect(
+      applyTravelChanges(USER, { summary: "x", changes: [{ op: "log_visit", visit: { place: "Kyoto, Japan", endedOn: "2019-03-09" } }] })
+    ).rejects.toThrow(TravelChangeError);
+    expect(calls.insert).toHaveLength(0);
+  });
+
+  it("removes one of the user's own and puts the same row back on undo", async () => {
+    selects.push([], [visitRow()]);
+    const applied = await applyTravelChanges(USER, { summary: "No Kyoto", changes: [{ op: "remove_visit", visitId: VISIT }] });
+    expect(calls.delete).toEqual([tripVisits]);
+    expect(applied.lines[0]).toMatchObject({ action: "remove", subject: "visit", title: "Kyoto, Japan", detail: "Mar 4 – 9, 2019" });
+
+    await undoTravelChanges(USER, applied.undoToken!);
+    expect(calls.insert[0]).toMatchObject({ table: tripVisits, values: { id: VISIT, userId: USER, place: "Kyoto, Japan" } });
+    expect((calls.insert[0].values as { createdAt: unknown }).createdAt).toBeInstanceOf(Date);
+  });
+
+  it("refuses to remove a visit that is not the user's", async () => {
+    selects.push([], []);
+    await expect(
+      applyTravelChanges(USER, { summary: "x", changes: [{ op: "remove_visit", visitId: VISIT }] })
+    ).rejects.toThrow(/no logged visit/);
+    expect(calls.delete).toHaveLength(0);
+  });
+
+  it("previews a visit with no trip page to draw", async () => {
+    selects.push([]);
+    inserts.push([visitRow()]);
+    const { lines, previews } = await previewTravelChanges(USER, { summary: "Kyoto", changes: [{ op: "log_visit", visit: { place: "Kyoto, Japan" } }] });
+    expect(lines).toHaveLength(1);
+    expect(previews).toEqual([]);
   });
 });
 

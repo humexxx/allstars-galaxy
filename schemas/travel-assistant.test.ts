@@ -56,4 +56,14 @@ describe("travelChangeSetSchema", () => {
     expect(set([A, A]).success).toBe(false);
     expect(set([A]).success).toBe(false);
   });
+
+  it("takes a place already visited with nothing but its name, and no trip", () => {
+    const set = travelChangeSetSchema.parse({
+      summary: "Kyoto on the map",
+      changes: [{ op: "log_visit", visit: { place: " Kyoto, Japan " } }],
+    });
+    expect(set.changes[0]).toEqual({ op: "log_visit", visit: { place: "Kyoto, Japan" } });
+    expect(travelChangeSetSchema.safeParse({ summary: "x", changes: [{ op: "log_visit", visit: { place: "K" } }] }).success).toBe(false);
+    expect(travelChangeSetSchema.safeParse({ summary: "x", changes: [{ op: "remove_visit", visitId: "not-an-id" }] }).success).toBe(false);
+  });
 });

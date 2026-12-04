@@ -17,8 +17,8 @@ export type TravelDaySpan = { from: string; to: string };
 export type TravelChangeLine = {
   action: "add" | "change" | "remove";
   /** "order" is one day's items put in a new sequence: nothing added or removed. */
-  subject: "trip" | "item" | "member" | "photo" | "payment" | "order";
-  /** The trip the line belongs to; for a trip line, the trip itself. */
+  subject: "trip" | "item" | "member" | "photo" | "payment" | "order" | "visit";
+  /** The trip the line belongs to; for a trip line, the trip itself; "Your map" for a logged visit. */
   tripTitle: string;
   title: string;
   category?: TripItemCategory;

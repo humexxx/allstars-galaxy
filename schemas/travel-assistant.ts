@@ -240,6 +240,29 @@ const removePaymentChange = z.object({
   paymentId: idSchema,
 });
 
+/**
+ * Somewhere the user has already been, outside any trip: it only marks their
+ * map. Not a trip — nothing is planned, booked or priced.
+ */
+const visitFields = z.object({
+  place: z
+    .string()
+    .trim()
+    .min(2)
+    .max(120)
+    .describe('Where, with the country: "Kyoto, Japan", "Alajuela, Costa Rica". One place a visit'),
+  startedOn: isoDateSchema.nullable().optional().describe("First day, YYYY-MM-DD, when the user said when. Never invent it"),
+  endedOn: isoDateSchema.nullable().optional().describe("Last day; only with startedOn"),
+  note: z.string().max(280).nullable().optional(),
+});
+
+const logVisitChange = z.object({ op: z.literal("log_visit"), visit: visitFields });
+
+const removeVisitChange = z.object({
+  op: z.literal("remove_visit"),
+  visitId: idSchema.describe("From list_visits"),
+});
+
 export const travelChangeSchema = z.discriminatedUnion("op", [
   createTripChange,
   updateTripChange,
@@ -256,6 +279,8 @@ export const travelChangeSchema = z.discriminatedUnion("op", [
   addPaymentChange,
   updatePaymentChange,
   removePaymentChange,
+  logVisitChange,
+  removeVisitChange,
 ]);
 
 export const travelChangeSetSchema = z

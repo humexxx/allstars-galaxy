@@ -19,7 +19,7 @@ const FAILED = "The map could not be loaded. Reload the page to try again.";
  * `version` asks again — something on it changed — and the map on screen stays
  * until the new one arrives.
  */
-export function useTravelMap(wanted: boolean, version = 0): TravelMapState {
+export function useTravelMap(wanted: boolean, version: number | string = 0): TravelMapState {
   const [settled, setSettled] = useState<Settled | null>(null);
   const [asked, setAsked] = useState(false);
   if (wanted && !asked) setAsked(true);

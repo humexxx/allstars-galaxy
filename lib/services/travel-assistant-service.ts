@@ -15,6 +15,7 @@ import {
   tripPhotos,
   trips,
   tripShares,
+  tripVisits,
 } from "@/db/schema";
 import { readUndo, signUndo } from "@/lib/travel/assistant/undo-token";
 import { dayGroupLabel, moneyRange } from "@/lib/travel/format";
@@ -23,6 +24,7 @@ import { nextTripColor } from "@/lib/travel/trip-colors";
 import { formatDayRange } from "@/lib/utils/date";
 import {
   createTripSchema,
+  logVisitSchema,
   tripContributionSchema,
   tripItemSchema,
   tripPhotoSchema,
@@ -37,7 +39,7 @@ import type {
   TravelDaySpan,
   TripPreview,
 } from "@/types/travel-assistant";
-import type { TripItemCategory } from "@/types/travel";
+import type { TripItemCategory, VisitPlace } from "@/types/travel";
 
 import {
   getTripWithRelations,
@@ -50,6 +52,7 @@ import {
   tripRowValues,
   type Tx,
 } from "./travel-service";
+import { findVisitPlaces } from "./travel-map-service";
 
 /**
  * The travel assistant's side of the database.
@@ -72,6 +75,7 @@ type MemberRow = typeof tripMembers.$inferSelect;
 type PhotoRow = typeof tripPhotos.$inferSelect;
 type ShareRow = typeof tripShares.$inferSelect;
 type ContributionRow = typeof tripContributions.$inferSelect;
+type VisitRow = typeof tripVisits.$inferSelect;
 type MemberLinkRow = typeof tripItemPayers.$inferSelect;
 type AttendeeRow = typeof tripItemAttendees.$inferSelect;
 /** Optional wherever it is kept: a receipt signed before discounts existed has none. */
@@ -137,7 +141,9 @@ type UndoOp =
   | { kind: "reinsert_photo"; photo: PhotoRow }
   | { kind: "delete_payment"; tripId: string; paymentId: string }
   | { kind: "restore_payment"; payment: ContributionRow; applied?: PaymentFields }
-  | { kind: "reinsert_payment"; payment: ContributionRow };
+  | { kind: "reinsert_payment"; payment: ContributionRow }
+  | { kind: "delete_visit"; visitId: string }
+  | { kind: "reinsert_visit"; visit: VisitRow };
 
 type MemberFields = Pick<MemberRow, "name" | "email" | "sharePercent">;
 type PaymentFields = Pick<ContributionRow, "amount" | "note" | "paidOn">;
@@ -174,6 +180,23 @@ export async function listAssistantTrips(userId: string): Promise<AssistantTripS
     endDate,
     currency,
   }));
+}
+
+export type AssistantVisit = Pick<VisitRow, "id" | "place" | "startedOn" | "endedOn" | "note">;
+
+/** The places the user logged as already visited, outside any trip. */
+export async function listAssistantVisits(userId: string): Promise<AssistantVisit[]> {
+  return db
+    .select({
+      id: tripVisits.id,
+      place: tripVisits.place,
+      startedOn: tripVisits.startedOn,
+      endedOn: tripVisits.endedOn,
+      note: tripVisits.note,
+    })
+    .from(tripVisits)
+    .where(eq(tripVisits.userId, userId))
+    .orderBy(sql`${tripVisits.startedOn} asc nulls last`, asc(tripVisits.createdAt));
 }
 
 /** One trip as the model reads it: what it needs to edit, and no more. */
@@ -821,6 +844,51 @@ async function runChanges(tx: Tx, userId: string, set: TravelChangeSetData): Pro
         });
         break;
       }
+
+      case "log_visit": {
+        const data = valid(logVisitSchema, change.visit, where);
+        // A day ahead of UTC's today is still today somewhere; past that it has not happened.
+        const latest = new Date(Date.now() + 86_400_000).toISOString().slice(0, 10);
+        if ((data.startedOn && data.startedOn > latest) || (data.endedOn && data.endedOn > latest)) {
+          throw new TravelChangeError(`${where}: that is still ahead. Plan it as a trip (create_trip) instead`);
+        }
+        const places = await findVisitPlaces(data.place);
+        if (places.length === 0) {
+          throw new TravelChangeError(
+            `${where}: the map knows no place called "${data.place}". Name a city or region with its country, or a larger place nearby`
+          );
+        }
+        const [visit] = await tx.insert(tripVisits).values({ userId, ...data }).returning();
+        undo.push({ kind: "delete_visit", visitId: visit.id });
+        lines.push({
+          action: "add",
+          subject: "visit",
+          tripTitle: VISIT_GROUP,
+          title: visit.place,
+          detail: visitDetail(visit, places),
+          entityId: visit.id,
+        });
+        break;
+      }
+
+      case "remove_visit": {
+        const [visit] = await tx
+          .select()
+          .from(tripVisits)
+          .where(and(eq(tripVisits.id, change.visitId), eq(tripVisits.userId, userId)));
+        if (!visit) throw new TravelChangeError(`${where}: no logged visit has that id`);
+        await tx.delete(tripVisits).where(eq(tripVisits.id, visit.id));
+        undo.push({ kind: "reinsert_visit", visit });
+        lines.push({
+          action: "remove",
+          subject: "visit",
+          tripTitle: VISIT_GROUP,
+          title: visit.place,
+          detail: visitDetail(visit, []),
+          entityId: visit.id,
+        });
+        break;
+      }
     }
   }
   return { lines, undo };
@@ -1065,10 +1133,29 @@ async function runUndo(tx: Tx, userId: string, op: UndoOp): Promise<void> {
       await tx.insert(tripContributions).values(revive(op.payment));
       return;
     }
+
+    case "delete_visit":
+      await tx.delete(tripVisits).where(and(eq(tripVisits.id, op.visitId), eq(tripVisits.userId, userId)));
+      return;
+
+    case "reinsert_visit": {
+      if (op.visit.userId !== userId) throw new TravelChangeError("This change can no longer be undone");
+      await tx.insert(tripVisits).values(revive(op.visit));
+      return;
+    }
   }
 }
 
 // ---------- helpers ----------
+
+const VISIT_GROUP = "Your map";
+
+/** "Mar 4 – 9, 2019 · Kyōto Prefecture, Japan": when it was, and where the map will mark it. */
+function visitDetail(visit: Pick<VisitRow, "startedOn" | "endedOn">, places: VisitPlace[]): string {
+  const where = places.map((p) => (p.regionName ? `${p.regionName}, ${p.countryName}` : p.countryName)).join(" · ");
+  const when = visit.startedOn ? formatDayRange(visit.startedOn, visit.endedOn) : null;
+  return [when, where || null].filter(Boolean).join(" · ") || "Logged visit";
+}
 
 function changedSince(subject: string): TravelChangeError {
   return new TravelChangeError(`${subject} changed after this was applied, so it can no longer be undone`);

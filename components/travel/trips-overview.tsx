@@ -152,7 +152,9 @@ export function TripsOverview({ trips, visitCount = 0, today }: TripsOverviewPro
   const [mapVersion, setMapVersion] = useState(0);
   const [logged, setLogged] = useState(visitCount > 0);
   // Asked for on the Map's first opening and kept, so coming back to it is instant.
-  const map = useTravelMap(view === "map", mapVersion);
+  // The page's own numbers are part of the version: the assistant logs a
+  // visit or adds a trip without this component hearing of it.
+  const map = useTravelMap(view === "map", `${mapVersion}|${visitCount}|${trips.length}`);
   const { upcoming, past } = useMemo(() => partition(trips, today), [trips, today]);
 
   const refreshMap = (): void => setMapVersion((v) => v + 1);
@@ -170,7 +172,7 @@ export function TripsOverview({ trips, visitCount = 0, today }: TripsOverviewPro
     />
   );
 
-  if (trips.length === 0 && !logged) {
+  if (trips.length === 0 && !logged && visitCount === 0) {
     return (
       <>
         <PageHeader title={TITLE} />

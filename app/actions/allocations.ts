@@ -1,5 +1,6 @@
 "use server";
 
+import { isActingAdmin } from "@/lib/access/acting-admin";
 import { revalidatePath } from "next/cache";
 
 import { safe, type ActionResult } from "@/lib/actions/safe";
@@ -160,7 +161,7 @@ export async function setManualPriceAction(
       return { success: false, error: "Only manually priced assets take a hand-typed price" };
     }
 
-    const isAdmin = ctx.realRole === "admin" && !ctx.isImpersonating;
+    const isAdmin = isActingAdmin(ctx);
     if (!isAdmin && !(await isAssetOnlyInOwnMethods(asset.id, ctx.effectiveUserId))) {
       return { success: false, error: "Not allowed" };
     }

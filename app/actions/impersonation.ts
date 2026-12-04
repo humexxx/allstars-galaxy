@@ -8,7 +8,9 @@ import { requireAdminCached } from "@/lib/services/auth-server";
 import {
   IMPERSONATION_COOKIE,
   getImpersonationTarget,
+  logImpersonationSession,
 } from "@/lib/services/impersonation";
+import { idSchema } from "@/schemas/common";
 import { impersonationSchema } from "@/schemas/impersonation";
 
 /**
@@ -48,16 +50,24 @@ export async function startImpersonationAction(formData: FormData): Promise<neve
     path: "/",
     maxAge: 30 * 60,
   });
+  await logImpersonationSession(admin.id, target.id, "session.start");
 
   revalidatePath("/", "layout");
   redirect("/portal");
 }
 
 export async function stopImpersonationAction(): Promise<never> {
-  await requireAdminCached();
+  const admin = await requireAdminCached();
 
   const cookieStore = await cookies();
+  const targetId = idSchema.safeParse(cookieStore.get(IMPERSONATION_COOKIE)?.value);
   cookieStore.delete(IMPERSONATION_COOKIE);
+  // A cookie that names nobody the log could point at is simply dropped.
+  if (targetId.success) {
+    await logImpersonationSession(admin.id, targetId.data, "session.stop").catch((error: unknown) =>
+      console.warn("impersonation stop not logged:", error)
+    );
+  }
 
   revalidatePath("/", "layout");
   redirect("/portal/admin/users");

@@ -116,23 +116,6 @@ export function periodIndexForDate(from: Date, day: number, target: Date): numbe
 }
 
 /**
- * The 1 or 2 calendar months a period overlaps (a period lives entirely in one
- * month or straddles a single month boundary). Used by day-aware walkers that
- * need to resolve a recurring entry's hit-day in each touched calendar month.
- */
-export function monthsInPeriod(
-  period: Period
-): { year: number; monthIdx: number }[] {
-  const sY = period.start.getUTCFullYear();
-  const sM = period.start.getUTCMonth();
-  const eY = period.end.getUTCFullYear();
-  const eM = period.end.getUTCMonth();
-  const first = { year: sY, monthIdx: sM };
-  if (sY === eY && sM === eM) return [first];
-  return [first, { year: eY, monthIdx: eM }];
-}
-
-/**
  * Inclusive day count of the period (Jan 15 → Feb 14 = 31).
  */
 export function periodLengthDays(period: Period): number {

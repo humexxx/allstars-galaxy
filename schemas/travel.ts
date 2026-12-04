@@ -2,7 +2,7 @@ import { z } from "zod";
 import { EXPIRY_IN_PAST } from "@/lib/travel/share-expiry";
 import { embeddedVideo } from "@/lib/travel/video";
 import { tripItemCategoryEnum, tripPriceUnitEnum } from "@/db/schema";
-import { idSchema, isoDateSchema, moneySchema } from "@/schemas/common";
+import { idSchema, isoDateSchema, moneySchema, httpUrlSchema } from "@/schemas/common";
 
 // ISO 4217 currency code, 3 uppercase letters.
 const currency = z
@@ -25,7 +25,7 @@ export const createTripSchema = z
     description: z.string().max(2000).optional().nullable(),
     startDate: isoDateSchema,
     endDate: isoDateSchema.nullable().optional(),
-    coverPhotoUrl: z.url().max(2000).nullable().optional(),
+    coverPhotoUrl: httpUrlSchema.nullable().optional(),
     currency: currency.default("USD"),
     color: z.string().min(1).max(60).default("var(--chart-1)"),
   })
@@ -48,7 +48,7 @@ export const updateTripSchema = z
     description: z.string().max(2000).optional().nullable(),
     startDate: isoDateSchema,
     endDate: isoDateSchema.nullable().optional(),
-    coverPhotoUrl: z.url().max(2000).nullable().optional(),
+    coverPhotoUrl: httpUrlSchema.nullable().optional(),
     currency: currency.default("USD"),
     color: z.string().min(1).max(60).default("var(--chart-1)"),
   })
@@ -73,9 +73,9 @@ const percentSchema = z.coerce
 
 export const tripItemBaseSchema = z.object({
   /** Members covering this item. Empty (or absent) = the trip's own split. */
-  payerIds: z.array(idSchema).optional(),
+  payerIds: z.array(idSchema).max(200).optional(),
   /** Members this item is for. Empty (or absent) = everybody on the trip. */
-  attendeeIds: z.array(idSchema).optional(),
+  attendeeIds: z.array(idSchema).max(200).optional(),
   /**
    * Discounts on this item, one per traveller. Absent leaves the stored ones
    * alone (the calendar and the assistant save items without knowing them);
@@ -84,7 +84,7 @@ export const tripItemBaseSchema = z.object({
   discounts: z.array(z.object({ memberId: idSchema, percent: percentSchema })).max(50).optional(),
   title: z.string().min(1).max(200),
   category: tripItemCategorySchema.default("activity"),
-  link: z.url().max(2000).nullable().optional(),
+  link: httpUrlSchema.nullable().optional(),
   // Validated as a link we can actually embed, not just any URL: the field
   // renders a player, so an unsupported address would save fine and then
   // silently show nothing.
@@ -176,7 +176,7 @@ export const tripPhotoSchema = z.object({
    * every photo landed on the trip whatever it was of.
    */
   itemId: idSchema.nullable().optional(),
-  url: z.url().max(2000),
+  url: httpUrlSchema,
   storagePath: z.string().max(500).nullable().optional(),
   source: tripPhotoSourceSchema.default("url"),
   caption: z.string().max(500).nullable().optional(),

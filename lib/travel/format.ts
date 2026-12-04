@@ -36,13 +36,6 @@ export function formatDateRange(start: string, end: string | null): string {
   return `${formatDay(start)} – ${formatDay(end)}`;
 }
 
-/** Inclusive day count of the trip (Aug 12 → Aug 14 = 3). */
-export function tripDays(start: string, end: string | null): number {
-  const s = parseTripDate(start);
-  const e = end ? parseTripDate(end) : s;
-  return Math.round((e.getTime() - s.getTime()) / 86_400_000) + 1;
-}
-
 /**
  * "$1,380" for a whole amount, "$1,750.50" for one with cents.
  *

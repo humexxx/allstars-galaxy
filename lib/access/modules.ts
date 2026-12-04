@@ -30,10 +30,6 @@ export function moduleOfPath(pathname: string): AppModule | null {
   return APP_MODULES.find((m) => pathname === m.url || pathname.startsWith(`${m.url}/`))?.key ?? null;
 }
 
-export function moduleLabel(module: AppModule): string {
-  return APP_MODULES.find((m) => m.key === module)!.label;
-}
-
 /** Stored values read back: anything that is no longer a module is dropped. */
 export function parseDisabledModules(value: readonly string[] | null | undefined): AppModule[] {
   return (value ?? []).filter(isAppModule);

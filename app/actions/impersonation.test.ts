@@ -12,12 +12,14 @@ vi.mock("next/navigation", () => ({
   }),
 }));
 
+const logImpersonationSession = vi.fn<(...args: unknown[]) => Promise<void>>(async () => undefined);
 const cookieSet = vi.fn();
 const cookieDelete = vi.fn();
 vi.mock("next/headers", () => ({
   cookies: async () => ({
     set: (...args: unknown[]) => cookieSet(...args),
     delete: (...args: unknown[]) => cookieDelete(...args),
+    get: () => ({ value: "22222222-2222-4222-8222-222222222222" }),
   }),
 }));
 
@@ -29,6 +31,7 @@ const getImpersonationTarget = vi.fn();
 vi.mock("@/lib/services/impersonation", () => ({
   IMPERSONATION_COOKIE: "cg_impersonating",
   getImpersonationTarget: (...args: unknown[]) => getImpersonationTarget(...args),
+  logImpersonationSession: (...args: unknown[]) => logImpersonationSession(...args),
 }));
 
 import { revalidatePath } from "next/cache";
@@ -75,6 +78,7 @@ describe("startImpersonationAction", () => {
 
     expect(requireAdminCached).toHaveBeenCalledTimes(1);
     expect(cookieSet).toHaveBeenCalledTimes(1);
+    expect(logImpersonationSession).toHaveBeenCalledWith(expect.any(String), expect.any(String), "session.start");
     expect(cookieSet).toHaveBeenCalledWith(
       "cg_impersonating",
       TARGET_ID,
@@ -182,6 +186,11 @@ describe("stopImpersonationAction", () => {
 
     expect(requireAdminCached).toHaveBeenCalledTimes(1);
     expect(cookieDelete).toHaveBeenCalledWith("cg_impersonating");
+    expect(logImpersonationSession).toHaveBeenCalledWith(
+      expect.any(String),
+      "22222222-2222-4222-8222-222222222222",
+      "session.stop"
+    );
     expect(revalidatePath).toHaveBeenCalledWith("/", "layout");
     expect(redirect).toHaveBeenCalledWith("/portal/admin/users");
   });

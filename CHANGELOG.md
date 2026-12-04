@@ -1,5 +1,30 @@
 # Changelog
 
+## [0.24.2](https://github.com/humexxx/allstars-galaxy/compare/v0.24.1...v0.24.2) (2026-12-04)
+
+
+### Bug Fixes
+
+* a whole-code audit — lost database answers, motion, auth, data and provider fixes ([fafc5b3](https://github.com/humexxx/allstars-galaxy/commit/fafc5b3457f8aaa2dbd808f53f765c394ebfbb2d))
+* **auth:** close a forged-header path, log impersonation sessions and bound action input ([a331171](https://github.com/humexxx/allstars-galaxy/commit/a33117156c979a3d5360e50c65a0a6094036c25f))
+* **auth:** the proxy runs on every path the app can answer, and the route fade is opacity only ([6c732e5](https://github.com/humexxx/allstars-galaxy/commit/6c732e5ea4afe7e2a56ee38d363c39f7e52cd57f))
+* **db:** atomic multi-step writes, a guarded withdrawal debit and the reader's day in travel ([988bd94](https://github.com/humexxx/allstars-galaxy/commit/988bd94d19b2eae71a83770373a5d25ac39ab164))
+* **db:** one query per connection, so the transaction pooler stops losing answers ([635b69c](https://github.com/humexxx/allstars-galaxy/commit/635b69c01b56c9d5edb35fc5f4a72f1ad39fff8b))
+* **db:** patch the driver so a transaction opens with pipelining off ([e80968a](https://github.com/humexxx/allstars-galaxy/commit/e80968a63683ab1d24b162069966cc02535333a7))
+* **entertainment:** bound provider spend and keep failures out of the caches ([69840b2](https://github.com/humexxx/allstars-galaxy/commit/69840b24d85bca38d064c686df75959576863211))
+* **finance:** refuse disabled methods, drop dead queries, keep plan and portfolio reads staged ([ddf832b](https://github.com/humexxx/allstars-galaxy/commit/ddf832bb574ebbae0b03d72f0c2e4996ada40ac8))
+* **ui:** reduced motion everywhere, a quiet off-screen mascot and four motion leaks ([272b409](https://github.com/humexxx/allstars-galaxy/commit/272b409a50cfa12c997296b9025f13e06dc400c9))
+
+
+### Performance
+
+* **portal:** parallel plan reads, streamed trip bar, split sparkline, server today ([6a4e870](https://github.com/humexxx/allstars-galaxy/commit/6a4e870fb9b96ea628fdf6d326182098a84c928a))
+
+
+### Refactor
+
+* **portal:** the portfolio page uses the shared acting-admin rule ([9a87550](https://github.com/humexxx/allstars-galaxy/commit/9a87550155644d7c0e532d202fe53d1b835b475e))
+
 ## [0.24.1](https://github.com/humexxx/allstars-galaxy/compare/v0.24.0...v0.24.1) (2026-12-04)
 
 

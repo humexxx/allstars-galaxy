@@ -1,7 +1,7 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
 import type { Gazetteer } from "./data/gazetteer";
-import { foundSuggestions, mergeSuggestions, readFoundPlaces } from "./place-search";
+import { foundSuggestions, mergeSuggestions, readFoundPlaces, resetPlaceSearch, searchPlaces } from "./place-search";
 import { buildPlaceIndex, visitPlaces } from "./places";
 
 const GAZETTEER: Gazetteer = {
@@ -125,5 +125,30 @@ describe("mergeSuggestions", () => {
 
   it("stops at the limit", () => {
     expect(mergeSuggestions("rom", own, found, 2)).toHaveLength(2);
+  });
+});
+
+describe("searchPlaces", () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    resetPlaceSearch();
+  });
+
+  it("asks once for a name, and stops asking once the minute's budget is spent", async () => {
+    const fetched = vi.fn(async () => new Response(JSON.stringify({ features: [] })));
+    vi.stubGlobal("fetch", fetched);
+    await searchPlaces("Monteverde");
+    await searchPlaces("monteverde");
+    expect(fetched).toHaveBeenCalledTimes(1);
+    for (let i = 0; i < 60; i++) await searchPlaces(`place number ${i}`);
+    expect(fetched).toHaveBeenCalledTimes(40);
+  });
+
+  it("leaves the server alone for a while after it fails", async () => {
+    const fetched = vi.fn(async () => new Response("slow down", { status: 429 }));
+    vi.stubGlobal("fetch", fetched);
+    expect(await searchPlaces("Monteverde")).toEqual([]);
+    expect(await searchPlaces("Cozumel")).toEqual([]);
+    expect(fetched).toHaveBeenCalledTimes(1);
   });
 });

@@ -29,8 +29,8 @@ import {
   getMainPlan,
   getPlanWithLines,
   listUserPlans,
-  ensureDefaultPlan,
 } from "@/lib/services/finance-plan-service";
+import { ensureDefaultPlanLogged } from "@/lib/services/finance-default-plan";
 import { getRecentMonthlySnapshots, loadCalibratedView } from "@/lib/services/finance-snapshot-service";
 import {
   alignTodayPoint,
@@ -80,7 +80,7 @@ export async function DashboardFinanceCard({ userId }: DashboardFinanceCardProps
   // Every account has a plan. One without gets its empty default here, once
   // the reader's zone is known (it dates the plan); a device's very first
   // request is the only render that can still find none.
-  const made = listed.length === 0 && knownZone ? await ensureDefaultPlan(userId, todayInTimeZone(knownZone)) : null;
+  const made = listed.length === 0 && knownZone ? await ensureDefaultPlanLogged(userId, todayInTimeZone(knownZone)) : null;
   const plans = made ? [made] : listed;
   const main = made ?? mainListed;
 

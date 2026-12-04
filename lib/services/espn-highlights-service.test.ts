@@ -22,6 +22,13 @@ const page = (id: number, headline: string, originalPublishDate?: string) => ({
 });
 
 describe("espn highlights", () => {
+  it("keys a game by its day, whatever instant of it the caller sends", () => {
+    const game = { sport: "nba", eventId: "401", kickoff: "2026-12-02T00:30:00Z" } as const;
+    const later = __testing.keyed({ ...game, kickoff: "2026-12-02T03:59:59.123Z" });
+    expect(__testing.keyed(game)).toEqual(later);
+    expect(__testing.easternDay(later.kickoff)).toBe("2026-12-01");
+  });
+
   it("maps a video to a clip, the stream and the MP4 both, and drops what cannot be shown", () => {
     const { recap, moments } = highlightsFrom({
       videos: [

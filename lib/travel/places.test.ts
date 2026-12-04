@@ -18,6 +18,7 @@ describe("resolvePlace", () => {
     expect(at("Cozumel, Mexico")).toBe("MX-ROO");
     expect(at("Roatán, Honduras")).toBe("HN");
     expect(at("Atlanta, Georgia")).toBe("US-GA");
+    expect(at("Tbilisi, Georgia")).toMatch(/^GE/);
   });
 
   it("keeps a country whose comma is followed by something the map does not know", () => {
@@ -29,6 +30,17 @@ describe("resolvePlace", () => {
     expect(at("Charlotte")).toBe("US-NC");
     expect(at("San José")).toBe("US-CA");
     expect(at("San José", ["CR"])).toBe("CR-SJ");
+  });
+
+  it("reads a word that is a country and another country's state by where the trip is, then by size", () => {
+    expect(at("Helen, Georgia")).toBe("US-GA");
+    expect(at("Helen, Georgia", ["GE"])).toBe("GE");
+    expect(at("Somewhere unknown, Costa Rica")).toBe("CR");
+    expect(at("Helen, Georgia, USA")).toBe("US-GA");
+    expect(at("Sighnaghi, Kakheti, Georgia")).toBe("GE-KA");
+    expect(at("Hienghene, New Caledonia")).toBe("NC");
+    const trip = { destination: "Georgia", legs: [{ from: "Atlanta", to: "Tbilisi" }], stops: ["Ushguli, Georgia"] };
+    expect(tripPlaces(index, trip as never).places.map((p) => p.region ?? p.country)).not.toContain("US-GA");
   });
 
   it("knows an airport's code, alone or in brackets", () => {

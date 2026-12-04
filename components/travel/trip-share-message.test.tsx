@@ -1,0 +1,64 @@
+// @vitest-environment jsdom
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+
+vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
+
+import type { TripWithRelations } from "@/types/travel";
+
+import { TripShareMessage } from "./trip-share-message";
+
+const TRIP = {
+  id: "t",
+  title: "Orlando",
+  destination: "Orlando, Florida",
+  startDate: "2027-01-16",
+  endDate: "2027-01-24",
+  currency: "USD",
+  members: [{ id: "ana", name: "Ana", email: null, sharePercent: null, discountPercent: null }],
+  contributions: [{ id: "c", memberId: "ana", amount: "100.00" }],
+  items: [
+    {
+      id: "h", title: "Hotel", category: "lodging", price: "400.00", priceMax: null, priceUnit: "total",
+      scheduledOn: "2027-01-16", endsOn: "2027-01-24", roundTrip: false, sortOrder: 0, payerIds: [], attendeeIds: [],
+    },
+  ],
+  shares: [
+    { id: "s1", token: "live", memberId: "ana", revokedAt: null, expiresAt: null },
+    { id: "s2", token: "dead", memberId: null, revokedAt: new Date("2026-01-01"), expiresAt: null },
+  ],
+} as unknown as TripWithRelations;
+
+const writeText = vi.fn(async () => undefined);
+beforeEach(() => {
+  writeText.mockClear();
+  Object.defineProperty(navigator, "clipboard", { value: { writeText }, configurable: true });
+});
+
+const message = (): string => screen.getByLabelText("The message").textContent ?? "";
+
+describe("TripShareMessage", () => {
+  it("writes the whole trip, and copies exactly what it shows", async () => {
+    render(<TripShareMessage trip={TRIP} baseUrl="https://x.test/" />);
+    expect(message()).toContain("🏨 Hotel · Jan 16 – 24 (8 nights) · $400");
+    expect(message()).toContain("⏳ Still to go: $300");
+    // The only live link is Ana's: the whole trip's message does not end with it.
+    expect(message()).not.toContain("https://");
+
+    fireEvent.click(screen.getByRole("button", { name: "Copy message" }));
+    await waitFor(() => expect(writeText).toHaveBeenCalledWith(message()));
+    expect(await screen.findByRole("button", { name: "Copied" })).toBeInTheDocument();
+  });
+
+  it("starts on the traveller in focus, ends with their live link, and drops the money when asked", () => {
+    render(<TripShareMessage trip={TRIP} baseUrl="https://x.test/" scopeToMemberId="ana" />);
+    expect(message()).toContain("👤 Ana");
+    expect(message()).toContain("💰 Ana's part: $400");
+    expect(message()).toContain("🔗 The full plan: https://x.test/trips/live");
+
+    fireEvent.click(screen.getByRole("switch", { name: "End with the link" }));
+    expect(message()).not.toContain("https://");
+    fireEvent.click(screen.getByRole("switch", { name: "Prices and payments" }));
+    expect(message()).not.toContain("$");
+  });
+});

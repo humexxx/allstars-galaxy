@@ -8,8 +8,10 @@ import {
   ArrowLeft,
   CalendarDays,
   Images,
+  Link2,
   List as ListIcon,
   MapPin,
+  MessageSquareText,
   Pencil,
   Share2,
   Trash2,
@@ -80,6 +82,11 @@ import { TravellerBar } from "@/components/travel/traveller-bar";
 // Behind a dialog nobody opens on most visits, and it carries the QR encoder.
 const TripSharePanel = dynamic(
   () => import("./trip-share-panel").then((m) => m.TripSharePanel),
+  { loading: () => <Skeleton className="h-64 w-full" /> }
+);
+
+const TripShareMessage = dynamic(
+  () => import("./trip-share-message").then((m) => m.TripShareMessage),
   { loading: () => <Skeleton className="h-64 w-full" /> }
 );
 
@@ -550,16 +557,33 @@ export function TripDetail({
           <DialogHeader>
             <DialogTitle>Share this trip</DialogTitle>
             <DialogDescription>
-              A private link anyone can open — no account needed. Revoke it and
-              it stops working.
+              A private link anyone can open, no account needed, or the trip
+              written out as a message to paste into a chat.
             </DialogDescription>
           </DialogHeader>
-          <TripSharePanel
-            trip={trip}
-            baseUrl={baseUrl}
-            // Only where the picker starts: the dialog asks for itself now.
-            scopeToMemberId={selected}
-          />
+          <Tabs defaultValue="link" className="gap-4">
+            <TabsList className="w-full">
+              <TabsTrigger value="link">
+                <Link2 />
+                Link
+              </TabsTrigger>
+              <TabsTrigger value="message">
+                <MessageSquareText />
+                Message
+              </TabsTrigger>
+            </TabsList>
+            <TabsContent value="link">
+              <TripSharePanel
+                trip={trip}
+                baseUrl={baseUrl}
+                // Only where the picker starts: the dialog asks for itself now.
+                scopeToMemberId={selected}
+              />
+            </TabsContent>
+            <TabsContent value="message">
+              <TripShareMessage trip={trip} baseUrl={baseUrl} scopeToMemberId={selected} />
+            </TabsContent>
+          </Tabs>
         </DialogContent>
       </Dialog>
 

@@ -1,6 +1,6 @@
 "use client";
 
-import { createContext, useContext, useEffect, type ReactNode } from "react";
+import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
 import { Check } from "lucide-react";
 
 import { Badge } from "@/components/ui/badge";
@@ -74,15 +74,31 @@ export function PendingMarks({ preview, children }: { preview: TripPreview | nul
   // row with photos and a row without are nowhere near the same height.
   useEffect(() => {
     if (!settling) return;
-    const leaving = [...document.querySelectorAll<HTMLElement>('[data-pending-row="remove"]')].flatMap((el) => {
+    const leaving = [...document.querySelectorAll<HTMLElement>('[data-pending-row="remove"], [data-pending-leaving]')].flatMap((row) => {
+      // The box that holds the row's place in its list, when that is not the
+      // row itself: its border and its gap have to close up with it.
+      const el = row.closest<HTMLElement>("[data-pending-box]") ?? row;
       if (typeof el.animate !== "function") return [];
-      const { height, marginTop, marginBottom, paddingTop, paddingBottom, opacity } = getComputedStyle(el);
+      const { height, marginTop, marginBottom, paddingTop, paddingBottom, borderTopWidth, borderBottomWidth, opacity } =
+        getComputedStyle(el);
+      // A list that spaces its rows with a gap keeps the gap of a row with no
+      // height: the row takes it back out of its own margin.
+      const gap = el.parentElement ? parseFloat(getComputedStyle(el.parentElement).rowGap) || 0 : 0;
       el.style.overflow = "hidden";
       return [
         el.animate(
           [
-            { height, marginTop, marginBottom, paddingTop, paddingBottom, opacity },
-            { height: "0px", marginTop: "0px", marginBottom: "0px", paddingTop: "0px", paddingBottom: "0px", opacity: 0 },
+            { height, marginTop, marginBottom, paddingTop, paddingBottom, borderTopWidth, borderBottomWidth, opacity },
+            {
+              height: "0px",
+              marginTop: "0px",
+              marginBottom: `${-gap}px`,
+              paddingTop: "0px",
+              paddingBottom: "0px",
+              borderTopWidth: "0px",
+              borderBottomWidth: "0px",
+              opacity: 0,
+            },
           ],
           { duration: 520, delay: 180, easing: "cubic-bezier(0.2, 0, 0, 1)", fill: "forwards" }
         ),
@@ -101,6 +117,40 @@ export function PendingMarks({ preview, children }: { preview: TripPreview | nul
 
 export function usePendingTrip(): TripPreview | null {
   return useContext(MarksContext);
+}
+
+/**
+ * React keys that survive the hand-over. A row the proposal adds is previewed
+ * under an id that never exists; saved, it has another. Keyed by id alone the
+ * row is thrown away and built again in the frame the preview lets go — its
+ * pictures reload, its marks cannot fade. Each saved row that was not in the
+ * preview takes the key of the previewed row it is, matched by `sign`.
+ *
+ * `rowsOf` and `sign` must be stable (module-level) functions.
+ */
+export function useSettledKeys<T extends { id: string }>(
+  rows: T[],
+  rowsOf: (trip: TripWithRelations) => T[],
+  sign: (row: T) => string
+): (id: string) => string {
+  const preview = useContext(MarksContext);
+  const [handed, setHanded] = useState<TripPreview | null>(null);
+  if (preview && preview !== handed) setHanded(preview);
+  const alias = useMemo(() => {
+    const keys = new Map<string, string>();
+    if (preview || !handed?.trip) return keys;
+    const previewed = rowsOf(handed.trip);
+    const waiting = previewed.filter((row) => handed.marks[row.id] === "add");
+    if (waiting.length === 0) return keys;
+    const known = new Set(previewed.map((row) => row.id));
+    for (const row of rows) {
+      if (known.has(row.id)) continue;
+      const at = waiting.findIndex((w) => sign(w) === sign(row));
+      if (at >= 0) keys.set(row.id, waiting.splice(at, 1)[0].id);
+    }
+    return keys;
+  }, [preview, handed, rows, rowsOf, sign]);
+  return (id) => alias.get(id) ?? id;
 }
 
 export type PendingRow = {
@@ -136,9 +186,13 @@ export function pendingRowClass(mark: TravelMark | undefined): string {
   );
 }
 
-/** Each row's entrance a beat after the one above it. */
-export function pendingDelay(index: number): { animationDelay: string } {
-  return { animationDelay: `${Math.min(index, 12) * 70}ms` };
+/**
+ * Each row's entrance a beat after the one above it. Not once applied: every
+ * mark has to be done settling when the preview lets go, and a row that
+ * started late was cut off mid-way and jumped the rest.
+ */
+export function pendingDelay(index: number, settling = false): { animationDelay: string } | undefined {
+  return settling ? undefined : { animationDelay: `${Math.min(index, 12) * 70}ms` };
 }
 
 const LABEL: Record<TravelMark, string> = { add: "New", change: "Changes", remove: "Removing" };

@@ -43,7 +43,7 @@ import {
   deleteTripContributionAction,
   updateTripContributionAction,
 } from "@/app/actions/travel";
-import type { TripContribution } from "@/types/travel";
+import type { TripContribution, TripWithRelations } from "@/types/travel";
 import { formatTripMoney, moneyRange } from "@/lib/travel/format";
 import { isoDay } from "@/lib/travel/calendar";
 import { formatDay } from "@/lib/utils/date";
@@ -52,6 +52,8 @@ import {
   PendingBadge,
   pendingDelay,
   pendingRowClass,
+  usePendingProposal,
+  useSettledKeys,
   usePendingMark,
   usePendingTrip,
 } from "./assistant/pending-preview";
@@ -63,6 +65,10 @@ export type PaymentsTraveller = {
   owedLow: number;
   owedHigh: number;
 };
+
+const contributionsOf = (trip: TripWithRelations): TripContribution[] => trip.contributions;
+/** Not by who paid: a traveller the same proposal adds has a preview id too. */
+const contributionSign = (c: TripContribution): string => [c.amount, c.paidOn ?? "", c.note ?? ""].join("\u0000");
 
 /**
  * What has actually been handed over, against what is estimated.
@@ -108,6 +114,7 @@ export function TripPayments({
   const shown = selected
     ? contributions.filter((c) => c.memberId === selected)
     : contributions;
+  const keyOf = useSettledKeys(contributions, contributionsOf, contributionSign);
   // Payments a previewed proposal removes: listed, crossed out, not counted.
   const removed = usePendingTrip()?.removed.payments ?? [];
   const ghosts = selected ? removed.filter((c) => c.memberId === selected) : removed;
@@ -227,7 +234,7 @@ export function TripPayments({
               <ul className="-mx-2 divide-y">
                 {[...shown, ...ghosts].map((c, i) => (
                   <PaymentRow
-                    key={c.id}
+                    key={keyOf(c.id)}
                     index={i}
                     contribution={c}
                     currency={currency}
@@ -292,12 +299,14 @@ function PaymentRow({
   onOpen: () => void;
 }) {
   const pending = usePendingMark(contribution.id);
+  const settling = usePendingProposal()?.settling ?? false;
   return (
-    <li>
+    // The line between payments is the item's, so it is the item that closes up.
+    <li data-pending-box>
       <button
         type="button"
         onClick={onOpen}
-        style={pending ? pendingDelay(index) : undefined}
+        style={pending ? pendingDelay(index, settling) : undefined}
         data-pending-row={pending?.mark}
         className={cn(
           "flex w-full cursor-pointer flex-col gap-0.5 rounded-md px-2 py-2.5 text-left transition-colors hover:bg-muted/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",

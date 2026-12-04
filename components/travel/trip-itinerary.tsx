@@ -72,6 +72,7 @@ import {
   pendingDelay,
   pendingRowClass,
   usePendingMark,
+  useSettledKeys,
   usePendingProposal,
   usePendingTrip,
 } from "@/components/travel/assistant/pending-preview";
@@ -150,6 +151,11 @@ function photoChanges(
   return { added, removed, count: added.size + removed.length, label: said.join(" · ") };
 }
 
+const itemsOf = (trip: TripWithRelations): TripItemWithStops[] => trip.items;
+/** What makes an added row the same row once it is saved under its real id. */
+const itemSign = (item: TripItemWithStops): string =>
+  [item.title, item.category, item.scheduledOn ?? "", item.price ?? ""].join("\u0000");
+
 type TripItineraryProps = {
   trip: TripWithRelations;
   /** Travellers the per-person prices apply to. Defaults to one until the
@@ -193,6 +199,7 @@ export function TripItinerary({
     ? items.filter((i) => pending.marks[i.id] || photoChanges(i, pending).count > 0).length
     : 0;
   let row = 0;
+  const keyOf = useSettledKeys(ordered, itemsOf, itemSign);
 
   const dropInDay = (dayKey: string, shown: string[], event: DragEndEvent): void => {
     if (!event.over) return;
@@ -266,7 +273,12 @@ export function TripItinerary({
           const shown = group.items.filter((i) => !ghostIds.has(i.id)).map((i) => i.id);
           const sortable = !pending && shown.length > 1;
           return (
-          <section key={group.key} className="flex flex-col gap-2">
+          <section
+            key={group.key}
+            className="flex flex-col gap-2"
+            // A day the proposal empties goes with its last row, heading and all.
+            data-pending-leaving={shown.length === 0 ? "" : undefined}
+          >
             {/* Nothing is reserved at the right of a row any more — the row
                 itself is the control — so the subtotal and the prices it adds
                 up share one edge with no spacer to keep in step. */}
@@ -292,7 +304,7 @@ export function TripItinerary({
                 <ul className="-mx-2 flex flex-col">
                   {group.items.map((item) => (
                     <ItemRow
-                      key={item.id}
+                      key={keyOf(item.id)}
                       index={pending?.marks[item.id] ? row++ : 0}
                       tripId={trip.id}
                       item={item}
@@ -378,6 +390,7 @@ function ItemRow({
     useSortable({ id: item.id, disabled: !sortable });
   const pending = usePendingMark(item.id);
   const preview = usePendingTrip();
+  const settling = usePendingProposal()?.settling ?? false;
   const photos = preview ? photoChanges(item, preview) : null;
   // Untouched itself, but its pictures are changing: the row says so.
   const photosOnly = !pending && photos !== null && photos.count > 0;
@@ -435,7 +448,7 @@ function ItemRow({
       )}
       data-pending-row={pending?.mark}
       style={{
-        ...(pending ? pendingDelay(index) : undefined),
+        ...(pending ? pendingDelay(index, settling) : undefined),
         // Up and down only: a day is one column.
         transform: CSS.Translate.toString(transform && { ...transform, x: 0 }),
         transition,
@@ -504,10 +517,12 @@ function ItemRow({
                 // Only its place changes: "Changes" would send the reader
                 // looking for an edit that is not there.
                 label={pending.fields.length === 1 && pending.fields[0] === "order" ? "Moved" : undefined}
-                className="mt-1"
+                // A block, not a word in a line: a line keeps its height
+                // when the badge in it folds away, and the row jumped by it.
+                className="mt-1 flex w-fit"
               />
             )}
-            {photosOnly && <PendingBadge mark="change" label={photos.label} className="mt-1" />}
+            {photosOnly && <PendingBadge mark="change" label={photos.label} className="mt-1 flex w-fit" />}
             {moved("title") && (
               <span className="assistant-was block text-xs font-normal text-muted-foreground line-through">
                 {before!.title}
@@ -519,7 +534,7 @@ function ItemRow({
               {repriced ? (
                 // A soft chip in the proposal's own blue, with which way the
                 // price went; the solid slab it replaces shouted over the row.
-                <Mono className="assistant-now inline-flex items-center gap-1 whitespace-nowrap rounded-md bg-primary/10 px-1.5 py-0.5 text-xs font-medium text-primary ring-1 ring-inset ring-primary/25 dark:bg-primary/15">
+                <Mono className="assistant-now ml-auto flex w-fit items-center gap-1 whitespace-nowrap rounded-md bg-primary/10 px-1.5 py-0.5 text-xs font-medium text-primary ring-1 ring-inset ring-primary/25 dark:bg-primary/15">
                   {priceWas && mine.high !== priceWas.high && (
                     <>
                       {mine.high < priceWas.high ? (

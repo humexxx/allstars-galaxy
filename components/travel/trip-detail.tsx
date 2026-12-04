@@ -308,8 +308,10 @@ export function TripDetail({
         className={cn(
           "-mx-4 overflow-hidden border-y sm:mx-0 sm:rounded-xl sm:border",
           tripMark === "add" && "animate-in fade-in zoom-in-95 duration-500",
-          (tripMark === "add" || tripMark === "change") &&
-            "ring-2 ring-offset-2 ring-offset-background transition-shadow duration-500",
+          // Always, not only while marked: the outline fades when the mark
+          // goes, and without this it was simply gone in one frame.
+          "transition-shadow duration-500",
+          (tripMark === "add" || tripMark === "change") && "ring-2 ring-offset-2 ring-offset-background",
           (tripMark === "add" || tripMark === "change") && (settling ? "ring-success" : "ring-primary"),
           deleting && "opacity-60 ring-2 ring-destructive ring-offset-2 ring-offset-background grayscale"
         )}
@@ -422,12 +424,15 @@ export function TripDetail({
               </div>
             </div>
 
-            <div className="flex flex-col gap-2">
+            {/* Margins, not a gap: what a proposal adds here (its badge, the
+                old name) folds to nothing once applied, and a gap would keep
+                its space until the preview let go — the title jumped by it. */}
+            <div className="flex flex-col">
               {/* \`hero\`, not \`h1\`: a trip name is long by nature ("Islandia,
                   Finlandia & Tomorrowland Winter"), and at the h1's 30px it ran
                   to two lines and owned the banner on a phone. */}
               {(tripMark || slide?.mark) && (
-                <div className="flex flex-wrap gap-2">
+                <div className="assistant-leave mb-2 flex flex-wrap gap-2">
                   {tripMark && (
                     <PendingBadge mark={tripMark} className="bg-background/90 backdrop-blur-sm" />
                   )}
@@ -453,9 +458,9 @@ export function TripDetail({
                 {trip.title}
               </Heading>
               {tripFields.includes("title") && preview?.before && (
-                <span className="assistant-was text-sm text-white/70 line-through">{preview.before.title}</span>
+                <span className="assistant-was mt-2 block text-sm text-white/70 line-through">{preview.before.title}</span>
               )}
-              <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-sm text-white/90">
+              <div className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1 text-sm text-white/90">
                 {trip.destination && (
                   <span className="inline-flex items-center gap-1.5">
                     <MapPin className="size-4 shrink-0" /> {trip.destination}
@@ -471,14 +476,17 @@ export function TripDetail({
                   >
                     {formatDateRange(trip.startDate, trip.endDate)}
                   </Mono>
-                  {(tripFields.includes("startDate") || tripFields.includes("endDate")) &&
-                    preview?.before && (
-                      <Mono className="assistant-was text-white/60 line-through">
-                        {formatDateRange(preview.before.startDate, preview.before.endDate)}
-                      </Mono>
-                    )}
                 </span>
               </div>
+              {/* A line of its own, outside the row above. Beside the new
+                  dates it pushed them to a second line on a phone, and inside
+                  the row its gap stayed after it folded: either way the page
+                  jumped when the preview let go. */}
+              {(tripFields.includes("startDate") || tripFields.includes("endDate")) && preview?.before && (
+                <Mono className="assistant-was mt-1 block text-sm text-white/60 line-through">
+                  {formatDateRange(preview.before.startDate, preview.before.endDate)}
+                </Mono>
+              )}
             </div>
           </div>
           <BannerDots slides={slides} index={carousel.index} onShow={carousel.show} />

@@ -523,8 +523,22 @@ body {
   }
   to {
     max-height: 0;
+    margin-block: 0;
     opacity: 0;
     transform: translateY(-0.25rem);
+  }
+}
+/* What only the proposal put there (the row of badges over a title): its own
+   margin goes with it, late, as the badge inside gives its line back. */
+@keyframes assistant-leave {
+  to {
+    margin-block: 0;
+  }
+}
+/* The hairline a pending row hid comes back before the outline is gone. */
+@keyframes assistant-hairline {
+  from {
+    opacity: 0;
   }
 }
 @keyframes assistant-now-in {
@@ -539,7 +553,7 @@ body {
   to {
     background-color: transparent;
     color: var(--now-ink, var(--foreground));
-    padding-inline: 0;
+    padding: 0;
     box-shadow: none;
   }
 }
@@ -563,6 +577,30 @@ body {
     :root[data-assistant-settling] & {
       overflow: hidden;
       animation: assistant-was-out 420ms var(--ease-emphasized) both;
+    }
+  }
+}
+/* A traveller the proposal takes off the trip: once applied, the face closes
+   up sideways, and takes the row's gap with it. */
+@keyframes assistant-ghost-out {
+  to {
+    width: 0;
+    margin-inline-start: calc(var(--ghost-gap, 0.25rem) * -1);
+    opacity: 0;
+    transform: scale(0.5);
+  }
+}
+@utility assistant-ghost {
+  @media (prefers-reduced-motion: no-preference) {
+    :root[data-assistant-settling] & {
+      animation: assistant-ghost-out 420ms 180ms var(--ease-emphasized) both;
+    }
+  }
+}
+@utility assistant-leave {
+  @media (prefers-reduced-motion: no-preference) {
+    :root[data-assistant-settling] & {
+      animation: assistant-leave 420ms 1080ms var(--ease-emphasized) both;
     }
   }
 }
@@ -699,6 +737,10 @@ body {
       animation:
         assistant-settle 1300ms ease-in-out both,
         assistant-settle-sheen 900ms ease-out both;
+    }
+    :root[data-assistant-settling] &:not([data-pending-row="remove"]):not(:first-child)::before {
+      display: block;
+      animation: assistant-hairline 400ms 900ms ease-out both;
     }
   }
 }

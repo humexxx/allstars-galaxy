@@ -5,6 +5,7 @@ import { and, asc, count, eq, inArray, sql } from "drizzle-orm";
 import { db } from "@/db";
 import { tripItems, tripItemStops, trips, tripVisits } from "@/db/schema";
 import { buildTravelMap } from "@/lib/travel/map";
+import { buildSuggestIndex, suggestPlaces, type PlaceSuggestion, type SuggestIndex } from "@/lib/travel/place-suggest";
 import { buildPlaceIndex, visitPlaces, type PlaceIndex } from "@/lib/travel/places";
 import type { LogVisitData } from "@/schemas/travel";
 import type { TravelMap, VisitPlace } from "@/types/travel";
@@ -86,6 +87,17 @@ function named(index: PlaceIndex, text: string): VisitPlace[] {
     countryName: index.countryNames.get(place.country) ?? place.country,
     regionName: place.region ? (index.regionNames.get(place.region) ?? null) : null,
   }));
+}
+
+let suggestIndex: Promise<SuggestIndex> | null = null;
+
+/**
+ * What a half-typed place could be, from the app's own names — the same ones
+ * the map places a trip by, so whatever is offered is something it can mark.
+ */
+export async function suggestVisitPlaces(text: string): Promise<PlaceSuggestion[]> {
+  suggestIndex ??= import("@/lib/travel/data/gazetteer").then(({ GAZETTEER }) => buildSuggestIndex(GAZETTEER));
+  return suggestPlaces(await suggestIndex, text);
 }
 
 /** Where the map would put a place as written; empty when it knows no such place. */

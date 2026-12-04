@@ -5,7 +5,14 @@ import { revalidatePath } from "next/cache";
 import { safe, type ActionResult } from "@/lib/actions/safe";
 import { logImpersonatedMutation } from "@/lib/services/impersonation";
 import { requireModuleContext } from "@/lib/services/module-access-service";
-import { deleteVisit, findVisitPlaces, getTravelMap, logVisit } from "@/lib/services/travel-map-service";
+import {
+  deleteVisit,
+  findVisitPlaces,
+  getTravelMap,
+  logVisit,
+  suggestVisitPlaces,
+} from "@/lib/services/travel-map-service";
+import type { PlaceSuggestion } from "@/lib/travel/place-suggest";
 import {
   addTripItem,
   addTripPhoto,
@@ -585,15 +592,20 @@ export async function getTravelMapAction(): Promise<ActionResult<TravelMap>> {
 }
 
 /**
- * Where the map would put a place as it is being typed, so the form can say
- * "Japan" back before anything is saved. A read; an unknown place is an empty
- * list, not an error.
+ * Where the map would put a place as it is being typed, and what the
+ * half-typed name could be, so the form can offer "Kyoto, Japan" and say
+ * "Japan" back before anything is saved. A read; an unknown place is two
+ * empty lists, not an error.
  */
-export async function findVisitPlacesAction(text: string): Promise<ActionResult<VisitPlace[]>> {
+export async function findVisitPlacesAction(
+  text: string
+): Promise<ActionResult<{ found: VisitPlace[]; suggestions: PlaceSuggestion[] }>> {
   return safe("travel", async () => {
     await requireModuleContext("travel");
     const place = visitPlaceSchema.safeParse(text);
-    return { success: true, data: place.success ? await findVisitPlaces(place.data) : [] };
+    if (!place.success) return { success: true, data: { found: [], suggestions: [] } };
+    const [found, suggestions] = await Promise.all([findVisitPlaces(place.data), suggestVisitPlaces(place.data)]);
+    return { success: true, data: { found, suggestions } };
   });
 }
 

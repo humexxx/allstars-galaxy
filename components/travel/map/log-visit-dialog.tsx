@@ -22,6 +22,8 @@ import { Input } from "@/components/ui/input";
 import { Spinner } from "@/components/ui/spinner";
 import { Textarea } from "@/components/ui/textarea";
 import { countryFlag } from "@/lib/travel/airports";
+import type { PlaceSuggestion } from "@/lib/travel/place-suggest";
+import { cn } from "@/lib/utils";
 import { logVisitSchema, type LogVisitData, type LogVisitInput } from "@/schemas/travel";
 import type { VisitPlace } from "@/types/travel";
 
@@ -32,36 +34,40 @@ export function visitPlaceLabel(place: VisitPlace): string {
   return place.regionName ? `${place.regionName}, ${place.countryName}` : place.countryName;
 }
 
-type Found = { text: string; places: VisitPlace[] };
+type Answer = { found: VisitPlace[]; suggestions: PlaceSuggestion[] };
 
 /**
- * Where the map would put what is being typed, a beat after the typing stops.
- * The answer carries its text, so a slow one never speaks for a newer word.
+ * What the half-typed place could be and where the map would put it, a beat
+ * after the typing stops. The answer carries its text, so a slow one never
+ * speaks for a newer word.
  */
-function useFoundPlaces(text: string): VisitPlace[] | null {
-  const [found, setFound] = useState<Found | null>(null);
+function usePlaceAnswer(text: string): Answer | null {
+  const [answer, setAnswer] = useState<(Answer & { text: string }) | null>(null);
   const wanted = text.trim();
   useEffect(() => {
     if (wanted.length < 2) return;
     let live = true;
     const timer = window.setTimeout(() => {
       findVisitPlacesAction(wanted).then(
-        (result) => live && setFound({ text: wanted, places: result.success ? result.data : [] }),
+        (result) => live && setAnswer({ text: wanted, ...(result.success ? result.data : { found: [], suggestions: [] }) }),
         () => undefined
       );
-    }, 350);
+    }, 200);
     return () => {
       live = false;
       window.clearTimeout(timer);
     };
   }, [wanted]);
-  return found && found.text === wanted && wanted.length >= 2 ? found.places : null;
+  return answer && answer.text === wanted && wanted.length >= 2 ? answer : null;
 }
+
+const KIND_LABEL = { country: "Country", region: "Region", city: "City" } as const;
 
 /**
  * Logs a place the user has been, from before their trips were kept here. Only
- * the place is asked for; the map answers where it will mark it while it is
- * still being typed, so nobody saves a name it cannot find.
+ * the place is asked for: the box offers the places a half-typed name could
+ * be, from the names the map itself knows, and says where it will mark the
+ * one chosen — so nobody saves a name it cannot find.
  */
 export function LogVisitDialog({
   open,
@@ -78,15 +84,49 @@ export function LogVisitDialog({
     handleSubmit,
     control,
     reset,
+    setValue,
     formState: { errors },
   } = useForm<LogVisitInput, unknown, LogVisitData>({ resolver: zodResolver(logVisitSchema), defaultValues: EMPTY });
 
   const place = useWatch({ control, name: "place" }) ?? "";
   const startedOn = useWatch({ control, name: "startedOn" });
-  const found = useFoundPlaces(open ? place : "");
+  const answer = usePlaceAnswer(open ? place : "");
+  const found = answer?.found ?? null;
+  // The line a suggestion wrote into the box: it is an answer, not a question,
+  // so the list steps aside until the text is changed again.
+  const [settled, setSettled] = useState<string | null>(null);
+  const [active, setActive] = useState(-1);
+  const options = place === settled ? [] : (answer?.suggestions ?? []);
+  const listed = options.length > 0;
+
+  const pick = (suggestion: PlaceSuggestion): void => {
+    setValue("place", suggestion.text, { shouldValidate: true, shouldDirty: true });
+    setSettled(suggestion.text);
+    setActive(-1);
+  };
+
+  const onPlaceKey = (event: React.KeyboardEvent<HTMLInputElement>): void => {
+    if (!listed) return;
+    if (event.key === "ArrowDown" || event.key === "ArrowUp") {
+      event.preventDefault();
+      const step = event.key === "ArrowDown" ? 1 : -1;
+      setActive((at) => (at + step + options.length + (at === -1 && step === -1 ? 1 : 0)) % options.length);
+    } else if (event.key === "Enter" && options[active]) {
+      event.preventDefault();
+      pick(options[active]);
+    } else if (event.key === "Escape") {
+      // Closes the list, not the dialog under it.
+      event.stopPropagation();
+      setSettled(place);
+    }
+  };
 
   const close = (next: boolean): void => {
-    if (!next) reset(EMPTY);
+    if (!next) {
+      reset(EMPTY);
+      setSettled(null);
+      setActive(-1);
+    }
     onOpenChange(next);
   };
 
@@ -120,15 +160,60 @@ export function LogVisitDialog({
               id="visit-place"
               placeholder="Tokyo, Japan"
               autoComplete="off"
+              role="combobox"
+              aria-expanded={listed}
+              aria-controls="visit-place-options"
+              aria-autocomplete="list"
+              aria-activedescendant={listed && active >= 0 ? `visit-place-option-${active}` : undefined}
               aria-invalid={!!errors.place}
               aria-describedby="visit-place-found"
-              {...register("place")}
+              onKeyDown={onPlaceKey}
+              {...register("place", { onChange: () => setActive(-1) })}
             />
+            {/* In the flow of the form, not floating over it: the dialog is a
+                sheet on a phone, and a popover there fights the keyboard. */}
+            {listed && (
+              <ul
+                id="visit-place-options"
+                role="listbox"
+                aria-label="Places"
+                className="assistant-rise flex flex-col overflow-hidden rounded-lg border bg-popover p-1"
+              >
+                {options.map((option, n) => (
+                  <li
+                    key={option.text}
+                    id={`visit-place-option-${n}`}
+                    role="option"
+                    aria-selected={n === active}
+                    className={cn(
+                      "flex cursor-pointer items-center gap-2 rounded-md px-2 py-1.5 text-sm",
+                      n === active ? "bg-accent text-accent-foreground" : "hover:bg-muted"
+                    )}
+                    // Before the input's blur, so the press is not lost to it.
+                    onPointerDown={(event) => event.preventDefault()}
+                    onClick={() => pick(option)}
+                    onPointerMove={() => setActive(n)}
+                  >
+                    <span aria-hidden>{countryFlag(option.country)}</span>
+                    <span className="flex min-w-0 flex-1 items-baseline gap-2">
+                      <span className="shrink-0 font-medium">{option.label}</span>
+                      {option.detail && <span className="truncate text-xs text-muted-foreground">{option.detail}</span>}
+                    </span>
+                    <span className="shrink-0 text-2xs text-muted-foreground">{KIND_LABEL[option.kind]}</span>
+                  </li>
+                ))}
+              </ul>
+            )}
             {/* One line always, so the form does not jump as the answer comes. */}
-            <div id="visit-place-found" aria-live="polite" className="flex min-h-6 flex-wrap items-center gap-2 text-xs">
+            <div
+              id="visit-place-found"
+              aria-live="polite"
+              className={cn("flex min-h-6 flex-wrap items-center gap-2 text-xs", listed && "sr-only")}
+            >
               {found === null ? (
                 <span className="flex items-center gap-1.5 text-muted-foreground">
-                  <MapPin aria-hidden className="size-3.5" />A country, a city or a region. Several? Separate them with “·”.
+                  <MapPin aria-hidden className="size-3.5" />
+                  Start typing a country, a city or a region.
                 </span>
               ) : found.length === 0 ? (
                 <span className="flex items-center gap-1.5 text-muted-foreground">

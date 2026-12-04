@@ -61,6 +61,15 @@ describe("groupCardMatches", () => {
 });
 
 describe("DashboardSportCard", () => {
+  it("renders nothing, and does not throw, when its read fails", async () => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    vi.mocked(getDashboardSportCard).mockRejectedValueOnce(new TypeError("Cannot read properties of undefined"));
+
+    await expect(DashboardSportCard({ sportId: "nba" })).resolves.toBeNull();
+    expect(warn).toHaveBeenCalled();
+    warn.mockRestore();
+  });
+
   async function renderCard(value: Card, competition: string | null = null): Promise<void> {
     vi.mocked(getDashboardSportCard).mockResolvedValue(value);
     render((await DashboardSportCard({ sportId: value.sportId, competition }))!);

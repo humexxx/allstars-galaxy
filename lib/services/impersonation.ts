@@ -143,3 +143,16 @@ export async function logImpersonatedMutation(params: {
     metadata: Object.keys(metadata).length > 0 ? JSON.stringify(metadata) : null,
   });
 }
+
+/**
+ * The start or the end of an impersonation session. Mutations are logged one
+ * by one; without this an admin who only looked left no trace of having been
+ * in the account at all.
+ */
+export async function logImpersonationSession(
+  adminId: string,
+  impersonatedUserId: string,
+  action: "session.start" | "session.stop"
+): Promise<void> {
+  await db.insert(impersonationLogs).values({ adminId, impersonatedUserId, action });
+}

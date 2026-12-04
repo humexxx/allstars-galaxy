@@ -1,3 +1,5 @@
+import { isValidTimeZone } from "@/lib/utils/date";
+
 /**
  * Dates on the productivity surfaces, read as days in the READER's time zone.
  *
@@ -14,13 +16,7 @@
  */
 
 function zoneOrUtc(timeZone: string | undefined): string {
-  if (!timeZone) return "UTC";
-  try {
-    new Intl.DateTimeFormat("en-US", { timeZone });
-    return timeZone;
-  } catch {
-    return "UTC";
-  }
+  return isValidTimeZone(timeZone) ? timeZone : "UTC";
 }
 
 const formatters = new Map<string, Intl.DateTimeFormat>();

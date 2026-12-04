@@ -78,19 +78,6 @@ export function formatSignedPercent(value: number | null | undefined, fractionDi
   return `${sign}${text.startsWith("-") && Number(text) === 0 ? text.slice(1) : text}%`;
 }
 
-export function toFixed2(value: number | string | null | undefined): string {
-  if (value === null || value === undefined) return "0.00";
-  const num = typeof value === "string" ? parseFloat(value) : value;
-  if (Number.isNaN(num)) return "0.00";
-  return num.toFixed(2);
-}
-
-export function parseDecimal(value: string | null | undefined): number {
-  if (value === null || value === undefined) return 0;
-  const num = parseFloat(value);
-  return Number.isNaN(num) ? 0 : num;
-}
-
 /** 1st, 2nd, 3rd, 4th … 11th, 12th, 13th … 21st. */
 export function ordinal(n: number): string {
   const teen = n % 100 >= 11 && n % 100 <= 13;

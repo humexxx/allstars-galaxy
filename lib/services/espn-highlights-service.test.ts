@@ -10,7 +10,7 @@ vi.mock("./espn-scoreboard", async (original) => ({
 
 import type { Match, Team } from "@/types/sports";
 
-import { __testing, flagHighlights } from "./espn-highlights-service";
+import { __testing, flagHighlights, getGameHighlights } from "./espn-highlights-service";
 
 const { highlightsFrom, easternDay, eventOf } = __testing;
 
@@ -163,6 +163,44 @@ describe("espn highlights", () => {
       const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
       expect(await flagHighlights({ sport: "nba" }, recent, teams, now)).toBe(recent);
       warn.mockRestore();
+    });
+  });
+
+  describe("getGameHighlights", () => {
+    const game = { sport: "nba", eventId: "999", kickoff: "2026-12-02T00:30:00Z" } as const;
+    const restore = (): void => {
+      __testing.failedAt.clear();
+      vi.stubGlobal("fetch", vi.fn(() => Promise.reject(new Error("fetch is disabled in unit tests"))));
+    };
+
+    it("leaves a game that just failed alone for a minute, then asks again", async () => {
+      __testing.failedAt.clear();
+      const spy = vi.fn(async () => new Response("", { status: 404 }));
+      vi.stubGlobal("fetch", spy);
+      const now = Date.parse("2026-12-02T12:00:00Z");
+
+      await expect(getGameHighlights(game, now)).rejects.toThrow("espn summary 404");
+      const asked = spy.mock.calls.length;
+      expect(asked).toBeGreaterThan(0);
+
+      await expect(getGameHighlights(game, now + 30_000)).rejects.toThrow("failed a moment ago");
+      expect(spy).toHaveBeenCalledTimes(asked);
+      // Another game is not held back by this one's failure.
+      await expect(getGameHighlights({ ...game, eventId: "1000" }, now + 30_000)).rejects.toThrow("espn summary 404");
+
+      const before = spy.mock.calls.length;
+      await expect(getGameHighlights(game, now + 61_000)).rejects.toThrow("espn summary 404");
+      expect(spy.mock.calls.length).toBeGreaterThan(before);
+      restore();
+    });
+
+    it("forgets the failure once the game reads", async () => {
+      __testing.failedAt.clear();
+      vi.stubGlobal("fetch", vi.fn(async () => new Response(JSON.stringify({ videos: [] }), { status: 200 })));
+
+      await expect(getGameHighlights(game)).resolves.toEqual({ recap: null, moments: [] });
+      expect(__testing.failedAt.size).toBe(0);
+      restore();
     });
   });
 

@@ -2,7 +2,7 @@ import { Suspense, type ReactNode } from "react";
 
 import { PlansAssistant } from "@/components/finance/assistant/plans-assistant";
 import { ContextAvatar } from "@/components/portal/context-avatar";
-import { PageMascot } from "@/components/portal/module-mascot";
+import { PageMascot } from "@/components/portal/page-mascot";
 import { PortalPageContainer } from "@/components/portal/page-container";
 import { canUseAssistant } from "@/lib/ai/assistant/access";
 import { getEffectiveContext, requireEffectiveContext } from "@/lib/services/impersonation";

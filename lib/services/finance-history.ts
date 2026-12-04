@@ -37,6 +37,22 @@ export const snapshotsOf = (owner: HistoryOwner): SQL => ownedBy(financePlanSnap
 /** The user's confirmations. */
 export const confirmationsOf = (owner: HistoryOwner): SQL => ownedBy(financePlanConfirmations, owner);
 
+let confirmationWrites = 0;
+
+/**
+ * How many times this process changed what a user's latest confirmation is.
+ * Request-cached reads take it as a key, so a read after a write in the same
+ * request (restate, then snapshot) is never the answer from before it.
+ */
+export function confirmationWriteCount(): number {
+  return confirmationWrites;
+}
+
+/** Call once a write to confirmations has committed. */
+export function noteConfirmationWrite(): void {
+  confirmationWrites += 1;
+}
+
 /**
  * The debt a line stands for across plans: a copy carries its source's key,
  * and a line with none is its own (every debt from before copies had keys).

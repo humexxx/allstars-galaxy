@@ -59,8 +59,12 @@ async function fetchNews(): Promise<NewsStory[]> {
   const url = `${POSTS_URL}?tags=${WSL_TAG}&per_page=${LIMIT}&_embed=wp:featuredmedia`;
   const res = await fetch(url, { signal: upstreamSignal() });
   if (!res.ok) throw new Error(`stab news ${res.status}`);
-  const posts = (await res.json()) as WpPost[];
-  const stories = posts.map(storyFrom).filter((s): s is NewsStory => s !== null);
+  const posts: unknown = await res.json();
+  const stories = (Array.isArray(posts) ? (posts as WpPost[]) : [])
+    .map(storyFrom)
+    .filter((s): s is NewsStory => s !== null);
+  // Thrown, so the last good list is kept instead of an empty one for the hour.
+  if (stories.length === 0) throw new Error("stab news: no stories parsed");
   return stories.sort((a, b) => b.at.localeCompare(a.at));
 }
 
@@ -70,5 +74,5 @@ export const getSurfNews = cachedFeed("Stab surf news", fetchNews, (): NewsStory
   tags: ["sports:news"],
 });
 
-/** Pure mapper, exported for its test. */
-export const __testing = { storyFrom };
+/** The mapper and the uncached read, exported for their tests. */
+export const __testing = { storyFrom, fetchNews };

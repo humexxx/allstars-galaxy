@@ -83,7 +83,11 @@ export async function refreshF1News(): Promise<{
         })),
     }));
 
-  if (rows.length === 0) return { fetched: articles.length, stored: 0 };
+  // The feed is never empty: no article read means the payload changed shape.
+  // Thrown, so the cron records an error instead of a successful run.
+  if (rows.length === 0) {
+    throw new Error(`rapidapi f1: no articles parsed (${articles.length} in the payload)`);
+  }
 
   // ON CONFLICT DO UPDATE cannot touch the same row twice in one statement:
   // a repeated id in the provider's window failed the whole refresh.

@@ -644,6 +644,18 @@ describe("getLolData across the end of a season", () => {
     vi.mocked(console.warn).mockRestore();
   });
 
+  it("throws for a split Lolesports does not list, so 'not found' is never kept for the day", async () => {
+    vi.spyOn(console, "warn").mockImplementation(() => {});
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date("2026-11-20T12:00:00Z"));
+    vi.stubGlobal("fetch", vi.fn(fakeLolesports("2026-11-20T12:00:00Z")));
+
+    await expect(__testing.fetchLeagueSplit("lec", "lec_split_9_2026")).rejects.toThrow("no split");
+    // The caller still gets the null its "could not be loaded" state reads.
+    expect(await getLolSplit("lec", "lec_split_9_2026")).toBeNull();
+    vi.mocked(console.warn).mockRestore();
+  });
+
   it("fails a league's read when its tournaments cannot be listed, rather than drop the region", async () => {
     vi.spyOn(console, "warn").mockImplementation(() => {});
     vi.useFakeTimers({ toFake: ["Date"] });

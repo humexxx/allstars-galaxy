@@ -38,7 +38,6 @@ import {
 import { getManagedMarginHistory } from "./margin-service";
 import { isModuleEnabled } from "./module-access-service";
 import { getTradingJournal } from "./trading-journal-service";
-import { ensureOwnedRow } from "./ownership";
 import {
   iteratePeriods,
   periodIndexForDate,
@@ -453,16 +452,6 @@ export async function createConfirmationSnapshot(
 
 // ---------- internal ----------
 
-async function ensurePlanOwnership(planId: string, userId: string): Promise<void> {
-  await ensureOwnedRow({
-    table: financePlans,
-    idColumn: financePlans.id,
-    id: planId,
-    userId,
-    entity: "Plan",
-  });
-}
-
 /**
  * Shared INSERT helper, structurally identical to `createSnapshotForPortfolio`
  * in snapshot-service.ts. Skips inserts on these conditions:
@@ -539,29 +528,32 @@ async function createSnapshotForPlan(
   const { state } = await computeStateAt(plan, userId, day, "open");
   if (!state) return { created: false };
 
-  const [row] = await db
-    .insert(financePlanSnapshots)
-    .values({
-      userId,
-      planId,
-      date: day,
-      savings: state.savings.toFixed(2),
-      investments: state.investments.toFixed(2),
-      totalDebt: state.totalDebt.toFixed(2),
-      portfolioValue: state.portfolioValue.toFixed(2),
-      // Without money owed to the user: `getRecentMonthlySnapshots` adds it
-      // back from the plan's current lines, so history and forecast always
-      // count it the same way — including snapshots taken before it existed.
-      // Nor the trading balance: the journal holds it, and the reads add it
-      // back for the snapshot's day (see `withTradingBalance`).
-      netWorth: (state.netWorth - state.receivables - (state.tradingValue ?? 0)).toFixed(2),
-      source,
-    })
-    .returning({ id: financePlanSnapshots.id });
+  // One transaction: a snapshot without its debt rows reads as a debt-free day.
+  await db.transaction(async (tx) => {
+    const [row] = await tx
+      .insert(financePlanSnapshots)
+      .values({
+        userId,
+        planId,
+        date: day,
+        savings: state.savings.toFixed(2),
+        investments: state.investments.toFixed(2),
+        totalDebt: state.totalDebt.toFixed(2),
+        portfolioValue: state.portfolioValue.toFixed(2),
+        // Without money owed to the user: `getRecentMonthlySnapshots` adds it
+        // back from the plan's current lines, so history and forecast always
+        // count it the same way — including snapshots taken before it existed.
+        // Nor the trading balance: the journal holds it, and the reads add it
+        // back for the snapshot's day (see `withTradingBalance`).
+        netWorth: (state.netWorth - state.receivables - (state.tradingValue ?? 0)).toFixed(2),
+        source,
+      })
+      .returning({ id: financePlanSnapshots.id });
 
-  if (state.debts.length > 0) {
-    await db.insert(financePlanSnapshotDebts).values(debtRows(row.id, plan, state.debts));
-  }
+    if (state.debts.length > 0) {
+      await tx.insert(financePlanSnapshotDebts).values(debtRows(row.id, plan, state.debts));
+    }
+  });
 
   return { created: true };
 }
@@ -709,8 +701,9 @@ export async function getRecentMonthlySnapshots(
   today: Date = new Date(),
   anchorDay: number = 1
 ): Promise<HistoryPoint[]> {
-  await ensurePlanOwnership(planId, userId);
+  // Scoped to the user, so a foreign plan is as missing as an absent one.
   const plan = await getPlanWithLines(planId, userId);
+  if (!plan) throw new Error("Plan not found");
 
   const rows = await db
     .select(HISTORY_COLUMNS)

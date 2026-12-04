@@ -1,7 +1,7 @@
 import { z } from "zod";
 
 import { tripPriceUnitEnum } from "@/db/schema";
-import { idSchema, isoDateSchema, moneySchema } from "@/schemas/common";
+import { idSchema, isoDateSchema, moneySchema, httpUrlSchema } from "@/schemas/common";
 import { tripItemCategorySchema } from "@/schemas/travel";
 
 /**
@@ -37,9 +37,7 @@ const tripFields = z.object({
     .regex(/^[A-Z]{3}$/)
     .optional()
     .describe("ISO 4217 code the trip's prices are in. USD when the user does not say"),
-  coverPhotoUrl: z
-    .url()
-    .max(2000)
+  coverPhotoUrl: httpUrlSchema
     .nullable()
     .optional()
     .describe("The trip's cover picture: an image the user attached, or a link they gave"),
@@ -85,7 +83,7 @@ const itemFields = z.object({
     .describe(
       "What the price is per: total (the default), per_night (lodging, cruise, other) or per_person"
     ),
-  link: z.url().max(2000).nullable().optional(),
+  link: httpUrlSchema.nullable().optional(),
   notes: z.string().max(2000).nullable().optional(),
   attendeeIds: z
     .array(idSchema)
@@ -123,7 +121,7 @@ const storagePath = z
   .regex(/^[0-9a-f-]{36}\/[\w-]+\/[\w.-]+$/, "Not an uploaded file's path");
 
 const photoFields = z.object({
-  url: z.url().max(2000),
+  url: httpUrlSchema,
   storagePath: storagePath
     .optional()
     .describe("Only for an image the user attached: the storagePath its note gives"),

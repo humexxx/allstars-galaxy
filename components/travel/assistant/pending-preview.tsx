@@ -74,6 +74,7 @@ export function PendingMarks({ preview, children }: { preview: TripPreview | nul
   // row with photos and a row without are nowhere near the same height.
   useEffect(() => {
     if (!settling) return;
+    const boxes: HTMLElement[] = [];
     const leaving = [...document.querySelectorAll<HTMLElement>('[data-pending-row="remove"], [data-pending-leaving]')].flatMap((row) => {
       // The box that holds the row's place in its list, when that is not the
       // row itself: its border and its gap have to close up with it.
@@ -85,6 +86,7 @@ export function PendingMarks({ preview, children }: { preview: TripPreview | nul
       // height: the row takes it back out of its own margin.
       const gap = el.parentElement ? parseFloat(getComputedStyle(el.parentElement).rowGap) || 0 : 0;
       el.style.overflow = "hidden";
+      boxes.push(el);
       return [
         el.animate(
           [
@@ -104,7 +106,10 @@ export function PendingMarks({ preview, children }: { preview: TripPreview | nul
         ),
       ];
     });
-    return () => leaving.forEach((a) => a.cancel());
+    return () => {
+      leaving.forEach((a) => a.cancel());
+      boxes.forEach((el) => el.style.removeProperty("overflow"));
+    };
   }, [settling]);
   const tripId = preview?.tripId;
   useEffect(() => {

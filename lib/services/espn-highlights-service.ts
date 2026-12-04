@@ -29,6 +29,11 @@ const FOOTBALL_SLUG: Record<HighlightFootballLeague, string> = { "la-liga": "esp
 /** A finished game's clips barely change; one still being cut gets more within minutes. */
 const REVALIDATE_SECONDS = 600;
 
+/** After a failed read, how long this instance leaves the game alone. */
+const RETRY_AFTER_MS = 60_000;
+/** Past this many remembered failures, the ones that have run out are dropped. */
+const FAILED_KEPT = 200;
+
 /** The most single plays a game's player lists under its recap. */
 const MOMENT_LIMIT = 12;
 
@@ -209,6 +214,8 @@ function keyed(game: HighlightGame): HighlightGame {
   return { ...game, kickoff: `${easternDay(game.kickoff)}T17:00:00Z` };
 }
 
+const failedAt = new Map<string, number>();
+
 const cachedHighlights = unstable_cache(fetchHighlights, ["espn:game-highlights:v2"], {
   revalidate: REVALIDATE_SECONDS,
   tags: ["sports:highlights"],
@@ -220,13 +227,30 @@ const cachedHighlights = unstable_cache(fetchHighlights, ["espn:game-highlights:
  * the NHL and, of football, La Liga and MLS — the leagues ESPN has the
  * pictures of. Read only when a reader opens a game's player, never with the
  * page. Throws when ESPN cannot be read, so a failure is not cached as "no
- * clips".
+ * clips" — and remembers the failure for a minute, so a retry on an id ESPN
+ * does not know is not two fresh requests each time.
  */
-export async function getGameHighlights(game: HighlightGame): Promise<GameHighlights> {
-  // The kickoff only says which day's scores bar to read: kept whole in the key,
-  // every instant a caller could send would be its own entry and its own fetch.
-  return cachedHighlights(keyed(game));
+export async function getGameHighlights(game: HighlightGame, now: number = Date.now()): Promise<GameHighlights> {
+  const league = leagueOf(game);
+  const key = `${league.sport}/${league.league}/${game.eventId}`;
+  const failed = failedAt.get(key);
+  if (failed !== undefined && now - failed < RETRY_AFTER_MS) {
+    throw new Error(`espn highlights for ${key} failed a moment ago, not asked again yet`);
+  }
+  try {
+    // The kickoff only says which day's scores bar to read: kept whole in the key,
+    // every instant a caller could send would be its own entry and its own fetch.
+    const highlights = await cachedHighlights(keyed(game));
+    failedAt.delete(key);
+    return highlights;
+  } catch (error) {
+    if (failedAt.size >= FAILED_KEPT) {
+      for (const [k, at] of failedAt) if (now - at >= RETRY_AFTER_MS) failedAt.delete(k);
+    }
+    failedAt.set(key, now);
+    throw error;
+  }
 }
 
-/** Pure helpers, exported for their tests. */
-export const __testing = { highlightsFrom, easternDay, eventOf, keyed };
+/** Pure helpers and the failure memory, exported for their tests. */
+export const __testing = { highlightsFrom, easternDay, eventOf, keyed, failedAt };

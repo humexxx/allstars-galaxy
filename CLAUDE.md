@@ -273,6 +273,11 @@ drop or rename, and give new `NOT NULL` columns a default.
 ### Patterns
 - Drizzle ORM for all DB operations
 - Transactions for multi-table changes
+- `postgres` is **patched** ([`patches/`](patches/), applied by pnpm on
+  install) and runs with pipelining off — the transaction pooler loses
+  pipelined answers, and the stock driver cannot open a transaction with it
+  off. Both halves are in [`docs/TROUBLESHOOTING.md`](docs/TROUBLESHOOTING.md);
+  upgrading the driver means re-making the patch.
 - Foreign keys with cascade rules
 - Timestamps (createdAt, updatedAt) on all tables
 - Use shadcn/ui components from `/components/ui`

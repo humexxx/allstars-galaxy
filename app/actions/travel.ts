@@ -517,7 +517,8 @@ export async function addTripContributionAction(
     const row = await addTripContribution(
       ctx.effectiveUserId,
       idParsed.data,
-      parsed.data
+      parsed.data,
+      await getRequestTodayIso()
     );
     await logImpersonatedMutation({
       action: "tripContribution.create",

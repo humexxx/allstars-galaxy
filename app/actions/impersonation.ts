@@ -8,7 +8,9 @@ import { requireAdminCached } from "@/lib/services/auth-server";
 import {
   IMPERSONATION_COOKIE,
   getImpersonationTarget,
+  logImpersonationSession,
 } from "@/lib/services/impersonation";
+import { idSchema } from "@/schemas/common";
 import { impersonationSchema } from "@/schemas/impersonation";
 
 /**
@@ -38,6 +40,9 @@ export async function startImpersonationAction(formData: FormData): Promise<neve
     throw new Error("Admins cannot impersonate other admins");
   }
 
+  // Logged first: a session that could not be recorded does not start.
+  await logImpersonationSession(admin.id, target.id, "session.start");
+
   // Auto-expire after 30 minutes so a forgotten session does not leave the
   // admin browsing as another user indefinitely.
   const cookieStore = await cookies();
@@ -48,16 +53,22 @@ export async function startImpersonationAction(formData: FormData): Promise<neve
     path: "/",
     maxAge: 30 * 60,
   });
-
   revalidatePath("/", "layout");
   redirect("/portal");
 }
 
 export async function stopImpersonationAction(): Promise<never> {
-  await requireAdminCached();
+  const admin = await requireAdminCached();
 
   const cookieStore = await cookies();
+  const targetId = idSchema.safeParse(cookieStore.get(IMPERSONATION_COOKIE)?.value);
   cookieStore.delete(IMPERSONATION_COOKIE);
+  // A cookie that names nobody the log could point at is simply dropped.
+  if (targetId.success) {
+    await logImpersonationSession(admin.id, targetId.data, "session.stop").catch((error: unknown) =>
+      console.warn("impersonation stop not logged:", error)
+    );
+  }
 
   revalidatePath("/", "layout");
   redirect("/portal/admin/users");

@@ -20,9 +20,8 @@ import { Mono, Text } from "@/components/ui/typography";
 import { daysUntil } from "@/lib/ai/key-expiry";
 import { AI_MODELS, aiModel, MONTHLY_AI_CREDIT_USD } from "@/lib/ai/models";
 import { formatDay, formatMonthLong } from "@/lib/utils/date";
+import { formatCurrency } from "@/lib/utils/format";
 import type { AiSettings, AiUsageSummary } from "@/types/ai";
-
-const USD = new Intl.NumberFormat("en-US", { style: "currency", currency: "USD", minimumFractionDigits: 2 });
 
 /** The first day of the month after `today`'s, as YYYY-MM-DD. */
 function nextMonth(today: string): string {
@@ -111,9 +110,9 @@ export function AiSettingsPane({
       >
         <div className="flex flex-col gap-2">
           <div className="flex flex-wrap items-baseline justify-between gap-x-3">
-            <Mono className="text-xl font-semibold sm:text-2xl">{USD.format(spent)}</Mono>
+            <Mono className="text-xl font-semibold sm:text-2xl">{formatCurrency(spent)}</Mono>
             <Text variant="small" className="tabular-nums">
-              of {USD.format(MONTHLY_AI_CREDIT_USD)} · {USD.format(Math.max(0, MONTHLY_AI_CREDIT_USD - spent))} left
+              of {formatCurrency(MONTHLY_AI_CREDIT_USD)} · {formatCurrency(Math.max(0, MONTHLY_AI_CREDIT_USD - spent))} left
             </Text>
           </div>
           <Progress
@@ -121,7 +120,7 @@ export function AiSettingsPane({
             aria-label="Share of the monthly credit spent"
           />
           <Text variant="small" className="tabular-nums">
-            Today {USD.format(usage.today.costUsd)} · {month.requests} calls this month · renews{" "}
+            Today {formatCurrency(usage.today.costUsd)} · {month.requests} calls this month · renews{" "}
             {formatDay(nextMonth(today))}
           </Text>
         </div>
@@ -134,7 +133,7 @@ export function AiSettingsPane({
               <li key={m.month} className="flex justify-between gap-3 text-sm">
                 <span>{formatMonthLong(`${m.month}-01`)}</span>
                 <Mono className="text-muted-foreground">
-                  {USD.format(m.costUsd)} · {m.requests} calls
+                  {formatCurrency(m.costUsd)} · {m.requests} calls
                 </Mono>
               </li>
             ))}

@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { z } from "zod";
 
 import { canUseAssistant } from "@/lib/ai/assistant/access";
+import { bodyTooLarge, readAssistantBody } from "@/lib/ai/assistant/body";
 import { assistantClient } from "@/lib/ai/assistant/converse";
 import { streamAssistantTurn } from "@/lib/ai/assistant/respond";
 import { aiModel } from "@/lib/ai/models";
@@ -47,15 +48,19 @@ export async function POST(request: Request): Promise<Response> {
     return NextResponse.json({ error: "The travel assistant is not available" }, { status: 403 });
   }
 
-  const parsed = bodySchema.safeParse(await request.json().catch(() => null));
+  const body = await readAssistantBody(request);
+  if (body.tooLarge) return bodyTooLarge();
+  const parsed = bodySchema.safeParse(body.json);
   if (!parsed.success) return NextResponse.json({ error: "Invalid request" }, { status: 400 });
 
   const userId = ctx.effectiveUserId;
   const model = aiModel((await getAiSettings()).model);
   const history = parsed.data.messages as TravelAssistantMessage[];
   const added: TravelAssistantMessage[] = [];
+  // Read before the stream starts: the cookie is the request's.
+  const today = await getRequestTodayIso();
   if (parsed.data.context) {
-    added.push({ role: "system", content: await contextNote(userId, parsed.data.context.tripId) });
+    added.push({ role: "system", content: await contextNote(userId, parsed.data.context.tripId, today) });
   }
 
   return streamAssistantTurn<TravelAssistantEvent>({
@@ -67,6 +72,7 @@ export async function POST(request: Request): Promise<Response> {
         client: assistantClient(),
         model,
         userId,
+        today,
         history,
         added,
         send,
@@ -79,8 +85,7 @@ export async function POST(request: Request): Promise<Response> {
 }
 
 /** Today on the reader's calendar, and what they are looking at. */
-async function contextNote(userId: string, tripId: string | null): Promise<string> {
-  const today = await getRequestTodayIso();
+async function contextNote(userId: string, tripId: string | null, today: string): Promise<string> {
   const trip = tripId ? (await listAssistantTrips(userId)).find((t) => t.id === tripId) : undefined;
   const page = trip
     ? `The user has the trip "${trip.title}" (id ${trip.id}) open.`

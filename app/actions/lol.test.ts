@@ -1,14 +1,14 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-vi.mock("@/lib/services/auth-server", () => ({
-  requireAuth: vi.fn(),
+vi.mock("@/lib/services/impersonation", () => ({
+  requireEffectiveContext: vi.fn(),
 }));
 
 vi.mock("@/lib/services/lolesports-service", () => ({
   getLolSplit: vi.fn(),
 }));
 
-import { requireAuth } from "@/lib/services/auth-server";
+import { requireEffectiveContext } from "@/lib/services/impersonation";
 import { getLolSplit } from "@/lib/services/lolesports-service";
 import type { LolSplit } from "@/types/sports";
 
@@ -25,7 +25,7 @@ const SPLIT: LolSplit = {
 };
 
 beforeEach(() => {
-  vi.mocked(requireAuth).mockResolvedValue({ id: "user-1" } as never);
+  vi.mocked(requireEffectiveContext).mockResolvedValue({ effectiveUserId: "user-1" } as never);
 });
 
 afterEach(() => {
@@ -57,7 +57,7 @@ describe("getLolSplitAction", () => {
   });
 
   it("asks Lolesports nothing for somebody signed out", async () => {
-    vi.mocked(requireAuth).mockRejectedValue(new Error("Unauthorized"));
+    vi.mocked(requireEffectiveContext).mockRejectedValue(new Error("Unauthorized"));
     const result = await getLolSplitAction({ region: "lck", tournamentId: "115548106590082745" });
     expect(result).toEqual({ success: false, error: "Action failed" });
     expect(getLolSplit).not.toHaveBeenCalled();

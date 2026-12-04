@@ -30,8 +30,18 @@ export function useBannerCarousel(slides: BannerSlide[]): { index: number; show:
     const ring = order ? order.split(",").map(Number) : [];
     if (reduced || ring.length < 2) return;
     const next = ring[(ring.indexOf(index) + 1) % ring.length];
-    const timer = setTimeout(() => setChosen(next), TURN_MS);
-    return () => clearTimeout(timer);
+    // A tab nobody is looking at keeps its photo: the turn waits for the reader.
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const arm = (): void => {
+      clearTimeout(timer);
+      if (document.visibilityState !== "hidden") timer = setTimeout(() => setChosen(next), TURN_MS);
+    };
+    arm();
+    document.addEventListener("visibilitychange", arm);
+    return () => {
+      clearTimeout(timer);
+      document.removeEventListener("visibilitychange", arm);
+    };
   }, [index, order, reduced]);
 
   return { index, show: setChosen };

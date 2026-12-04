@@ -1,5 +1,6 @@
 "use server";
 
+import { isActingAdmin } from "@/lib/access/acting-admin";
 import { revalidatePath } from "next/cache";
 
 import { safe, type ActionResult } from "@/lib/actions/safe";
@@ -39,7 +40,7 @@ export async function createTransactionAction(
     }
 
     const { investmentMethodId, amount, date, notes, userId } = parsed.data;
-    const isAdmin = ctx.realRole === "admin" && !ctx.isImpersonating;
+    const isAdmin = isActingAdmin(ctx);
     const callerId = ctx.effectiveUserId;
 
     if (userId && userId !== callerId && !isAdmin) {

@@ -366,6 +366,3 @@ export function getFootballLeague(id: FootballLeagueId): FootballLeagueData {
   return LEAGUES[id];
 }
 
-export function getFootballLeagues(): FootballLeagueData[] {
-  return FOOTBALL_LEAGUE_IDS.map((id) => LEAGUES[id]);
-}

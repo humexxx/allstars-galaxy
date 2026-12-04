@@ -50,12 +50,15 @@ function rowsFor(table: PgTable, where: SQL | undefined): Row[] {
   }
 }
 
+const askedOf = new Map<string, unknown[]>();
+
 function chain(table: PgTable): unknown {
   let where: SQL | undefined;
   const self = {
     innerJoin: () => self,
     where: (predicate: SQL) => {
       where = predicate;
+      askedOf.set(getTableName(table), dialect.sqlToQuery(predicate).params);
       return self;
     },
     then: (resolve: (rows: Row[]) => unknown) => Promise.resolve(rowsFor(table, where)).then(resolve),
@@ -90,6 +93,7 @@ import { fetchDailyCloses } from "./price-providers/massive";
 import { backfillAllOwners, backfillTransactionAllocations } from "./allocation-service";
 
 afterEach(() => {
+  askedOf.clear();
   inserted.length = 0;
   ledger = [];
   methods = [{ id: METHOD }];
@@ -116,6 +120,14 @@ const HALF_AND_HALF = [
 const BTC_MASSIVE = { id: BTC, symbol: "BTC", name: "Bitcoin", externalId: "X:BTCUSD", source: "massive" };
 
 describe("backfillTransactionAllocations", () => {
+  it("reads the priced rows of the methods it is backfilling, not the whole table", async () => {
+    ledger = [buy("a", "100.00")];
+
+    await backfillTransactionAllocations(OWNER);
+
+    expect(askedOf.get("transaction_allocations")).toEqual([METHOD]);
+  });
+
   it("prices a buy withdrawn to zero before a policy existed, not only its withdrawal", async () => {
     // Withdrawing the whole buy flipped it to "closed". Holdings, the investor
     // breakdown and the unpriced badge all count closed buys; pricing did not,

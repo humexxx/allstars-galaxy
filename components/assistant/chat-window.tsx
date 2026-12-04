@@ -25,11 +25,12 @@ export function AssistantButton({
       size="icon-lg"
       variant="outline"
       aria-label={label}
+      data-slot="assistant-button"
       onClick={onClick}
       className={cn(
-        "group/spark assistant-rise fixed right-4 z-40 size-14 rounded-2xl bg-popover shadow-lg hover:bg-popover hover:shadow-xl",
-        // Clear of the dev-tools wrench, which only exists in development.
-        process.env.NODE_ENV === "development" ? "bottom-safe-16" : "bottom-safe-4",
+        // The corner itself, in every environment: the dev-tools wrench, where
+        // it exists, moves up over this button rather than the other way round.
+        "group/spark assistant-rise fixed right-4 bottom-safe-4 z-40 size-14 rounded-2xl bg-popover shadow-lg hover:bg-popover hover:shadow-xl",
         hidden && "hidden"
       )}
     >

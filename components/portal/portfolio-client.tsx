@@ -110,6 +110,8 @@ type PortfolioData = {
   /** Approved cash in (+) and out (-), so the performance chart can tell a
    *  deposit from a gain. */
   cashFlows: CashFlowPoint[];
+  /** What the last 30 days earned, money moved in or out left aside. */
+  recentGain: { gain: number; percent: number };
   methods: InvestmentMethod[];
   isAdmin: boolean;
   users?: User[];
@@ -538,6 +540,7 @@ export default function PortfolioClientPage({ data }: { data: PortfolioData }) {
                   hideValues={hideValues}
                   onToggleHideValues={() => setHideValues((v) => !v)}
                   sparkline={data.chartData}
+                  recentGain={data.recentGain}
                   methods={methodDistribution(data.transactions)}
                 />
               </>
@@ -843,6 +846,7 @@ function PortfolioKpiGrid({
   hideValues,
   onToggleHideValues,
   sparkline,
+  recentGain,
   methods,
 }: {
   stats: PortfolioStats;
@@ -851,6 +855,8 @@ function PortfolioKpiGrid({
   /** Value history behind the headline figure — drawn as a bare trend line,
    *  no axes, so the number carries a direction without a second chart. */
   sparkline: ChartDataPoint[];
+  /** What the last 30 days earned: the chart's 1M figure, as a card. */
+  recentGain: { gain: number; percent: number };
   /** What is held in each method, biggest first. */
   methods: MethodShare[];
 }) {
@@ -863,6 +869,9 @@ function PortfolioKpiGrid({
       {formatPercent(Math.abs(stats.allTimeProfitPercentage))}
     </span>
   );
+  const money = (v: number): string => (hideValues ? maskValue(formatCurrency(v)) : formatCurrency(v));
+  const recentTone =
+    moneySign(recentGain.gain) > 0 ? "positive" : moneySign(recentGain.gain) < 0 ? "negative" : undefined;
 
   return (
     <div className="@container">
@@ -878,7 +887,7 @@ function PortfolioKpiGrid({
               : formatCurrency(stats.totalValue)
           }
           tone={moneySign(stats.totalValue) > 0 ? "positive" : undefined}
-          sublabel="Your balance, interest included"
+          sublabel="Your balance today"
           chart={<TrendLine data={sparkline} />}
           action={
             <Button
@@ -894,6 +903,25 @@ function PortfolioKpiGrid({
           }
         />
         <StatCard
+          label="Last 30 days"
+          value={hideValues ? formatSignedPercent(recentGain.percent) : formatSignedCurrency(recentGain.gain)}
+          tone={recentTone}
+          sublabel={
+            hideValues ? (
+              "Return over the last 30 days"
+            ) : recentTone === undefined ? (
+              "No change in your balance"
+            ) : (
+              <>
+                <span className={cn("font-medium", statToneClass(recentTone))}>
+                  {recentGain.gain >= 0 ? "up" : "down"} {formatPercent(Math.abs(recentGain.percent))}
+                </span>{" "}
+                on your balance, interest included
+              </>
+            )
+          }
+        />
+        <StatCard
           label="All-time profit"
           value={
             hideValues
@@ -901,19 +929,11 @@ function PortfolioKpiGrid({
               : formatSignedCurrency(stats.allTimeProfit)
           }
           tone={profitTone}
-          sublabel={hideValues ? "All-time return" : <>{profitSublabel} on what you put in</>}
-        />
-        <StatCard
-          label="Invested"
-          value={
-            hideValues
-              ? maskValue(formatCurrency(stats.costBasis))
-              : formatCurrency(stats.costBasis)
-          }
           sublabel={
-            stats.totalWithdrawn > 0
-              ? `${hideValues ? maskValue(formatCurrency(stats.totalWithdrawn)) : formatCurrency(stats.totalWithdrawn)} withdrawn so far`
-              : "Put in so far, nothing withdrawn"
+            <>
+              {profitSublabel} on {money(stats.costBasis)} put in
+              {stats.totalWithdrawn > 0 ? `, ${money(stats.totalWithdrawn)} withdrawn` : ""}
+            </>
           }
         />
         <MethodDistributionCard methods={methods} />

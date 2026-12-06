@@ -2,7 +2,6 @@
 
 import { Area, AreaChart, CartesianGrid, XAxis, YAxis } from "recharts";
 import { useId, useMemo, useState } from "react";
-import { subDays } from "date-fns";
 
 import { ChartContainer, ChartTooltip, ChartTooltipContent } from "@/components/ui/chart";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
@@ -17,7 +16,7 @@ import {
   formatSignedPercent,
 } from "@/lib/utils/format";
 import type { ChartConfig, ChartDataPoint } from "@/types/chart";
-import { rangeGain, type CashFlowPoint } from "./performance-series";
+import { pointsOfLastDays, rangeGain, RECENT_DAYS, type CashFlowPoint } from "./performance-series";
 
 const chartConfig = {
   value: {
@@ -50,11 +49,11 @@ export function PerformanceChart({
 
     const now = new Date();
     // YTD is a calendar boundary, not a rolling window — Jan 1 of this year.
-    const startDate =
-      timeRange === "YTD"
-        ? new Date(Date.UTC(now.getUTCFullYear(), 0, 1))
-        : subDays(now, { "1M": 30, "3M": 90, "1Y": 365 }[timeRange]);
-    return data.filter((point) => new Date(point.date) >= startDate);
+    if (timeRange === "YTD") {
+      const startDate = new Date(Date.UTC(now.getUTCFullYear(), 0, 1));
+      return data.filter((point) => new Date(point.date) >= startDate);
+    }
+    return pointsOfLastDays(data, { "1M": RECENT_DAYS, "3M": 90, "1Y": 365 }[timeRange], now);
   }, [data, timeRange]);
 
   const first = filteredData[0]?.value ?? 0;

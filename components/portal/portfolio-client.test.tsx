@@ -49,6 +49,7 @@ const base: Data = {
   transactions: [],
   chartData: [],
   cashFlows: [],
+  recentGain: { gain: 0, percent: 0 },
   methods: [METHOD],
   isAdmin: false,
   users: [],
@@ -102,6 +103,22 @@ describe("PortfolioClientPage — an empty book is the same page at zero", () =>
 
     expect(screen.getByText("Total value")).toBeInTheDocument();
     expect(screen.queryByText("Your portfolio is empty")).not.toBeInTheDocument();
+  });
+
+  it("tells an investor what the last 30 days earned, beside the all-time figure", () => {
+    render(
+      <PortfolioClientPage
+        data={{
+          ...base,
+          stats: { ...EMPTY_STATS, totalValue: 7536.17, costBasis: 6700, allTimeProfit: 836.17, allTimeProfitPercentage: 12.48, activeTransactions: 5 },
+          recentGain: { gain: 52.39, percent: 0.7 },
+        }}
+      />
+    );
+
+    expect(screen.getByText("Last 30 days")).toBeInTheDocument();
+    expect(screen.getByText("+$52.39")).toBeInTheDocument();
+    expect(screen.getByText(/on \$6,700\.00 put in/)).toBeInTheDocument();
   });
 
   it("says a first transaction is waiting rather than empty", () => {

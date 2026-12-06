@@ -31,7 +31,7 @@ import { listUserSportsFavorites, setSportFavorite } from "@/lib/services/sports
 import { loadSport } from "@/lib/sports/load";
 import type { SportsAssistantEvent } from "@/types/sports-assistant";
 
-import { listPages, resolveDestination, revalidateFavoritePaths, runSportsTool, type SportsToolContext } from "./tools";
+import { listPages, resolveDestination, runSportsTool, type SportsToolContext } from "./tools";
 
 const USER = "user-1";
 
@@ -41,7 +41,6 @@ function context(overrides: Partial<SportsToolContext> = {}): SportsToolContext 
     role: "admin",
     isImpersonating: false,
     timeZone: "UTC",
-    onFavoritesChanged: vi.fn(),
     ...overrides,
   };
 }
@@ -136,14 +135,14 @@ describe("navigate", () => {
 
 describe("set_favorite", () => {
   it("adds a favourite for the effective user, logs it and has the page refreshed", async () => {
-    const { result, events, ctx } = await run("set_favorite", { sportId: "nba", favorite: true });
+    const { result, events } = await run("set_favorite", { sportId: "nba", favorite: true });
 
     expect(listUserSportsFavorites).toHaveBeenCalledWith(USER);
     expect(setSportFavorite).toHaveBeenCalledWith(USER, "nba", true);
     expect(logImpersonatedMutation).toHaveBeenCalledWith(
       expect.objectContaining({ action: "sportFavorite.add", metadata: { sportId: "nba" } })
     );
-    expect(ctx.onFavoritesChanged).toHaveBeenCalledOnce();
+    expect(revalidatePath).not.toHaveBeenCalled();
     expect(events).toContainEqual({ type: "refresh" });
     expect(result).toMatchObject({ content: "NBA is now one of the user's favourites." });
   });
@@ -154,9 +153,8 @@ describe("set_favorite", () => {
   });
 
   it("says when it was already so, and writes nothing", async () => {
-    const { result, events, ctx } = await run("set_favorite", { sportId: "football", favorite: true });
+    const { result, events } = await run("set_favorite", { sportId: "football", favorite: true });
     expect(setSportFavorite).not.toHaveBeenCalled();
-    expect(ctx.onFavoritesChanged).not.toHaveBeenCalled();
     expect(events).not.toContainEqual({ type: "refresh" });
     expect(result).toMatchObject({ content: expect.stringMatching(/already one of .* nothing changed/) });
   });
@@ -167,11 +165,6 @@ describe("set_favorite", () => {
     expect(setSportFavorite).not.toHaveBeenCalled();
   });
 
-  it("expires what the favourites action expires", () => {
-    revalidateFavoritePaths();
-    expect(revalidatePath).toHaveBeenCalledWith("/portal/entertainment/sports");
-    expect(revalidatePath).toHaveBeenCalledWith("/portal");
-  });
 });
 
 describe("get_sport and list_sports", () => {

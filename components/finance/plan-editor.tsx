@@ -470,10 +470,14 @@ export function PlanEditor({
   // the More dropdown.
   const [tab, setTab] = useState<"overview" | "setup" | "settings">("overview");
 
-  // Debt payoff strategy lives in the Overview sidebar (not the chart card),
-  // so its change handler is owned here and threaded into the `sidebar` node
-  // below. Only meaningful when the plan has debts.
+  // The payoff comparison is drawn inside the Settings form's Debt
+  // acceleration card and saves on its own, so its handler is owned here.
+  // Only meaningful when the plan has debts.
   const currentStrategy = plan.debtStrategy as DebtStrategy;
+  // A plan with no lines projects a flat balance: three zeros say nothing,
+  // the next step does.
+  const isBlank =
+    plan.incomes.length === 0 && plan.expenses.length === 0 && plan.debts.length === 0;
   const debtComparison = plan.debts.length > 0 ? comparison : null;
   // updateFinancePlanSchema defaults every field, so a partial payload would
   // silently reset the ones left out — every single-field update below must
@@ -705,6 +709,10 @@ export function PlanEditor({
               )}
             >
               <CardContent className="flex flex-col gap-3">
+                {isBlank ? (
+                  <PlanSetupPrompt onSetUp={() => setTab("setup")} />
+                ) : (
+                <>
                 <div className="relative flex flex-col items-center gap-1.5">
                   {isPreview && (
                     <Button
@@ -784,6 +792,8 @@ export function PlanEditor({
                     />
                   )}
                 </div>
+                </>
+                )}
               </CardContent>
             </Card>
             </div>
@@ -904,29 +914,6 @@ export function PlanEditor({
         className="flex flex-col gap-6 data-[state=inactive]:hidden"
       >
         <MainPlanToggle plan={plan} wrap={wrap} pending={isPending} />
-        {debtComparison && (
-          <Card className="gap-3">
-            <CardHeader>
-              <Eyebrow asChild>
-                <h2 id="debt-strategy-heading">Debt payoff strategy</h2>
-              </Eyebrow>
-            </CardHeader>
-            {/* All three options on screen with their cost, rather than a
-                badge you have to expand: the choice is a trade-off, and
-                hiding the alternatives hid the trade-off. */}
-            <CardContent>
-              <StrategyPicker
-                comparison={debtComparison}
-                currentStrategy={currentStrategy}
-                onChange={handleChangeStrategy}
-                pending={isPending}
-                hadDebt={projection.hadDebt}
-                anchorDay={effectiveAnchorDay}
-                today={now}
-              />
-            </CardContent>
-          </Card>
-        )}
         {plan.basedOnPlanId && (
           <Card>
             <CardContent className="flex flex-wrap items-center justify-between gap-3">
@@ -980,6 +967,20 @@ export function PlanEditor({
           plan={plan}
           current={confirmationPrefill}
           investmentMethods={investmentMethods}
+          hasDebts={plan.debts.length > 0}
+          debtStrategy={
+            debtComparison && (
+              <StrategyPicker
+                comparison={debtComparison}
+                currentStrategy={currentStrategy}
+                onChange={handleChangeStrategy}
+                pending={isPending}
+                hadDebt={projection.hadDebt}
+                anchorDay={effectiveAnchorDay}
+                today={now}
+              />
+            )
+          }
         />
       </TabsContent>
 
@@ -1893,8 +1894,8 @@ function StrategyPicker({
     <div className="flex flex-col gap-2">
       <Text variant="small" as="p" className="text-2xs">
         {surplusPct === 0
-          ? "Total interest. 0% of surplus goes to debt, so the strategies only decide where a paid-off debt's minimum rolls over. Turn on “Apply surplus to debts” in Settings to accelerate."
-          : `Total interest, with ${surplusPct}% of surplus to debt and freed minimums rolled over.`}
+          ? "Total interest each one costs. No surplus goes to debt, so they only decide where a paid-off debt's minimum goes next. Turn on “Apply surplus to debts” above to pay down faster."
+          : `Total interest each one costs, with ${surplusPct}% of surplus to debt. Picking one saves it.`}
       </Text>
       {/* Not `disabled` while saving: that would disable the radio that has
           just taken focus and drop the keyboard to <body>. */}
@@ -1960,6 +1961,47 @@ function StrategyPicker({
           );
         })}
       </RadioGroup>
+    </div>
+  );
+}
+
+/** What the Overview's figures card says while a plan has no lines at all. */
+function PlanSetupPrompt({ onSetUp }: { onSetUp: () => void }): React.ReactElement {
+  return (
+    <div className="flex flex-col gap-4">
+      <div className="flex flex-col gap-1">
+        <Eyebrow size="sm" asChild>
+          <h2>Set up this plan</h2>
+        </Eyebrow>
+        <Text variant="small">
+          So far it only knows what you hold today. Tell it what comes in and what goes out, and
+          the chart shows where that takes you.
+        </Text>
+      </div>
+      <ol className="flex flex-col gap-2">
+        {[
+          ["Income", "Your salary and anything else you receive."],
+          ["Expenses", "Rent, bills, and what a normal month costs."],
+          ["Debts", "Cards and loans, if you have any."],
+        ].map(([title, detail], i) => (
+          <li key={title} className="flex items-start gap-3">
+            <Mono className="flex size-5 shrink-0 items-center justify-center rounded-full bg-muted text-2xs">
+              {i + 1}
+            </Mono>
+            <span className="flex flex-col">
+              <Text as="span" variant="small" weight="medium" className="text-foreground">
+                {title}
+              </Text>
+              <Text as="span" variant="small">
+                {detail}
+              </Text>
+            </span>
+          </li>
+        ))}
+      </ol>
+      <Button onClick={onSetUp} className="self-start">
+        Add income and expenses
+      </Button>
     </div>
   );
 }
@@ -2120,7 +2162,6 @@ function planFormSeed(plan: FinancePlanWithLines): string {
     plan.startMonth,
     plan.monthsAhead,
     plan.confirmationDayOfMonth,
-    plan.debtStrategy,
     plan.surplusToDebtsPercent,
     plan.monthlySavingsRate,
     plan.includePortfolio,

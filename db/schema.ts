@@ -94,6 +94,12 @@ export const users = pgTable("users", {
     .array()
     .notNull()
     .default(sql`'{}'::text[]`),
+  // Extras an admin granted this account (`lib/access/features.ts`). The ON
+  // list: a feature costs the owner something, so nobody has it by default.
+  enabledFeatures: text("enabled_features")
+    .array()
+    .notNull()
+    .default(sql`'{}'::text[]`),
   updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow(),
 }).enableRLS();
 

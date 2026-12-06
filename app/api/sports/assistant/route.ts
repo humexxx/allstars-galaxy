@@ -45,7 +45,7 @@ export async function POST(request: Request): Promise<Response> {
   if (!(await isModuleEnabled(ctx.effectiveUserId, "sports"))) {
     return NextResponse.json({ error: "This module is not enabled for your account" }, { status: 403 });
   }
-  if (!canUseAssistant(ctx)) {
+  if (!(await canUseAssistant(ctx))) {
     return NextResponse.json({ error: "The sports assistant is not available" }, { status: 403 });
   }
 

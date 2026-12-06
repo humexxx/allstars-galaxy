@@ -1,5 +1,6 @@
 import { z } from "zod";
 
+import { APP_FEATURE_KEYS } from "@/lib/access/features";
 import { APP_MODULE_KEYS } from "@/lib/access/modules";
 
 import { idSchema } from "./common";
@@ -19,6 +20,14 @@ export const setUserModuleSchema = z.object({
 });
 
 export type SetUserModuleData = z.infer<typeof setUserModuleSchema>;
+
+export const setUserFeatureSchema = z.object({
+  userId: idSchema,
+  feature: z.enum(APP_FEATURE_KEYS),
+  enabled: z.boolean(),
+});
+
+export type SetUserFeatureData = z.infer<typeof setUserFeatureSchema>;
 
 export const adminTransactionIdSchema = idSchema;
 

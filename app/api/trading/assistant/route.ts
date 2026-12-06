@@ -42,7 +42,7 @@ export async function POST(request: Request): Promise<Response> {
   if (!(await isModuleEnabled(ctx.effectiveUserId, "trading"))) {
     return NextResponse.json({ error: "This module is not enabled for your account" }, { status: 403 });
   }
-  if (!canUseAssistant(ctx)) {
+  if (!(await canUseAssistant(ctx))) {
     return NextResponse.json({ error: "The trading assistant is not available" }, { status: 403 });
   }
 

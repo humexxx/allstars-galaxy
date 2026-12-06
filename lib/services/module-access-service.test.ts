@@ -4,14 +4,14 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 vi.unmock("@/lib/services/module-access-service");
 
-const rows: { disabledModules: string[] }[] = [];
-const updates: { disabledModules: SQL }[] = [];
+const rows: { disabledModules?: string[]; enabledFeatures?: string[] }[] = [];
+const updates: { disabledModules?: SQL; enabledFeatures?: SQL }[] = [];
 const matched: { id: string }[] = [];
 vi.mock("@/db", () => ({
   db: {
     select: () => ({ from: () => ({ where: async () => rows }) }),
     update: () => ({
-      set: (v: { disabledModules: SQL }) => ({
+      set: (v: { disabledModules?: SQL; enabledFeatures?: SQL }) => ({
         where: () => ({
           returning: async () => {
             updates.push(v);
@@ -33,9 +33,11 @@ vi.mock("next/navigation", () => ({ redirect: (to: string) => redirect(to) }));
 
 import {
   getDisabledModules,
+  getEnabledFeatures,
   ModuleDisabledError,
   requireModuleContext,
   requireModulePage,
+  setFeatureEnabled,
   setModuleEnabled,
 } from "./module-access-service";
 
@@ -69,7 +71,7 @@ describe("module access", () => {
     await expect(setModuleEnabled("u3", "trading", false)).resolves.toBe(true);
     await expect(setModuleEnabled("u3", "sports", true)).resolves.toBe(true);
 
-    const written = updates.map((u) => new PgDialect().sqlToQuery(u.disabledModules));
+    const written = updates.map((u) => new PgDialect().sqlToQuery(u.disabledModules!));
     expect(written).toMatchObject([
       {
         sql: 'array_append(array_remove("users"."disabled_modules", $1::text), $2::text)',
@@ -81,5 +83,31 @@ describe("module access", () => {
 
   it("says when there is no such account", async () => {
     await expect(setModuleEnabled("missing", "trading", false)).resolves.toBe(false);
+  });
+});
+
+describe("feature access", () => {
+  it("reads what the account was granted, nothing by default", async () => {
+    rows.push({ enabledFeatures: ["ai", "old-thing"] });
+    await expect(getEnabledFeatures("u-granted")).resolves.toEqual(["ai"]);
+  });
+
+  it("has nothing for an account with no row", async () => {
+    await expect(getEnabledFeatures("u-none")).resolves.toEqual([]);
+  });
+
+  it("grants and takes back in the statement itself, never twice", async () => {
+    matched.push({ id: "u4" });
+    await expect(setFeatureEnabled("u4", "ai", true)).resolves.toBe(true);
+    await expect(setFeatureEnabled("u4", "ai", false)).resolves.toBe(true);
+
+    const written = updates.map((u) => new PgDialect().sqlToQuery(u.enabledFeatures!));
+    expect(written).toMatchObject([
+      {
+        sql: 'array_append(array_remove("users"."enabled_features", $1::text), $2::text)',
+        params: ["ai", "ai"],
+      },
+      { sql: 'array_remove("users"."enabled_features", $1::text)', params: ["ai"] },
+    ]);
   });
 });

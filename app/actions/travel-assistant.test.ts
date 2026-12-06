@@ -35,6 +35,7 @@ const SET = {
 const as = (realRole: string): void => {
   vi.mocked(requireEffectiveContext).mockResolvedValue({
     effectiveUserId: "user-1",
+    realUser: { id: "user-1" },
     realRole,
   } as Awaited<ReturnType<typeof requireEffectiveContext>>);
 };
@@ -65,7 +66,7 @@ describe("applyTravelChangesAction", () => {
     expect(revalidatePath).toHaveBeenCalledWith("/portal/entertainment/travel-planner", "layout");
   });
 
-  it("is not open to accounts that are not admins", async () => {
+  it("is not open to an account nobody granted it to", async () => {
     as("user");
     const result = await applyTravelChangesAction(SET);
     expect(result).toEqual({ success: false, error: "The travel assistant is not available" });

@@ -90,7 +90,7 @@ if (typeof HTMLCanvasElement !== "undefined") {
 }
 
 // Module access reads the account's row; a test means an account with every
-// module on. The gates still run the auth check each test mocks itself
+// module on and no feature granted. The gates still run the auth check each test mocks itself
 // (`requireEffectiveContext`), so an unauthorised caller is refused as before.
 // `module-access-service.test.ts` tests the real one.
 // Imported when called, so a file that mocks `impersonation` gets its mock and
@@ -104,5 +104,8 @@ vi.mock("@/lib/services/module-access-service", () => {
     requireModulePage: gate,
     requireModuleContext: gate,
     setModuleEnabled: async () => true,
+    // Nothing granted: a test that wants a feature on mocks this itself.
+    getEnabledFeatures: async () => [],
+    setFeatureEnabled: async () => true,
   };
 });

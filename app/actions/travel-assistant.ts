@@ -34,7 +34,7 @@ export async function applyTravelChangesAction(
 ): Promise<ActionResult<AppliedTravelChanges>> {
   return safe("travel-assistant", async () => {
     const ctx = await requireModuleContext("travel");
-    if (!canUseAssistant(ctx)) return { success: false, error: UNAVAILABLE };
+    if (!(await canUseAssistant(ctx))) return { success: false, error: UNAVAILABLE };
 
     const parsed = travelChangeSetSchema.safeParse(input);
     if (!parsed.success) return { success: false, error: parsed.error.issues[0].message };
@@ -62,7 +62,7 @@ export async function applyTravelChangesAction(
 export async function undoTravelChangesAction(token: string): Promise<ActionResult> {
   return safe("travel-assistant", async () => {
     const ctx = await requireModuleContext("travel");
-    if (!canUseAssistant(ctx)) return { success: false, error: UNAVAILABLE };
+    if (!(await canUseAssistant(ctx))) return { success: false, error: UNAVAILABLE };
     if (!travelUndoTokenSchema.safeParse(token).success) {
       return { success: false, error: "This change can no longer be undone" };
     }

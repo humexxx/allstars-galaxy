@@ -24,8 +24,8 @@ export default function TradingLayout({ children }: { children: ReactNode }): Re
   );
 }
 
-/** The assistant for admins on a server with an API key (see `canUseAssistant`). */
+/** The assistant for whoever may use it, on a server with an API key (see `canUseAssistant`). */
 async function TradingAssistantGate(): Promise<React.ReactElement | null> {
   const ctx = await getEffectiveContext();
-  return ctx && canUseAssistant(ctx) ? <TradingAssistant /> : null;
+  return ctx && (await canUseAssistant(ctx)) ? <TradingAssistant /> : null;
 }

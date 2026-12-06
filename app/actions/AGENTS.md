@@ -54,6 +54,8 @@ Rules, each for a reason:
   `data` required on success (none for `ActionResult<void>`), so callers read
   `result.data` after checking `success` without a `!`. It is also what lets
   `safe()` infer `X`.
+- **A refusal the user should read is a `Refusal`** (`@/lib/errors/refusal`), thrown by the
+  service: `safe()` returns its message instead of "Action failed".
 - **Wrap the body in `safe(label, …)`.** Next.js replaces a thrown message with
   a generic one in production, so a thrown "You cannot demote yourself" never
   reaches the user. `safe()` turns anything unexpected into

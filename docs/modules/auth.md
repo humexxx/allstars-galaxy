@@ -1,7 +1,7 @@
 # Auth
 
 > **Status:** Active
-> **Last reviewed:** 2026-12-03
+> **Last reviewed:** 2026-12-06
 
 ## Overview
 Supabase-backed authentication: email/password login, signup, password reset,
@@ -100,3 +100,4 @@ All four use `Alert` for form-level errors and `Field` + `FieldError` with
 - **One session check per request** (2026-11-23). `proxy.ts` verifies the session with `getClaims()` and hands the user (`id`, `email`, `user_metadata`) to the request's server code in the `x-session-user` header (`lib/auth/session-header.ts`), deleting any copy the browser sent; `getCurrentUser` reads it before falling back to `getUser()`. The role and the switched-off modules come from one cached read of the user's row (`getUserAccessRow`). Local build, warm: first byte ~570 → ~290 ms per page. While Supabase signs with the legacy shared secret, `getClaims()` still asks Supabase once; after moving the project to an asymmetric signing key (Supabase dashboard → JWT signing keys) it checks the token locally and that round trip goes too.
 
 - **Session trail and the forged header (2026-12-03).** `startImpersonationAction` / `stopImpersonationAction` write `session.start` / `session.stop` to `impersonation_logs` (`logImpersonationSession`), so an admin who only read still leaves a trace. The proxy now runs on `/images/` and `/f1/teams/` too and returns early there after dropping `x-session-user`: left out of the matcher, a request to those paths kept a header the browser forged. `isActingAdmin` (`lib/access/acting-admin.ts`) is the one spelling of "admin, not impersonating". `httpUrlSchema` (`schemas/common.ts`) is the address type for anything rendered as an `href`: http(s) only.
+- **A refused sign-up stays refused** (2026-12-06). While signups are closed the OAuth callback remembers the account it turned away (`rememberRefusedSignup` / `wasRefusedSignup`, `app_state` key `refused_signup:<id>`), so it is refused again on a later sign-in instead of passing as an old account. Supabase's own *Allow new users to sign up* toggle remains the enforcement.

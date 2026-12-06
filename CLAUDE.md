@@ -168,6 +168,9 @@ sensible markup:
   *doubles* the top gap instead of setting it.
 - `Card` clips its children. A badge meant to straddle its edge must be a
   sibling, not a child, or it renders sliced in half.
+- A control that deletes, revokes or resets in one click is wrapped in
+  `ConfirmAction` (`components/ui/confirm-action.tsx`); a control hidden until
+  hover uses `pointer-fine:` so a touch screen still shows it.
 - To line figures up across a row of cards, pin them to the bottom
   (`mt-auto`); never try to equalise header heights, and keep variable content
   *above* the figures.

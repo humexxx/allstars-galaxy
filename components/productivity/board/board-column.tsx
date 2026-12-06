@@ -183,19 +183,19 @@ export function BoardColumn({
             </DropdownMenuTrigger>
             <DropdownMenuContent
               align="end"
-              // The menu hands focus back to its trigger as it closes, which
-              // blurred the rename input and ended the rename it had just begun.
+              // The rename starts once the menu has closed. Started from the
+              // item itself, the input took focus while the menu still held
+              // it, lost it again, and the blur ended the rename.
               onCloseAutoFocus={(e) => {
                 if (!renamingFromMenu.current) return;
                 renamingFromMenu.current = false;
                 e.preventDefault();
-                renameInput.current?.focus();
+                startRename();
               }}
             >
               <DropdownMenuItem
                 onSelect={() => {
                   renamingFromMenu.current = true;
-                  startRename();
                 }}
               >
                 Rename column

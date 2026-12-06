@@ -8,12 +8,13 @@ vi.mock("@/lib/supabase-server", () => ({
 }));
 vi.mock("@/lib/auth/signups", () => ({ NEW_ACCOUNT_WINDOW_MS: 60_000, signupsAllowed: vi.fn() }));
 vi.mock("@/lib/services/app-state-service", () => ({
-  rememberRefusedSignup: vi.fn(),
+  forgetRefusedSignup: vi.fn(async () => undefined),
+  rememberRefusedSignup: vi.fn(async () => undefined),
   wasRefusedSignup: vi.fn(),
 }));
 
 import { signupsAllowed } from "@/lib/auth/signups";
-import { rememberRefusedSignup, wasRefusedSignup } from "@/lib/services/app-state-service";
+import { forgetRefusedSignup, rememberRefusedSignup, wasRefusedSignup } from "@/lib/services/app-state-service";
 
 import { GET } from "./route";
 
@@ -53,7 +54,33 @@ describe("GET /auth/callback with signups closed", () => {
   });
 });
 
+describe("GET /auth/callback when the marker's database does not answer", () => {
+  it("still signs the new account out", async () => {
+    exchangeCodeForSession.mockResolvedValue(account(2_000));
+    vi.mocked(rememberRefusedSignup).mockRejectedValueOnce(new Error("ENOTFOUND"));
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    expect(await location()).toContain("/login?error=");
+    expect(signOut).toHaveBeenCalled();
+  });
+
+  it("lets an older account in rather than failing the sign-in", async () => {
+    exchangeCodeForSession.mockResolvedValue(account(10 * 60_000));
+    vi.mocked(wasRefusedSignup).mockRejectedValueOnce(new Error("ENOTFOUND"));
+    expect(await location()).toBe("http://localhost/portal");
+  });
+});
+
 describe("GET /auth/callback", () => {
+  it("forgets a refusal once the account is let in with signups open", async () => {
+    // Opened for one person, then closed again: that person must still get in.
+    vi.mocked(signupsAllowed).mockReturnValue(true);
+    exchangeCodeForSession.mockResolvedValue(account(10 * 60_000));
+    expect(await location()).toBe("http://localhost/portal");
+    expect(forgetRefusedSignup).toHaveBeenCalledWith("user-1");
+    expect(wasRefusedSignup).not.toHaveBeenCalled();
+  });
+
+
   it("asks nothing about refusals while signups are open", async () => {
     vi.mocked(signupsAllowed).mockReturnValue(true);
     exchangeCodeForSession.mockResolvedValue(account(2_000));

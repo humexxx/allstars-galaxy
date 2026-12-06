@@ -715,7 +715,7 @@ export async function getRecentMonthlySnapshots(
         gte(financePlanSnapshots.date, historyCutoff(today, monthsBack))
       )
     )
-    .orderBy(desc(financePlanSnapshots.date));
+    .orderBy(desc(financePlanSnapshots.date), desc(financePlanSnapshots.createdAt));
 
   return withTradingBalance(
     await withManagedMargin(withReceivables(checkpointPerPeriod(rows, anchorDay), plan), plan, userId),
@@ -885,7 +885,7 @@ async function recentSnapshotsForPlans(
         gte(financePlanSnapshots.date, historyCutoff(today, monthsBack))
       )
     )
-    .orderBy(desc(financePlanSnapshots.date));
+    .orderBy(desc(financePlanSnapshots.date), desc(financePlanSnapshots.createdAt));
 
   return new Map(
     await Promise.all(

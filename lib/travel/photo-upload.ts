@@ -32,8 +32,10 @@ export async function uploadTripPhoto(file: File, folder: string): Promise<Uploa
   const { data: userRes } = await supabase.auth.getUser();
   if (!userRes.user) throw new Error("Sign in expired, please refresh");
 
-  const ext = file.name.split(".").pop() || "jpg";
-  const key = `${userRes.user.id}/${folder}/${crypto.randomUUID()}.${ext.toLowerCase()}`;
+  // A name with no dot would make the whole name the extension, spaces and
+  // all, and the path would no longer be one the photo schema accepts.
+  const ext = /\.([a-z0-9]{1,5})$/i.exec(file.name)?.[1].toLowerCase() ?? "jpg";
+  const key = `${userRes.user.id}/${folder}/${crypto.randomUUID()}.${ext}`;
   const { error } = await supabase.storage
     .from(TRIP_PHOTO_BUCKET)
     .upload(key, file, { cacheControl: "31536000", upsert: false });

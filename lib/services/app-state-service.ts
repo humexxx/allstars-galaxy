@@ -77,10 +77,16 @@ const refusedSignupKey = (userId: string): string => `refused_signup:${userId}`;
 /**
  * An account the OAuth callback turned away while signups were closed. Its
  * auth row outlives the refusal (only Supabase can remove it), so the callback
- * asks here on every later sign-in for as long as signups stay closed.
+ * asks here on every later sign-in for as long as signups stay closed. Signing in
+ * while they are open forgets it (`forgetRefusedSignup`).
  */
 export async function rememberRefusedSignup(userId: string): Promise<void> {
   await setAppState(refusedSignupKey(userId), new Date().toISOString());
+}
+
+/** Signups opened again: whoever was turned away is welcome, for good. */
+export async function forgetRefusedSignup(userId: string): Promise<void> {
+  await db.delete(appState).where(eq(appState.key, refusedSignupKey(userId)));
 }
 
 export async function wasRefusedSignup(userId: string): Promise<boolean> {

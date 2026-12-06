@@ -971,8 +971,12 @@ export function PlanEditor({
             </CardContent>
           </Card>
         )}
+        {/* Always mounted, so re-seeded by key: whenever what the form was
+            given changes on the server (a save, the assistant, the strategy),
+            a form left as it was would save the old
+            figures back over the new ones. */}
         <PlanForm
-          key={plan.debtStrategy}
+          key={planFormSeed(plan)}
           plan={plan}
           current={confirmationPrefill}
           investmentMethods={investmentMethods}
@@ -2108,4 +2112,22 @@ function BreakdownList({
   );
 }
 
-
+function planFormSeed(plan: FinancePlanWithLines): string {
+  return JSON.stringify([
+    plan.name,
+    plan.description,
+    plan.color,
+    plan.startMonth,
+    plan.monthsAhead,
+    plan.confirmationDayOfMonth,
+    plan.debtStrategy,
+    plan.surplusToDebtsPercent,
+    plan.monthlySavingsRate,
+    plan.includePortfolio,
+    plan.initialSavings,
+    plan.initialInvestments,
+    plan.autoInvestPercent,
+    plan.autoInvestMethodId,
+    plan.autoInvestCustomRate,
+  ]);
+}

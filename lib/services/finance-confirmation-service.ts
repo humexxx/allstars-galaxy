@@ -291,6 +291,8 @@ export async function saveConfirmation(
     // keyed to that day and the chart buckets the snapshot by its instant:
     // an evening west of Greenwich is already tomorrow in UTC, and on the
     // last evening of a period that put the checkpoint in the next one.
+    // Two confirmations late the same evening share the clamped instant;
+    // the history reads them newest-written first.
     const dayEnd = today.getTime() + 24 * 60 * 60 * 1000 - 1;
     await createConfirmationSnapshot(
       input.planId,

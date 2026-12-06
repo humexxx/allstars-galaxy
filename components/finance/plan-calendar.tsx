@@ -1528,7 +1528,7 @@ function EntryChip({
         <button
           type="button"
           onClick={() => onEdit(entry)}
-          className="flex min-w-0 flex-1 cursor-pointer flex-col gap-0 rounded py-1 pr-1 text-left outline-none focus-visible:ring-2 focus-visible:ring-current"
+          className="flex min-w-0 flex-1 cursor-pointer flex-col gap-0 rounded py-1 pr-1 text-left outline-none focus-visible:ring-2 focus-visible:ring-current pointer-coarse:pr-6"
         >
           <span className="truncate text-2xs font-medium leading-tight">
             {entry.name}

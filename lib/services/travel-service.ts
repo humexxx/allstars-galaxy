@@ -99,7 +99,7 @@ async function ensureMemberBelongsToTrip(
     .select({ id: tripMembers.id })
     .from(tripMembers)
     .where(and(eq(tripMembers.id, memberId), eq(tripMembers.tripId, tripId)));
-  if (!row) throw new Error("Traveller not found on this trip");
+  if (!row) throw new Error(TRAVELLER_NOT_ON_TRIP);
 }
 
 // URL-safe random token. 24 bytes → 32 chars base64url, ~192 bits of entropy.
@@ -362,6 +362,8 @@ export async function deleteTrip(userId: string, tripId: string): Promise<void> 
  * Takes the table because payers and attendees differ in nothing else, and two
  * copies of this drift the moment one of them is fixed.
  */
+export const TRAVELLER_NOT_ON_TRIP = "Traveller not found on this trip";
+
 export async function setItemMembers(
   table: typeof tripItemPayers | typeof tripItemAttendees,
   tx: Tx,
@@ -377,7 +379,7 @@ export async function setItemMembers(
     .from(tripMembers)
     .where(and(eq(tripMembers.tripId, tripId), inArray(tripMembers.id, memberIds)));
   if (valid.length !== memberIds.length) {
-    throw new Error("Traveller not found on this trip");
+    throw new Error(TRAVELLER_NOT_ON_TRIP);
   }
 
   await tx.insert(table).values(memberIds.map((memberId) => ({ itemId, memberId })));
@@ -429,7 +431,7 @@ export async function setItemDiscounts(
     .select({ id: tripMembers.id })
     .from(tripMembers)
     .where(and(eq(tripMembers.tripId, tripId), inArray(tripMembers.id, ids)));
-  if (valid.length !== ids.length) throw new Error("Traveller not found on this trip");
+  if (valid.length !== ids.length) throw new Error(TRAVELLER_NOT_ON_TRIP);
 
   await tx
     .insert(tripItemDiscounts)

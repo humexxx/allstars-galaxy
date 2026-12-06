@@ -84,6 +84,7 @@ export function JournalTradesTable({
 }): React.ReactElement {
   const [pending, startTransition] = useTransition();
   const [pendingDelete, setPendingDelete] = useState<JournalTrade | null>(null);
+  const [confirmingDelete, setConfirmingDelete] = useState(false);
   const shown = [...trades]
     .filter((t) => filter === "all" || t.status === filter)
     .sort((a, b) => (a.status === b.status ? 0 : a.status === "open" ? -1 : 1));
@@ -204,10 +205,8 @@ export function JournalTradesTable({
           </Table>
       </div>
       <AlertDialog
-        open={pendingDelete !== null}
-        onOpenChange={(open) => {
-          if (!open) setPendingDelete(null);
-        }}
+        open={confirmingDelete}
+        onOpenChange={setConfirmingDelete}
       >
         <AlertDialogContent>
           <AlertDialogHeader>

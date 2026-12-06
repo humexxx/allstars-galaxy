@@ -790,6 +790,18 @@ export function ItemForm({
                   className="object-cover"
                   unoptimized
                 />
+                {photo.id === null ? (
+                  <Button
+                    type="button"
+                    size="icon-xs"
+                    variant="secondary"
+                    className="absolute right-1 top-1"
+                    onClick={() => removePhoto(photo)}
+                    aria-label={`Remove photo ${i + 1}`}
+                  >
+                    <Trash2 />
+                  </Button>
+                ) : (
                 <ConfirmAction
                   title="Remove this photo?"
                   description="It is taken off this item. This cannot be undone."
@@ -806,6 +818,7 @@ export function ItemForm({
                     <Trash2 />
                   </Button>
                 </ConfirmAction>
+                )}
               </div>
             ))}
           </div>

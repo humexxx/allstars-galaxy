@@ -14,7 +14,7 @@ const TURN_MS = 5000;
 export type BannerHold = {
   onPointerEnter: (event: { pointerType: string }) => void;
   onPointerLeave: () => void;
-  onFocus: () => void;
+  onFocus: (event: { target: EventTarget | null }) => void;
   onBlur: () => void;
 };
 
@@ -64,7 +64,11 @@ export function useBannerCarousel(slides: BannerSlide[]): {
       if (event.pointerType === "mouse") setHovered(true);
     },
     onPointerLeave: () => setHovered(false),
-    onFocus: () => setFocused(true),
+    // Keyboard focus only: a click leaves focus on the button it pressed,
+    // and the banner stayed still long after the pointer had left.
+    onFocus: (event) => {
+      if (event.target instanceof Element && event.target.matches(":focus-visible")) setFocused(true);
+    },
     onBlur: () => setFocused(false),
   }));
 
@@ -151,12 +155,13 @@ export function BannerPhotos({ slides, holdParent = false }: { slides: BannerSli
     const enter = (event: PointerEvent): void => hold.onPointerEnter(event);
     parent.addEventListener("pointerenter", enter);
     parent.addEventListener("pointerleave", hold.onPointerLeave);
-    parent.addEventListener("focusin", hold.onFocus);
+    const focus = (event: FocusEvent): void => hold.onFocus(event);
+    parent.addEventListener("focusin", focus);
     parent.addEventListener("focusout", hold.onBlur);
     return () => {
       parent.removeEventListener("pointerenter", enter);
       parent.removeEventListener("pointerleave", hold.onPointerLeave);
-      parent.removeEventListener("focusin", hold.onFocus);
+      parent.removeEventListener("focusin", focus);
       parent.removeEventListener("focusout", hold.onBlur);
     };
   }, [holdParent, hold]);

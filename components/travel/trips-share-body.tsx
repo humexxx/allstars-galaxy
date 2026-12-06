@@ -13,6 +13,7 @@ import {
 import { useReaderTimeZone } from "@/components/reader-time-zone";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { ConfirmAction } from "@/components/ui/confirm-action";
 import { Field, FieldLabel } from "@/components/ui/field";
 import {
   InputGroup,
@@ -203,7 +204,10 @@ function BundleLinks({
           <InputGroup>
             <InputGroupInput
               id="trips-share-email"
+              name="label"
               type="email"
+              autoComplete="off"
+              spellCheck={false}
               value={email}
               onChange={(event) => setEmail(event.target.value)}
               placeholder="friend@example.com"
@@ -308,17 +312,23 @@ function BundleRow({
             {bundle.memberName ?? "Whole trips"}
           </Badge>
         </span>
-        <Button
-          type="button"
-          size="icon-sm"
-          variant="ghost"
-          className="text-destructive hover:text-destructive"
-          onClick={revoke}
-          disabled={busy}
-          aria-label={`Revoke the link to ${title}`}
+        <ConfirmAction
+          title="Revoke this link?"
+          description={`The link to ${title} stops opening those trips, wherever it was already shared. This cannot be undone.`}
+          confirmLabel="Revoke"
+          onConfirm={revoke}
         >
-          {busy ? <Spinner /> : <Trash2 />}
-        </Button>
+          <Button
+            type="button"
+            size="icon-sm"
+            variant="ghost"
+            className="text-destructive hover:text-destructive"
+            disabled={busy}
+            aria-label={`Revoke the link to ${title}`}
+          >
+            {busy ? <Spinner /> : <Trash2 />}
+          </Button>
+        </ConfirmAction>
       </div>
       <Text variant="small" className="truncate">
         {bundle.inviteeEmail ? `${bundle.inviteeEmail} · ` : ""}
@@ -478,6 +488,7 @@ function BundleMessage({
       </div>
 
       <pre
+        role="group"
         aria-label="The message"
         tabIndex={0}
         className="max-h-64 overflow-y-auto rounded-lg border bg-muted/30 p-3 font-sans text-sm whitespace-pre-wrap outline-none focus-visible:ring-2 focus-visible:ring-ring"

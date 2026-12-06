@@ -612,9 +612,10 @@ function ItemRow({
               href={item.link}
               target="_blank"
               rel="noopener noreferrer"
+              aria-label={`Link for ${item.title} (opens in a new tab)`}
               className="inline-flex items-center gap-1 text-primary hover:underline"
             >
-              <ExternalLink className="size-3" /> Link
+              <ExternalLink aria-hidden className="size-3" /> Link
             </a>
           )}
         </div>

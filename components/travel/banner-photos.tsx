@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 import { usePrefersReducedMotion } from "@/hooks/use-prefers-reduced-motion";
 import type { BannerSlide } from "@/lib/travel/banner-slides";
@@ -10,6 +10,14 @@ import { TripPhoto } from "./trip-photo";
 
 const TURN_MS = 5000;
 
+/** Spread on the banner: the photos stay put while a mouse or the focus is on it. */
+export type BannerHold = {
+  onPointerEnter: (event: { pointerType: string }) => void;
+  onPointerLeave: () => void;
+  onFocus: () => void;
+  onBlur: () => void;
+};
+
 /**
  * Which slide is showing. One every five seconds, and a slide picked by hand
  * gets its full five before the next. Holds still under reduced motion.
@@ -17,9 +25,16 @@ const TURN_MS = 5000;
  * While a proposal marks some slides, only those take turns: the banner is
  * there to show what would change, not the photos that stay.
  */
-export function useBannerCarousel(slides: BannerSlide[]): { index: number; show: (i: number) => void } {
+export function useBannerCarousel(slides: BannerSlide[]): {
+  index: number;
+  show: (i: number) => void;
+  hold: BannerHold;
+} {
   const reduced = usePrefersReducedMotion();
   const [chosen, setChosen] = useState(0);
+  const [hovered, setHovered] = useState(false);
+  const [focused, setFocused] = useState(false);
+  const held = hovered || focused;
   const marked = slides.flatMap((s, i) => (s.mark ? [i] : []));
   const turns = marked.length > 0 ? marked : slides.map((_, i) => i);
   // A slide can disappear under the index (a photo removed): fall back.
@@ -28,7 +43,7 @@ export function useBannerCarousel(slides: BannerSlide[]): { index: number; show:
 
   useEffect(() => {
     const ring = order ? order.split(",").map(Number) : [];
-    if (reduced || ring.length < 2) return;
+    if (reduced || held || ring.length < 2) return;
     const next = ring[(ring.indexOf(index) + 1) % ring.length];
     // A tab nobody is looking at keeps its photo: the turn waits for the reader.
     let timer: ReturnType<typeof setTimeout> | undefined;
@@ -42,9 +57,18 @@ export function useBannerCarousel(slides: BannerSlide[]): { index: number; show:
       clearTimeout(timer);
       document.removeEventListener("visibilitychange", arm);
     };
-  }, [index, order, reduced]);
+  }, [index, order, reduced, held]);
 
-  return { index, show: setChosen };
+  const [hold] = useState<BannerHold>(() => ({
+    onPointerEnter: (event) => {
+      if (event.pointerType === "mouse") setHovered(true);
+    },
+    onPointerLeave: () => setHovered(false),
+    onFocus: () => setFocused(true),
+    onBlur: () => setFocused(false),
+  }));
+
+  return { index, show: setChosen, hold };
 }
 
 /**
@@ -101,7 +125,7 @@ export function BannerDots({
         >
           <span
             className={cn(
-              "h-1.5 rounded-full shadow-sm transition-all duration-300",
+              "h-1.5 rounded-full shadow-sm transition-[width,background-color] duration-300",
               i === index ? "w-4 bg-white" : "w-1.5 bg-white/50 hover:bg-white/80",
               slide.mark && (slide.mark === "remove" ? "ring-2 ring-destructive" : "ring-2 ring-primary")
             )}
@@ -112,11 +136,34 @@ export function BannerDots({
   );
 }
 
-/** Slides and dots together, for a banner with nothing else to say about them. */
-export function BannerPhotos({ slides }: { slides: BannerSlide[] }) {
-  const { index, show } = useBannerCarousel(slides);
+/**
+ * Slides and dots together, for a banner with nothing else to say about them.
+ * With `holdParent` the element they sit in holds the turn while it is hovered
+ * or focused: a server-rendered banner has no handlers of its own to spread.
+ */
+export function BannerPhotos({ slides, holdParent = false }: { slides: BannerSlide[]; holdParent?: boolean }) {
+  const { index, show, hold } = useBannerCarousel(slides);
+  const anchor = useRef<HTMLSpanElement>(null);
+
+  useEffect(() => {
+    const parent = holdParent ? anchor.current?.parentElement : null;
+    if (!parent) return;
+    const enter = (event: PointerEvent): void => hold.onPointerEnter(event);
+    parent.addEventListener("pointerenter", enter);
+    parent.addEventListener("pointerleave", hold.onPointerLeave);
+    parent.addEventListener("focusin", hold.onFocus);
+    parent.addEventListener("focusout", hold.onBlur);
+    return () => {
+      parent.removeEventListener("pointerenter", enter);
+      parent.removeEventListener("pointerleave", hold.onPointerLeave);
+      parent.removeEventListener("focusin", hold.onFocus);
+      parent.removeEventListener("focusout", hold.onBlur);
+    };
+  }, [holdParent, hold]);
+
   return (
     <>
+      {holdParent && <span ref={anchor} hidden />}
       <BannerSlides slides={slides} index={index} />
       <BannerDots slides={slides} index={index} onShow={show} />
     </>

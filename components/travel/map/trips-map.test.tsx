@@ -235,6 +235,10 @@ describe("TripsMap", () => {
     await act(async () => {
       fireEvent.click(screen.getByRole("button", { name: "Remove Reykjavik from your map" }));
     });
+    expect(deleteVisitAction).not.toHaveBeenCalled();
+    await act(async () => {
+      fireEvent.click(within(screen.getByRole("alertdialog")).getByRole("button", { name: "Remove" }));
+    });
     expect(deleteVisitAction).toHaveBeenCalledWith("v1");
     expect(changed).toHaveBeenCalledOnce();
   });

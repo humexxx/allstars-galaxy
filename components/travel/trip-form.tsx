@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useTransition } from "react";
 import { zodResolver } from "@hookform/resolvers/zod";
@@ -187,6 +188,9 @@ export function TripForm({
             <Input
               id="trip-currency"
               maxLength={3}
+              autoComplete="off"
+              autoCapitalize="characters"
+              spellCheck={false}
               placeholder="USD"
               className="uppercase"
               aria-invalid={!!errors.currency}
@@ -272,13 +276,15 @@ export function TripForm({
       </Field>
 
       <div className="flex justify-end gap-2">
-        <Button
-          type="button"
-          variant="outline"
-          onClick={onCancel ?? (() => router.push(TRIP_LIST_PATH))}
-        >
-          Cancel
-        </Button>
+        {onCancel ? (
+          <Button type="button" variant="outline" onClick={onCancel}>
+            Cancel
+          </Button>
+        ) : (
+          <Button variant="outline" asChild>
+            <Link href={TRIP_LIST_PATH}>Cancel</Link>
+          </Button>
+        )}
         <Button type="submit" disabled={isPending}>
           {isPending && <Spinner />}
           {isPending ? "Saving…" : trip ? "Save changes" : "Create trip"}

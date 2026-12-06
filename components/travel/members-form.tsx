@@ -148,6 +148,8 @@ export function MembersForm({
             >
               <Input
                 aria-label={`Name of traveller ${i + 1}`}
+                name={`traveller-${i + 1}-name`}
+                autoComplete="off"
                 value={row.name}
                 onChange={(e) => update(i, { name: e.target.value })}
                 placeholder="Name"
@@ -155,7 +157,10 @@ export function MembersForm({
               />
               <Input
                 aria-label={`Email of traveller ${i + 1}`}
+                name={`traveller-${i + 1}-email`}
                 type="email"
+                autoComplete="off"
+                spellCheck={false}
                 value={row.email}
                 onChange={(e) => update(i, { email: e.target.value })}
                 placeholder="Email (optional)"

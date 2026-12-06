@@ -160,15 +160,15 @@ describe("TripsOverview", () => {
     render(<TripsOverview trips={[CHARLOTTE, ORLANDO]} today="2027-01-05" />);
     const open = (name: string): boolean => fireEvent.mouseDown(screen.getByRole("tab", { name }), { button: 0 });
     const actions = (): string[] =>
-      ["Share several trips", "New trip", "Log a place you've been"].filter(
+      ["Share trips", "New trip", "Log a visit"].filter(
         (name) => screen.queryByRole("button", { name }) ?? screen.queryByRole("link", { name })
       );
-    expect(actions()).toEqual(["Share several trips", "New trip"]);
+    expect(actions()).toEqual(["Share trips", "New trip"]);
     open("Calendar");
     expect(actions()).toEqual(["New trip"]);
     open("Map");
     expect(await screen.findByText("the map")).toBeInTheDocument();
-    expect(actions()).toEqual(["Log a place you've been"]);
+    expect(actions()).toEqual(["Log a visit"]);
   });
 
   it("offers New trip once when there are no trips yet", () => {
@@ -232,13 +232,13 @@ describe("picking trips to share together", () => {
 
   it("is not offered with one trip: its own page shares it", () => {
     render(<TripsOverview trips={[TRIPS[0]]} today={today} />);
-    expect(screen.queryByRole("button", { name: "Share several trips" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Share trips" })).toBeNull();
   });
 
   it("turns the cards into things to pick, and waits for a second before sharing", () => {
     render(<TripsOverview trips={TRIPS} today={today} />);
     expect(screen.getAllByRole("link", { name: /Charlotte|Orlando/ })).toHaveLength(2);
-    fireEvent.click(screen.getByRole("button", { name: "Share several trips" }));
+    fireEvent.click(screen.getByRole("button", { name: "Share trips" }));
 
     const boxes = screen.getAllByRole("checkbox");
     expect(boxes.map((box) => box.getAttribute("aria-checked"))).toEqual(["false", "false"]);
@@ -261,10 +261,10 @@ describe("picking trips to share together", () => {
 
   it("goes back to the list on Cancel and on Escape", () => {
     render(<TripsOverview trips={TRIPS} today={today} />);
-    fireEvent.click(screen.getByRole("button", { name: "Share several trips" }));
+    fireEvent.click(screen.getByRole("button", { name: "Share trips" }));
     fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
     expect(screen.queryAllByRole("checkbox")).toHaveLength(0);
-    fireEvent.click(screen.getByRole("button", { name: "Share several trips" }));
+    fireEvent.click(screen.getByRole("button", { name: "Share trips" }));
     fireEvent.keyDown(window, { key: "Escape" });
     expect(screen.queryAllByRole("checkbox")).toHaveLength(0);
     expect(screen.getAllByRole("link", { name: /Charlotte|Orlando/ })).toHaveLength(2);

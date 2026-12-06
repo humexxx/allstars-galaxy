@@ -15,10 +15,11 @@ changed — don't rewrite anything else.
 | The Wellness module (calorie calculator, `lib/wellness/`) | [`docs/modules/wellness.md`](./modules/wellness.md) |
 | Typography / font / type system | [`docs/TYPOGRAPHY.md`](./TYPOGRAPHY.md) |
 | Spacing / padding / margin scale, app-shell offsets | [`docs/SPACING.md`](./SPACING.md) |
-| Composition patterns for data-dense UIs (cards, KPI rails, outcome selectors, sticky rails) | [`.github/skills/data-density-ui/SKILL.md`](../.github/skills/data-density-ui/SKILL.md) |
+| Composition patterns for data-dense UIs (cards, KPI rails, outcome selectors, sticky rails) | [`.claude/skills/data-density-ui/SKILL.md`](../.claude/skills/data-density-ui/SKILL.md) |
 | Server-action patterns (the *how*, not a specific action) | [`/app/actions/AGENTS.md`](../app/actions/AGENTS.md) |
 | Service-layer patterns (the *how*, not a specific service) | [`/lib/services/AGENTS.md`](../lib/services/AGENTS.md) |
-| Agent skills / reusable playbooks | [`/.github/skills/`](../.github/skills/) |
+| Agent skills / reusable playbooks | [`/.claude/skills/`](../.claude/skills/) — a vendored one (listed in `skills-lock.json`) is updated with `npx skills update`, never by hand |
+| What a reviewer or the test writer must check | [`/.claude/agents/`](../.claude/agents/) |
 
 If a change touches **two segments** (e.g. a new module *and* a new convention),
 update **both** — but each one stays scoped to its own concern. No copy-paste

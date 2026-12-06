@@ -32,7 +32,8 @@ Per-module reference docs live in [`docs/modules/`](docs/modules/).
 | [`docs/TROUBLESHOOTING.md`](docs/TROUBLESHOOTING.md) | Environment failures that look like app bugs (DNS/`ENOTFOUND`, iCloud Private Relay) |
 | [`/app/actions/AGENTS.md`](app/actions/AGENTS.md) | Server-action patterns (the *how*) |
 | [`/lib/services/AGENTS.md`](lib/services/AGENTS.md) | Service-layer patterns (the *how*) |
-| [`.github/skills/`](.github/skills/) | Reusable playbooks: DB migration, service creation, server action creation, responsive UI, data-density UI patterns |
+| [`.claude/skills/`](.claude/skills/) | Playbooks, loaded on demand: `feature-slice`, `database-migration`, `write-tests`, `pre-merge`, `release`, `responsive-ui`, `data-density-ui`, plus the vendored ones in `skills-lock.json` |
+| [`.claude/agents/`](.claude/agents/) | The three subagents of the shipping pipeline: `code-reviewer`, `ui-reviewer` (both read-only), `test-writer` |
 
 Each segment owns its scope. Linking between docs is preferred over
 duplicating content. When you make a change, edit **only** the segment that
@@ -45,6 +46,7 @@ exact change-to-doc map.
 pnpm dev            # Start dev server (http://localhost:3000)
 pnpm build          # Production build
 pnpm lint           # ESLint
+pnpm check          # tsc + ESLint + Vitest — run before every commit
 pnpm test           # Vitest — unit + integration (mocked DB)
 pnpm test:watch     # Vitest watch mode
 pnpm test:coverage  # Vitest with v8 coverage report

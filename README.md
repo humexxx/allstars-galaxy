@@ -84,8 +84,9 @@ Full format and scope rules: [CLAUDE.md → Commit messages & releases](CLAUDE.m
   (required reading before touching UI).
 - [docs/AGENTS.md](docs/AGENTS.md) — **rules for agents** on how to keep this
   documentation in sync as code changes (segmented updates, no rewrites).
-- [.github/skills/](.github/skills/) — reusable agent playbooks (DB migration,
-  service creation, server action creation).
+- [.claude/skills/](.claude/skills/) and [.claude/agents/](.claude/agents/) —
+  the agent playbooks (feature slice, DB migration, tests, pre-merge review,
+  release, UI) and the reviewers they start.
 
 ## License
 

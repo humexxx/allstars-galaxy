@@ -91,7 +91,7 @@ mx-auto flex w-full max-w-7xl flex-1 flex-col gap-6 px-4 py-6 sm:px-8 sm:py-8 lg
 The string is **mobile-first**: the unprefixed step is the phone value and `sm:`
 pins the desktop one. If you ever retune it, step the base down from desktop —
 don't leave a single unprefixed value that phones inherit (see the
-[responsive-ui skill](../.github/skills/responsive-ui/SKILL.md)).
+[responsive-ui skill](../.claude/skills/responsive-ui/SKILL.md)).
 
 ### Where to render it
 

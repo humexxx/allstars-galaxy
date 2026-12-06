@@ -191,7 +191,10 @@ export function JournalTradesTable({
                             Edit
                           </DropdownMenuItem>
                           <DropdownMenuSeparator />
-                          <DropdownMenuItem variant="destructive" onSelect={() => setPendingDelete(t)}>
+                          <DropdownMenuItem variant="destructive" onSelect={() => {
+                              setPendingDelete(t);
+                              setConfirmingDelete(true);
+                            }}>
                             <Trash2 />
                             Delete
                           </DropdownMenuItem>

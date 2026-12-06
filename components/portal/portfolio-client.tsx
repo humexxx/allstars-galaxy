@@ -572,12 +572,16 @@ export default function PortfolioClientPage({ data }: { data: PortfolioData }) {
               transaction is an event, a holding is where things stand. */}
           {!ownsMethods && (
             <TabsContent value="holdings">
-              <HoldingsView
-                holdings={holdings}
-                interestDay={data.nextInterest?.day ?? null}
-                hasPending={pendingCount > 0}
-                hideValues={hideValues}
-              />
+              <Card>
+                <CardContent>
+                  <HoldingsView
+                    holdings={holdings}
+                    interestDay={data.nextInterest?.day ?? null}
+                    hasPending={pendingCount > 0}
+                    hideValues={hideValues}
+                  />
+                </CardContent>
+              </Card>
             </TabsContent>
           )}
 

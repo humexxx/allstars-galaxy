@@ -209,11 +209,18 @@ describe("PortfolioClientPage — an empty book is the same page at zero", () =>
 
     fireEvent.mouseDown(screen.getByRole("tab", { name: "Holdings" }));
     const holdings = screen.getByRole("tabpanel", { name: "Holdings" });
-    expect(within(holdings).getAllByRole("heading").map((h) => h.textContent)).toEqual(["Steady Income", "Growth"]);
-    expect(within(holdings).getByText("$3,300.00")).toBeInTheDocument();
-    expect(within(holdings).getByText("75% of what you hold")).toBeInTheDocument();
-    expect(within(holdings).getByText("+$23.10")).toBeInTheDocument();
-    expect(within(holdings).getAllByText("on Jan 1")).toHaveLength(2);
+    const table = within(holdings).getByRole("table");
+    expect(within(table).getAllByRole("row")).toHaveLength(3);
+    expect(within(table).getByText("$3,300.00")).toBeInTheDocument();
+    expect(within(table).getByText("Investment method · 75% of what you hold")).toBeInTheDocument();
+    expect(within(table).getByText("+$23.10")).toBeInTheDocument();
+    expect(within(table).getAllByText("on Jan 1")).toHaveLength(2);
+
+    fireEvent.click(within(table).getByRole("button", { name: "Details of Steady Income" }));
+    const dialog = screen.getByRole("dialog", { name: "Steady Income" });
+    expect(within(dialog).getByText("$3,000.00 put in")).toBeInTheDocument();
+    expect(within(dialog).getByText("Total")).toBeInTheDocument();
+    fireEvent.keyDown(dialog, { key: "Escape" });
 
     fireEvent.mouseDown(screen.getByRole("tab", { name: "Transactions" }));
     const movements = screen.getByRole("tabpanel", { name: "Transactions" });

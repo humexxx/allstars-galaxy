@@ -87,7 +87,7 @@ export function LeadCarousel({ label, children }: { label: string; children: Rea
           >
             <span
               className={cn(
-                "h-1.5 rounded-full transition-all",
+                "h-1.5 rounded-full transition-[width,background-color]",
                 i === shown ? "w-3 bg-foreground" : "w-1.5 bg-muted-foreground"
               )}
             />

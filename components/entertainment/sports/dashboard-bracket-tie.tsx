@@ -36,7 +36,10 @@ export function BracketTie({
   return (
     <Tooltip>
       <TooltipTrigger asChild>
-        <li className="flex flex-col rounded-md bg-muted/40 px-1.5 py-0.5">
+        <li
+          tabIndex={0}
+          className="flex flex-col rounded-md bg-muted/40 px-1.5 py-0.5 outline-none focus-visible:ring-2 focus-visible:ring-ring"
+        >
           <span className="sr-only">{when}: </span>
           {legs && (
             // What the three numbers of each side are: the legs, then the aggregate.

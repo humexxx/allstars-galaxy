@@ -84,8 +84,11 @@ function ModuleSwitches({ user }: { user: UserListItem }): React.ReactElement {
                   <Switch
                     id={id}
                     checked={!off.includes(m.key)}
-                    disabled={saving === m.key}
-                    onCheckedChange={(checked) => toggle(m.key, checked)}
+                    aria-disabled={saving === m.key}
+                    className="aria-disabled:cursor-not-allowed aria-disabled:opacity-50"
+                    onCheckedChange={(checked) => {
+                      if (saving !== m.key) toggle(m.key, checked);
+                    }}
                   />
                 </div>
               );

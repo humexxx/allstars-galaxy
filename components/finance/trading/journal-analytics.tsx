@@ -98,7 +98,7 @@ export function JournalAnalyticsSide({ journal }: { journal: TradingJournal }): 
       <Card className="gap-3">
         <CardHeader>
           <Eyebrow size="sm" asChild>
-            <h3>Stats</h3>
+            <h2>Stats</h2>
           </Eyebrow>
         </CardHeader>
         <CardContent>
@@ -127,7 +127,7 @@ export function JournalAnalyticsSide({ journal }: { journal: TradingJournal }): 
       <Card className="gap-3 xl:min-h-0 xl:flex-1">
         <CardHeader className="flex items-center justify-between gap-2">
           <Eyebrow size="sm" asChild>
-            <h3>{hasSetups ? "P&L by" : "P&L by symbol"}</h3>
+            <h2>{hasSetups ? "P&L by" : "P&L by symbol"}</h2>
           </Eyebrow>
           {hasSetups && (
             <ToggleGroup
@@ -167,7 +167,7 @@ function EquityChart({ journal }: { journal: TradingJournal }): React.ReactEleme
     <section className="flex flex-col gap-3 xl:min-h-0 xl:flex-1">
       <div className="flex flex-wrap items-baseline justify-between gap-2">
         <Eyebrow size="sm" asChild>
-          <h3>Balance over time</h3>
+          <h2>Balance over time</h2>
         </Eyebrow>
         <div className="flex items-center gap-3 text-2xs text-muted-foreground">
           <span className="flex items-center gap-1.5">
@@ -180,8 +180,13 @@ function EquityChart({ journal }: { journal: TradingJournal }): React.ReactEleme
           </span>
         </div>
       </div>
-      <ChartContainer config={equityConfig} className="aspect-auto h-64 w-full sm:h-72 xl:h-auto xl:min-h-0 xl:flex-1">
-        <AreaChart data={data} margin={{ top: 8, right: 8, bottom: 0, left: 0 }}>
+      <ChartContainer
+        config={equityConfig}
+        role="group"
+        aria-label={`Balance and ${pnlLabel} over time`}
+        className="aspect-auto h-64 w-full sm:h-72 xl:h-auto xl:min-h-0 xl:flex-1"
+      >
+        <AreaChart accessibilityLayer data={data} margin={{ top: 8, right: 8, bottom: 0, left: 0 }}>
           <defs>
             <linearGradient id={fill} x1="0" y1="0" x2="0" y2="1">
               <stop offset="0%" stopColor={EQUITY} stopOpacity={0.22} />
@@ -256,12 +261,17 @@ function BarsChart({ title, rows }: { title: string; rows: JournalBreakdownRow[]
   return (
     <section className="flex flex-col gap-3">
       <Eyebrow size="sm" asChild>
-        <h3>{title}</h3>
+        <h2>{title}</h2>
       </Eyebrow>
-      <ChartContainer config={{ pnl: { label: "P&L", color: GAIN } }} className="aspect-auto h-40 w-full">
-        <BarChart data={rows} margin={{ top: 8, right: 8, bottom: 0, left: 0 }}>
+      <ChartContainer
+        config={{ pnl: { label: "P&L", color: GAIN } }}
+        role="group"
+        aria-label={title}
+        className="aspect-auto h-40 w-full"
+      >
+        <BarChart accessibilityLayer data={rows} margin={{ top: 8, right: 8, bottom: 0, left: 0 }}>
           <CartesianGrid vertical={false} strokeOpacity={0.15} />
-          <XAxis dataKey="key" tickLine={false} axisLine={false} tickMargin={8} interval={0} />
+          <XAxis dataKey="key" tickLine={false} axisLine={false} tickMargin={8} />
           <YAxis
             tickLine={false}
             axisLine={false}

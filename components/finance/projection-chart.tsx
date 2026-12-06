@@ -397,13 +397,13 @@ function TodayPulseDot({
             attributeName="r"
             values="5;16"
             dur="1.6s"
-            repeatCount="indefinite"
+            repeatCount="3"
           />
           <animate
             attributeName="opacity"
             values="0.4;0"
             dur="1.6s"
-            repeatCount="indefinite"
+            repeatCount="3"
           />
         </circle>
       )}

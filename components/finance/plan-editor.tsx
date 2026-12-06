@@ -27,6 +27,7 @@ import { PageHeader } from "@/components/portal/page-header";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
+import { ConfirmAction } from "@/components/ui/confirm-action";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -117,7 +118,7 @@ import { formatCurrency, formatSignedCurrency, moneySign } from "@/lib/utils/for
 import { periodIndexForDate, periodRangeFor } from "@/lib/finance/period";
 import { rowStepFor } from "@/lib/finance/table-rows";
 import type { TradingSummary } from "@/types/trading";
-import { formatProjectionMonth } from "@/lib/utils/date";
+import { formatDay, formatProjectionMonth } from "@/lib/utils/date";
 import {
   DEFAULT_PLAN_VIEW,
   PLAN_VIEWS,
@@ -440,7 +441,14 @@ export function PlanEditor({
         owedRepayments({ startMonth: new Date(baseline.startMonth), incomes: [l], overrides: baseline.overrides }, planStartDate(baseline)),
         now
       ),
-      hint: l.kind === "one_time" ? (l.date ?? undefined) : l.endDate ? `until ${l.endDate}` : undefined,
+      hint:
+        l.kind === "one_time"
+          ? l.date
+            ? formatDay(l.date)
+            : undefined
+          : l.endDate
+            ? `until ${formatDay(l.endDate)}`
+            : undefined,
     }))
     .filter((i) => i.amount > 0);
   const debtFreeLabel = formatDebtFree(
@@ -559,21 +567,20 @@ export function PlanEditor({
                 line of help pushing the chart down on every visit. */}
             <Tooltip>
               <TooltipTrigger asChild>
-                <Button
-                  variant="ghost"
-                  size="icon-xs"
-                  aria-label={`About this plan: ${description}`}
-                  className="text-muted-foreground"
+                <span
+                  tabIndex={0}
+                  className="relative inline-flex size-6 shrink-0 cursor-help items-center justify-center rounded-md text-muted-foreground outline-none focus-visible:ring-2 focus-visible:ring-ring/50 pointer-coarse:after:absolute pointer-coarse:after:-inset-1.5"
                 >
-                  <Info />
-                </Button>
+                  <Info className="size-3" aria-hidden="true" />
+                  <span className="sr-only">About this plan: {description}</span>
+                </span>
               </TooltipTrigger>
               <TooltipContent className="max-w-xs">{description}</TooltipContent>
             </Tooltip>
             {ghost && (
-              <Badge variant="outline">
+              <Badge variant="outline" className="max-w-full min-w-0">
                 <GitBranch />
-                Based on: {ghost.name}
+                <span className="truncate">Based on: {ghost.name}</span>
               </Badge>
             )}
             {/* Beside the title rather than under it: one line less above the chart. */}
@@ -692,7 +699,7 @@ export function PlanEditor({
                 // xl:flex-1 — fills the sidebar column so its bottom edge
                 // tracks the main panel's fixed height (see ProjectionPanel's
                 // grid). Below xl the cards sit top-aligned, unstretched.
-                "transition-all duration-200 xl:flex-1",
+                "transition-[background-color,box-shadow] duration-200 xl:flex-1",
                 // Card already draws the ring; the preview only darkens it.
                 isPreview && "bg-muted/40 ring-foreground/10"
               )}
@@ -891,7 +898,11 @@ export function PlanEditor({
         </Card>
       </TabsContent>
 
-      <TabsContent value="settings" className="flex flex-col gap-6">
+      <TabsContent
+        value="settings"
+        forceMount
+        className="flex flex-col gap-6 data-[state=inactive]:hidden"
+      >
         <MainPlanToggle plan={plan} wrap={wrap} pending={isPending} />
         {debtComparison && (
           <Card className="gap-3">
@@ -930,12 +941,16 @@ export function PlanEditor({
                   </Text>
                 </div>
               </div>
-              <Button
-                type="button"
-                variant="outline"
-                size="sm"
-                disabled={isPending}
-                onClick={() =>
+              <ConfirmAction
+                title="Detach from the base plan?"
+                description={
+                  ghost
+                    ? `This plan stops being a scenario of “${ghost.name}”: its reference line leaves the chart and the comparison with it goes away. Both plans keep all their entries.`
+                    : "This plan stops being a scenario: the link to its base plan is removed. Its entries stay."
+                }
+                confirmLabel="Detach"
+                cancelLabel="Keep it linked"
+                onConfirm={() =>
                   settle(
                     wrap(async () => {
                       const result = await updatePlanAction({
@@ -948,13 +963,16 @@ export function PlanEditor({
                   )
                 }
               >
-                {isPending ? <Spinner /> : <Unlink />}
-                Detach
-              </Button>
+                <Button type="button" variant="outline" size="sm" disabled={isPending}>
+                  {isPending ? <Spinner /> : <Unlink />}
+                  Detach
+                </Button>
+              </ConfirmAction>
             </CardContent>
           </Card>
         )}
         <PlanForm
+          key={plan.debtStrategy}
           plan={plan}
           current={confirmationPrefill}
           investmentMethods={investmentMethods}
@@ -1069,15 +1087,15 @@ function FigureWithTip({
   return (
     <Tooltip>
       <TooltipTrigger asChild>
-        <button
-          type="button"
+        <span
+          tabIndex={0}
           className={cn(
-            "cursor-help font-mono tabular-nums underline decoration-muted-foreground/40 decoration-dotted underline-offset-4 outline-none focus-visible:ring-2 focus-visible:ring-ring/50",
+            "cursor-help rounded-sm font-mono tabular-nums underline decoration-muted-foreground/40 decoration-dotted underline-offset-4 outline-none focus-visible:ring-2 focus-visible:ring-ring/50",
             className
           )}
         >
           {children}
-        </button>
+        </span>
       </TooltipTrigger>
       <TooltipContent className="max-w-xs">{tip}</TooltipContent>
     </Tooltip>
@@ -1283,11 +1301,11 @@ function ScenarioDeltaCard({
                 "text-sm font-semibold",
                 debtFreeDelta <= 0 ? "text-success" : "text-destructive"
               )}
-              title={scenarioDebtFree}
             >
               {debtFreeDelta === 0
                 ? "same month"
                 : `${Math.abs(debtFreeDelta)} mo ${debtFreeDelta < 0 ? "sooner" : "later"}`}
+              <span className="sr-only">, {scenarioDebtFree}</span>
             </Mono>
           </div>
         )}

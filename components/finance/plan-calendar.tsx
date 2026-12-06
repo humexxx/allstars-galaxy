@@ -681,6 +681,33 @@ export function PlanCalendar({
     ) => {
       const d = parseISODate(monthYear);
       if (!d) return;
+      const key = { parentSide: side, parentId, monthYear };
+      // A skip replaces whatever override the month already had; undoing it
+      // puts that one back rather than clearing the month.
+      const previous = plan.overrides.find(
+        (o) => o.parentSide === side && o.parentId === parentId && o.monthYear === monthYear
+      );
+      const undo = (): void => {
+        startOptimisticTransition(async () => {
+          try {
+            if (previous) {
+              const restored = {
+                ...key,
+                action: previous.action,
+                date: previous.date,
+                monthlyAmount: previous.monthlyAmount,
+              };
+              addOptimistic({ kind: "upsert-override", ...restored });
+              await onUpsertOverride(restored);
+            } else {
+              addOptimistic({ kind: "delete-override", ...key });
+              await onDeleteOverride(key);
+            }
+          } catch {
+            // Reported by the caller; the optimistic change reverts on its own.
+          }
+        });
+      };
       // useOptimistic only persists the update while a transition is in
       // flight, so we wrap the server call here. If the server rejects, the
       // optimistic patch is dropped automatically and the toast surfaces.
@@ -699,13 +726,15 @@ export function PlanCalendar({
             monthYear,
             action: "skip",
           });
-          toast.success(`Skipped for ${formatMonthLong(d)}`);
+          toast.success(`Skipped for ${formatMonthLong(d)}`, {
+            action: { label: "Undo", onClick: undo },
+          });
         } catch {
           // Reported by the caller; the optimistic skip reverts on its own.
         }
       });
     },
-    [addOptimistic, onUpsertOverride]
+    [plan.overrides, addOptimistic, onUpsertOverride, onDeleteOverride]
   );
 
   // Remove the override of the chip's cadence month — used to "undo" a
@@ -1308,7 +1337,7 @@ const CalendarCell = memo(function CalendarCell({
               variant="ghost"
               size="icon-xs"
               aria-label={`Add entry on ${dayLabel}`}
-              className="hidden opacity-0 group-hover:opacity-100 focus-visible:opacity-100 data-[state=open]:opacity-100 @2xl/cal:inline-flex"
+              className="hidden opacity-0 group-hover:opacity-100 focus-visible:opacity-100 data-[state=open]:opacity-100 pointer-coarse:opacity-100 @2xl/cal:inline-flex"
             >
               <Plus />
             </Button>
@@ -1504,7 +1533,7 @@ function EntryChip({
           <span className="truncate text-2xs font-medium leading-tight">
             {entry.name}
           </span>
-          <span className="font-mono text-2xs tabular-nums leading-tight opacity-90">
+          <span className="truncate font-mono text-2xs tabular-nums leading-tight opacity-90">
             {formatCurrency(entry.amount)}
           </span>
         </button>
@@ -1516,7 +1545,7 @@ function EntryChip({
               variant="ghost"
               size="icon-xs"
               aria-label={`More actions for ${entry.name}`}
-              className="absolute top-1/2 right-0.5 -translate-y-1/2 bg-card text-current opacity-0 shadow-xs hover:bg-card hover:text-current focus-visible:opacity-100 group-hover/entry:opacity-100 data-[state=open]:opacity-100"
+              className="absolute top-1/2 right-0.5 -translate-y-1/2 bg-card text-current opacity-0 shadow-xs hover:bg-card hover:text-current focus-visible:opacity-100 group-hover/entry:opacity-100 data-[state=open]:opacity-100 pointer-coarse:opacity-100"
             >
               <MoreHorizontal />
             </Button>

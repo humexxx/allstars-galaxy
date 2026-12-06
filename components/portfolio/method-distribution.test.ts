@@ -5,7 +5,7 @@ import type { PortfolioTransaction } from "@/types/portfolio";
 import { methodDistribution } from "./method-distribution";
 
 const method = (id: string, name: string): PortfolioTransaction["investmentMethod"] =>
-  ({ id, name }) as PortfolioTransaction["investmentMethod"];
+  ({ id, name, monthlyRoi: "0.7000" }) as PortfolioTransaction["investmentMethod"];
 
 const buy = (
   id: string,
@@ -35,7 +35,7 @@ describe("methodDistribution", () => {
       buy("d", crypto, "0", "closed"),
       withdrawal,
     ]);
-    expect(shares).toEqual([{ methodId: "m1", name: "Index core", value: 400, share: 1, positions: 1 }]);
+    expect(shares).toEqual([{ methodId: "m1", name: "Index core", value: 400, share: 1, positions: 1, monthlyRoi: 0.7 }]);
   });
 
   it("is empty with nothing held", () => {

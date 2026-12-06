@@ -13,6 +13,7 @@ import {
   formatCurrency,
   formatCurrencyCompact,
   formatPercent,
+  formatSignedCurrency,
   formatSignedPercent,
 } from "@/lib/utils/format";
 import type { ChartConfig, ChartDataPoint } from "@/types/chart";
@@ -57,7 +58,6 @@ export function PerformanceChart({
   }, [data, timeRange]);
 
   const first = filteredData[0]?.value ?? 0;
-  const last = filteredData[filteredData.length - 1]?.value ?? 0;
   const { gain: delta, percent: deltaPct } = useMemo(
     () => rangeGain(filteredData, cashFlows),
     [filteredData, cashFlows]
@@ -70,21 +70,18 @@ export function PerformanceChart({
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div className="flex flex-col gap-1">
           <Heading level="h5" as="h2" className="text-muted-foreground">
-            Performance
+            Balance over time
           </Heading>
-          <div className="flex items-baseline gap-2">
-            <Mono className="text-xl font-semibold tabular-nums sm:text-2xl">
-              {hideValues ? formatSignedPercent(deltaPct, 1) : formatCurrency(last)}
-            </Mono>
-            {filteredData.length > 1 && (
-              <Mono className={cn("text-sm", positive ? "text-success" : "text-destructive")}>
-                {positive ? "↑" : "↓"}{" "}
+          {filteredData.length > 1 && (
+            <Text variant="small">
+              <Mono className={cn(positive ? "text-success" : "text-destructive")}>
                 {hideValues
-                  ? "over this range"
-                  : `${formatCurrency(Math.abs(delta))} (${formatPercent(Math.abs(deltaPct), 2)})`}
-              </Mono>
-            )}
-          </div>
+                  ? formatSignedPercent(deltaPct, 2)
+                  : `${formatSignedCurrency(delta)} (${formatPercent(Math.abs(deltaPct), 2)})`}
+              </Mono>{" "}
+              since {formatDay(filteredData[0].date, timeZone)}
+            </Text>
+          )}
         </div>
         <ToggleGroup
           type="single"
@@ -168,11 +165,8 @@ export function PerformanceChart({
         </AreaChart>
       </ChartContainer>
 
-      {filteredData[0] && (
-        <Text variant="small">
-          {formatDay(filteredData[0].date, timeZone)} — today · gain excludes money added or
-          withdrawn
-        </Text>
+      {filteredData.length > 1 && (
+        <Text variant="small">The gain leaves out money added or withdrawn.</Text>
       )}
     </section>
   );

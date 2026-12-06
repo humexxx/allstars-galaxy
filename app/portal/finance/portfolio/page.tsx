@@ -23,6 +23,7 @@ import { requireModulePage } from "@/lib/services/module-access-service";
 import type { ChartDataPoint } from "@/types/chart";
 import type { PortfolioStats, PortfolioTransaction } from "@/types/portfolio";
 import { getRequestTodayIso } from "@/lib/utils/request-today";
+import { nextInterest } from "@/components/portfolio/next-interest";
 import PortfolioClientPage from "@/components/portal/portfolio-client";
 import { performanceSeries, recentGain } from "@/components/portfolio/performance-series";
 import { ModuleMascot } from "@/components/portal/module-mascot";
@@ -176,6 +177,7 @@ export default async function PortfolioPage() {
     // Worked out here, once: the server and the browser each asking "30 days
     // before now" a moment apart could disagree on a point at the boundary.
     recentGain: recentGain(chartData, cashFlows, new Date()),
+    nextInterest: nextInterest(transactions, await getRequestTodayIso()),
     methods,
     isAdmin,
     users,

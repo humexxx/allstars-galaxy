@@ -50,6 +50,7 @@ const base: Data = {
   chartData: [],
   cashFlows: [],
   recentGain: { gain: 0, percent: 0 },
+  nextInterest: null,
   methods: [METHOD],
   isAdmin: false,
   users: [],
@@ -101,7 +102,8 @@ describe("PortfolioClientPage — an empty book is the same page at zero", () =>
   it("an investor with nothing approved gets the same grid, at zero", () => {
     render(<PortfolioClientPage data={base} />);
 
-    expect(screen.getByText("Total value")).toBeInTheDocument();
+    expect(screen.getByText("Balance")).toBeInTheDocument();
+    expect(screen.getByText("Nothing is earning yet")).toBeInTheDocument();
     expect(screen.queryByText("Your portfolio is empty")).not.toBeInTheDocument();
   });
 
@@ -118,7 +120,77 @@ describe("PortfolioClientPage — an empty book is the same page at zero", () =>
 
     expect(screen.getByText("Last 30 days")).toBeInTheDocument();
     expect(screen.getByText("+$52.39")).toBeInTheDocument();
-    expect(screen.getByText(/on \$6,700\.00 put in/)).toBeInTheDocument();
+    expect(screen.getByText("$6,700.00 put in")).toBeInTheDocument();
+    expect(screen.getByText("Earned in total")).toBeInTheDocument();
+    expect(screen.getAllByText("$7,536.17")).toHaveLength(1);
+  });
+
+  it("says what the 1st will credit, and at which rate", () => {
+    render(
+      <PortfolioClientPage
+        data={{
+          ...base,
+          stats: { ...EMPTY_STATS, totalValue: 7536.17, costBasis: 6700, activeTransactions: 5 },
+          nextInterest: {
+            day: "2027-01-01",
+            amount: 52.75,
+            methods: [{ name: "Steady Income", monthlyRoi: 0.7 }],
+          },
+        }}
+      />
+    );
+
+    expect(screen.getByText("+$52.75")).toBeInTheDocument();
+    expect(screen.getByText("On Jan 1 · 0.70% a month in Steady Income")).toBeInTheDocument();
+  });
+
+  it("hiding values masks the money and keeps the percentages", () => {
+    render(
+      <PortfolioClientPage
+        data={{
+          ...base,
+          stats: { ...EMPTY_STATS, totalValue: 7536.17, costBasis: 6700, allTimeProfit: 836.17, allTimeProfitPercentage: 12.48, activeTransactions: 5 },
+          recentGain: { gain: 52.39, percent: 0.7 },
+          nextInterest: { day: "2027-01-01", amount: 52.75, methods: [{ name: "Steady Income", monthlyRoi: 0.7 }] },
+        }}
+      />
+    );
+
+    fireEvent.click(screen.getByRole("button", { name: "Hide values" }));
+
+    expect(screen.queryByText("$7,536.17")).not.toBeInTheDocument();
+    expect(screen.queryByText("+$52.75")).not.toBeInTheDocument();
+    expect(screen.getByText("+0.70%")).toBeInTheDocument();
+    expect(screen.getByText("+12.48%")).toBeInTheDocument();
+  });
+
+  it("splits the balance by method only when there is more than one", () => {
+    const held = (id: string, methodId: string, name: string, value: string): Data["transactions"][number] =>
+      ({
+        id,
+        type: "buy",
+        amount: value,
+        fee: "0.00",
+        total: value,
+        initialValue: value,
+        currentValue: value,
+        date: new Date("2026-09-30T15:00:00Z"),
+        status: "approved",
+        notes: null,
+        sourceTransactionId: null,
+        investmentMethod: { ...METHOD, id: methodId, name },
+      }) as Data["transactions"][number];
+    const one = [held("t1", "m1", "Steady Income", "3000.00")];
+    const { rerender } = render(<PortfolioClientPage data={{ ...base, transactions: one }} />);
+    expect(screen.queryByText("Where it is")).not.toBeInTheDocument();
+
+    rerender(
+      <PortfolioClientPage
+        data={{ ...base, transactions: [...one, held("t2", "m2", "Growth", "1000.00")] }}
+      />
+    );
+    expect(screen.getByText("Where it is")).toBeInTheDocument();
+    expect(screen.getByText("75.00%")).toBeInTheDocument();
   });
 
   it("says a first transaction is waiting rather than empty", () => {
@@ -147,7 +219,7 @@ describe("PortfolioClientPage — an empty book is the same page at zero", () =>
     );
 
     expect(screen.getByText(/Your first transaction is waiting for an admin/)).toBeInTheDocument();
-    expect(screen.getByText("Total value")).toBeInTheDocument();
+    expect(screen.getByText("Balance")).toBeInTheDocument();
   });
 });
 

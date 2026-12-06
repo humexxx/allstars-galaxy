@@ -9,11 +9,13 @@ export type MethodShare = {
   share: number;
   /** Buys still holding money in it. */
   positions: number;
+  /** What it pays a month, in percent. */
+  monthlyRoi: number;
 };
 
 /**
  * What an account holds in each method, biggest first: its settled buys'
- * current value, the same sum the Total value card shows (a buy drained by
+ * current value, the same sum the Balance card shows (a buy drained by
  * withdrawals holds nothing and counts as no position).
  */
 export function methodDistribution(transactions: readonly PortfolioTransaction[]): MethodShare[] {
@@ -28,6 +30,7 @@ export function methodDistribution(transactions: readonly PortfolioTransaction[]
       value: 0,
       share: 0,
       positions: 0,
+      monthlyRoi: parseFloat(t.investmentMethod.monthlyRoi),
     };
     held.value += value;
     held.positions += 1;

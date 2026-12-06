@@ -20,7 +20,7 @@ import { toast } from "sonner";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardHeader } from "@/components/ui/card";
+import { Card, CardContent } from "@/components/ui/card";
 import { EmptyState } from "@/components/ui/empty-state";
 import {
   InputGroup,
@@ -32,6 +32,7 @@ import { Spinner } from "@/components/ui/spinner";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { InvestmentMethodsView } from "@/components/portfolio/investment-methods-view";
 import { methodDistribution, type MethodShare } from "@/components/portfolio/method-distribution";
+import type { NextInterest } from "@/components/portfolio/next-interest";
 import { MethodEditorDialog } from "@/components/portfolio/method-editor-dialog";
 import { AllocationDialog } from "@/components/portal/allocation-dialog";
 import { OwnerKpiGrid } from "@/components/portal/owner-kpi-grid";
@@ -39,7 +40,7 @@ import { PageHeader } from "@/components/portal/page-header";
 
 import { StatCard, maskValue, statToneClass } from "@/components/ui/stat-card";
 import { Skeleton } from "@/components/ui/skeleton";
-import { Eyebrow, Heading, Mono, Text } from "@/components/ui/typography";
+import { Heading, Mono, Text } from "@/components/ui/typography";
 import {
   Tabs,
   TabsContent,
@@ -56,6 +57,7 @@ import {
   formatSignedPercent,
   moneySign,
 } from "@/lib/utils/format";
+import { formatShortDay } from "@/lib/utils/date";
 
 import { AddTransactionDialog } from "@/components/portfolio/add-transaction-dialog";
 import { ManualSnapshotDialog } from "@/components/portfolio/manual-snapshot-dialog";
@@ -112,6 +114,8 @@ type PortfolioData = {
   cashFlows: CashFlowPoint[];
   /** What the last 30 days earned, money moved in or out left aside. */
   recentGain: { gain: number; percent: number };
+  /** The interest the 1st of next month credits; null when nothing earns. */
+  nextInterest: NextInterest | null;
   methods: InvestmentMethod[];
   isAdmin: boolean;
   users?: User[];
@@ -163,21 +167,6 @@ const PerformanceChart = dynamic(
     loading: () => <Skeleton className="h-96 w-full rounded-xl" />,
   }
 );
-
-// Statically imported, this one line put recharts back in the chunk the two
-// splits above keep it out of. The placeholder is the sparkline's own box.
-const Sparkline = dynamic(
-  () => import("@/components/portfolio/sparkline").then((mod) => mod.Sparkline),
-  {
-    ssr: false,
-    loading: () => <div className="h-8 w-full" />,
-  }
-);
-
-/** A sparkline draws nothing under two points, so neither may its placeholder. */
-function TrendLine({ data }: { data: ChartDataPoint[] }): React.ReactElement | null {
-  return data.length < 2 ? null : <Sparkline data={data} />;
-}
 
 export default function PortfolioClientPage({ data }: { data: PortfolioData }) {
   // The transaction form only ever offered live methods; the Methods tab gets
@@ -538,10 +527,8 @@ export default function PortfolioClientPage({ data }: { data: PortfolioData }) {
                 <PortfolioKpiGrid
                   stats={stats}
                   hideValues={hideValues}
-                  onToggleHideValues={() => setHideValues((v) => !v)}
-                  sparkline={data.chartData}
                   recentGain={data.recentGain}
-                  methods={methodDistribution(data.transactions)}
+                  nextInterest={data.nextInterest}
                 />
               </>
             )}
@@ -574,7 +561,10 @@ export default function PortfolioClientPage({ data }: { data: PortfolioData }) {
                 </Card>
               )
             ) : (
-              showCharts && performanceChart
+              <>
+                {showCharts && performanceChart}
+                <MethodsHeld methods={methodDistribution(data.transactions)} hideValues={hideValues} />
+              </>
             )}
           </TabsContent>
 
@@ -769,58 +759,61 @@ export default function PortfolioClientPage({ data }: { data: PortfolioData }) {
 const METHOD_COLORS = ["bg-chart-1", "bg-chart-2", "bg-chart-3", "bg-chart-4"];
 
 /**
- * Where the money sits: one bar split by method, then each method's share.
- * Shares, never amounts, so the card needs no masking. Past four methods the
- * rest are one "Other" slice — the palette is five slots that are not cycled.
+ * Where the money sits, for an account in more than one method: what each
+ * holds, what it pays and its share. With a single method there is nothing to
+ * compare, and its name and rate are already on the Next interest card.
  */
-function MethodDistributionCard({ methods }: { methods: MethodShare[] }): React.ReactElement {
+function MethodsHeld({
+  methods,
+  hideValues,
+}: {
+  methods: MethodShare[];
+  hideValues: boolean;
+}): React.ReactElement | null {
+  if (methods.length < 2) return null;
   const named = methods.slice(0, METHOD_COLORS.length);
   const rest = methods.slice(METHOD_COLORS.length);
-  const slices = [
-    ...named.map((m, i) => ({ key: m.methodId, name: m.name, share: m.share, color: METHOD_COLORS[i] })),
-    ...(rest.length > 0
-      ? [{ key: "other", name: `${rest.length} more`, share: rest.reduce((s, m) => s + m.share, 0), color: "bg-chart-5" }]
-      : []),
-  ];
-  const positions = methods.reduce((sum, m) => sum + m.positions, 0);
+  const restShare = rest.reduce((sum, m) => sum + m.share, 0);
   return (
-    <Card size="sm">
-      <CardHeader>
-        <Eyebrow as="div">By method</Eyebrow>
-      </CardHeader>
-      <CardContent className="flex flex-col gap-3">
-        {slices.length === 0 ? (
-          <Text variant="small">Nothing held in a method yet.</Text>
-        ) : (
-          <>
-            <div
-              role="img"
-              aria-label={slices.map((s) => `${s.name} ${formatPercent(s.share * 100)}`).join(", ")}
-              className="flex h-2.5 gap-0.5 overflow-hidden rounded-full"
-            >
-              {slices.map((s) => (
-                <span key={s.key} className={s.color} style={{ width: `${Math.max(s.share * 100, 2)}%` }} />
-              ))}
-            </div>
-            <ul className="flex flex-col gap-1">
-              {slices.map((s) => (
-                <li key={s.key} className="flex items-center justify-between gap-3 text-xs">
-                  <span className="flex min-w-0 items-center gap-1.5">
-                    <span className={cn("size-2 shrink-0 rounded-full", s.color)} />
-                    <span className="truncate">{s.name}</span>
+    <section className="flex flex-col gap-3">
+      <Heading level="h5" as="h2" className="text-muted-foreground">
+        Where it is
+      </Heading>
+      <Card size="sm">
+        <CardContent className="flex flex-col gap-3">
+          <div aria-hidden="true" className="flex h-2.5 gap-0.5 overflow-hidden rounded-full">
+            {named.map((m, i) => (
+              <span key={m.methodId} className={METHOD_COLORS[i]} style={{ width: `${Math.max(m.share * 100, 2)}%` }} />
+            ))}
+            {rest.length > 0 && <span className="bg-chart-5" style={{ width: `${Math.max(restShare * 100, 2)}%` }} />}
+          </div>
+          <ul className="flex flex-col gap-2">
+            {methods.map((m, i) => (
+              <li key={m.methodId} className="flex items-center justify-between gap-3">
+                <span className="flex min-w-0 items-center gap-2">
+                  <span className={cn("size-2 shrink-0 rounded-full", METHOD_COLORS[i] ?? "bg-chart-5")} />
+                  <span className="flex min-w-0 flex-col">
+                    <Text as="span" className="truncate font-medium">
+                      {m.name}
+                    </Text>
+                    <Text as="span" variant="small">
+                      {formatPercent(m.monthlyRoi)} a month · {m.positions}{" "}
+                      {m.positions === 1 ? "contribution" : "contributions"}
+                    </Text>
                   </span>
-                  <Mono className="shrink-0 text-xs">{formatPercent(s.share * 100)}</Mono>
-                </li>
-              ))}
-            </ul>
-            <Text variant="small" as="p">
-              {positions} {positions === 1 ? "position" : "positions"} in {methods.length}{" "}
-              {methods.length === 1 ? "method" : "methods"}
-            </Text>
-          </>
-        )}
-      </CardContent>
-    </Card>
+                </span>
+                <span className="flex shrink-0 flex-col items-end">
+                  <Mono className="text-sm">
+                    {hideValues ? maskValue(formatCurrency(m.value)) : formatCurrency(m.value)}
+                  </Mono>
+                  <Mono className="text-xs text-muted-foreground">{formatPercent(m.share * 100)}</Mono>
+                </span>
+              </li>
+            ))}
+          </ul>
+        </CardContent>
+      </Card>
+    </section>
   );
 }
 
@@ -841,37 +834,35 @@ function hasSettledMoney(stats: PortfolioStats): boolean {
   return stats.costBasis > 0 || stats.totalWithdrawn > 0 || stats.activeTransactions > 0;
 }
 
+/**
+ * What an investor opens the page for, each figure once: what they have, what
+ * the last month and the whole time earned, and what the next credit will be.
+ * The history is the chart's, below; hiding values is the header's.
+ */
 function PortfolioKpiGrid({
   stats,
   hideValues,
-  onToggleHideValues,
-  sparkline,
   recentGain,
-  methods,
+  nextInterest,
 }: {
   stats: PortfolioStats;
   hideValues: boolean;
-  onToggleHideValues: () => void;
-  /** Value history behind the headline figure — drawn as a bare trend line,
-   *  no axes, so the number carries a direction without a second chart. */
-  sparkline: ChartDataPoint[];
   /** What the last 30 days earned: the chart's 1M figure, as a card. */
   recentGain: { gain: number; percent: number };
-  /** What is held in each method, biggest first. */
-  methods: MethodShare[];
-}) {
-  // Nothing gained is not green: an empty book reads neutral, not as a win.
-  const profitTone =
-    moneySign(stats.allTimeProfit) > 0 ? "positive" : moneySign(stats.allTimeProfit) < 0 ? "negative" : undefined;
-  const profitSublabel = (
-    <span className={cn("font-medium", statToneClass(profitTone))}>
-      {stats.allTimeProfit >= 0 ? "up" : "down"}{" "}
-      {formatPercent(Math.abs(stats.allTimeProfitPercentage))}
+  nextInterest: NextInterest | null;
+}): React.ReactElement {
+  const money = (v: number): string => (hideValues ? maskValue(formatCurrency(v)) : formatCurrency(v));
+  const toneOf = (n: number): "positive" | "negative" | undefined =>
+    moneySign(n) > 0 ? "positive" : moneySign(n) < 0 ? "negative" : undefined;
+  const direction = (n: number, percent: number, tone: ReturnType<typeof toneOf>): React.ReactElement => (
+    <span className={cn("font-medium", statToneClass(tone))}>
+      {n >= 0 ? "up" : "down"} {formatPercent(Math.abs(percent))}
     </span>
   );
-  const money = (v: number): string => (hideValues ? maskValue(formatCurrency(v)) : formatCurrency(v));
-  const recentTone =
-    moneySign(recentGain.gain) > 0 ? "positive" : moneySign(recentGain.gain) < 0 ? "negative" : undefined;
+  const recentTone = toneOf(recentGain.gain);
+  // Nothing gained is not green: an empty book reads neutral, not as a win.
+  const profitTone = toneOf(stats.allTimeProfit);
+  const paying = nextInterest?.methods ?? [];
 
   return (
     <div className="@container">
@@ -880,26 +871,13 @@ function PortfolioKpiGrid({
          figure mid-number. */}
       <div className="grid gap-4 @md:grid-cols-2 @4xl:grid-cols-4">
         <StatCard
-          label="Total value"
-          value={
-            hideValues
-              ? maskValue(formatCurrency(stats.totalValue))
-              : formatCurrency(stats.totalValue)
-          }
-          tone={moneySign(stats.totalValue) > 0 ? "positive" : undefined}
-          sublabel="Your balance today"
-          chart={<TrendLine data={sparkline} />}
-          action={
-            <Button
-              variant="ghost"
-              size="icon-xs"
-              className="text-muted-foreground"
-              onClick={onToggleHideValues}
-              aria-label={hideValues ? "Show portfolio values" : "Hide portfolio values"}
-              aria-pressed={hideValues}
-            >
-              {hideValues ? <EyeOff /> : <Eye />}
-            </Button>
+          label="Balance"
+          value={money(stats.totalValue)}
+          sublabel={
+            <>
+              {money(stats.costBasis)} put in
+              {stats.totalWithdrawn > 0 ? `, ${money(stats.totalWithdrawn)} withdrawn` : ""}
+            </>
           }
         />
         <StatCard
@@ -907,22 +885,15 @@ function PortfolioKpiGrid({
           value={hideValues ? formatSignedPercent(recentGain.percent) : formatSignedCurrency(recentGain.gain)}
           tone={recentTone}
           sublabel={
-            hideValues ? (
-              "Return over the last 30 days"
-            ) : recentTone === undefined ? (
-              "No change in your balance"
-            ) : (
-              <>
-                <span className={cn("font-medium", statToneClass(recentTone))}>
-                  {recentGain.gain >= 0 ? "up" : "down"} {formatPercent(Math.abs(recentGain.percent))}
-                </span>{" "}
-                on your balance, interest included
-              </>
-            )
+            hideValues
+              ? "Earned in the last 30 days"
+              : recentTone === undefined
+                ? "Nothing earned yet"
+                : <>{direction(recentGain.gain, recentGain.percent, recentTone)} on your balance</>
           }
         />
         <StatCard
-          label="All-time profit"
+          label="Earned in total"
           value={
             hideValues
               ? formatSignedPercent(stats.allTimeProfitPercentage)
@@ -930,13 +901,32 @@ function PortfolioKpiGrid({
           }
           tone={profitTone}
           sublabel={
-            <>
-              {profitSublabel} on {money(stats.costBasis)} put in
-              {stats.totalWithdrawn > 0 ? `, ${money(stats.totalWithdrawn)} withdrawn` : ""}
-            </>
+            hideValues
+              ? "On what you put in"
+              : profitTone === undefined
+                ? "Nothing earned yet"
+                : <>{direction(stats.allTimeProfit, stats.allTimeProfitPercentage, profitTone)} on what you put in</>
           }
         />
-        <MethodDistributionCard methods={methods} />
+        <StatCard
+          label="Next interest"
+          value={
+            nextInterest === null
+              ? "—"
+              : hideValues
+                ? maskValue(formatCurrency(nextInterest.amount))
+                : formatSignedCurrency(nextInterest.amount)
+          }
+          sublabel={
+            nextInterest === null
+              ? "Nothing is earning yet"
+              : `On ${formatShortDay(nextInterest.day)} · ${
+                  paying.length === 1
+                    ? `${formatPercent(paying[0].monthlyRoi)} a month in ${paying[0].name}`
+                    : `across ${paying.length} methods`
+                }`
+          }
+        />
       </div>
     </div>
   );

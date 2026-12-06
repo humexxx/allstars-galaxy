@@ -6,6 +6,7 @@ import { ListOrdered, Percent, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
+import { ConfirmAction } from "@/components/ui/confirm-action";
 import { Input } from "@/components/ui/input";
 import { DateField } from "@/components/ui/date-field";
 import { Field, FieldError, FieldLabel, FieldLegend, FieldSet } from "@/components/ui/field";
@@ -433,7 +434,7 @@ export function ItemForm({
         >
           <SelectTrigger
             id={`category-${item?.id ?? "new"}`}
-            className="w-full data-[size=default]:h-11"
+            className="w-full"
           >
             <SelectValue />
           </SelectTrigger>
@@ -789,16 +790,22 @@ export function ItemForm({
                   className="object-cover"
                   unoptimized
                 />
-                <Button
-                  type="button"
-                  size="icon-xs"
-                  variant="secondary"
-                  className="absolute right-1 top-1"
-                  onClick={() => removePhoto(photo)}
-                  aria-label={`Remove photo ${i + 1}`}
+                <ConfirmAction
+                  title="Remove this photo?"
+                  description="It is taken off this item. This cannot be undone."
+                  confirmLabel="Remove"
+                  onConfirm={() => removePhoto(photo)}
                 >
-                  <Trash2 />
-                </Button>
+                  <Button
+                    type="button"
+                    size="icon-xs"
+                    variant="secondary"
+                    className="absolute right-1 top-1"
+                    aria-label={`Remove photo ${i + 1}`}
+                  >
+                    <Trash2 />
+                  </Button>
+                </ConfirmAction>
               </div>
             ))}
           </div>
@@ -859,16 +866,21 @@ export function ItemForm({
             appeared on hover, and holding space for that menu is what kept
             every price off the card's edge. */}
         {item ? (
-          <Button
-            type="button"
-            variant="ghost"
-            className="text-destructive hover:text-destructive"
-            disabled={isPending || deleting}
-            onClick={handleDelete}
+          <ConfirmAction
+            title="Delete this item?"
+            description="Its photos, itinerary and cost leave the trip with it. This cannot be undone."
+            onConfirm={handleDelete}
           >
-            {deleting ? <Spinner /> : <Trash2 />}
-            {deleting ? "Removing…" : "Delete"}
-          </Button>
+            <Button
+              type="button"
+              variant="ghost"
+              className="text-destructive hover:text-destructive"
+              disabled={isPending || deleting}
+            >
+              {deleting ? <Spinner /> : <Trash2 />}
+              {deleting ? "Removing…" : "Delete"}
+            </Button>
+          </ConfirmAction>
         ) : (
           <span />
         )}

@@ -79,7 +79,10 @@ export async function createTransactionAction(
     );
 
     if (isAdmin && transaction.status === "approved") {
-      await createApprovalSnapshot(portfolio.id, transactionDate);
+      // The transaction is saved either way; see `approveTransaction`.
+      await createApprovalSnapshot(portfolio.id, transactionDate).catch((error) =>
+        console.error("[transactions] snapshot failed:", error),
+      );
     }
 
     await logImpersonatedMutation({

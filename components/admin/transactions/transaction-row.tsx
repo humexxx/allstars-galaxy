@@ -100,7 +100,7 @@ function Person({ transaction }: { transaction: AdminTransactionRow }) {
   return (
     <div className="flex min-w-0 items-center gap-2">
       <Avatar className="size-8 shrink-0">
-        <AvatarImage src={transaction.user.avatarUrl || ""} />
+        <AvatarImage src={transaction.user.avatarUrl || ""} alt="" />
         <AvatarFallback>
           {transaction.user.fullName?.charAt(0) || transaction.user.email?.charAt(0) || "?"}
         </AvatarFallback>

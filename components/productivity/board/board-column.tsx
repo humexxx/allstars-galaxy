@@ -13,7 +13,7 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -74,6 +74,8 @@ export function BoardColumn({
   const [renaming, setRenaming] = useState(false);
   const [draftName, setDraftName] = useState(column.name);
   const [confirmingDelete, setConfirmingDelete] = useState(false);
+  const renameInput = useRef<HTMLInputElement>(null);
+  const renamingFromMenu = useRef(false);
   const isOnlyColumn = columns.length <= 1;
   // Deleting it would leave nothing on the board able to be finished.
   const deleteBlocked = isOnlyColumn || column.isDone;
@@ -105,6 +107,7 @@ export function BoardColumn({
         <div className="flex min-w-0 items-center gap-2">
           {renaming ? (
             <Input
+              ref={renameInput}
               autoFocus
               value={draftName}
               onChange={(e) => setDraftName(e.target.value)}
@@ -117,7 +120,7 @@ export function BoardColumn({
                 }
               }}
               className="h-8 w-40"
-              aria-label="Column name"
+              aria-label="Rename column"
             />
           ) : (
             <Heading level="h6" as="h2" className="min-w-0">
@@ -178,8 +181,25 @@ export function BoardColumn({
                 <MoreHorizontal />
               </Button>
             </DropdownMenuTrigger>
-            <DropdownMenuContent align="end">
-              <DropdownMenuItem onSelect={startRename}>Rename column</DropdownMenuItem>
+            <DropdownMenuContent
+              align="end"
+              // The menu hands focus back to its trigger as it closes, which
+              // blurred the rename input and ended the rename it had just begun.
+              onCloseAutoFocus={(e) => {
+                if (!renamingFromMenu.current) return;
+                renamingFromMenu.current = false;
+                e.preventDefault();
+                renameInput.current?.focus();
+              }}
+            >
+              <DropdownMenuItem
+                onSelect={() => {
+                  renamingFromMenu.current = true;
+                  startRename();
+                }}
+              >
+                Rename column
+              </DropdownMenuItem>
               {!column.isDone ? (
                 <DropdownMenuItem onSelect={() => void onSetDoneColumn(column.id)}>
                   Use as Done column

@@ -52,3 +52,37 @@ export async function claimAppStateDay(key: string, now: Date): Promise<boolean>
     .returning({ key: appState.key });
   return claimed.length > 0;
 }
+
+/**
+ * Take `key` unless it was taken less than `cooldownMs` ago; false while it
+ * cools down. The same conditional upsert as `claimAppStateDay`, so two
+ * clicks at once cannot both get through.
+ */
+export async function claimAppStateCooldown(key: string, now: Date, cooldownMs: number): Promise<boolean> {
+  const cutoff = new Date(now.getTime() - cooldownMs).toISOString();
+  const claimed = await db
+    .insert(appState)
+    .values({ key, value: now.toISOString(), error: null, updatedAt: now })
+    .onConflictDoUpdate({
+      target: appState.key,
+      set: { value: now.toISOString(), updatedAt: now },
+      setWhere: sql`${appState.updatedAt} IS NULL OR ${appState.updatedAt} < ${cutoff}::timestamptz`,
+    })
+    .returning({ key: appState.key });
+  return claimed.length > 0;
+}
+
+const refusedSignupKey = (userId: string): string => `refused_signup:${userId}`;
+
+/**
+ * An account the OAuth callback turned away while signups were closed. Its
+ * auth row outlives the refusal (only Supabase can remove it), so the callback
+ * asks here on every later sign-in for as long as signups stay closed.
+ */
+export async function rememberRefusedSignup(userId: string): Promise<void> {
+  await setAppState(refusedSignupKey(userId), new Date().toISOString());
+}
+
+export async function wasRefusedSignup(userId: string): Promise<boolean> {
+  return (await getAppStateValue(refusedSignupKey(userId))) !== null;
+}

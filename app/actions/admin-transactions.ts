@@ -25,9 +25,12 @@ export async function approveTransaction(
       parsed.data,
     );
 
-    // Snapshot is intentionally created after the DB transaction commits so the
-    // sum sees the just-approved transaction.
-    await createApprovalSnapshot(portfolioId, transactionDate);
+    // After the approval commits, so the sum sees it. The approval stands
+    // whether or not the snapshot lands: answering "failed" here sent the
+    // admin to retry a transaction that was already approved.
+    await createApprovalSnapshot(portfolioId, transactionDate).catch((error) =>
+      console.error("[admin-transactions:approve] snapshot failed:", error),
+    );
 
     revalidatePath("/portal/admin/transactions");
     revalidatePath("/portal/finance/portfolio");

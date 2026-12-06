@@ -102,6 +102,7 @@ import {
   addTripContribution,
   addTripItem,
   addTripPhoto,
+  listUploadedPhotoPaths,
   createTrip,
   createTripShare,
   deleteTrip,
@@ -442,6 +443,29 @@ describe("addTripPhoto", () => {
 
     expect(out).toEqual(photo);
     expect(dbMock.insert).toHaveBeenCalledOnce();
+  });
+
+  it("refuses an item that is not on this trip", async () => {
+    queueSelect([{ userId: USER_ID }]);
+    queueSelect([]);
+
+    await expect(
+      addTripPhoto(USER_ID, TRIP_ID, {
+        url: "https://x/y.jpg",
+        source: "url",
+        itemId: "item-of-another-trip",
+      } as unknown as Parameters<typeof addTripPhoto>[2])
+    ).rejects.toThrow("Item not found");
+    expect(dbMock.insert).not.toHaveBeenCalled();
+  });
+});
+
+describe("listUploadedPhotoPaths", () => {
+  it("returns the storage keys of the trip's uploads", async () => {
+    queueSelect([{ userId: USER_ID }]);
+    queueSelect([{ storagePath: "u/t/a.jpg" }, { storagePath: null }]);
+
+    await expect(listUploadedPhotoPaths(USER_ID, TRIP_ID)).resolves.toEqual(["u/t/a.jpg"]);
   });
 });
 

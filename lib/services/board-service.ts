@@ -232,8 +232,10 @@ export async function updateBoardTask(
   const current = await getBoardTask(taskId, userId);
   if (!current) return null;
 
+  // One transaction for the move and the fields: a move that landed with
+  // the edits lost showed the card in its new column under its old text.
   if (columnId && columnId !== current.columnId) {
-    await reorderTask(taskId, userId, columnId, Number.MAX_SAFE_INTEGER);
+    return reorderTask(taskId, userId, columnId, Number.MAX_SAFE_INTEGER, fields);
   }
 
   const [task] = await db
@@ -298,7 +300,8 @@ export async function reorderTask(
   taskId: string,
   userId: string,
   destinationColumnId: string,
-  requestedOrder: number
+  requestedOrder: number,
+  fields: Omit<UpdateBoardTaskData, "id" | "columnId"> = {}
 ): Promise<BoardTaskWithColumn | null> {
   const task = await getBoardTask(taskId, userId);
   if (!task) {
@@ -339,7 +342,7 @@ export async function reorderTask(
 
       await tx
         .update(boardTasks)
-        .set({ order: newOrder, updatedAt: now })
+        .set({ ...fields, order: newOrder, updatedAt: now })
         .where(and(eq(boardTasks.id, taskId), eq(boardTasks.userId, userId)));
       return;
     }
@@ -356,7 +359,7 @@ export async function reorderTask(
 
     await tx
       .update(boardTasks)
-      .set({ columnId: destinationColumnId, order: newOrder, updatedAt: now })
+      .set({ ...fields, columnId: destinationColumnId, order: newOrder, updatedAt: now })
       .where(and(eq(boardTasks.id, taskId), eq(boardTasks.userId, userId)));
 
     await settleCompletion(tx, task, destination.isDone);

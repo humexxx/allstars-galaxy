@@ -78,19 +78,21 @@ export function ConfirmationPrompt(props: ConfirmationPromptProps) {
   const [closedLocally, setClosedLocally] = useState(false);
   const open = pageSettled && !dismissed && !closedLocally;
 
-  const handleOpenChange = (next: boolean) => {
-    if (!next) {
-      setClosedLocally(true);
-      if (typeof window !== "undefined") {
-        window.localStorage.setItem(dismissKey, "1");
-      }
-    }
+  // Escape and the close button only put it away for this visit: the day is
+  // marked done by "Skip for now" or a saved confirmation, nothing else.
+  const handleOpenChange = (next: boolean): void => {
+    if (!next) setClosedLocally(true);
+  };
+  const dismissForToday = (): void => {
+    window.localStorage.setItem(dismissKey, "1");
   };
 
   return (
     <ConfirmationDialog
       open={open}
       onOpenChange={handleOpenChange}
+      onSkip={dismissForToday}
+      onSaved={dismissForToday}
       planId={props.planId}
       planName={props.planName}
       monthLabel={props.monthLabel}

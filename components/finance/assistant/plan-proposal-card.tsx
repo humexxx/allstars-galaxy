@@ -82,7 +82,7 @@ export function PlanProposalCard({
       )}
 
       {error && (
-        <Text variant="small" className="text-destructive">
+        <Text variant="small" role="alert" className="text-destructive">
           {error}
         </Text>
       )}

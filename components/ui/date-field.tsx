@@ -1,6 +1,5 @@
 "use client";
 
-import { format } from "date-fns";
 import { CalendarIcon, X } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
@@ -16,6 +15,7 @@ import {
   PopoverTrigger,
 } from "@/components/ui/popover";
 import { cn } from "@/lib/utils";
+import { formatWeekdayDayYear } from "@/lib/utils/date";
 
 /**
  * A day, chosen from a calendar rather than typed into a native date input.
@@ -94,7 +94,7 @@ export function DateField({
         >
           <CalendarIcon className="shrink-0" />
           <span className="truncate">
-            {selected ? format(selected, "EEE, d MMM yyyy") : placeholder}
+            {selected ? formatWeekdayDayYear(selected) : placeholder}
           </span>
         </Button>
       </PopoverTrigger>

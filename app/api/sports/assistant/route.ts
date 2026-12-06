@@ -1,4 +1,4 @@
-import { after, NextResponse } from "next/server";
+import { NextResponse } from "next/server";
 import { z } from "zod";
 
 import { canUseAssistant } from "@/lib/ai/assistant/access";
@@ -11,7 +11,7 @@ import { getEffectiveContext } from "@/lib/services/impersonation";
 import { isModuleEnabled } from "@/lib/services/module-access-service";
 import { sportsContextNote } from "@/lib/sports/assistant/context";
 import { SPORTS_ASSISTANT_SYSTEM } from "@/lib/sports/assistant/prompt";
-import { revalidateFavoritePaths, runSportsTool, SPORTS_ASSISTANT_TOOLS } from "@/lib/sports/assistant/tools";
+import { runSportsTool, SPORTS_ASSISTANT_TOOLS } from "@/lib/sports/assistant/tools";
 import { getRequestTimeZone } from "@/lib/utils/request-today";
 import { sportsAssistantContextSchema } from "@/schemas/sports-assistant";
 import type { SportsAssistantEvent, SportsAssistantMessage } from "@/types/sports-assistant";
@@ -63,14 +63,6 @@ export async function POST(request: Request): Promise<Response> {
     added.push({ role: "system", content: await sportsContextNote(userId, timeZone, parsed.data.context.path) });
   }
 
-  // Expired once the answer is out: a revalidatePath made inside the stream
-  // runs after the handler has returned, when Next has already settled the
-  // request's revalidations, and would be dropped. after() settles its own.
-  let favoritesChanged = false;
-  after(() => {
-    if (favoritesChanged) revalidateFavoritePaths();
-  });
-
   return streamAssistantTurn<SportsAssistantEvent>({
     added,
     signal: request.signal,
@@ -89,9 +81,6 @@ export async function POST(request: Request): Promise<Response> {
               role: ctx.realRole,
               isImpersonating: ctx.isImpersonating,
               timeZone,
-              onFavoritesChanged: () => {
-                favoritesChanged = true;
-              },
             },
             send
           ),

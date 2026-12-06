@@ -17,7 +17,7 @@ describe("DateField", () => {
   it("never lets the trigger claim the whole row", () => {
     render(<DateField value="2027-03-24" onChange={vi.fn()} clearable />);
 
-    const trigger = screen.getByRole("button", { name: /24 Mar 2027/ });
+    const trigger = screen.getByRole("button", { name: /Mar 24, 2027/ });
     expect(trigger.className).toContain("flex-1");
     expect(trigger.className).not.toContain("w-full");
   });

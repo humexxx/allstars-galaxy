@@ -36,7 +36,7 @@ export function EventFace({
   return (
     <Tooltip>
       <TooltipTrigger asChild>
-        <span className="flex">
+        <span tabIndex={0} className="flex rounded-full outline-none focus-visible:ring-2 focus-visible:ring-ring">
           {pair ? (
             <PairFaces pair={entry} />
           ) : (

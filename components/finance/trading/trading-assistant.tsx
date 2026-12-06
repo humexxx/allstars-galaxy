@@ -100,7 +100,13 @@ export function TradingAssistant(): React.ReactElement {
           busy={busy}
         />
 
-        <div ref={scroller} className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto p-4">
+        <div
+          ref={scroller}
+          role="log"
+          aria-live="polite"
+          aria-busy={busy}
+          className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto p-4"
+        >
           {entries.length === 0 && (
             <Suggestions
               items={SUGGESTIONS}

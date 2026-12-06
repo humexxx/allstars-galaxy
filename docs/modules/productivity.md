@@ -1,7 +1,7 @@
 # Productivity
 
 > **Status:** Active
-> **Last reviewed:** 2026-11-10
+> **Last reviewed:** 2026-12-06
 
 ## Overview
 Two surfaces: a *daily* kanban board — each day its own, with what was left
@@ -143,3 +143,4 @@ getter actions were deleted — pages read through the services.
   long title to three lines, says "Target …" / "Was due …", and badges a path
   that has reached its target. The detail's countdown turns into **Past
   target** once the day has gone (it used to sit at "0 days" for ever).
+- **2026-12-06.** `updateBoardTask` with a new column writes the move and the edited fields in `reorderTask`'s one transaction. A road path card is dragged by its grip button, not the whole card. `instantSchema` and `isoDateSchema` refuse a date that does not exist.

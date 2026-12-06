@@ -138,7 +138,7 @@ export function AssistantStatus({ label }: { label: string | null }): React.Reac
       <AssistantSpark thinking />
       {/* Keyed, so a new step fades in rather than swapping under the reader. */}
       <span key={label ?? ""} className="assistant-word">
-        <span className="assistant-shimmer-text">{label ?? "Thinking"}</span>
+        <span className="assistant-shimmer-text">{label ?? "Thinking…"}</span>
       </span>
     </div>
   );

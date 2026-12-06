@@ -552,6 +552,13 @@ export async function addTripPhoto(
   data: TripPhotoData
 ): Promise<TripPhoto> {
   await ensureTripOwnership(tripId, userId);
+  if (data.itemId) {
+    const [item] = await db
+      .select({ id: tripItems.id })
+      .from(tripItems)
+      .where(and(eq(tripItems.id, data.itemId), eq(tripItems.tripId, tripId)));
+    if (!item) throw new Error("Item not found");
+  }
   const [row] = await db
     .insert(tripPhotos)
     .values({
@@ -565,6 +572,29 @@ export async function addTripPhoto(
     })
     .returning();
   return row;
+}
+
+/**
+ * The storage keys of a trip's uploaded pictures, or of one item's. Read
+ * before the delete that cascades their rows away, so the files can follow.
+ */
+export async function listUploadedPhotoPaths(
+  userId: string,
+  tripId: string,
+  itemId?: string
+): Promise<string[]> {
+  await ensureTripOwnership(tripId, userId);
+  const rows = await db
+    .select({ storagePath: tripPhotos.storagePath })
+    .from(tripPhotos)
+    .where(
+      and(
+        eq(tripPhotos.tripId, tripId),
+        eq(tripPhotos.source, "upload"),
+        itemId ? eq(tripPhotos.itemId, itemId) : undefined
+      )
+    );
+  return rows.flatMap((r) => (r.storagePath ? [r.storagePath] : []));
 }
 
 export async function deleteTripPhoto(

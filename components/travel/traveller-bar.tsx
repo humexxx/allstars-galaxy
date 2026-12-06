@@ -96,14 +96,14 @@ export function TravellerBar({
     : "trip total";
 
   return (
-    <div className="flex flex-wrap items-center gap-2">
+    <div className="flex min-w-0 flex-wrap items-center gap-2">
       <div
         className={cn(
           // 224px of a 326px phone banner left the delete button 15px past
           // the edge. The floor exists so the box does not jump between
           // captions; below `sm` a smaller one still covers a plain figure,
           // and a slight jump beats a control nobody can reach.
-          "flex min-w-44 flex-col justify-center rounded-xl px-3 py-2 sm:min-w-56",
+          "flex max-w-full min-w-44 flex-col justify-center rounded-xl px-3 py-2 sm:min-w-56",
           // Solid, not translucent: the photograph underneath is unknown.
           "bg-black/70 backdrop-blur-sm ring-1 ring-white/15"
         )}
@@ -124,7 +124,7 @@ export function TravellerBar({
       </div>
 
       {travellers.length > 0 && (
-        <div className="flex items-center gap-1">
+        <div className="flex flex-wrap items-center gap-1">
           {/* An explicit way back to the total — clicking the selected face
               again also works, but nothing on screen said so. */}
           <Tooltip>
@@ -191,6 +191,7 @@ export function TravellerBar({
           {ghosts.map((g) => (
             <span
               key={g.id}
+              role="img"
               aria-label={`${g.name} (leaving the trip)`}
               className="assistant-ghost grid size-8 animate-in fade-in place-items-center rounded-full bg-destructive/70 text-2xs font-semibold text-white line-through ring-2 ring-destructive"
             >

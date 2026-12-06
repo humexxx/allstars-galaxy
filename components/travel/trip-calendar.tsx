@@ -63,7 +63,7 @@ import {
   type CalendarItem,
 } from "@/lib/travel/calendar";
 
-const WEEKDAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
+const WEEKDAYS = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
 
 /**
  * Native drag and drop, the way `components/finance/plan-calendar.tsx`
@@ -302,9 +302,10 @@ function MonthCalendar({
       <CardContent className="flex flex-col gap-1">
         <div className="grid grid-cols-7 gap-1">
           {WEEKDAYS.map((d) => (
-            <Text key={d} className="truncate text-center text-2xs text-muted-foreground">
-              <span className="sm:hidden">{d[0]}</span>
-              <span className="hidden sm:inline">{d}</span>
+            <Text key={d} className="relative truncate text-center text-2xs text-muted-foreground">
+              <span aria-hidden className="sm:hidden">{d[0]}</span>
+              <span aria-hidden className="hidden sm:inline">{d.slice(0, 3)}</span>
+              <span className="sr-only">{d}</span>
             </Text>
           ))}
         </div>

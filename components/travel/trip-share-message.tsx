@@ -146,6 +146,7 @@ export function TripShareMessage({
       </div>
 
       <pre
+        role="group"
         aria-label="The message"
         tabIndex={0}
         className="max-h-64 overflow-y-auto rounded-lg border bg-muted/30 p-3 font-sans text-sm whitespace-pre-wrap outline-none focus-visible:ring-2 focus-visible:ring-ring"

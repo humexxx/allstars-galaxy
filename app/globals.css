@@ -1,4 +1,6 @@
 @import "tailwindcss";
+/* Agent playbooks are full of class names in prose and examples: not ours to ship. */
+@source not "../.claude";
 @import "tw-animate-css";
 @import "./styles/shadcn-tailwind.css";
 

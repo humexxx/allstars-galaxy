@@ -64,7 +64,7 @@ export function PublicBundleView({ bundle, token }: { bundle: PublicTripBundle; 
             </CardTitle>
           </CardHeader>
           <CardContent className="flex flex-col gap-1.5">
-            <div className="flex items-baseline justify-between gap-2">
+            <div className="flex flex-wrap items-baseline justify-between gap-2">
               <Mono className="text-xl font-semibold tabular-nums sm:text-2xl">
                 {formatTripMoney(bill.paid, bill.currency)}
               </Mono>

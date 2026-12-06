@@ -45,6 +45,7 @@ afterEach(() => {
   vi.useRealTimers();
   vi.clearAllMocks();
   vi.restoreAllMocks();
+  vi.unstubAllEnvs();
 });
 
 describe("GET /api/cron/daily — monthly interest", () => {
@@ -136,6 +137,19 @@ describe("GET /api/cron/daily — F1 news", () => {
 
   beforeEach(() => {
     vi.mocked(applyMonthlyInterest).mockResolvedValue({ applied: false, month: "2026-10" });
+    vi.stubEnv("RAPIDAPI_KEY", "test-key");
+  });
+
+  it("claims nothing without a key: the day stays free for the run that follows one", async () => {
+    vi.stubEnv("RAPIDAPI_KEY", "");
+    vi.setSystemTime(OCT_16);
+    stored({ last_interest_run: "2026-10-01T06:00:00.000Z" });
+
+    await run();
+
+    expect(claimAppStateDay).not.toHaveBeenCalled();
+    expect(refreshF1News).not.toHaveBeenCalled();
+    expect(setAppState).not.toHaveBeenCalledWith("last_f1_news_run", expect.anything());
   });
 
   it("spends no RapidAPI request when today's refresh already ran", async () => {

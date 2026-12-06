@@ -35,6 +35,9 @@ import type { FinancePlanDebt } from "@/types/finance";
 type ConfirmationDialogProps = {
   open: boolean;
   onOpenChange: (open: boolean) => void;
+  /** The reader chose "Skip for now", as opposed to the dialog just closing. */
+  onSkip?: () => void;
+  onSaved?: () => void;
   planId: string;
   planName: string;
   monthLabel: string;
@@ -49,6 +52,8 @@ type ConfirmationDialogProps = {
 export function ConfirmationDialog({
   open,
   onOpenChange,
+  onSkip,
+  onSaved,
   planId,
   planName,
   monthLabel,
@@ -108,7 +113,10 @@ export function ConfirmationDialog({
           failure: "Failed to save the confirmation",
         }
       );
-      if (result.ok) onOpenChange(false);
+      if (result.ok) {
+        onSaved?.();
+        onOpenChange(false);
+      }
     });
   };
 
@@ -116,6 +124,7 @@ export function ConfirmationDialog({
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent
         className="sm:max-w-2xl"
+        onInteractOutside={(e) => e.preventDefault()}
         // This dialog opens by itself, before anyone has read it. On a touch
         // screen, focusing its first field threw the keyboard over half the
         // sheet — and over all of a phone on its side, which is wider than
@@ -231,7 +240,10 @@ export function ConfirmationDialog({
           <Button
             type="button"
             variant="outline"
-            onClick={() => onOpenChange(false)}
+            onClick={() => {
+              onSkip?.();
+              onOpenChange(false);
+            }}
             disabled={isPending}
           >
             Skip for now

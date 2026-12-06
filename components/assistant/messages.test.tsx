@@ -39,7 +39,7 @@ describe("AssistantBubble", () => {
 describe("AssistantStatus", () => {
   it("says what the assistant is doing, or that it is thinking", () => {
     const { rerender } = render(<AssistantStatus label={null} />);
-    expect(screen.getByRole("status")).toHaveTextContent("Thinking");
+    expect(screen.getByRole("status")).toHaveTextContent("Thinking…");
     rerender(<AssistantStatus label="Reading your trips" />);
     expect(screen.getByRole("status")).toHaveTextContent("Reading your trips");
     expect(screen.getByRole("status").querySelector("svg")).toHaveAttribute("data-thinking", "true");

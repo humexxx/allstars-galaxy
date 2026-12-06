@@ -138,7 +138,7 @@ function NewTripButton({ className }: { className?: string }) {
  */
 function LogVisitButton({ onClick }: { onClick: () => void }) {
   return (
-    <Button variant="outline" onClick={onClick} aria-label="Log a place you've been" title="Log a place you've been">
+    <Button variant="outline" onClick={onClick} title="Log a place you've been">
       <MapPinPlus />
       Log a visit
     </Button>
@@ -151,7 +151,7 @@ function LogVisitButton({ onClick }: { onClick: () => void }) {
  */
 function SelectTripsButton({ onClick }: { onClick: () => void }) {
   return (
-    <Button variant="outline" onClick={onClick} aria-label="Share several trips" title="Share several trips">
+    <Button variant="outline" onClick={onClick} title="Share several trips">
       <Share2 />
       Share trips
     </Button>

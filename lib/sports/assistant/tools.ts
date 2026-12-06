@@ -1,6 +1,5 @@
 import "server-only";
 
-import { revalidatePath } from "next/cache";
 
 import { visibleSections } from "@/components/portal/nav-config";
 import { z } from "zod";
@@ -14,7 +13,7 @@ import { getF1Data } from "@/lib/services/jolpica-f1-service";
 import { getPadelData } from "@/lib/services/padel-api-service";
 import { listUserSportsFavorites, setSportFavorite } from "@/lib/services/sports-service";
 import { loadSport } from "@/lib/sports/load";
-import { f1RacePath, SPORTS_PATH, sportPath, tournamentPath } from "@/lib/sports/paths";
+import { f1RacePath, sportPath, tournamentPath } from "@/lib/sports/paths";
 import { findTournament } from "@/lib/sports/racquet";
 import {
   getSportInputSchema,
@@ -36,8 +35,6 @@ export type SportsToolContext = {
   isImpersonating: boolean;
   /** The reader's zone, for "today" and kickoff times. */
   timeZone: string;
-  /** A favourite was added or removed, so the paths the favourites action expires must be. */
-  onFavoritesChanged: () => void;
 };
 
 type Tab = { id: string; label: string };
@@ -237,11 +234,11 @@ function checkTab(tab: string | undefined, tabs: Tab[], where: string): void {
 /**
  * Adds or removes a favourite for the effective user, as the favourites
  * sheet's action does: the same service, the same impersonation log, and the
- * same paths expired (by the route, once the answer is out — see
- * `revalidateFavoritePaths`).
+ * page re-rendered by the client when the turn says so. No path is expired:
+ * that would expire every provider feed those paths read, for every user.
  */
 export async function setFavorite(
-  ctx: Pick<SportsToolContext, "userId" | "onFavoritesChanged">,
+  ctx: Pick<SportsToolContext, "userId">,
   sportId: SportId,
   favorite: boolean
 ): Promise<{ changed: boolean }> {
@@ -253,14 +250,7 @@ export async function setFavorite(
     entityTable: "user_sports_preferences",
     metadata: { sportId },
   });
-  ctx.onFavoritesChanged();
   return { changed: true };
-}
-
-/** What `setSportFavoriteAction` expires: the sports pages and the dashboard. */
-export function revalidateFavoritePaths(): void {
-  revalidatePath(SPORTS_PATH);
-  revalidatePath("/portal");
 }
 
 const sportLabel = (sportId: SportId): string => SPORTS.find((s) => s.id === sportId)?.label ?? sportId;

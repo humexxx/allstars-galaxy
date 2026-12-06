@@ -117,9 +117,14 @@ export function GameHighlightsButton({
 
         {state.status !== "ready" && state.status !== "failed" && <Skeleton className="aspect-video w-full rounded-lg" />}
         {state.status === "failed" && (
-          <Text variant="muted" role="alert">
-            The highlights could not be loaded. Close this and try again.
-          </Text>
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <Text variant="muted" role="alert">
+              The highlights could not be loaded.
+            </Text>
+            <Button variant="outline" size="sm" onClick={load}>
+              Retry
+            </Button>
+          </div>
         )}
         {state.status === "ready" && !playing && (
           <Text variant="muted">ESPN has taken this game&apos;s highlights down.</Text>

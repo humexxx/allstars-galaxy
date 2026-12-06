@@ -68,7 +68,12 @@ export function LandingModules(): React.ReactElement {
             const tile = MODULE_TILES[module.name];
             const isSoon = module.status === "soon";
             const body = (
-              <div className="group flex h-full flex-col gap-5 rounded-3xl bg-card p-6 transition-colors hover:bg-accent sm:p-7">
+              <div
+                className={cn(
+                  "group flex h-full flex-col gap-5 rounded-3xl bg-card p-6 transition-colors sm:p-7",
+                  !isSoon && "hover:bg-accent"
+                )}
+              >
                 <div className="flex items-start justify-between gap-3">
                   <div className="flex min-w-0 flex-col gap-1">
                     <span className="flex items-center gap-2 text-xs text-muted-foreground">

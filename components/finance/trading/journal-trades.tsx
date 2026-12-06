@@ -1,6 +1,6 @@
 "use client";
 
-import { useTransition } from "react";
+import { useState, useTransition } from "react";
 import { ArrowDownLeft, ArrowUpRight, MoreHorizontal, Pencil, Scale, Trash2, X } from "lucide-react";
 import { toast } from "sonner";
 
@@ -9,9 +9,20 @@ import {
   deleteCashMovementAction,
   deleteTradeAction,
 } from "@/app/actions/trading-journal";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
+import { ConfirmAction } from "@/components/ui/confirm-action";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -72,6 +83,7 @@ export function JournalTradesTable({
   onClose: (trade: JournalTrade) => void;
 }): React.ReactElement {
   const [pending, startTransition] = useTransition();
+  const [pendingDelete, setPendingDelete] = useState<JournalTrade | null>(null);
   const shown = [...trades]
     .filter((t) => filter === "all" || t.status === filter)
     .sort((a, b) => (a.status === b.status ? 0 : a.status === "open" ? -1 : 1));
@@ -94,7 +106,9 @@ export function JournalTradesTable({
                 <TableHead className="hidden sm:table-cell">Closed</TableHead>
                 <TableHead className="text-right">P&amp;L</TableHead>
                 <TableHead className="hidden md:table-cell">Notes</TableHead>
-                <TableHead className="w-8" />
+                <TableHead className="w-8">
+                  <span className="sr-only">Actions</span>
+                </TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
@@ -135,7 +149,12 @@ export function JournalTradesTable({
                     </TableCell>
                     <TableCell className="text-right">
                       {t.pnl == null ? (
-                        <Button size="xs" variant="outline" onClick={() => onClose(t)}>
+                        <Button
+                          size="xs"
+                          variant="outline"
+                          aria-label={`Close ${t.symbol}`}
+                          onClick={() => onClose(t)}
+                        >
                           Close
                         </Button>
                       ) : (
@@ -171,7 +190,7 @@ export function JournalTradesTable({
                             Edit
                           </DropdownMenuItem>
                           <DropdownMenuSeparator />
-                          <DropdownMenuItem variant="destructive" onSelect={() => remove(t)}>
+                          <DropdownMenuItem variant="destructive" onSelect={() => setPendingDelete(t)}>
                             <Trash2 />
                             Delete
                           </DropdownMenuItem>
@@ -184,6 +203,32 @@ export function JournalTradesTable({
             </TableBody>
           </Table>
       </div>
+      <AlertDialog
+        open={pendingDelete !== null}
+        onOpenChange={(open) => {
+          if (!open) setPendingDelete(null);
+        }}
+      >
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle className="break-words">Delete the {pendingDelete?.symbol} trade?</AlertDialogTitle>
+            <AlertDialogDescription>
+              Its result leaves the journal&apos;s balance and stats. This cannot be undone.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Keep it</AlertDialogCancel>
+            <AlertDialogAction
+              variant="destructive"
+              onClick={() => {
+                if (pendingDelete) remove(pendingDelete);
+              }}
+            >
+              Delete
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </div>
   );
 }
@@ -223,7 +268,7 @@ export function JournalCashCard({
     <Card className="gap-3 xl:min-h-0 xl:flex-1">
       <CardHeader>
         <Eyebrow size="sm" asChild>
-          <h3>Deposits, withdrawals &amp; adjustments</h3>
+          <h2>Deposits, withdrawals &amp; adjustments</h2>
         </Eyebrow>
       </CardHeader>
       <CardContent className="flex flex-col gap-2 xl:min-h-0 xl:overflow-y-auto">
@@ -245,6 +290,7 @@ export function JournalCashCard({
               amount={`${m.cash.kind === "deposit" ? "+" : "-"}${formatCurrency(m.cash.amount)}`}
               tone={m.cash.kind === "deposit" ? "text-success" : "text-destructive"}
               deleteLabel="Delete this movement"
+              confirmTitle={m.cash.kind === "deposit" ? "Delete this deposit?" : "Delete this withdrawal?"}
               onDelete={() => removeCash(m.cash)}
             />
           ) : (
@@ -257,6 +303,7 @@ export function JournalCashCard({
               amount={formatSignedCurrency(m.adjustment.amount)}
               tone={toneText(m.adjustment.amount)}
               deleteLabel="Delete this adjustment"
+              confirmTitle="Delete this adjustment?"
               onDelete={() => removeAdjustment(m.adjustment)}
             />
           )
@@ -274,6 +321,7 @@ function MovementRow({
   amount,
   tone,
   deleteLabel,
+  confirmTitle,
   onDelete,
 }: {
   icon: React.ReactNode;
@@ -283,6 +331,7 @@ function MovementRow({
   amount: string;
   tone: string;
   deleteLabel: string;
+  confirmTitle: string;
   onDelete: () => void;
 }): React.ReactElement {
   return (
@@ -299,15 +348,20 @@ function MovementRow({
       </span>
       <span className="flex items-center gap-1">
         <Mono className={cn("text-sm", tone)}>{amount}</Mono>
-        <Button
-          variant="ghost"
-          size="icon-xs"
-          aria-label={deleteLabel}
-          className="opacity-0 group-hover:opacity-100 focus-visible:opacity-100"
-          onClick={onDelete}
+        <ConfirmAction
+          title={confirmTitle}
+          description={`${amount} on ${formatDay(day)} leaves the balance. This cannot be undone.`}
+          onConfirm={onDelete}
         >
-          <Trash2 />
-        </Button>
+          <Button
+            variant="ghost"
+            size="icon-xs"
+            aria-label={deleteLabel}
+            className="pointer-fine:opacity-0 pointer-fine:group-hover:opacity-100 focus-visible:opacity-100 aria-expanded:opacity-100"
+          >
+            <Trash2 />
+          </Button>
+        </ConfirmAction>
       </span>
     </div>
   );

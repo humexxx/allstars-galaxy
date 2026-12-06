@@ -2,7 +2,7 @@ import { z } from "zod";
 
 import { tripPriceUnitEnum } from "@/db/schema";
 import { idSchema, isoDateSchema, moneySchema, httpUrlSchema } from "@/schemas/common";
-import { tripItemCategorySchema } from "@/schemas/travel";
+import { tripItemCategorySchema, uploadedPathSchema } from "@/schemas/travel";
 
 /**
  * What the travel assistant may propose, and what Apply re-checks.
@@ -115,14 +115,9 @@ const memberFields = z.object({
     .describe("A fixed share of the trip's cost, 0-100. Omit to split what is left equally"),
 });
 
-/** A path the browser's own upload produced: `<user id>/<folder>/<file>`. */
-const storagePath = z
-  .string()
-  .regex(/^[0-9a-f-]{36}\/[\w-]+\/[\w.-]+$/, "Not an uploaded file's path");
-
 const photoFields = z.object({
   url: httpUrlSchema,
-  storagePath: storagePath
+  storagePath: uploadedPathSchema
     .optional()
     .describe("Only for an image the user attached: the storagePath its note gives"),
   caption: z.string().max(500).nullable().optional(),

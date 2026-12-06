@@ -1,7 +1,7 @@
 # Entertainment
 
 > **Status:** In progress (travel shipped + dashboard card; sports UI shipped, favourites end-to-end on DB; LoL, F1, football, World Cup, padel, tennis, NBA and NFL wired to free live providers)
-> **Last reviewed:** 2026-12-03
+> **Last reviewed:** 2026-12-06
 
 ## Overview
 Two sub-modules: Travel Planner (trips, items, photos, public sharing) and
@@ -1335,3 +1335,4 @@ from `new Date()` and hydration-failed every evening west of UTC.
   - Skeletons follow what the sport opens on (`sportShape`): F1's race card and standings switch, padel's poster, tennis's and surfing's event cards, the US leagues' conference switch, MLB's and Worlds' brackets in their months, the News tab; the route's `loading.tsx` reads the sport from the address (`RouteSportSkeleton`). The race and tournament pages' skeletons draw the podium and timetable, and the draw as a tree.
 - **Jolpica wants a User-Agent** (2026-12-02). Its Cloudflare started answering Node's bare `fetch` with 403 (curl and a browser still got 200), so every F1 read fell back. `fetchJolpica` now sends `USER_AGENT` from `lib/services/upstream.ts`, the one string the scraped feeds (LoL news, WSL) also send.
 - The dashboard draws no Travel card without a trip and no Sports card without a favourite (2026-12-02): the empty invitations are gone, the pages themselves are where a first trip or favourite is made.
+- **Pre-merge review** (2026-12-06). A favourite toggle (`setSportFavoriteAction`, the assistant's `set_favorite`) calls `refresh()`, never `revalidatePath`: the path is a soft tag of every provider feed rendered under it. The daily cron claims no day for F1 news while `RAPIDAPI_KEY` is unset. Travel: `addTripPhoto` refuses an item of another trip; a photo's `storagePath` must be an upload's own shape (`uploadedPathSchema`) under the caller's folder; deleting a trip or an item removes its uploaded files (`listUploadedPhotoPaths`, then storage, logged on failure). UI: destructive one-click controls ask first (`ConfirmAction`), the assistant's messages are a live `role="log"`, the banner's rotation pauses under the pointer or focus.

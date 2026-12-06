@@ -1,7 +1,7 @@
 # Finance
 
 > **Status:** Active
-> **Last reviewed:** 2026-12-03
+> **Last reviewed:** 2026-12-06
 
 ## Overview
 Personal financial planning: users build *plans* (scenarios) with incomes,
@@ -197,7 +197,7 @@ gated on the `showContextAvatar` preference — see [Settings](./settings.md).
 - **Money owed to you counts in net worth before it lands.** An income marked *Owed to you* is a receivable: every repayment still to come is added to `netWorth` (`receivables` on `ProjectionMonth` / `TodayState`), and when one lands it becomes cash while the receivable drops by the same amount, so net worth does not move. Snapshots store net worth WITHOUT receivables and `getRecentMonthlySnapshots` adds them back from the plan's current lines (and returns them as each point's `receivables`), so history and forecast always count them the same way, including snapshots taken before the flag existed.
 - **Logic audit (2026-09-11).** The confirmation dialog is mounted only while open, and `confirmedSavings` accepts a negative figure (deficits are carried; the DB check was dropped in migration 0051). The anchored calendar converts `periodRangeFor`'s UTC bounds to local days and opens on today's period; a "Move all" drop turns the line into a `monthly_day` rule. Period-0 snapshots include the portfolio and snapshots grow it at the weighted ROI. Confirming, creating and deleting plans revalidate `/portal`. (Superseded in places by the 2026-09-29 calculation audit below.)
 - Cron job `/api/cron/daily` may write snapshots into this module — keep in sync with [Portfolio](./portfolio.md).
-- All actions wrap their handler in `safe()` from `@/lib/actions/safe` so service errors translate to `{ success: false, error: "Action failed" }` for the client.
+- All actions wrap their handler in `safe()` from `@/lib/actions/safe` so service errors translate to `{ success: false, error: "Action failed" }` for the client. A service that turns the user down throws `Refusal` (`lib/errors/refusal.ts`), whose message `safe()` passes through ("Transaction is no longer pending", "Insufficient funds in source transaction"). `repriceContributionsAction` waits a minute between requests (`claimAppStateCooldown`).
 - `getPlanWithLines`, `listUserPlans`, `getMainPlan`, `getPortfolioValueForUser` and `getPortfolioWeightedMonthlyRoi` are wrapped in `React.cache()` so the dashboard cards, the plans layout and every projection on a plans page share one DB hit per request.
 - **The chart's today point IS the Today KPI.** `projectStateAt(baseline, …, today)` (computed on the server, passed as `today`) is the day-aware position; `alignTodayPoint` puts it on the chart's today point, and the sidebar's Total debt, the confirmation pre-fill and the dashboard tiles all read the same figure. The scenario ghost's today point is the base plan's own `projectStateAt`.
 - `saveConfirmation` checks that every `debtBalances[].debtId` belongs to the plan before writing; a foreign debt id would otherwise feed another plan's calibration.

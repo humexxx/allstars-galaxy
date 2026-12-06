@@ -342,6 +342,7 @@ export function TripDetail({
           // The trip colour under the photo too: it is what shows if the
           // cover link has died.
           style={{ backgroundColor: trip.color }}
+          {...carousel.hold}
         >
           <BannerSlides slides={slides} index={carousel.index} />
           {/* Deeper through the middle than it was (/20): a long name runs

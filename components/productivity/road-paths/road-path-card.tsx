@@ -26,9 +26,11 @@ type RoadPathCardProps = {
   today: string;
   /** The reader's IANA zone: the day a path was completed is a day in it. */
   timeZone?: string;
+  /** The grip that drags the card, where the list can be reordered. */
+  dragHandle?: React.ReactNode;
 };
 
-export function RoadPathCard({ roadPath, today, timeZone }: RoadPathCardProps) {
+export function RoadPathCard({ roadPath, today, timeZone, dragHandle }: RoadPathCardProps) {
   const completed = roadPath.completedAt !== null;
   const habit = habitOf(roadPath, timeZone);
   const checkIns = roadPath.checkIns.map((c) => c.day);
@@ -56,7 +58,8 @@ export function RoadPathCard({ roadPath, today, timeZone }: RoadPathCardProps) {
         {roadPath.description && (
           <CardDescription className="line-clamp-2">{roadPath.description}</CardDescription>
         )}
-        <CardAction className="relative z-10">
+        <CardAction className="relative z-10 flex items-center gap-0.5">
+          {dragHandle}
           <RoadPathMenu roadPath={roadPath} />
         </CardAction>
       </CardHeader>

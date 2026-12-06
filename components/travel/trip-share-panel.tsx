@@ -6,6 +6,7 @@ import { QRCodeSVG } from "qrcode.react";
 import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
+import { ConfirmAction } from "@/components/ui/confirm-action";
 import {
   InputGroup,
   InputGroupAddon,
@@ -202,7 +203,10 @@ export function TripSharePanel({
             <InputGroupInput
               ref={labelInputRef}
               id="share-email"
+              name="label"
               type="email"
+              autoComplete="off"
+              spellCheck={false}
               value={email}
               onChange={(e) => setEmail(e.target.value)}
               placeholder="friend@example.com"
@@ -367,17 +371,23 @@ function ShareRow({
             {share.showPrices ? "Prices" : "No prices"}
           </Badge>
         </span>
-        <Button
-          type="button"
-          size="icon-sm"
-          variant="ghost"
-          className="text-destructive hover:text-destructive"
-          onClick={handleRevoke}
-          disabled={busy}
-          aria-label={`Revoke link for ${who}`}
+        <ConfirmAction
+          title="Revoke this link?"
+          description={`The link for ${who} stops opening the trip, wherever it was already shared. This cannot be undone.`}
+          confirmLabel="Revoke"
+          onConfirm={handleRevoke}
         >
-          {busy ? <Spinner /> : <Trash2 />}
-        </Button>
+          <Button
+            type="button"
+            size="icon-sm"
+            variant="ghost"
+            className="text-destructive hover:text-destructive"
+            disabled={busy}
+            aria-label={`Revoke link for ${who}`}
+          >
+            {busy ? <Spinner /> : <Trash2 />}
+          </Button>
+        </ConfirmAction>
       </div>
       {/* How long it lasts is the third thing that tells two links apart, and
           the only one that changes after the link is handed out. */}
@@ -469,21 +479,26 @@ function DeleteRevokedButton({
 }) {
   const [busy, startTransition] = useTransition();
   return (
-    <Button
-      type="button"
-      size="icon-sm"
-      variant="ghost"
-      onClick={() =>
+    <ConfirmAction
+      title="Delete this record?"
+      description={`The record of ${label} leaves this list. The link itself already stopped working.`}
+      onConfirm={() =>
         startTransition(async () => {
           const res = await deleteTripShareAction(tripId, shareId);
           if (res.success) onRemoved();
           else toast.error(res.error);
         })
       }
-      disabled={busy}
-      aria-label={`Delete the record of ${label}`}
     >
-      {busy ? <Spinner /> : <Trash2 />}
-    </Button>
+      <Button
+        type="button"
+        size="icon-sm"
+        variant="ghost"
+        disabled={busy}
+        aria-label={`Delete the record of ${label}`}
+      >
+        {busy ? <Spinner /> : <Trash2 />}
+      </Button>
+    </ConfirmAction>
   );
 }

@@ -270,7 +270,8 @@ describe("updateBoardTask", () => {
     const move = writesTo("board_tasks", "update").find(
       (w) => (w.values as { columnId?: string }).columnId === WORKING.id
     );
-    expect(move?.values).toEqual(expect.objectContaining({ order: 2 }));
+    // The edits ride on the move's own statement, inside its transaction.
+    expect(move?.values).toEqual(expect.objectContaining({ order: 2, title: "x" }));
   });
 });
 

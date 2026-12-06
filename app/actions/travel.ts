@@ -21,6 +21,7 @@ import {
   deleteTrip,
   deleteTripItem,
   deleteTripPhoto,
+  listUploadedPhotoPaths,
   deleteTripShare,
   revokeTripShare,
   updateTrip,
@@ -88,6 +89,22 @@ function revalidateTrip(tripId: string, { dashboard }: { dashboard: boolean }): 
   if (dashboard) revalidatePath(DASHBOARD_PATH);
 }
 
+/**
+ * Removes uploaded pictures whose rows are gone. Never fails the action: the
+ * row is deleted either way, and a file left behind is only wasted space.
+ */
+async function removeUploadedPhotos(paths: string[]): Promise<void> {
+  if (paths.length === 0) return;
+  try {
+    const { createClient } = await import("@/lib/supabase-server");
+    const supabase = await createClient();
+    const { error } = await supabase.storage.from("trip-photos").remove(paths);
+    if (error) console.warn("[travel action] storage cleanup failed:", error.message);
+  } catch (err) {
+    console.warn("[travel action] storage cleanup failed:", err);
+  }
+}
+
 // ---------- trips ----------
 
 export async function createTripAction(input: CreateTripInput): Promise<ActionResult<Trip>> {
@@ -135,7 +152,9 @@ export async function deleteTripAction(tripId: string): Promise<ActionResult> {
     const ctx = await requireModuleContext("travel");
     const parsed = idSchema.safeParse(tripId);
     if (!parsed.success) return { success: false, error: "Invalid id" };
+    const uploads = await listUploadedPhotoPaths(ctx.effectiveUserId, parsed.data);
     await deleteTrip(ctx.effectiveUserId, parsed.data);
+    await removeUploadedPhotos(uploads);
     await logImpersonatedMutation({
       action: "trip.delete",
       entityTable: "trips",
@@ -251,7 +270,13 @@ export async function deleteTripItemAction(
     if (!tripIdParsed.success || !itemIdParsed.success) {
       return { success: false, error: "Invalid id" };
     }
+    const uploads = await listUploadedPhotoPaths(
+      ctx.effectiveUserId,
+      tripIdParsed.data,
+      itemIdParsed.data
+    );
     await deleteTripItem(ctx.effectiveUserId, tripIdParsed.data, itemIdParsed.data);
+    await removeUploadedPhotos(uploads);
     await logImpersonatedMutation({
       action: "tripItem.delete",
       entityTable: "trip_items",
@@ -273,6 +298,13 @@ export async function addTripPhotoAction(
     const idParsed = idSchema.safeParse(tripId);
     const parsed = tripPhotoSchema.safeParse(input);
     if (!idParsed.success || !parsed.success) {
+      return { success: false, error: "Invalid input" };
+    }
+    // An upload sits under its uploader's own folder; any other path would
+    // later be handed to storage.remove as if it were this trip's file.
+    const owners = [ctx.realUser.id, ctx.effectiveUserId];
+    const path = parsed.data.storagePath;
+    if (path && !owners.some((id) => path.startsWith(`${id}/`))) {
       return { success: false, error: "Invalid input" };
     }
     const row = await addTripPhoto(ctx.effectiveUserId, idParsed.data, parsed.data);
@@ -303,17 +335,8 @@ export async function deleteTripPhotoAction(
       photoIdParsed.data
     );
 
-    // Best-effort cleanup of the underlying storage object for uploads. We
-    // ignore storage errors so a missing/already-deleted blob doesn't fail the
-    // whole action — the DB row is gone either way.
     if (removed?.source === "upload" && removed.storagePath) {
-      try {
-        const { createClient } = await import("@/lib/supabase-server");
-        const supabase = await createClient();
-        await supabase.storage.from("trip-photos").remove([removed.storagePath]);
-      } catch (err) {
-        console.warn("[travel action] storage cleanup failed:", err);
-      }
+      await removeUploadedPhotos([removed.storagePath]);
     }
 
     await logImpersonatedMutation({

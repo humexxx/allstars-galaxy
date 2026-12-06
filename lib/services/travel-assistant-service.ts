@@ -485,8 +485,12 @@ async function runChanges(
           .set({ ...itemRowValues(data), updatedAt: new Date() })
           .where(and(eq(tripItems.id, current.id), eq(tripItems.tripId, trip.id)))
           .returning();
-        await setItemMembers(tripItemPayers, tx, trip.id, item.id, data.payerIds ?? []);
-        await setItemMembers(tripItemAttendees, tx, trip.id, item.id, data.attendeeIds ?? []);
+        try {
+          await setItemMembers(tripItemPayers, tx, trip.id, item.id, data.payerIds ?? []);
+          await setItemMembers(tripItemAttendees, tx, trip.id, item.id, data.attendeeIds ?? []);
+        } catch {
+          throw new TravelChangeError(`${where}: a traveller id is not on this trip`);
+        }
         undo.push({
           kind: "restore_item",
           item: current,

@@ -17,6 +17,7 @@ vi.mock("@/lib/services/travel-service", () => ({
   deleteTrip: vi.fn(),
   deleteTripItem: vi.fn(),
   deleteTripPhoto: vi.fn(),
+  listUploadedPhotoPaths: vi.fn(async () => []),
   deleteTripShare: vi.fn(),
   revokeTripShare: vi.fn(),
   updateTrip: vi.fn(),
@@ -352,6 +353,28 @@ describe("addTripPhotoAction", () => {
     expect(revalidatePath).toHaveBeenCalledWith(tripPath(TRIP_ID));
     // Photos are not on the dashboard card; no reason to rebuild it.
     expect(revalidatePath).not.toHaveBeenCalledWith("/portal");
+  });
+});
+
+describe("addTripPhotoAction — uploads", () => {
+  const upload = (storagePath: string) =>
+    addTripPhotoAction(TRIP_ID, {
+      url: "https://example.com/p.jpg",
+      source: "upload",
+      storagePath,
+    } as unknown as Parameters<typeof addTripPhotoAction>[1]);
+
+  it("takes a file from the caller's own folder", async () => {
+    vi.mocked(addTripPhoto).mockResolvedValueOnce({ id: PHOTO_ID } as never);
+    const result = await upload(`${USER_ID}/${TRIP_ID}/a.jpg`);
+    expect(result.success).toBe(true);
+  });
+
+  it("refuses a path under somebody else's folder, or one no upload produces", async () => {
+    const other = "99999999-9999-4999-8999-999999999999";
+    expect(await upload(`${other}/${TRIP_ID}/a.jpg`)).toEqual({ success: false, error: "Invalid input" });
+    expect(await upload("../secrets/a.jpg")).toEqual({ success: false, error: "Invalid input" });
+    expect(addTripPhoto).not.toHaveBeenCalled();
   });
 });
 

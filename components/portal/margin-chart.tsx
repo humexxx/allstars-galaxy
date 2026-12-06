@@ -231,7 +231,7 @@ export function MarginChart({
         noHistory
       ) : (
       <ChartContainer config={CONFIG} className="h-64 w-full sm:h-80">
-        <AreaChart data={data} margin={{ left: 0, right: 8, top: 8, bottom: 0 }}>
+        <AreaChart accessibilityLayer data={data} margin={{ left: 0, right: 8, top: 8, bottom: 0 }}>
           <CartesianGrid vertical={false} strokeOpacity={0.25} />
           <XAxis
             dataKey="month"
@@ -313,7 +313,7 @@ export function MarginChart({
       )}
 
       <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
-        <Text variant="small" className="text-2xs">
+        <Text variant="small">
           Where Allocations sits below Owed, the promised return is being covered out
           of pocket.
         </Text>
@@ -357,12 +357,12 @@ function MultiSelectFilter({
         <ul className="flex flex-wrap gap-1.5" aria-label={`Selected ${label.toLowerCase()}`}>
           {selected.map((o) => (
             <li key={o.id} className="max-w-full">
-              <Badge variant="secondary" className="max-w-full gap-1 pr-0.5">
+              <Badge variant="secondary" className="h-6 max-w-full gap-0.5 pr-0">
                 <span className="truncate">{o.label}</span>
                 <Button
                   variant="ghost"
                   size="icon-xs"
-                  className="size-4 rounded-full"
+                  className="size-6 rounded-full"
                   aria-label={`Remove ${o.label}`}
                   onClick={() => onChange(value.filter((id) => id !== o.id))}
                 >

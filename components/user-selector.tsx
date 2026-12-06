@@ -49,6 +49,7 @@ export function UserSelector({
   clearLabel,
 }: UserSelectorProps) {
   const [open, setOpen] = React.useState(false);
+  const listId = React.useId();
 
   const selectedUser = users.find((user) => user.id === value);
 
@@ -61,6 +62,8 @@ export function UserSelector({
           variant="outline"
           role="combobox"
           aria-expanded={open}
+          aria-haspopup="listbox"
+          aria-controls={listId}
           className={cn("w-full justify-between", className)}
           disabled={disabled}
         >
@@ -80,7 +83,7 @@ export function UserSelector({
       <PopoverContent className="w-(--radix-popover-trigger-width) min-w-72 max-w-(--radix-popover-content-available-width) p-0">
         <Command>
           <CommandInput placeholder="Search users…" />
-          <CommandList>
+          <CommandList id={listId}>
             <CommandEmpty>No user found.</CommandEmpty>
             <CommandGroup>
               {clearLabel && (

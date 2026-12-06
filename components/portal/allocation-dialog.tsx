@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState, useTransition } from "react";
+import { useId, useMemo, useState, useTransition, type FormEvent, type KeyboardEvent } from "react";
 import { Plus, Trash2 } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
@@ -59,6 +59,7 @@ export function AllocationDialog({
   onClose,
 }: AllocationDialogProps) {
   const [isPending, startTransition] = useTransition();
+  const formId = useId();
 
   const [rows, setRows] = useState<Row[]>(() =>
     initial.length > 0
@@ -94,6 +95,21 @@ export function AllocationDialog({
       );
       if (result.ok) onClose();
     });
+  };
+
+  const handleSubmit = (event: FormEvent<HTMLFormElement>): void => {
+    event.preventDefault();
+    if (isPending || !complete) return;
+    submit();
+  };
+
+  const canAddAsset = !isPending && Boolean(newSymbol && newName && newTicker);
+
+  // Enter in the new-asset fields adds the asset; it must not save the split.
+  const handleNewAssetKeyDown = (event: KeyboardEvent<HTMLDivElement>): void => {
+    if (event.key !== "Enter" || !(event.target instanceof HTMLInputElement)) return;
+    event.preventDefault();
+    if (canAddAsset) addAsset();
   };
 
   const addAsset = (): void => {
@@ -132,7 +148,7 @@ export function AllocationDialog({
             below its content — an asset name like "SPY — SPDR S&P 500 ETF
             Trust" widened the whole dialog past a phone's edge, pushing the
             share inputs, the remove buttons and Save off-screen. */}
-        <div className="flex min-w-0 flex-col gap-3">
+        <form id={formId} onSubmit={handleSubmit} className="flex min-w-0 flex-col gap-3">
           {/* Column captions for sighted users; every control carries its own
               name, since only the first row sat under a real label. */}
           <div aria-hidden className="flex gap-2">
@@ -170,12 +186,15 @@ export function AllocationDialog({
                   type="number"
                   step="any"
                   inputMode="decimal"
+                  name="share"
+                  autoComplete="off"
                   aria-label={`Share % for ${label}`}
                   className="w-24"
                   value={row.percent}
                   onChange={(e) => update(row.key, { percent: e.target.value })}
                 />
                 <Button
+                  type="button"
                   size="icon-sm"
                   variant="ghost"
                   className="shrink-0 text-destructive"
@@ -191,6 +210,7 @@ export function AllocationDialog({
 
           <div className="flex items-center justify-between">
             <Button
+              type="button"
               variant="ghost"
               size="sm"
               onClick={() => setRows((prev) => [...prev, newRow("", "0")])}
@@ -210,7 +230,10 @@ export function AllocationDialog({
           </div>
 
           {creating && (
-            <div className="flex flex-col gap-3 rounded-lg border border-dashed p-4">
+            <div
+              onKeyDown={handleNewAssetKeyDown}
+              className="flex flex-col gap-3 rounded-lg border border-dashed p-4"
+            >
               <Text variant="small">
                 New asset, priced by Massive. The ticker is the provider&apos;s id —
                 <Mono className="text-2xs"> X:ADAUSD</Mono> for crypto,
@@ -221,43 +244,54 @@ export function AllocationDialog({
                   value={newSymbol}
                   onChange={(e) => setNewSymbol(e.target.value)}
                   placeholder="Symbol"
+                  name="asset-symbol"
+                  autoComplete="off"
+                  autoCapitalize="characters"
+                  spellCheck={false}
                   aria-label="Symbol"
                 />
                 <Input
                   value={newName}
                   onChange={(e) => setNewName(e.target.value)}
                   placeholder="Name"
+                  name="asset-name"
+                  autoComplete="off"
                   aria-label="Name"
                 />
                 <Input
                   value={newTicker}
                   onChange={(e) => setNewTicker(e.target.value)}
                   placeholder="Ticker"
+                  name="asset-ticker"
+                  autoComplete="off"
+                  autoCapitalize="characters"
+                  spellCheck={false}
                   aria-label="Provider ticker"
                 />
               </div>
               <div className="flex justify-end gap-2">
-                <Button variant="outline" size="sm" onClick={() => setCreating(false)}>
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  onClick={() => setCreating(false)}
+                >
                   Cancel
                 </Button>
-                <Button
-                  size="sm"
-                  disabled={isPending || !newSymbol || !newName || !newTicker}
-                  onClick={addAsset}
-                >
+                <Button type="button" size="sm" disabled={!canAddAsset} onClick={addAsset}>
                   {isPending && <Spinner />}
                   Add
                 </Button>
               </div>
             </div>
           )}
-        </div>
+        </form>
 
         <DialogFooter>
-          <Button variant="outline" onClick={onClose} disabled={isPending}>
+          <Button type="button" variant="outline" onClick={onClose} disabled={isPending}>
             Cancel
           </Button>
-          <Button onClick={submit} disabled={isPending || !complete}>
+          <Button type="submit" form={formId} disabled={isPending || !complete}>
             {isPending && <Spinner />}
             {isPending ? "Saving…" : "Save"}
           </Button>

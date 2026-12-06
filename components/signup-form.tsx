@@ -99,12 +99,12 @@ export function SignupForm({
 
         <Field data-invalid={!!errors.name}>
           <FieldLabel htmlFor="name">Full name</FieldLabel>
-          <Input id="name" type="text" placeholder="John Doe" autoComplete="name" aria-invalid={!!errors.name} {...register("name")} />
+          <Input id="name" type="text" placeholder="John Doe…" autoComplete="name" aria-invalid={!!errors.name} {...register("name")} />
           <FieldError errors={[errors.name]} />
         </Field>
         <Field data-invalid={!!errors.email}>
           <FieldLabel htmlFor="email">Email</FieldLabel>
-          <Input id="email" type="email" placeholder="m@example.com" autoComplete="email" aria-invalid={!!errors.email} {...register("email")} />
+          <Input id="email" type="email" placeholder="m@example.com…" autoComplete="email" spellCheck={false} autoCapitalize="none" aria-invalid={!!errors.email} {...register("email")} />
           <FieldError errors={[errors.email]} />
           <FieldDescription>
             We&apos;ll use this to contact you. We won&apos;t share your email.
@@ -122,7 +122,6 @@ export function SignupForm({
           <FieldLabel htmlFor="confirm-password">Confirm password</FieldLabel>
           <Input id="confirm-password" type="password" autoComplete="new-password" aria-invalid={!!errors.confirmPassword} {...register("confirmPassword")} />
           <FieldError errors={[errors.confirmPassword]} />
-          <FieldDescription>Please confirm your password.</FieldDescription>
         </Field>
         <Field>
           <Button type="submit" disabled={isLoading} className="w-full">

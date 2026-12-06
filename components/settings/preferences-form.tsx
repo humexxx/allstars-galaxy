@@ -75,7 +75,7 @@ export function AppearanceSettings({ preferences }: AppearanceSettingsProps) {
               aria-disabled={isPending}
               aria-busy={isPending}
               onCheckedChange={handleToggle}
-              aria-label="Toggle module mascot"
+              aria-label="Module mascot"
             />
           </div>
         }

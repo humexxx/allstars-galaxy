@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, type ReactNode } from "react";
+import { useId, useState, type ReactElement, type ReactNode } from "react";
 import { Palette, Sparkles, Wallet, type LucideIcon } from "lucide-react";
 
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -11,6 +11,7 @@ import { FinanceSettings } from "@/components/settings/milestones-form";
 import { AiSettingsPane } from "@/components/settings/ai-settings";
 import type { AiSettings, AiUsageSummary } from "@/types/ai";
 import type { UserPreferences } from "@/types/preferences";
+import { useIsBelowLg } from "@/hooks/use-mobile";
 import { cn } from "@/lib/utils";
 
 /**
@@ -68,6 +69,7 @@ export function SettingsShell({
   ai?: AiPaneData | null;
 }) {
   const [activeId, setActiveId] = useState(CATEGORIES[0].id);
+  const isBelowLg = useIsBelowLg();
   const categories: Category[] = ai
     ? [
         ...CATEGORIES,
@@ -91,7 +93,7 @@ export function SettingsShell({
     <Tabs
       value={activeId}
       onValueChange={setActiveId}
-      orientation="vertical"
+      orientation={isBelowLg ? "horizontal" : "vertical"}
       className="flex-col gap-4 lg:flex-row lg:items-start lg:gap-6"
     >
       {/* `relative` is load-bearing on the scroller — see the responsive-ui
@@ -154,13 +156,26 @@ export function SettingRow({
   control?: ReactNode;
   /** Content below the row — editors that need the full width. */
   children?: ReactNode;
-}) {
+}): ReactElement {
+  const labelId = useId();
+  const descriptionId = useId();
   return (
-    <div className="border-t pt-4 first:border-t-0 first:pt-0">
-      <div className="flex items-start justify-between gap-3">
+    <div
+      role="group"
+      aria-labelledby={labelId}
+      aria-describedby={description ? descriptionId : undefined}
+      className="border-t pt-4 first:border-t-0 first:pt-0"
+    >
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
         <div className="flex min-w-0 flex-1 flex-col gap-0.5">
-          <Text weight="medium">{label}</Text>
-          {description && <Text variant="small">{description}</Text>}
+          <Text id={labelId} weight="medium">
+            {label}
+          </Text>
+          {description && (
+            <Text id={descriptionId} variant="small">
+              {description}
+            </Text>
+          )}
         </div>
         {control && <div className="shrink-0">{control}</div>}
       </div>

@@ -90,6 +90,10 @@ const COLUMNS: {
   { header: "Notes", get: (r) => r.notes },
 ];
 
+// A buy drained by withdrawals is `closed`; it was approved, and its
+// withdrawals still count, so leaving it out made the totals negative.
+const isSettled = (status: string): boolean => status === "approved" || status === "closed";
+
 export async function GET(): Promise<NextResponse> {
   // Not `requireEffectiveContext`: a route handler turns its throw into a 500,
   // and the proxy only bounces signed-out requests off `/portal`.
@@ -179,7 +183,7 @@ export async function GET(): Promise<NextResponse> {
           contributed: t.initialValue,
           owed: t.currentValue,
           notes: t.notes,
-          approved: t.status === "approved",
+          approved: isSettled(t.status),
         },
         t.id
       )
@@ -203,7 +207,7 @@ export async function GET(): Promise<NextResponse> {
           contributed: t.initialValue,
           owed: t.currentValue,
           notes: null,
-          approved: t.status === "approved",
+          approved: isSettled(t.status),
         },
         t.id
       )

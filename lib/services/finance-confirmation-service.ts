@@ -283,16 +283,19 @@ export async function saveConfirmation(
   });
   noteConfirmationWrite();
 
-  // Snapshot is written outside the txn so a failure here doesn't roll back
-  // the confirmation itself — the next cron run will heal the missing snapshot.
+  // Written outside the transaction, so a failure here does not roll the
+  // confirmation back. Nothing heals a missing one (no cron writes plan
+  // snapshots): the period shows no checkpoint until it is confirmed again.
   try {
-    // Stamped now (or the start of the reader's day, if that is later — a
-    // reader ahead of UTC just after midnight) so it outranks any cron
-    // snapshot already written today.
+    // Stamped now, held inside the reader's own day. The confirmation is
+    // keyed to that day and the chart buckets the snapshot by its instant:
+    // an evening west of Greenwich is already tomorrow in UTC, and on the
+    // last evening of a period that put the checkpoint in the next one.
+    const dayEnd = today.getTime() + 24 * 60 * 60 * 1000 - 1;
     await createConfirmationSnapshot(
       input.planId,
       userId,
-      new Date(Math.max(Date.now(), today.getTime()))
+      new Date(Math.min(Math.max(Date.now(), today.getTime()), dayEnd))
     );
   } catch (err) {
     console.error("createConfirmationSnapshot after saveConfirmation failed:", err);

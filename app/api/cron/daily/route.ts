@@ -81,12 +81,15 @@ async function processF1News(today: Date): Promise<F1NewsRun> {
   const day = today.toISOString().slice(0, 10);
   const lastRun = await getAppStateValue(LAST_F1_NEWS_RUN_KEY);
   if (lastRun?.slice(0, 10) === day) return { fetched: 0, stored: 0, skipped: true };
+  // Without a key nothing is asked, so nothing is claimed: a claim here took
+  // the day from the run that follows the key being added.
+  if (!process.env.RAPIDAPI_KEY) return { fetched: 0, stored: 0, skipped: true };
   if (!(await claimAppStateDay(LAST_F1_NEWS_ATTEMPT_KEY, today))) {
     return { fetched: 0, stored: 0, skipped: true };
   }
   try {
     const result = await refreshF1News();
-    await setAppState(LAST_F1_NEWS_RUN_KEY, today.toISOString());
+    if (!result.skipped) await setAppState(LAST_F1_NEWS_RUN_KEY, today.toISOString());
     return result;
   } catch (error) {
     console.error("Failed to refresh F1 news:", error);

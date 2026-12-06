@@ -1,5 +1,6 @@
 import { createClient } from "@/lib/supabase-server"
 import { NEW_ACCOUNT_WINDOW_MS, signupsAllowed } from "@/lib/auth/signups"
+import { rememberRefusedSignup, wasRefusedSignup } from "@/lib/services/app-state-service"
 import { safeNextPath } from "@/lib/auth/safe-next"
 import { NextResponse } from "next/server"
 import { type NextRequest } from "next/server"
@@ -41,9 +42,14 @@ export async function GET(request: NextRequest) {
   // by ending the session and bouncing them. (Their auth row still exists;
   // Supabase's own "allow new users to sign up" toggle is what prevents that,
   // and should be off too.)
+  //
+  // The refusal is remembered. Judged by age alone, the same account walked in
+  // on its second try a minute later, when it was no longer "new".
   if (!signupsAllowed() && data.user?.created_at) {
     const age = Date.now() - new Date(data.user.created_at).getTime()
-    if (age >= 0 && age < NEW_ACCOUNT_WINDOW_MS) {
+    const isNew = age >= 0 && age < NEW_ACCOUNT_WINDOW_MS
+    if (isNew) await rememberRefusedSignup(data.user.id)
+    if (isNew || (await wasRefusedSignup(data.user.id))) {
       await supabase.auth.signOut({ scope: "local" })
       return loginWithError("Allstars Galaxy isn't taking new accounts right now.")
     }

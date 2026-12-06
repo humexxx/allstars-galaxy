@@ -164,33 +164,76 @@ describe("PortfolioClientPage — an empty book is the same page at zero", () =>
     expect(screen.getByText("+12.48%")).toBeInTheDocument();
   });
 
-  it("splits the balance by method only when there is more than one", () => {
-    const held = (id: string, methodId: string, name: string, value: string): Data["transactions"][number] =>
+  it("keeps what is held on its own tab, apart from the movements", () => {
+    const held = (id: string, methodId: string, name: string, put: string, worth: string): Data["transactions"][number] =>
       ({
         id,
         type: "buy",
-        amount: value,
+        amount: put,
         fee: "0.00",
-        total: value,
-        initialValue: value,
-        currentValue: value,
+        total: put,
+        initialValue: put,
+        currentValue: worth,
         date: new Date("2026-09-30T15:00:00Z"),
         status: "approved",
         notes: null,
         sourceTransactionId: null,
         investmentMethod: { ...METHOD, id: methodId, name },
       }) as Data["transactions"][number];
-    const one = [held("t1", "m1", "Steady Income", "3000.00")];
-    const { rerender } = render(<PortfolioClientPage data={{ ...base, transactions: one }} />);
-    expect(screen.queryByText("Where it is")).not.toBeInTheDocument();
-
-    rerender(
+    const transactions = [
+      held("t1", "m1", "Steady Income", "3000.00", "3300.00"),
+      held("t2", "m2", "Growth", "1000.00", "1100.00"),
+    ];
+    render(
       <PortfolioClientPage
-        data={{ ...base, transactions: [...one, held("t2", "m2", "Growth", "1000.00")] }}
+        data={{
+          ...base,
+          transactions,
+          transactionRows: transactions.map((t) => ({
+            id: t.id,
+            date: t.date.toISOString(),
+            type: t.type,
+            status: t.status,
+            total: t.total,
+            initialValue: t.initialValue,
+            currentValue: t.currentValue,
+            methodName: t.investmentMethod.name,
+            allocations: [],
+          })),
+          nextInterest: { day: "2027-01-01", amount: 30.8, methods: [] },
+        }}
       />
     );
-    expect(screen.getByText("Where it is")).toBeInTheDocument();
-    expect(screen.getByText("75.00%")).toBeInTheDocument();
+
+    expect(screen.queryByText("Where it is")).not.toBeInTheDocument();
+
+    fireEvent.mouseDown(screen.getByRole("tab", { name: "Holdings" }));
+    const holdings = screen.getByRole("tabpanel", { name: "Holdings" });
+    expect(within(holdings).getAllByRole("heading").map((h) => h.textContent)).toEqual(["Steady Income", "Growth"]);
+    expect(within(holdings).getByText("$3,300.00")).toBeInTheDocument();
+    expect(within(holdings).getByText("75% of what you hold")).toBeInTheDocument();
+    expect(within(holdings).getByText("+$23.10")).toBeInTheDocument();
+    expect(within(holdings).getAllByText("on Jan 1")).toHaveLength(2);
+
+    fireEvent.mouseDown(screen.getByRole("tab", { name: "Transactions" }));
+    const movements = screen.getByRole("tabpanel", { name: "Transactions" });
+    expect(within(movements).getAllByText("$3,000.00").length).toBeGreaterThan(0);
+    expect(within(movements).queryByText("$3,300.00")).not.toBeInTheDocument();
+    expect(within(movements).queryByText("Balance")).not.toBeInTheDocument();
+  });
+
+  it("an owner has no Holdings tab", () => {
+    render(
+      <PortfolioClientPage
+        data={{
+          ...base,
+          methodInvestors: [
+            { methodId: "m1", methodName: "Steady Income", enabled: true, investors: [], totalInvested: 0, totalHolding: 0 },
+          ],
+        }}
+      />
+    );
+    expect(screen.queryByRole("tab", { name: "Holdings" })).not.toBeInTheDocument();
   });
 
   it("says a first transaction is waiting rather than empty", () => {

@@ -31,7 +31,8 @@ import {
 import { Spinner } from "@/components/ui/spinner";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { InvestmentMethodsView } from "@/components/portfolio/investment-methods-view";
-import { methodDistribution, type MethodShare } from "@/components/portfolio/method-distribution";
+import { holdingsOf } from "@/components/portfolio/holdings";
+import { HoldingsView } from "@/components/portfolio/holdings-view";
 import type { NextInterest } from "@/components/portfolio/next-interest";
 import { MethodEditorDialog } from "@/components/portfolio/method-editor-dialog";
 import { AllocationDialog } from "@/components/portal/allocation-dialog";
@@ -40,7 +41,7 @@ import { PageHeader } from "@/components/portal/page-header";
 
 import { StatCard, maskValue, statToneClass } from "@/components/ui/stat-card";
 import { Skeleton } from "@/components/ui/skeleton";
-import { Heading, Mono, Text } from "@/components/ui/typography";
+import { Heading, Text } from "@/components/ui/typography";
 import {
   Tabs,
   TabsContent,
@@ -414,6 +415,7 @@ export default function PortfolioClientPage({ data }: { data: PortfolioData }) {
   const hasTransactions =
     data.transactions.length > 0 || data.investorTransactions.length > 0;
   const pendingCount = data.transactions.filter((t) => t.status === "pending").length;
+  const holdings = holdingsOf(data.transactions);
   const exportLabel = (
     <>
       <Download /> Export CSV
@@ -479,9 +481,10 @@ export default function PortfolioClientPage({ data }: { data: PortfolioData }) {
         <Tabs defaultValue="overview" className="gap-6">
           <TabsList>
             <TabsTrigger value="overview">Overview</TabsTrigger>
+            {!ownsMethods && <TabsTrigger value="holdings">Holdings</TabsTrigger>}
             <TabsTrigger value="transactions">Transactions</TabsTrigger>
             {/* The catalogue is its owners' workbench; an investor's methods
-                are on the Overview, by what they hold in each. */}
+                are their holdings. */}
             {ownsMethods && <TabsTrigger value="methods">Methods</TabsTrigger>}
           </TabsList>
 
@@ -561,12 +564,22 @@ export default function PortfolioClientPage({ data }: { data: PortfolioData }) {
                 </Card>
               )
             ) : (
-              <>
-                {showCharts && performanceChart}
-                <MethodsHeld methods={methodDistribution(data.transactions)} hideValues={hideValues} />
-              </>
+              showCharts && performanceChart
             )}
           </TabsContent>
+
+          {/* What is held, apart from the money that went in and out: a
+              transaction is an event, a holding is where things stand. */}
+          {!ownsMethods && (
+            <TabsContent value="holdings">
+              <HoldingsView
+                holdings={holdings}
+                interestDay={data.nextInterest?.day ?? null}
+                hasPending={pendingCount > 0}
+                hideValues={hideValues}
+              />
+            </TabsContent>
+          )}
 
           <TabsContent value="transactions" className="flex flex-col gap-6">
             <div className="flex flex-col gap-3">
@@ -581,6 +594,7 @@ export default function PortfolioClientPage({ data }: { data: PortfolioData }) {
                     rows={ownRows}
                     showStatus={ownRows.some((t) => t.status !== "approved")}
                     showPositions={ownsMethods}
+                    showBalance={ownsMethods}
                     balanceLabel="Balance"
                     hideValues={hideValues}
                   />
@@ -752,68 +766,6 @@ export default function PortfolioClientPage({ data }: { data: PortfolioData }) {
         </AlertDialog>
       )}
     </>
-  );
-}
-
-/** Slots of the categorical palette, in order; a method past them is "Other". */
-const METHOD_COLORS = ["bg-chart-1", "bg-chart-2", "bg-chart-3", "bg-chart-4"];
-
-/**
- * Where the money sits, for an account in more than one method: what each
- * holds, what it pays and its share. With a single method there is nothing to
- * compare, and its name and rate are already on the Next interest card.
- */
-function MethodsHeld({
-  methods,
-  hideValues,
-}: {
-  methods: MethodShare[];
-  hideValues: boolean;
-}): React.ReactElement | null {
-  if (methods.length < 2) return null;
-  const named = methods.slice(0, METHOD_COLORS.length);
-  const rest = methods.slice(METHOD_COLORS.length);
-  const restShare = rest.reduce((sum, m) => sum + m.share, 0);
-  return (
-    <section className="flex flex-col gap-3">
-      <Heading level="h5" as="h2" className="text-muted-foreground">
-        Where it is
-      </Heading>
-      <Card size="sm">
-        <CardContent className="flex flex-col gap-3">
-          <div aria-hidden="true" className="flex h-2.5 gap-0.5 overflow-hidden rounded-full">
-            {named.map((m, i) => (
-              <span key={m.methodId} className={METHOD_COLORS[i]} style={{ width: `${Math.max(m.share * 100, 2)}%` }} />
-            ))}
-            {rest.length > 0 && <span className="bg-chart-5" style={{ width: `${Math.max(restShare * 100, 2)}%` }} />}
-          </div>
-          <ul className="flex flex-col gap-2">
-            {methods.map((m, i) => (
-              <li key={m.methodId} className="flex items-center justify-between gap-3">
-                <span className="flex min-w-0 items-center gap-2">
-                  <span className={cn("size-2 shrink-0 rounded-full", METHOD_COLORS[i] ?? "bg-chart-5")} />
-                  <span className="flex min-w-0 flex-col">
-                    <Text as="span" className="truncate font-medium">
-                      {m.name}
-                    </Text>
-                    <Text as="span" variant="small">
-                      {formatPercent(m.monthlyRoi)} a month · {m.positions}{" "}
-                      {m.positions === 1 ? "contribution" : "contributions"}
-                    </Text>
-                  </span>
-                </span>
-                <span className="flex shrink-0 flex-col items-end">
-                  <Mono className="text-sm">
-                    {hideValues ? maskValue(formatCurrency(m.value)) : formatCurrency(m.value)}
-                  </Mono>
-                  <Mono className="text-xs text-muted-foreground">{formatPercent(m.share * 100)}</Mono>
-                </span>
-              </li>
-            ))}
-          </ul>
-        </CardContent>
-      </Card>
-    </section>
   );
 }
 

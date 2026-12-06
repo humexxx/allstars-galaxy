@@ -9,6 +9,11 @@ export type NextInterest = {
   methods: { name: string; monthlyRoi: number }[];
 };
 
+/** One buy's monthly credit, rounded to the cent as the monthly run rounds it. */
+export function monthlyCredit(held: number, monthlyRoi: number): number {
+  return Math.round(held * monthlyRoi) / 100;
+}
+
 /**
  * The interest the 1st of next month credits, estimated from today: every
  * approved buy still holding money, at its method's monthly rate, rounded per
@@ -26,7 +31,7 @@ export function nextInterest(
     const rate = parseFloat(t.investmentMethod.monthlyRoi);
     if (!(held > 0) || !(rate > 0)) continue;
     const method = byMethod.get(t.investmentMethod.id) ?? { name: t.investmentMethod.name, monthlyRoi: rate, credit: 0 };
-    method.credit += Math.round(held * rate) / 100;
+    method.credit += monthlyCredit(held, rate);
     byMethod.set(t.investmentMethod.id, method);
   }
   if (byMethod.size === 0) return null;

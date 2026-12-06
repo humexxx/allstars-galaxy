@@ -66,6 +66,7 @@ export function TransactionsTable({
   showInvestor = false,
   showStatus = false,
   showPositions = true,
+  showBalance = true,
   balanceLabel = "Owed",
   hideValues = false,
   emptyTitle = "No transactions yet",
@@ -81,6 +82,9 @@ export function TransactionsTable({
    *  someone who runs the methods: for a client those columns would either
    *  leak the owner's private allocation or sit empty on every row. */
   showPositions?: boolean;
+  /** What each buy is worth today. Off for a client: a movement is when money
+   *  went in or out, and what it became is on their Holdings tab. */
+  showBalance?: boolean;
   /** "Owed" when the rows are other people's money; "Balance" for your own —
    *  you cannot owe yourself. */
   balanceLabel?: string;
@@ -220,7 +224,7 @@ export function TransactionsTable({
 
               {/* A pending or rejected row bought nothing and is owed nothing:
                   a block of dashes under it is noise. */}
-              {(r.allocations.length > 0 || d.owed !== null) && (
+              {(showPositions || showBalance) && (r.allocations.length > 0 || d.owed !== null) && (
                 <dl
                   className={cn(
                     "grid gap-x-3 gap-y-2",
@@ -259,14 +263,16 @@ export function TransactionsTable({
                       </div>
                     </>
                   )}
-                  <div className={cn("flex flex-col gap-1", showPositions && "text-right")}>
-                    <dt>
-                      <Eyebrow as="span" size="sm">
-                        {balanceLabel}
-                      </Eyebrow>
-                    </dt>
-                    <dd>{owedCell(d, showPositions ? "text-right" : "text-left")}</dd>
-                  </div>
+                  {showBalance && (
+                    <div className={cn("flex flex-col gap-1", showPositions && "text-right")}>
+                      <dt>
+                        <Eyebrow as="span" size="sm">
+                          {balanceLabel}
+                        </Eyebrow>
+                      </dt>
+                      <dd>{owedCell(d, showPositions ? "text-right" : "text-left")}</dd>
+                    </div>
+                  )}
                 </dl>
               )}
             </li>
@@ -290,7 +296,7 @@ export function TransactionsTable({
                   <TableHead className="text-right">P/L</TableHead>
                 </>
               )}
-              <TableHead className="text-right">{balanceLabel}</TableHead>
+              {showBalance && <TableHead className="text-right">{balanceLabel}</TableHead>}
               {showStatus && <TableHead>Status</TableHead>}
             </TableRow>
           </TableHeader>
@@ -358,7 +364,7 @@ export function TransactionsTable({
                   )}
 
                   {/* What the stake is promised — fixed, and unrelated to P/L. */}
-                  <TableCell>{owedCell(d)}</TableCell>
+                  {showBalance && <TableCell>{owedCell(d)}</TableCell>}
 
                   {showStatus && (
                     <TableCell>

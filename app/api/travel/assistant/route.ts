@@ -76,7 +76,7 @@ export async function POST(request: Request): Promise<Response> {
         history,
         added,
         send,
-        // The spend is the admin's, even while they plan someone else's trip.
+        // The spend is the real account's, never the impersonated one's.
         record: (usage, answeredBy) =>
           recordAiUsage({ userId: ctx.realUser.id, feature: "travel-assistant", model: answeredBy, usage }),
         signal: request.signal,

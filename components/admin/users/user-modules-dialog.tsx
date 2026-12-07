@@ -21,8 +21,8 @@ const AREAS = [...new Set(APP_MODULES.map((m) => m.area))];
 
 /**
  * What one account may use. Each switch saves on its own: a module turned off
- * stays in that account's nav, greyed out, and its pages, actions and
- * assistant refuse the account from its next request.
+ * leaves that account's nav, and its pages, actions and assistant refuse the
+ * account from its next request.
  */
 export function UserModulesDialog({
   user,

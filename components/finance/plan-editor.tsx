@@ -61,6 +61,7 @@ import { FinancialHealthDonut } from "./financial-health-donut";
 import { PlanLineEditor } from "./plan-line-editor";
 import { PlanDebtEditor } from "./plan-debt-editor";
 import { PlanForm } from "./plan-form";
+import { planUpdatePayload, type PlanUpdatePayload } from "./plan-update-payload";
 import { usePrefersReducedMotion } from "@/hooks/use-prefers-reduced-motion";
 import {
   useCallback,
@@ -469,6 +470,7 @@ export function PlanEditor({
   // Graph / Table / Calendar view-switcher); Setup / Settings are reached via
   // the More dropdown.
   const [tab, setTab] = useState<"overview" | "setup" | "settings">("overview");
+  const setupTabRef = useRef<HTMLButtonElement>(null);
 
   // The payoff comparison is drawn inside the Settings form's Debt
   // acceleration card and saves on its own, so its handler is owned here.
@@ -479,26 +481,7 @@ export function PlanEditor({
   const isBlank =
     plan.incomes.length === 0 && plan.expenses.length === 0 && plan.debts.length === 0;
   const debtComparison = plan.debts.length > 0 ? comparison : null;
-  // updateFinancePlanSchema defaults every field, so a partial payload would
-  // silently reset the ones left out — every single-field update below must
-  // send the FULL current plan and override just its field. The opening
-  // balances are the exception: they are left out, because any balance sent
-  // is an edit and restates the set as of today.
-  const fullPlanPayload = () => ({
-    id: plan.id,
-    name: plan.name,
-    description: plan.description ?? null,
-    startMonth: plan.startMonth,
-    monthsAhead: plan.monthsAhead,
-    monthlySavingsRate: plan.monthlySavingsRate,
-    includePortfolio: plan.includePortfolio,
-    surplusToDebtsPercent: plan.surplusToDebtsPercent,
-    debtStrategy: plan.debtStrategy as DebtStrategy,
-    autoInvestPercent: plan.autoInvestPercent,
-    autoInvestMethodId: plan.autoInvestMethodId,
-    confirmationDayOfMonth: plan.confirmationDayOfMonth,
-    color: plan.color,
-  });
+  const fullPlanPayload = (): PlanUpdatePayload => planUpdatePayload(plan);
   const handleChangeStrategy = (next: DebtStrategy) =>
     wrap(() => updatePlanAction({ ...fullPlanPayload(), debtStrategy: next }));
 
@@ -599,7 +582,7 @@ export function PlanEditor({
           <>
             <TabsList>
               <TabsTrigger value="overview">Overview</TabsTrigger>
-              <TabsTrigger value="setup">Setup</TabsTrigger>
+              <TabsTrigger ref={setupTabRef} value="setup">Setup</TabsTrigger>
               <TabsTrigger value="settings">Settings</TabsTrigger>
             </TabsList>
             <DropdownMenu>
@@ -710,7 +693,13 @@ export function PlanEditor({
             >
               <CardContent className="flex flex-col gap-3">
                 {isBlank ? (
-                  <PlanSetupPrompt onSetUp={() => setTab("setup")} />
+                  <PlanSetupPrompt
+                    onSetUp={() => {
+                      setTab("setup");
+                      // The prompt unmounts with its tab: focus goes with the reader.
+                      setupTabRef.current?.focus();
+                    }}
+                  />
                 ) : (
                 <>
                 <div className="relative flex flex-col items-center gap-1.5">

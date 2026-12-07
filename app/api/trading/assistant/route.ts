@@ -69,7 +69,7 @@ export async function POST(request: Request): Promise<Response> {
         history,
         added,
         send,
-        // The spend is the admin's, even while they keep someone else's journal.
+        // The spend is the real account's, never the impersonated one's.
         record: (usage, answeredBy) =>
           recordAiUsage({ userId: ctx.realUser.id, feature: "trading-assistant", model: answeredBy, usage }),
         signal: request.signal,

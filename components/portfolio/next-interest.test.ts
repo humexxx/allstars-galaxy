@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { nextInterest } from "./next-interest";
+import { monthlyCredit, nextInterest } from "./next-interest";
 
 const buy = (currentValue: string, monthlyRoi = "0.7000", id = "m1", status = "approved", type = "buy") =>
   ({
@@ -30,5 +30,14 @@ describe("nextInterest", () => {
     expect(
       nextInterest([buy("1000.00", "0.7000", "m1", "pending"), buy("0.00"), buy("500.00", "0.7000", "m1", "approved", "withdrawal")], "2026-12-06")
     ).toBeNull();
+  });
+});
+
+describe("monthlyCredit", () => {
+  it("rounds a half cent up, as the monthly run's numeric rounding does", () => {
+    expect(monthlyCredit(8.2, 7.5)).toBe(0.62);
+    expect(monthlyCredit(66.6, 7.5)).toBe(5);
+    expect(monthlyCredit(5000, 0.7)).toBe(35);
+    expect(monthlyCredit(2536.17, 0.7)).toBe(17.75);
   });
 });

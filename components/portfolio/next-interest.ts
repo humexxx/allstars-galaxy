@@ -11,7 +11,11 @@ export type NextInterest = {
 
 /** One buy's monthly credit, rounded to the cent as the monthly run rounds it. */
 export function monthlyCredit(held: number, monthlyRoi: number): number {
-  return Math.round(held * monthlyRoi) / 100;
+  // In whole cents and millionths of a percent: the run rounds exact numerics,
+  // and a float product lands a cent under it on a half-cent tie.
+  const cents = BigInt(Math.round(held * 100));
+  const rate = BigInt(Math.round(monthlyRoi * 1_000_000));
+  return Number((cents * rate + BigInt(50_000_000)) / BigInt(100_000_000)) / 100;
 }
 
 /**
@@ -19,6 +23,9 @@ export function monthlyCredit(held: number, monthlyRoi: number): number {
  * approved buy still holding money, at its method's monthly rate, rounded per
  * buy as the monthly run rounds it. An estimate because a contribution or a
  * withdrawal before then changes it. Null when nothing is earning.
+ *
+ * `today` is the UTC day, not the reader's: the run fires at 00:00 UTC, so a
+ * reader west of Greenwich has been credited hours before their own 1st.
  */
 export function nextInterest(
   transactions: readonly Pick<PortfolioTransaction, "type" | "status" | "currentValue" | "investmentMethod">[],

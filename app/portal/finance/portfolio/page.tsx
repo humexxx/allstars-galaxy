@@ -177,7 +177,7 @@ export default async function PortfolioPage() {
     // Worked out here, once: the server and the browser each asking "30 days
     // before now" a moment apart could disagree on a point at the boundary.
     recentGain: recentGain(chartData, cashFlows, new Date()),
-    nextInterest: nextInterest(transactions, await getRequestTodayIso()),
+    nextInterest: nextInterest(transactions, new Date().toISOString().slice(0, 10)),
     methods,
     isAdmin,
     users,

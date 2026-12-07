@@ -78,6 +78,7 @@ export default function NewPlanLoading() {
           ))}
           <FieldPair className="sm:col-span-2" controlClassName="h-7 w-44" />
           <ToggleRow className="sm:col-span-2" />
+          <FieldPair className="sm:col-span-2" controlClassName="h-9 w-24" />
         </div>
       </FormCard>
 

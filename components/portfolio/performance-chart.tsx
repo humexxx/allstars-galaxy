@@ -2,7 +2,6 @@
 
 import { Area, AreaChart, CartesianGrid, XAxis, YAxis } from "recharts";
 import { useId, useMemo, useState } from "react";
-import { subDays } from "date-fns";
 
 import { ChartContainer, ChartTooltip, ChartTooltipContent } from "@/components/ui/chart";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
@@ -14,10 +13,11 @@ import {
   formatCurrency,
   formatCurrencyCompact,
   formatPercent,
+  formatSignedCurrency,
   formatSignedPercent,
 } from "@/lib/utils/format";
 import type { ChartConfig, ChartDataPoint } from "@/types/chart";
-import { rangeGain, type CashFlowPoint } from "./performance-series";
+import { pointsOfLastDays, rangeGain, RECENT_DAYS, type CashFlowPoint } from "./performance-series";
 
 const chartConfig = {
   value: {
@@ -50,15 +50,14 @@ export function PerformanceChart({
 
     const now = new Date();
     // YTD is a calendar boundary, not a rolling window — Jan 1 of this year.
-    const startDate =
-      timeRange === "YTD"
-        ? new Date(Date.UTC(now.getUTCFullYear(), 0, 1))
-        : subDays(now, { "1M": 30, "3M": 90, "1Y": 365 }[timeRange]);
-    return data.filter((point) => new Date(point.date) >= startDate);
+    if (timeRange === "YTD") {
+      const startDate = new Date(Date.UTC(now.getUTCFullYear(), 0, 1));
+      return data.filter((point) => new Date(point.date) >= startDate);
+    }
+    return pointsOfLastDays(data, { "1M": RECENT_DAYS, "3M": 90, "1Y": 365 }[timeRange], now);
   }, [data, timeRange]);
 
   const first = filteredData[0]?.value ?? 0;
-  const last = filteredData[filteredData.length - 1]?.value ?? 0;
   const { gain: delta, percent: deltaPct } = useMemo(
     () => rangeGain(filteredData, cashFlows),
     [filteredData, cashFlows]
@@ -71,21 +70,18 @@ export function PerformanceChart({
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div className="flex flex-col gap-1">
           <Heading level="h5" as="h2" className="text-muted-foreground">
-            Performance
+            Balance over time
           </Heading>
-          <div className="flex items-baseline gap-2">
-            <Mono className="text-xl font-semibold tabular-nums sm:text-2xl">
-              {hideValues ? formatSignedPercent(deltaPct, 1) : formatCurrency(last)}
-            </Mono>
-            {filteredData.length > 1 && (
-              <Mono className={cn("text-sm", positive ? "text-success" : "text-destructive")}>
-                {positive ? "↑" : "↓"}{" "}
+          {filteredData.length > 1 && (
+            <Text variant="small">
+              <Mono className={cn(positive ? "text-success" : "text-destructive")}>
                 {hideValues
-                  ? "over this range"
-                  : `${formatCurrency(Math.abs(delta))} (${formatPercent(Math.abs(deltaPct), 2)})`}
-              </Mono>
-            )}
-          </div>
+                  ? formatSignedPercent(deltaPct, 2)
+                  : `${formatSignedCurrency(delta)} (${formatPercent(Math.abs(deltaPct), 2)})`}
+              </Mono>{" "}
+              since {formatDay(filteredData[0].date, timeZone)}
+            </Text>
+          )}
         </div>
         <ToggleGroup
           type="single"
@@ -169,11 +165,8 @@ export function PerformanceChart({
         </AreaChart>
       </ChartContainer>
 
-      {filteredData[0] && (
-        <Text variant="small">
-          {formatDay(filteredData[0].date, timeZone)} — today · gain excludes money added or
-          withdrawn
-        </Text>
+      {filteredData.length > 1 && (
+        <Text variant="small">The gain leaves out money added or withdrawn.</Text>
       )}
     </section>
   );

@@ -381,7 +381,8 @@ RAPIDAPI_KEY            # Refreshes the stored F1 news archive on the daily
 
 # AI assistants (Travel, Sports, Plans)
 ANTHROPIC_API_KEY       # Claude API key for the assistants' chats.
-                        # Unset = no assistant button. Admins only, since
+                        # Unset = no assistant button. Admins, and accounts an
+                        # admin granted the AI feature (Users → Access…), since
                         # every message spends API credit. A Max plan's
                         # monthly API credit covers it (claim it by linking a
                         # Console organization from claude.ai Billing).

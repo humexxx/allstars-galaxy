@@ -25,5 +25,5 @@ export default async function TravelPlannerLayout({
       </Suspense>
     </>
   );
-  return ctx && canUseAssistant(ctx) ? <TravelAssistant>{pages}</TravelAssistant> : pages;
+  return ctx && (await canUseAssistant(ctx)) ? <TravelAssistant>{pages}</TravelAssistant> : pages;
 }

@@ -357,7 +357,9 @@ export function PlansWorkspace({
               </h2>
             </Eyebrow>
             <CardDescription>
-              Tick plans to chart them; a plan’s dot sets its line colour.
+              {plans.length > 1
+                ? "Tick plans to chart them; a plan’s dot sets its line colour."
+                : "Open your plan to work on it. A second one lets you compare what a change would do."}
             </CardDescription>
           </CardHeader>
           <CardContent className="xl:min-h-0 xl:overflow-y-auto">

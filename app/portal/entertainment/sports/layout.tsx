@@ -14,7 +14,7 @@ export default async function SportsLayout({ children }: { children: ReactNode }
   return (
     <>
       {children}
-      {ctx && canUseAssistant(ctx) && <SportsAssistant />}
+      {ctx && (await canUseAssistant(ctx)) && <SportsAssistant />}
     </>
   );
 }

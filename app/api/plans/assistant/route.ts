@@ -44,7 +44,7 @@ export async function POST(request: Request): Promise<Response> {
   if (!(await isModuleEnabled(ctx.effectiveUserId, "plans"))) {
     return NextResponse.json({ error: "This module is not enabled for your account" }, { status: 403 });
   }
-  if (!canUseAssistant(ctx)) {
+  if (!(await canUseAssistant(ctx))) {
     return NextResponse.json({ error: "The plans assistant is not available" }, { status: 403 });
   }
 
@@ -73,7 +73,7 @@ export async function POST(request: Request): Promise<Response> {
         history,
         added,
         send,
-        // The spend is the admin's, even while they plan someone else's money.
+        // The spend is the real account's, never the impersonated one's.
         record: (usage, answeredBy) =>
           recordAiUsage({ userId: ctx.realUser.id, feature: "plans-assistant", model: answeredBy, usage }),
         signal: request.signal,

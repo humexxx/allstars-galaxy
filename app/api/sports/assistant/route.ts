@@ -45,7 +45,7 @@ export async function POST(request: Request): Promise<Response> {
   if (!(await isModuleEnabled(ctx.effectiveUserId, "sports"))) {
     return NextResponse.json({ error: "This module is not enabled for your account" }, { status: 403 });
   }
-  if (!canUseAssistant(ctx)) {
+  if (!(await canUseAssistant(ctx))) {
     return NextResponse.json({ error: "The sports assistant is not available" }, { status: 403 });
   }
 
@@ -87,7 +87,7 @@ export async function POST(request: Request): Promise<Response> {
         history,
         added,
         send,
-        // The spend is the admin's, even while they act for someone else.
+        // The spend is the real account's, never the impersonated one's.
         record: (usage, answeredBy) =>
           recordAiUsage({ userId: ctx.realUser.id, feature: "sports-assistant", model: answeredBy, usage }),
         tag: "sports-assistant",

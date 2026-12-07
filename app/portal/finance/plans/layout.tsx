@@ -56,8 +56,8 @@ async function FinanceMascot(): Promise<React.ReactElement | null> {
   );
 }
 
-/** The assistant for admins on a server with an API key (see `canUseAssistant`). */
+/** The assistant for whoever may use it, on a server with an API key (see `canUseAssistant`). */
 async function PlansAssistantGate(): Promise<React.ReactElement | null> {
   const ctx = await getEffectiveContext();
-  return ctx && canUseAssistant(ctx) ? <PlansAssistant /> : null;
+  return ctx && (await canUseAssistant(ctx)) ? <PlansAssistant /> : null;
 }

@@ -505,6 +505,13 @@
       "when": 1796348976197,
       "tag": "0071_fancy_toad",
       "breakpoints": true
+    },
+    {
+      "idx": 72,
+      "version": "7",
+      "when": 1796592996345,
+      "tag": "0072_brainy_slapstick",
+      "breakpoints": true
     }
   ]
 }

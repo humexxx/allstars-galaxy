@@ -21,7 +21,7 @@ export async function applyTradingChangesAction(
 ): Promise<ActionResult<TradingOutlook>> {
   return safe("trading-assistant", async () => {
     const ctx = await requireModuleContext("trading");
-    if (!canUseAssistant(ctx)) return { success: false, error: "The trading assistant is not available" };
+    if (!(await canUseAssistant(ctx))) return { success: false, error: "The trading assistant is not available" };
 
     const parsed = tradingChangeSetSchema.safeParse(input);
     if (!parsed.success) return { success: false, error: parsed.error.issues[0].message };

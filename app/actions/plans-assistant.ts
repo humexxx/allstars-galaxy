@@ -26,7 +26,7 @@ export async function applyPlanChangesAction(
 ): Promise<ActionResult<AppliedPlanChanges>> {
   return safe("plans-assistant", async () => {
     const ctx = await requireModuleContext("plans");
-    if (!canUseAssistant(ctx)) return { success: false, error: "The plans assistant is not available" };
+    if (!(await canUseAssistant(ctx))) return { success: false, error: "The plans assistant is not available" };
 
     const parsed = planChangeSetSchema.safeParse(input);
     if (!parsed.success) return { success: false, error: parsed.error.issues[0].message };

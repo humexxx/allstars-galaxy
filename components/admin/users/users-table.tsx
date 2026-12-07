@@ -194,6 +194,7 @@ export function UsersTable({ users, currentAdminId }: UsersTableProps) {
                               {user.disabledModules.length > 0 && (
                                 <Badge variant="outline">{user.disabledModules.length} off</Badge>
                               )}
+                              {user.enabledFeatures.includes("ai") && <Badge variant="outline">AI</Badge>}
                             </div>
                           </div>
                         </div>
@@ -206,6 +207,11 @@ export function UsersTable({ users, currentAdminId }: UsersTableProps) {
                         {user.disabledModules.length > 0 && (
                           <Badge variant="outline" className="ml-1.5">
                             {user.disabledModules.length} off
+                          </Badge>
+                        )}
+                        {user.enabledFeatures.includes("ai") && (
+                          <Badge variant="outline" className="ml-1.5">
+                            AI
                           </Badge>
                         )}
                       </TableCell>
@@ -254,7 +260,7 @@ export function UsersTable({ users, currentAdminId }: UsersTableProps) {
 
                               <DropdownMenuItem onSelect={() => setModulesFor(user)}>
                                 <LayoutGrid />
-                                Modules…
+                                Access…
                               </DropdownMenuItem>
 
                               <DropdownMenuSeparator />

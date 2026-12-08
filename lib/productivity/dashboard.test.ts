@@ -73,7 +73,7 @@ describe("buildDashboardProductivity", () => {
     expect(build({ columns: [DONE] }).firstColumnId).toBeNull();
   });
 
-  it("puts what is due today first, then what is done, then the rest by when it is next", () => {
+  it("puts today's habits first, due or done in the road paths' order, then the rest by when it is next", () => {
     const summary = build({
       roadPaths: [
         path("weekends", [0, 6]),
@@ -84,12 +84,13 @@ describe("buildDashboardProductivity", () => {
     });
 
     expect(summary.habits.map((h) => [h.id, h.today, h.next])).toEqual([
-      ["gym", "due", TODAY],
+      // Ticking "gym" off must not move it under "read".
       ["read", "done", "2026-10-20"],
+      ["gym", "due", TODAY],
       ["tuesdays", "rest", "2026-10-20"],
       ["weekends", "rest", "2026-10-24"],
     ]);
-    expect(summary.habits[0].currentStreak).toBe(2);
+    expect(summary.habits[1].currentStreak).toBe(2);
   });
 
   it("leaves out paths with no schedule and paths already completed", () => {

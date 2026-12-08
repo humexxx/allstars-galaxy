@@ -11,6 +11,7 @@ import { Eyebrow, Mono, Text } from "@/components/ui/typography";
 import type { DashboardTask } from "@/lib/productivity/dashboard";
 import { cn } from "@/lib/utils";
 
+import { useDashboardTicks } from "./dashboard-ticks";
 import { TaskCheck } from "./task-check";
 
 const BOARD_PATH = "/portal/productivity/board";
@@ -27,8 +28,9 @@ type DashboardTodayProps = {
 
 /**
  * Today's board as a checklist: tick a task off, untick it, or add one,
- * without opening the board. A tick shows at once and is saved behind it; the
- * list the server sends back replaces what was guessed here.
+ * without opening the board. A tick shows at once — here and on its habit's
+ * row, through `DashboardTicks` — and is saved behind it; what the server
+ * sends back replaces what was guessed.
  */
 export function DashboardToday({
   tasks,
@@ -37,23 +39,21 @@ export function DashboardToday({
   carryOverCount,
 }: DashboardTodayProps): React.ReactElement {
   const router = useRouter();
-  const serverKey = tasks.map((t) => `${t.id}:${t.done}`).join();
-  const [local, setLocal] = useState<{ key: string; ticks: Record<string, boolean>; added: string[] }>({
-    key: serverKey,
-    ticks: {},
-    added: [],
-  });
-  const state = local.key === serverKey ? local : { key: serverKey, ticks: {}, added: [] };
+  const { tasks: ticks, tick, untick } = useDashboardTicks();
+  // Tasks added here and not yet on the list the server sends.
+  const serverKey = tasks.map((t) => t.id).join();
+  const [local, setLocal] = useState<{ key: string; added: string[] }>({ key: serverKey, added: [] });
+  const state = local.key === serverKey ? local : { key: serverKey, added: [] };
   const [draft, setDraft] = useState("");
 
-  const rows = tasks.map((task) => ({ ...task, done: state.ticks[task.id] ?? task.done }));
+  const rows = tasks.map((task) => ({ ...task, done: ticks[task.id] ?? task.done }));
   const total = rows.length + state.added.length;
   const done = rows.filter((t) => t.done).length;
   const shown = [...rows.filter((t) => !t.done), ...rows.filter((t) => t.done)].slice(0, SHOWN);
   const hidden = rows.length - shown.length;
 
   const toggle = (task: DashboardTask, next: boolean): void => {
-    setLocal({ ...state, ticks: { ...state.ticks, [task.id]: next } });
+    tick(task.id, task.roadPathId, next);
     void setBoardTaskDoneAction({ taskId: task.id, done: next })
       .then((result) => {
         if (!result.success) throw new Error(result.error);
@@ -61,11 +61,7 @@ export function DashboardToday({
         router.refresh();
       })
       .catch((error: unknown) => {
-        setLocal((current) => {
-          const ticks = { ...current.ticks };
-          delete ticks[task.id];
-          return { ...current, ticks };
-        });
+        untick(task.id, task.roadPathId);
         toast.error(error instanceof Error && error.message ? error.message : "Could not update the task");
       });
   };

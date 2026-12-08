@@ -41,7 +41,11 @@ export type DashboardOpenTask = {
 };
 
 /** A task of today's board as the card's checklist shows it. */
-export type DashboardTask = DashboardOpenTask & { done: boolean };
+export type DashboardTask = DashboardOpenTask & {
+  done: boolean;
+  /** The habit it is today's task of, so its tick shows on the habit too. */
+  roadPathId: string | null;
+};
 
 export type DashboardHabit = {
   id: string;
@@ -71,9 +75,13 @@ export type DashboardProductivity = {
   habits: DashboardHabit[];
 };
 
+/**
+ * Today's habits first, due or done alike: ticking one off must not move its
+ * row down the list a moment later.
+ */
 const HABIT_ORDER: Record<HabitDayStatus, number> = {
   due: 0,
-  done: 1,
+  done: 0,
   missed: 2,
   upcoming: 3,
   rest: 3,
@@ -103,17 +111,19 @@ export function buildDashboardProductivity(input: {
     isHabit: task.roadPathId !== null,
   });
 
-  const open = tasks.filter((task) => !finished(task)).sort(inBoardOrder).map(row);
-  const closed = tasks.filter(finished).sort(inBoardOrder).map(row);
+  const openRows = tasks.filter((task) => !finished(task)).sort(inBoardOrder);
+  const closedRows = tasks.filter(finished).sort(inBoardOrder);
+  const open = openRows.map(row);
   const firstOpen = [...columns].sort((a, b) => a.order - b.order).find((c) => !c.isDone);
 
   const habits = roadPaths
     .filter((path) => path.completedAt === null)
-    .map((path) => {
+    .map((path, index) => {
       const habit = habitOf(path, timeZone);
       const checkIns = path.checkIns.map((c) => c.day);
       const status = dayStatus(habit, today, new Set(checkIns), today);
       return {
+        index,
         id: path.id,
         title: path.title,
         habit,
@@ -124,7 +134,14 @@ export function buildDashboardProductivity(input: {
       };
     })
     .filter((entry) => hasSchedule(entry.habit))
-    .sort((a, b) => HABIT_ORDER[a.today] - HABIT_ORDER[b.today] || (a.next ?? "~").localeCompare(b.next ?? "~"));
+    .sort(
+      (a, b) =>
+        HABIT_ORDER[a.today] - HABIT_ORDER[b.today] ||
+        // Today's keep the order of the road paths; the rest go by when they are next.
+        (HABIT_ORDER[a.today] === 0 ? 0 : (a.next ?? "~").localeCompare(b.next ?? "~")) ||
+        a.index - b.index
+    )
+    .map(({ index: _index, ...entry }) => entry);
 
   return {
     today,
@@ -132,8 +149,8 @@ export function buildDashboardProductivity(input: {
     done: tasks.length - open.length,
     open,
     tasks: [
-      ...open.map((task) => ({ ...task, done: false })),
-      ...closed.map((task) => ({ ...task, done: true })),
+      ...openRows.map((task) => ({ ...row(task), done: false, roadPathId: task.roadPathId })),
+      ...closedRows.map((task) => ({ ...row(task), done: true, roadPathId: task.roadPathId })),
     ],
     firstColumnId: firstOpen?.id ?? null,
     carryOverCount,

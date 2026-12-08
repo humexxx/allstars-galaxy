@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { ArrowRight, CircleCheck, Flame, Kanban } from "lucide-react";
+import { ArrowRight, Kanban } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 import {
@@ -10,16 +10,14 @@ import {
   CardHeader,
   CardTitle,
 } from "@/components/ui/card";
-import { Eyebrow, Mono, Text } from "@/components/ui/typography";
-import { cn } from "@/lib/utils";
-import { scheduleLabel } from "@/lib/productivity/habit";
-import type { DashboardHabit } from "@/lib/productivity/dashboard";
+import { Eyebrow, Text } from "@/components/ui/typography";
 import { getDashboardProductivity } from "@/lib/services/productivity-dashboard-service";
 import { formatWeekdayDay } from "@/lib/utils/date";
 import { getRequestTodayIso, readRequestTimeZone } from "@/lib/utils/request-today";
 
+import { DashboardHabitRow } from "./dashboard-habit-row";
+import { DashboardTicks } from "./dashboard-ticks";
 import { DashboardToday } from "./dashboard-today";
-import { HabitWeek } from "./road-paths/habit-days";
 
 const BOARD_PATH = "/portal/productivity/board";
 const ROAD_PATHS_PATH = "/portal/productivity/road-paths";
@@ -35,6 +33,11 @@ export async function DashboardProductivityCard({ userId }: DashboardProductivit
   const [timeZone, today] = await Promise.all([readRequestTimeZone(), getRequestTodayIso()]);
   const summary = await getDashboardProductivity(userId, today, timeZone);
   const { tasks, firstColumnId, carryOverCount, habits } = summary;
+  // What the ticks were guessed against: any change in it is the server's answer.
+  const serverKey = [
+    ...tasks.map((t) => `${t.id}:${t.done}`),
+    ...habits.map((h) => `${h.id}:${h.today}`),
+  ].join();
 
   return (
     <Card className="col-span-full">
@@ -54,6 +57,7 @@ export async function DashboardProductivityCard({ userId }: DashboardProductivit
       </CardHeader>
       {/* Side by side once the card is wide enough for two readable lists. */}
       <CardContent className="@container">
+        <DashboardTicks serverKey={serverKey}>
         <div className="grid gap-3 @2xl:grid-cols-2">
           <DashboardToday
             tasks={tasks}
@@ -72,7 +76,7 @@ export async function DashboardProductivityCard({ userId }: DashboardProductivit
             {habits.length > 0 ? (
               <ul className="flex flex-col gap-3">
                 {habits.slice(0, SHOWN).map((habit) => (
-                  <HabitRow key={habit.id} habit={habit} today={today} />
+                  <DashboardHabitRow key={habit.id} habit={habit} today={today} />
                 ))}
               </ul>
             ) : (
@@ -93,55 +97,8 @@ export async function DashboardProductivityCard({ userId }: DashboardProductivit
             ) : null}
           </section>
         </div>
+        </DashboardTicks>
       </CardContent>
     </Card>
-  );
-}
-
-function HabitRow({ habit, today }: { habit: DashboardHabit; today: string }) {
-  return (
-    <li className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
-      <div className="flex min-w-0 flex-col">
-        <Link
-          href={`${ROAD_PATHS_PATH}?path=${habit.id}`}
-          className="relative min-w-0 font-medium underline-offset-4 hover:underline pointer-coarse:after:absolute pointer-coarse:after:inset-x-0 pointer-coarse:after:-top-2 pointer-coarse:after:-bottom-1"
-        >
-          <span className="block truncate">{habit.title}</span>
-        </Link>
-        <Text as="span" variant="small" className={cn(habit.today === "due" && "text-warning")}>
-          <HabitToday habit={habit} today={today} />
-        </Text>
-      </div>
-      <div className="flex items-center gap-3">
-        <HabitWeek habit={habit.habit} checkIns={habit.checkIns} today={today} />
-        <Text weight="medium" as="span" className="inline-flex w-10 items-center justify-end gap-1">
-          <Flame
-            className={cn("size-4", habit.currentStreak > 0 ? "text-warning" : "text-muted-foreground")}
-            aria-hidden="true"
-          />
-          <Mono>{habit.currentStreak}</Mono>
-          <span className="sr-only">in a row</span>
-        </Text>
-      </div>
-    </li>
-  );
-}
-
-function HabitToday({ habit, today }: { habit: DashboardHabit; today: string }) {
-  const days = scheduleLabel(habit.habit.scheduleDays);
-  if (habit.today === "done") {
-    return (
-      <span className="inline-flex items-center gap-1 text-success">
-        <CircleCheck className="size-3.5" aria-hidden="true" /> Done today
-      </span>
-    );
-  }
-  if (habit.today === "due" && habit.next === today) return <>Due today · {days}</>;
-  return habit.next ? (
-    <>
-      Next {formatWeekdayDay(habit.next)} · {days}
-    </>
-  ) : (
-    <>{days}</>
   );
 }

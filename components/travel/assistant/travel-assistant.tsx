@@ -212,6 +212,9 @@ export function TravelAssistant({ children }: { children?: ReactNode }) {
   }
 
   async function apply(entry: ProposalEntry): Promise<void> {
+    // Applied from the list, before its page opened: the page it would have
+    // opened is about to have nothing on it.
+    window.clearTimeout(listBeat.current);
     update(entry.id, { state: "applying", error: undefined });
     // A dropped connection rejects instead of answering; the card must not stay "applying".
     const result = await applyTravelChangesAction(entry.proposal.set).catch(() => OFFLINE);

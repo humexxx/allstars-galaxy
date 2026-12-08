@@ -35,10 +35,13 @@ import {
   updateTripContribution,
   deleteTripContribution,
 } from "@/lib/services/travel-service";
+import { recordTripMessageCopy } from "@/lib/services/trip-message-service";
 import { idSchema } from "@/schemas/common";
 import {
   createTripSchema,
   createTripShareSchema,
+  recordTripMessageCopySchema,
+  type RecordTripMessageCopyData,
   tripItemSchema,
   tripPhotoSchema,
   updateTripItemSchema,
@@ -350,6 +353,21 @@ export async function deleteTripPhotoAction(
 }
 
 // ---------- shares ----------
+
+/**
+ * Remembers the itinerary message that was just copied. Nothing is
+ * revalidated: the open page keeps comparing against the message before this
+ * one, so the changes stay in the text while it is being sent around.
+ */
+export async function recordTripMessageCopyAction(input: RecordTripMessageCopyData): Promise<ActionResult> {
+  return safe("travel", async () => {
+    const ctx = await requireModuleContext("travel");
+    const parsed = recordTripMessageCopySchema.safeParse(input);
+    if (!parsed.success) return { success: false, error: "Invalid input" };
+    await recordTripMessageCopy(ctx.effectiveUserId, parsed.data);
+    return { success: true };
+  });
+}
 
 export async function createTripShareAction(
   tripId: string,

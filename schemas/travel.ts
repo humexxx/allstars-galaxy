@@ -218,6 +218,13 @@ export const createTripShareSchema = z.object({
   showPrices: z.boolean().optional(),
 });
 
+/** Whose itinerary message was just copied: null is the whole trip's. */
+export const recordTripMessageCopySchema = z.object({
+  tripId: idSchema,
+  memberId: idSchema.nullable(),
+});
+export type RecordTripMessageCopyData = z.infer<typeof recordTripMessageCopySchema>;
+
 /**
  * A new lifetime for an existing link, and nothing else about it.
  *

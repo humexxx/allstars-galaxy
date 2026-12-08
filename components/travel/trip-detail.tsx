@@ -45,7 +45,7 @@ import { deleteTripAction } from "@/app/actions/travel";
 import {
   formatDateRange,
 } from "@/lib/travel/format";
-import type { TripWithRelations } from "@/types/travel";
+import type { TripMessageCopy, TripWithRelations } from "@/types/travel";
 import type { TripPreview } from "@/types/travel-assistant";
 
 /**
@@ -115,6 +115,8 @@ type TripDetailProps = {
   /** Who is looking, so their own face can be marked on the traveller list. */
   currentUserEmail?: string | null;
   currentUserName?: string | null;
+  /** The last itinerary message copied for each reader. */
+  messageCopies?: TripMessageCopy[];
 };
 
 /** How long an applied proposal's picture may stand in for a saved trip that has not arrived. */
@@ -125,6 +127,7 @@ export function TripDetail({
   baseUrl,
   currentUserEmail,
   currentUserName,
+  messageCopies,
 }: TripDetailProps) {
   const router = useRouter();
   // A proposal from the assistant waiting on this trip: the page draws the
@@ -608,7 +611,7 @@ export function TripDetail({
               />
             </TabsContent>
             <TabsContent value="message">
-              <TripShareMessage trip={trip} baseUrl={baseUrl} scopeToMemberId={selected} />
+              <TripShareMessage trip={trip} baseUrl={baseUrl} scopeToMemberId={selected} copies={messageCopies} />
             </TabsContent>
           </Tabs>
         </DialogContent>

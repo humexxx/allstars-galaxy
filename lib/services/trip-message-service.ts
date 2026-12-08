@@ -1,6 +1,6 @@
 import "server-only";
 
-import { and, eq, isNull } from "drizzle-orm";
+import { and, desc, eq, isNull } from "drizzle-orm";
 
 import { db } from "@/db";
 import { tripMessageCopies, trips } from "@/db/schema";
@@ -20,7 +20,9 @@ export async function listTripMessageCopies(tripId: string, userId: string): Pro
     })
     .from(tripMessageCopies)
     .innerJoin(trips, eq(trips.id, tripMessageCopies.tripId))
-    .where(and(eq(tripMessageCopies.tripId, tripId), eq(trips.userId, userId)));
+    .where(and(eq(tripMessageCopies.tripId, tripId), eq(trips.userId, userId)))
+    // Two tabs copying at once can each leave a row: the newest is the one that counts.
+    .orderBy(desc(tripMessageCopies.copiedAt));
   return rows.map((row) => ({ ...row, copiedAt: row.copiedAt.toISOString() }));
 }
 

@@ -60,7 +60,7 @@ describe("TripShareMessage", () => {
     expect(screen.getByText("Nothing copied for them yet")).toBeInTheDocument();
   });
 
-  it("opens with what changed since the last copy, until it is switched off", () => {
+  it("opens with what changed since the last copy, until it is switched off", async () => {
     const copies = [
       {
         memberId: null,
@@ -75,6 +75,12 @@ describe("TripShareMessage", () => {
 
     fireEvent.click(screen.getByRole("switch", { name: "Add latest changes" }));
     expect(message()).not.toContain("🔔");
+
+    // Sent without them, the changes stay waiting for the next message.
+    vi.mocked(recordTripMessageCopyAction).mockClear();
+    fireEvent.click(screen.getByRole("button", { name: "Copy message" }));
+    await waitFor(() => expect(writeText).toHaveBeenCalledWith(message()));
+    expect(recordTripMessageCopyAction).not.toHaveBeenCalled();
   });
 
   it("starts on the traveller in focus, ends with their live link, and drops the money when asked", () => {

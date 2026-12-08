@@ -611,7 +611,7 @@ export function TripDetail({
               />
             </TabsContent>
             <TabsContent value="message">
-              <TripShareMessage trip={trip} baseUrl={baseUrl} scopeToMemberId={selected} copies={messageCopies} />
+              <TripShareMessage trip={saved} baseUrl={baseUrl} scopeToMemberId={selected} copies={messageCopies} />
             </TabsContent>
           </Tabs>
         </DialogContent>

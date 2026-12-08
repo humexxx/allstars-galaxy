@@ -94,7 +94,11 @@ export function TripShareMessage({
   );
 
   // Best effort: a message that was copied is copied whether or not it was remembered.
-  const remember = (): void => void recordTripMessageCopyAction({ tripId: trip.id, memberId });
+  // One sent without its waiting changes leaves them waiting for the next.
+  const remember = (): void => {
+    if (changeCount > 0 && !withChanges) return;
+    void recordTripMessageCopyAction({ tripId: trip.id, memberId }).catch(() => undefined);
+  };
 
   const copy = async (): Promise<void> => {
     try {

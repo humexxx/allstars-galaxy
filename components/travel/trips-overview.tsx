@@ -238,6 +238,9 @@ export function TripsOverview({ trips, visitCount = 0, today }: TripsOverviewPro
   // Picking trips to share together. Null is the ordinary list, where a card
   // opens its trip; a set — empty at first — is the list as things to pick.
   const [picked, setPicked] = useState<ReadonlySet<string> | null>(null);
+  // Picking has been opened at least once: its way out is animated, the
+  // page's first paint is not.
+  const [hasPicked, setHasPicked] = useState(false);
   const [sharing, setSharing] = useState(false);
   const selecting = picked !== null && view === "list";
   // In the list's own order, so the dialog and the message read as the page does.
@@ -327,7 +330,14 @@ export function TripsOverview({ trips, visitCount = 0, today }: TripsOverviewPro
             {selecting ? (
               <SelectionActions count={pickedIds.length} onShare={() => setSharing(true)} onCancel={() => setPicked(null)} />
             ) : (
-              <div className="ml-auto flex items-center gap-2">
+              <div
+                className={cn(
+                  "ml-auto flex items-center gap-2",
+                  // Back from picking: the buttons return the way the pill
+                  // came, instead of snapping into its place.
+                  hasPicked && "animate-in fade-in zoom-in-95 duration-200"
+                )}
+              >
                 {/* Each view offers what is done on it, and nothing else: the
                     cards are shared and added to, the month is planned on, and
                     the map is where a place already visited goes. */}
@@ -335,6 +345,7 @@ export function TripsOverview({ trips, visitCount = 0, today }: TripsOverviewPro
                   <SelectTripsButton
                     onClick={() => {
                       setPicked(new Set());
+                      setHasPicked(true);
                       void preloadTripsShare();
                     }}
                   />
@@ -356,6 +367,7 @@ export function TripsOverview({ trips, visitCount = 0, today }: TripsOverviewPro
             today={today}
             empty={{ title: "No upcoming trips", description: "Create one to start planning." }}
             picked={selecting ? picked : null}
+            leaving={hasPicked && !selecting}
             onPick={togglePick}
           />
         </section>
@@ -364,7 +376,8 @@ export function TripsOverview({ trips, visitCount = 0, today }: TripsOverviewPro
             <Eyebrow asChild>
               <h2>Past</h2>
             </Eyebrow>
-            <TripGrid trips={past} today={today} dimmed picked={selecting ? picked : null} onPick={togglePick} />
+            <TripGrid trips={past} today={today} dimmed picked={selecting ? picked : null}
+            leaving={hasPicked && !selecting} onPick={togglePick} />
           </section>
         )}
       </TabsContent>
@@ -390,6 +403,7 @@ function TripGrid({
   empty,
   dimmed = false,
   picked = null,
+  leaving = false,
   onPick,
 }: {
   trips: Trip[];
@@ -398,6 +412,8 @@ function TripGrid({
   dimmed?: boolean;
   /** The trips picked to share together; null while the cards open their trips. */
   picked?: ReadonlySet<string> | null;
+  /** Picking has just been left; see `TripCard`. */
+  leaving?: boolean;
   onPick?: (id: string) => void;
 }): React.ReactElement | null {
   if (trips.length === 0) {
@@ -415,6 +431,7 @@ function TripGrid({
           today={today}
           dimmed={dimmed}
           picked={picked ? picked.has(trip.id) : null}
+          leaving={leaving}
           full={picked !== null && picked.size >= MAX_BUNDLE_TRIPS}
           onPick={onPick}
         />
@@ -428,6 +445,7 @@ function TripCard({
   today,
   dimmed = false,
   picked = null,
+  leaving = false,
   full = false,
   onPick,
 }: {
@@ -436,6 +454,8 @@ function TripCard({
   dimmed?: boolean;
   /** Whether it is picked to share; null while the card opens its trip. */
   picked?: boolean | null;
+  /** Picking has just been left: the pick mark goes out instead of vanishing. */
+  leaving?: boolean;
   /** No room for another pick. */
   full?: boolean;
   onPick?: (id: string) => void;
@@ -476,14 +496,19 @@ function TripCard({
           <div className="absolute right-3 top-3 rounded-full bg-black/60 px-2 py-0.5 text-xs font-medium text-white backdrop-blur-sm">
             {relativeDays(trip, today)}
           </div>
-          {picking && (
-            // The box a checkbox is, on a photograph: solid either way, so
-            // it reads over snow and over night alike.
+          {/* The box a checkbox is, on a photograph: solid either way, so it
+              reads over snow and over night alike. The card is another
+              element in and out of picking, so the mark arrives and leaves by
+              an animation of its own; before any picking there is none. */}
+          {(picking || leaving) && (
             <span
               aria-hidden
               className={cn(
-                "absolute left-3 top-3 flex size-6 items-center justify-center rounded-full ring-2 ring-white transition-colors",
-                picked ? "bg-primary-fill text-primary-foreground" : "bg-black/60 backdrop-blur-sm"
+                "absolute left-3 top-3 flex size-6 items-center justify-center rounded-full ring-2 ring-white transition-colors duration-200 motion-reduce:animate-none",
+                picked ? "bg-primary-fill text-primary-foreground" : "bg-black/60 backdrop-blur-sm",
+                picking
+                  ? "animate-in fade-in zoom-in-50"
+                  : "animate-out fade-out zoom-out-50 fill-mode-forwards motion-reduce:hidden"
               )}
             >
               {picked && <Check className="assistant-pop size-4" />}

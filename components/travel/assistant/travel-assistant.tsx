@@ -1,8 +1,8 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState, useTransition, type ReactNode } from "react";
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useParams, usePathname, useRouter } from "next/navigation";
-import { Check, Paperclip, Sparkles, Undo2, X } from "lucide-react";
+import { Paperclip, Sparkles, X } from "lucide-react";
 import { toast } from "sonner";
 
 import { emulateTravelProposalAction } from "@/app/actions/dev-tools";
@@ -19,7 +19,6 @@ import {
 import { useDevToolsCommands, useRegisterDevTool } from "@/components/dev-tools/dev-tools-context";
 import { Button } from "@/components/ui/button";
 import { Spinner } from "@/components/ui/spinner";
-import { Text } from "@/components/ui/typography";
 import { useIsMobile } from "@/hooks/use-mobile";
 import { useAssistantChat } from "@/components/assistant/use-assistant-chat";
 import { uploadTripPhoto, type UploadedPhoto } from "@/lib/travel/photo-upload";
@@ -33,7 +32,13 @@ import type {
 type TravelAssistantContent = Exclude<TravelAssistantMessage["content"], string>[number];
 
 import { TripPhoto } from "../trip-photo";
-import { PendingProposalProvider, SETTLE_MS, type PendingProposal } from "./pending-preview";
+import {
+  PendingProposalProvider,
+  SETTLE_MS,
+  TripHandOverProvider,
+  type PendingProposal,
+  type TripHandOver,
+} from "./pending-preview";
 import { PendingReviewBar } from "./pending-review-bar";
 import { ProposalCard, type ProposalState } from "./proposal-card";
 
@@ -102,10 +107,15 @@ export function TravelAssistant({ children }: { children?: ReactNode }) {
     return () => document.documentElement.removeAttribute("data-assistant-settling");
   }, [settling]);
   const listBeat = useRef<number | undefined>(undefined);
+  /** A trip created a moment ago, kept on screen while its saved page arrives. */
+  const [handOver, setHandOver] = useState<TripHandOver | null>(null);
+  const handTimer = useRef<number | undefined>(undefined);
+  if (handOver && pathname !== `${TRAVEL}/preview` && pathname !== `${TRAVEL}/${handOver.tripId}`) setHandOver(null);
   useEffect(
     () => () => {
       window.clearTimeout(settleTimer.current);
       window.clearTimeout(listBeat.current);
+      window.clearTimeout(handTimer.current);
     },
     []
   );
@@ -231,7 +241,22 @@ export function TravelAssistant({ children }: { children?: ReactNode }) {
 
     // The preview page was a stand-in; the trip has a page of its own now.
     // A trip that is gone leaves the user on the list.
-    if (createdTrips[0]?.tripId) router.push(`${TRAVEL}/${createdTrips[0].tripId}`);
+    const createdId = createdTrips[0]?.tripId;
+    if (createdId) {
+      const target = `${TRAVEL}/${createdId}`;
+      const drawn = entry.proposal.previews.find((p) => p.isNew && p.trip)?.trip;
+      // Seen from its preview, the trip is already on screen: its marks settle
+      // there, and the saved page then takes over where the reader is, with
+      // the preview standing in for the skeleton while it arrives.
+      if (drawn && pathname === `${TRAVEL}/preview`) {
+        setHandOver({ tripId: createdId, trip: drawn });
+        router.prefetch(target);
+        settle(entry.id);
+        const calm = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+        window.clearTimeout(handTimer.current);
+        handTimer.current = window.setTimeout(() => router.push(target, { scroll: false }), calm ? 0 : SETTLE_MS - 100);
+      } else router.push(target);
+    }
     else if (lines.some((l) => l.subject === "trip" && l.action === "remove" && pathname.endsWith(l.entityId ?? "-")))
       router.push(TRAVEL);
     // Staying on the page: the change is shown landing on it.
@@ -252,6 +277,7 @@ export function TravelAssistant({ children }: { children?: ReactNode }) {
 
   async function undo(entry: ProposalEntry): Promise<void> {
     if (!entry.undoToken) return;
+    window.clearTimeout(handTimer.current);
     setSettling(null);
     update(entry.id, { state: "undoing", error: undefined });
     const result = await undoTravelChangesAction(entry.undoToken).catch(() => OFFLINE);
@@ -265,7 +291,7 @@ export function TravelAssistant({ children }: { children?: ReactNode }) {
     const createdHere = entry.applied?.some(
       (l) => l.subject === "trip" && l.action === "add" && l.tripId && pathname.endsWith(l.tripId)
     );
-    if (createdHere) router.push(TRAVEL);
+    if (createdHere || pathname === `${TRAVEL}/preview`) router.push(TRAVEL);
     else router.refresh();
   }
 
@@ -314,8 +340,6 @@ export function TravelAssistant({ children }: { children?: ReactNode }) {
   const devTools = useDevToolsCommands();
   const devRef = useRef({
     emulate: async (): Promise<void> => {},
-    apply: async (): Promise<void> => {},
-    undo: (): void => {},
   });
   useEffect(() => {
     // The drawer covers the page: it closes first, so the change is seen.
@@ -340,50 +364,30 @@ export function TravelAssistant({ children }: { children?: ReactNode }) {
         ]);
         showOnPage(proposal);
       },
-      apply: async () => {
-        if (!waiting) {
-          toast.error("No proposal is waiting. Emulate one first.");
-          return;
-        }
-        await leaveDrawer();
-        void apply(waiting);
-      },
-      undo: () => {
-        window.setTimeout(() => devTools?.setOpen(false), 0);
-        const last = entries.findLast(
-          (e): e is ProposalEntry => e.kind === "proposal" && e.state === "applied" && Boolean(e.undoToken)
-        );
-        if (last) void undo(last);
-        else toast.error("Nothing applied to undo");
-      },
     };
   });
-  const canApply = waiting?.state === "open";
-  const canUndo = entries.some((e) => e.kind === "proposal" && e.state === "applied" && Boolean(e.undoToken));
   const onTrip = tripId !== null;
+  // Only the emulation: applying, discarding and undoing are done where a
+  // real proposal is decided — its bar on the page, its card in the chat.
   const devTool = useMemo(
     () => ({
       id: "travel:emulate-assistant",
-      kind: "custom" as const,
+      kind: "action" as const,
+      label: onTrip ? "Emulate changes to this trip" : "Emulate a new trip",
+      description: onTrip
+        ? "A proposal as the assistant would make it: a price, a moved day, a new row, a removal and a reordered day. Nothing is saved until you apply it."
+        : "A proposal as the assistant would make it: a trip from nothing, opening in the list and then filling its page. Nothing is saved until you apply it.",
       section: "Travel assistant",
-      render: () => (
-        <EmulateBox
-          onTrip={onTrip}
-          canApply={canApply}
-          canUndo={canUndo}
-          onEmulate={() => devRef.current.emulate()}
-          onApply={() => devRef.current.apply()}
-          onUndo={() => devRef.current.undo()}
-        />
-      ),
+      icon: Sparkles,
+      onRun: () => devRef.current.emulate(),
     }),
-    [onTrip, canApply, canUndo]
+    [onTrip]
   );
   useRegisterDevTool(devTool);
 
   return (
     <PendingProposalProvider value={pending}>
-      {children}
+      <TripHandOverProvider value={handOver}>{children}</TripHandOverProvider>
       {/* With the chat open, its card decides; the bar is for when it is not. */}
       {waiting && !open && <PendingReviewBar proposal={pending!} onOpenChat={openChat} unread={unread} />}
       {/* The review bar carries its own way back to the chat. */}
@@ -505,55 +509,5 @@ export function TravelAssistant({ children }: { children?: ReactNode }) {
         />
       </ChatWindow>
     </PendingProposalProvider>
-  );
-}
-
-/**
- * The dev drawer's one box for the assistant: emulate a proposal, apply it,
- * undo it. What it emulates follows the page — a trip's changes on a trip, a
- * whole new trip on the list — and a step that has nothing to act on is off.
- */
-function EmulateBox({
-  onTrip,
-  canApply,
-  canUndo,
-  onEmulate,
-  onApply,
-  onUndo,
-}: {
-  onTrip: boolean;
-  canApply: boolean;
-  canUndo: boolean;
-  onEmulate: () => Promise<void>;
-  onApply: () => Promise<void>;
-  onUndo: () => void;
-}): React.ReactElement {
-  const [emulating, startEmulating] = useTransition();
-  return (
-    <div className="flex flex-col gap-3">
-      <div className="min-w-0">
-        <Text weight="medium">{onTrip ? "Emulate changes to this trip" : "Emulate a new trip"}</Text>
-        <Text variant="small">
-          {onTrip
-            ? "A proposal as the assistant would make it: a price, a moved day, a new row, a removal and a reordered day."
-            : "A proposal as the assistant would make it: a trip from nothing, opening in the list and then filling its page."}{" "}
-          Nothing is saved until it is applied.
-        </Text>
-      </div>
-      <div className="grid grid-cols-3 gap-2">
-        <Button size="sm" variant="outline" disabled={emulating} onClick={() => startEmulating(onEmulate)}>
-          {emulating ? <Spinner /> : <Sparkles />}
-          Emulate
-        </Button>
-        <Button size="sm" variant="outline" disabled={!canApply} onClick={() => void onApply()}>
-          <Check />
-          Apply
-        </Button>
-        <Button size="sm" variant="outline" disabled={!canUndo} onClick={onUndo}>
-          <Undo2 />
-          Undo
-        </Button>
-      </div>
-    </div>
   );
 }

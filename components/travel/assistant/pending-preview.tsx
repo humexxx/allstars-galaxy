@@ -59,6 +59,22 @@ export function useTripPreview(tripId: string): TripPreview | null {
   return proposal?.previews.find((p) => p.tripId === tripId) ?? null;
 }
 
+/**
+ * A trip the assistant just created, as its preview drew it, under the id it
+ * was saved with. The saved trip's page takes a moment to arrive; until it
+ * does, its loading state shows this instead of a skeleton, so applying a new
+ * trip does not look like the page being loaded again.
+ */
+export type TripHandOver = { tripId: string; trip: TripWithRelations };
+
+const HandOverContext = createContext<TripHandOver | null>(null);
+export const TripHandOverProvider = HandOverContext.Provider;
+
+export function useTripHandOver(tripId: string | undefined): TripWithRelations | null {
+  const handOver = useContext(HandOverContext);
+  return handOver && handOver.tripId === tripId ? handOver.trip : null;
+}
+
 const MarksContext = createContext<TripPreview | null>(null);
 
 /**

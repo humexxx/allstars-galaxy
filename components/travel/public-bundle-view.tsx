@@ -112,7 +112,7 @@ function BundleTripCard({ trip, set }: { trip: PublicBundleTrip; set: string }):
               alt=""
               sizes="(max-width: 640px) 100vw, 480px"
               fallback="none"
-              className="transition-transform duration-700 ease-out group-hover:scale-105 motion-reduce:transition-none motion-reduce:group-hover:scale-100"
+              className="transition-transform duration-300 ease-out group-hover:scale-105 motion-reduce:transition-none motion-reduce:group-hover:scale-100"
             />
           ) : (
             <div className="absolute inset-0 flex items-center justify-center text-white/70">

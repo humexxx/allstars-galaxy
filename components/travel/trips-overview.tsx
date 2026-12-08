@@ -523,7 +523,7 @@ function TripCard({
   const body = (
       <Card
         className={cn(
-          "h-full overflow-hidden pt-0 transition-shadow hover:ring-foreground/25",
+          "h-full overflow-hidden pt-0 transition-shadow duration-300 group-hover:ring-foreground/25",
           picked && "ring-2 ring-primary hover:ring-primary",
           proposed && "ring-2 ring-primary/50 hover:ring-primary/50"
         )}
@@ -531,7 +531,7 @@ function TripCard({
         <div
           // A past trip greys its photo, not the card: dimming the whole card
           // took its grey details under 3:1.
-          className={cn("relative aspect-video w-full bg-muted", dimmed && "grayscale")}
+          className={cn("relative aspect-video w-full overflow-hidden bg-muted", dimmed && "grayscale")}
           // The trip colour under the photo too: it is what shows if the
           // cover link has died.
           style={{ backgroundColor: trip.color }}
@@ -542,6 +542,9 @@ function TripCard({
               alt={`${trip.title} cover photo`}
               sizes="(max-width: 768px) 100vw, (max-width: 1024px) 50vw, 33vw"
               fallback="none"
+              // The pointer's answer is inside the frame: the photo draws
+              // nearer and the arrow steps forward. The card itself stays put.
+              className="transition-transform duration-700 ease-out group-hover:scale-105 motion-reduce:transition-none motion-reduce:group-hover:scale-100"
             />
           ) : (
             <div className="absolute inset-0 flex items-center justify-center text-white/70">
@@ -584,7 +587,7 @@ function TripCard({
               {trip.title}
             </Heading>
             {!picking && (
-              <ArrowRight className="mt-1 size-4 shrink-0 text-muted-foreground transition-transform group-hover:translate-x-0.5" />
+              <ArrowRight className="mt-1 size-4 shrink-0 text-muted-foreground transition-[translate,color] duration-300 ease-out group-hover:translate-x-1 group-hover:text-foreground" />
             )}
           </div>
           {trip.destination && (

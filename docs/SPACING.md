@@ -250,7 +250,8 @@ to another offset.
 - **Nothing lifts on hover.** No shadow that appears or deepens, no upward
   move, no card that scales. A hovered card darkens its ring
   (`hover:ring-foreground/25`) or tints its background (`hover:bg-muted/40`);
-  a detail inside it may move (the arrow of a link card).
+  a detail inside it may move (the arrow of a link card steps forward, its
+  photo draws nearer inside its clipped frame: the trip cards).
 - **A touch screen never hovers.** A tooltip on something that is not a
   control (a column heading's definition, the focusable `span` that explains
   a disabled button) opens on a tap there, through `TooltipTrigger`; a

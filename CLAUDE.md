@@ -195,7 +195,7 @@ sensible markup:
   `hover:-translate-y-*`, no card that grows: elevation on hover is out. What
   answers the pointer instead is a darker ring (`hover:ring-foreground/25`), a
   background tint (`hover:bg-muted/40`), or a small move inside the element (an
-  arrow that nudges). A shadow that is always there (a floating button, a
+  arrow that steps forward, a photo that draws nearer inside its own frame). A shadow that is always there (a floating button, a
   popover) is not this.
 - To line figures up across a row of cards, pin them to the bottom
   (`mt-auto`); never try to equalise header heights, and keep variable content

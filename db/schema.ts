@@ -1373,6 +1373,38 @@ export const tripPhotos = pgTable(
   (t) => [index("trip_photos_trip_id_idx").on(t.tripId)]
 ).enableRLS();
 
+// What a copied itinerary message said about each thing, for the reader it was
+// made for. Figures are that reader's own part.
+export type TripMessageSnapshotItem = {
+  id: string;
+  title: string;
+  category: (typeof tripItemCategoryEnum.enumValues)[number];
+  scheduledOn: string | null;
+  endsOn: string | null;
+  low: number | null;
+  high: number | null;
+  booked: boolean;
+};
+
+// trip_message_copies: the last itinerary message copied for each reader of a
+// trip (member_id null is the whole trip), so the next one can open with what
+// changed since. One row a reader — the service replaces it.
+export const tripMessageCopies = pgTable(
+  "trip_message_copies",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    tripId: uuid("trip_id")
+      .notNull()
+      .references(() => trips.id, { onDelete: "cascade" }),
+    memberId: uuid("member_id").references(() => tripMembers.id, { onDelete: "cascade" }),
+    items: jsonb("items").$type<TripMessageSnapshotItem[]>().default([]).notNull(),
+    copiedAt: timestamp("copied_at", { withTimezone: true }).defaultNow().notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow().notNull(),
+  },
+  (t) => [index("trip_message_copies_trip_id_idx").on(t.tripId)]
+).enableRLS();
+
 // trip_shares: opaque tokens that grant read-only public access to a trip via
 // `/trips/{token}`. The invitee_email column is metadata only — we record who
 // the link was generated for; the link itself is the credential.

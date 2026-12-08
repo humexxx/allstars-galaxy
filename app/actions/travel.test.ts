@@ -25,6 +25,10 @@ vi.mock("@/lib/services/travel-service", () => ({
   updateTripShareExpiry: vi.fn(),
 }));
 
+vi.mock("@/lib/services/trip-message-service", () => ({
+  recordTripMessageCopy: vi.fn(),
+}));
+
 vi.mock("@/lib/services/travel-map-service", () => ({
   getTravelMap: vi.fn(),
 }));
@@ -53,8 +57,10 @@ import {
   updateTripShareExpiry,
 } from "@/lib/services/travel-service";
 import { getTravelMap } from "@/lib/services/travel-map-service";
+import { recordTripMessageCopy } from "@/lib/services/trip-message-service";
 
 import {
+  recordTripMessageCopyAction,
   getTravelMapAction,
   addTripItemAction,
   addTripPhotoAction,
@@ -625,6 +631,24 @@ describe("updateTripShareExpiryAction", () => {
     expect(noExpiry.success).toBe(false);
 
     expect(updateTripShareExpiry).not.toHaveBeenCalled();
+  });
+});
+
+describe("recordTripMessageCopyAction", () => {
+  it("remembers the copy for the reader, and leaves the open page alone", async () => {
+    const result = await recordTripMessageCopyAction({ tripId: TRIP_ID, memberId: null });
+
+    expect(result).toEqual({ success: true });
+    expect(recordTripMessageCopy).toHaveBeenCalledWith(USER_ID, { tripId: TRIP_ID, memberId: null });
+    // A refresh would move the record under the message still being sent around.
+    expect(revalidatePath).not.toHaveBeenCalled();
+  });
+
+  it("refuses an id that is not one", async () => {
+    const result = await recordTripMessageCopyAction({ tripId: "nope", memberId: null });
+
+    expect(result.success).toBe(false);
+    expect(recordTripMessageCopy).not.toHaveBeenCalled();
   });
 });
 

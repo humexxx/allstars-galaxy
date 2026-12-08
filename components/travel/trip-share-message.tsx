@@ -15,25 +15,32 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { Switch } from "@/components/ui/switch";
+import { recordTripMessageCopyAction } from "@/app/actions/travel";
+import { useReaderTimeZone } from "@/components/reader-time-zone";
 import { OptionRow } from "@/components/travel/message-option-row";
-import { tripMessage, type MessageLanguage } from "@/lib/travel/share-message";
-import type { TripWithRelations } from "@/types/travel";
+import { messageChanges, messageDays, tripMessage, type MessageLanguage } from "@/lib/travel/share-message";
+import { calendarDayInTimeZone } from "@/lib/utils/date";
+import type { TripMessageCopy, TripWithRelations } from "@/types/travel";
 
 const EVERYONE = "__everyone__";
 
 /**
  * The trip as a text to paste into a chat: who it is for, in which language,
  * with or without the money — and the message itself, as it will be sent.
- * Nothing is stored and nothing is sent from here; it is copied, or handed to
- * the phone's own share sheet.
+ * Nothing is sent from here; it is copied, or handed to the phone's own share
+ * sheet. What it said is remembered, so the next one can open with what
+ * changed since.
  */
 export function TripShareMessage({
   trip,
   baseUrl,
   scopeToMemberId = null,
+  copies = [],
 }: {
   trip: TripWithRelations;
   baseUrl: string;
+  /** The last message copied for each reader, as the page loaded it. */
+  copies?: TripMessageCopy[];
   /** Traveller in focus on the page: where the picker starts. */
   scopeToMemberId?: string | null;
 }): React.ReactElement {
@@ -43,6 +50,8 @@ export function TripShareMessage({
   );
   const [prices, setPrices] = useState(true);
   const [withLink, setWithLink] = useState(true);
+  const [withChanges, setWithChanges] = useState(true);
+  const timeZone = useReaderTimeZone();
   const [copied, setCopied] = useState(false);
   const copiedTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   useEffect(() => () => void (copiedTimer.current && clearTimeout(copiedTimer.current)), []);
@@ -60,15 +69,42 @@ export function TripShareMessage({
     return share ? `${baseUrl.replace(/\/$/, "")}/trips/${share.token}` : null;
   }, [trip.shares, memberId, baseUrl, now]);
 
+  // The page's copy, not a fresh one: copying does not move it, so the changes
+  // stay in the text while the same message goes to a second chat.
+  const last = copies.find((c) => c.memberId === memberId) ?? null;
+  const sinceDay = last ? calendarDayInTimeZone(new Date(last.copiedAt), timeZone).toISOString().slice(0, 10) : null;
+  const changeCount = last ? messageChanges(last.items, trip, { memberId, language, prices }).length : 0;
+  const changesHint =
+    sinceDay === null
+      ? "Nothing copied for them yet"
+      : changeCount === 0
+        ? `Nothing changed since ${messageDays(sinceDay, null, "en")}`
+        : `${changeCount} ${changeCount === 1 ? "change" : "changes"} since ${messageDays(sinceDay, null, "en")}`;
+
   const message = useMemo(
-    () => tripMessage(trip, { memberId, language, prices, link: withLink ? link : null }),
-    [trip, memberId, language, prices, withLink, link]
+    () =>
+      tripMessage(trip, {
+        memberId,
+        language,
+        prices,
+        link: withLink ? link : null,
+        since: withChanges && last && sinceDay ? { day: sinceDay, items: last.items } : null,
+      }),
+    [trip, memberId, language, prices, withLink, link, withChanges, last, sinceDay]
   );
+
+  // Best effort: a message that was copied is copied whether or not it was remembered.
+  // One sent without its waiting changes leaves them waiting for the next.
+  const remember = (): void => {
+    if (changeCount > 0 && !withChanges) return;
+    void recordTripMessageCopyAction({ tripId: trip.id, memberId }).catch(() => undefined);
+  };
 
   const copy = async (): Promise<void> => {
     try {
       await navigator.clipboard.writeText(message);
       setCopied(true);
+      remember();
       toast.success("Message copied");
       if (copiedTimer.current) clearTimeout(copiedTimer.current);
       copiedTimer.current = setTimeout(() => setCopied(false), 1500);
@@ -80,6 +116,7 @@ export function TripShareMessage({
   const share = async (): Promise<void> => {
     try {
       await navigator.share({ text: message });
+      remember();
     } catch {
       // Closing the share sheet is not an error worth a toast.
     }
@@ -141,6 +178,14 @@ export function TripShareMessage({
             checked={link !== null && withLink}
             onCheckedChange={setWithLink}
             disabled={link === null}
+          />
+        </OptionRow>
+        <OptionRow id="message-changes" label="Add latest changes" hint={changesHint}>
+          <Switch
+            id="message-changes"
+            checked={changeCount > 0 && withChanges}
+            onCheckedChange={setWithChanges}
+            disabled={changeCount === 0}
           />
         </OptionRow>
       </div>

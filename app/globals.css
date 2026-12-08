@@ -520,13 +520,15 @@ body {
     transform: scale(1);
     height: 1.25rem;
   }
-  /* It gives its line back as it goes, or the row would jump when it is gone. */
+  /* It gives its line back as it goes, or the row would jump when it is gone.
+     The border stays: a width under a pixel is drawn as a whole one, so it
+     never shrank and its two pixels went in the last frame. The margin takes
+     them back instead. */
   to {
     opacity: 0;
     height: 0;
-    margin-block: 0;
+    margin-block: -1px;
     padding-block: 0;
-    border-width: 0;
   }
 }
 @keyframes assistant-was-out {
@@ -538,6 +540,55 @@ body {
     margin-block: 0;
     opacity: 0;
     transform: translateY(-0.25rem);
+  }
+}
+/* A replaced value that sits in a line of others ("moved from Oct 26"): it
+   closes up sideways and takes the line's gap with it, so its neighbours
+   slide over instead of jumping when the preview lets go. */
+@keyframes assistant-was-inline-out {
+  from {
+    max-width: 14rem;
+  }
+  to {
+    max-width: 0;
+    padding-inline: 0;
+    margin-inline-end: calc(var(--was-gap, 0.75rem) * -1);
+    opacity: 0;
+  }
+}
+/* The arrow on a new price: it takes the chip's ink while the chip says
+   "done", then closes up with its own margin, leaving the figure alone. */
+@keyframes assistant-now-mark-out {
+  14%,
+  58% {
+    color: var(--success-foreground);
+    width: 0.75rem;
+  }
+  to {
+    color: var(--success-foreground);
+    width: 0;
+    margin-inline-end: 0;
+    opacity: 0;
+  }
+}
+/* A pending badge arriving: it opens its own line, so the row grows into the
+   proposal instead of snapping to it. Negative margins stand in for the
+   border, which cannot be drawn thinner than a pixel. */
+@keyframes assistant-badge-in {
+  from {
+    height: 0;
+    margin-block: -1px;
+    padding-block: 0;
+    opacity: 0;
+  }
+  to {
+    height: 1.25rem;
+  }
+}
+/* The air a pending row takes around itself, opening with it. */
+@keyframes assistant-pending-air {
+  from {
+    margin-block: 0;
   }
 }
 /* What only the proposal put there (the row of badges over a title): its own
@@ -607,6 +658,28 @@ body {
     :root[data-assistant-settling] & {
       animation: assistant-ghost-out 420ms 180ms var(--ease-emphasized) both;
     }
+  }
+}
+@utility assistant-was-inline {
+  @media (prefers-reduced-motion: no-preference) {
+    :root[data-assistant-settling] & {
+      overflow: hidden;
+      white-space: nowrap;
+      animation: assistant-was-inline-out 420ms 380ms var(--ease-emphasized) both;
+    }
+  }
+}
+@utility assistant-now-mark {
+  @media (prefers-reduced-motion: no-preference) {
+    :root[data-assistant-settling] & {
+      animation: assistant-now-mark-out 1100ms ease-in-out both;
+    }
+  }
+}
+@utility assistant-badge-in {
+  @media (prefers-reduced-motion: no-preference) {
+    overflow: hidden;
+    animation: assistant-badge-in 360ms var(--ease-emphasized) both;
   }
 }
 @utility assistant-leave {
@@ -738,7 +811,8 @@ body {
   background-position: -50% 0;
   animation:
     assistant-rise 500ms var(--ease-emphasized) both,
-    assistant-sheen 1100ms ease-out both;
+    assistant-sheen 1100ms ease-out both,
+    assistant-pending-air 360ms var(--ease-emphasized) both;
   @media (prefers-reduced-motion: reduce) {
     animation: none;
     background-image: none;

@@ -685,10 +685,12 @@ export const ProjectionChart = memo(function ProjectionChart({
   // Once, on mount: picking a point re-renders the chart, and replaying the
   // draw-in on every click wiped the lines and drew them again.
   const [intro, setIntro] = useState(true);
+  const measured = containerWidth !== null;
   useEffect(() => {
+    if (!measured) return;
     const done = window.setTimeout(() => setIntro(false), lineBegin + SWEEP_MS + STAGGER_MS);
     return () => window.clearTimeout(done);
-  }, [lineBegin]);
+  }, [lineBegin, measured]);
   const draw = (half: "past" | "future" | "whole", begin: number) =>
     reducedMotion || !intro
       ? { isAnimationActive: false }
@@ -716,6 +718,11 @@ export const ProjectionChart = memo(function ProjectionChart({
           , projected {formatMoneyFull(last.rawValue)} by {last.monthLabel}.
         </p>
       )}
+      {/* Drawn once the width is known: the measurement re-renders the chart,
+          and a re-render in the middle of the draw-in ends it on the spot. */}
+      {containerWidth === null ? (
+        <div className={cn(heightClass, "w-full")} />
+      ) : (
       <ChartContainer config={config} className={cn(heightClass, "w-full")}>
         <ComposedChart
           accessibilityLayer
@@ -1014,6 +1021,7 @@ export const ProjectionChart = memo(function ProjectionChart({
           />
         </ComposedChart>
       </ChartContainer>
+      )}
     </div>
   );
 });

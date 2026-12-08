@@ -512,6 +512,13 @@
       "when": 1796592996345,
       "tag": "0072_brainy_slapstick",
       "breakpoints": true
+    },
+    {
+      "idx": 73,
+      "version": "7",
+      "when": 1796688608490,
+      "tag": "0073_lyrical_franklin_richards",
+      "breakpoints": true
     }
   ]
 }

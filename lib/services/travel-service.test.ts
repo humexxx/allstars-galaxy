@@ -1049,12 +1049,10 @@ describe("getDashboardTravelSummary", () => {
       upcomingCount: 0,
       inProgressCount: 0,
       featured: [],
-      more: [],
-      moreCount: 0,
     });
   });
 
-  it("names the trips still to come after the two it features, and the next entry of each", async () => {
+  it("features two trips at most, each with the next entry of its itinerary", async () => {
     const trip = (id: string, startDate: string, endDate: string): unknown =>
       tripFixture({ id, title: id, startDate, endDate });
     queueSelect([
@@ -1073,8 +1071,7 @@ describe("getDashboardTravelSummary", () => {
 
     expect(out.featured.map((t) => t.id)).toEqual(["up-1", "up-2"]);
     expect(out.featured[0].next).toEqual({ title: "Flight out", category: "flight", on: "2026-07-01" });
-    expect(out.more.map((t) => t.id)).toEqual(["up-3"]);
-    expect(out.moreCount).toBe(1);
+    expect(out.upcomingCount).toBe(3);
   });
 
   it("skips what is already over when a trip is under way", async () => {
@@ -1090,7 +1087,7 @@ describe("getDashboardTravelSummary", () => {
     expect(out.featured[0].next).toEqual({ title: "Hotel", category: "lodging", on: "2026-06-01" });
   });
 
-  it("features the in-progress trip, then the next one, and folds item prices into a total", async () => {
+  it("features the in-progress trip, then the next one, and counts its items and travellers", async () => {
     const inProgress = tripFixture({
       id: "ip-1",
       startDate: "2026-06-01",
@@ -1108,8 +1105,8 @@ describe("getDashboardTravelSummary", () => {
     });
     // Service orders by startDate ASC so the historical trip comes first.
     queueSelect([past, inProgress, upcoming]);
-    // Item prices for the featured trip
-    queueSelect([{ price: "100.50" }, { price: "49.50" }, { price: null }, { price: "not-a-number" }]);
+    vi.mocked(db.$count).mockResolvedValueOnce(3);
+    queueSelect([{ title: "a" }, { title: "b" }, { title: "c" }, { title: "d" }]);
 
     const out = await getDashboardTravelSummary(USER_ID, "2026-06-05");
 
@@ -1121,23 +1118,11 @@ describe("getDashboardTravelSummary", () => {
       ["up-1", "upcoming"],
     ]);
     expect(out.featured[0].itemCount).toBe(4);
-    expect(out.featured[0].totalEstimate).toBeCloseTo(150);
+    expect(out.featured[0].travellers).toBe(3);
   });
 
-  it("prices a per-person item by its own attendees, on the reader's day", async () => {
-    // A guided hike for two of four travellers is two tickets. Without the
-    // attendee lists the card multiplied by the whole party and charged four.
-    vi.mocked(db.$count).mockResolvedValueOnce(4);
-    const trip = tripFixture({ id: "t-1", startDate: "2026-10-01", endDate: "2026-10-05" });
-    queueSelect([trip]);
-    queueSelect([
-      { id: "hike", price: "120", priceMax: null, priceUnit: "per_person", scheduledOn: null, endsOn: null },
-      { id: "train", price: "95", priceMax: null, priceUnit: "per_person", scheduledOn: null, endsOn: null },
-    ]);
-    queueSelect([
-      { itemId: "hike", memberId: "m-1" },
-      { itemId: "hike", memberId: "m-2" },
-    ]);
+  it("reads a trip's state on the reader's day", async () => {
+    queueSelect([tripFixture({ id: "t-1", startDate: "2026-10-01", endDate: "2026-10-05" })]);
 
     // Sep 30 for the reader, whatever the server's clock says: the trip has
     // not started yet.
@@ -1145,7 +1130,6 @@ describe("getDashboardTravelSummary", () => {
 
     expect(out.featured).toHaveLength(1);
     expect(out.featured[0].state).toBe("upcoming");
-    expect(out.featured[0].totalEstimate).toBe(120 * 2 + 95 * 4);
   });
 
   it("leads with the next upcoming trip and fills the second slot with the latest past one", async () => {
@@ -1171,7 +1155,6 @@ describe("getDashboardTravelSummary", () => {
       ["past-1", "past"],
     ]);
     expect(out.featured[0].itemCount).toBe(0);
-    expect(out.featured[0].totalEstimate).toBe(0);
   });
 
   it("shows the most recent past trips when nothing is upcoming", async () => {

@@ -85,7 +85,7 @@ function RailBody({ figures }: { figures: number }) {
 /**
  * `DashboardTravelCard`'s tiles: the same grid and the same tile (cover beside
  * the text from `@sm`, at least 176px tall; above it on a phone), with the
- * badge and dates, the title, the place, the next entry's box and the figures
+ * badge and dates, the title, the place, the next entry's box and the counts
  * pinned to the bottom, as in the real one.
  */
 function TripsBody() {
@@ -107,10 +107,7 @@ function TripsBody() {
                 <Skeleton className="h-5 w-48 max-w-full sm:h-6" />
                 <Skeleton className="h-4 w-40 max-w-full" />
                 <Skeleton className="h-11 w-full" />
-                <div className="mt-auto flex justify-between gap-4 pt-1">
-                  <Skeleton className="h-4 w-40" />
-                  <Skeleton className="h-5 w-16" />
-                </div>
+                <Skeleton className="mt-auto h-4 w-40" />
               </div>
             </div>
           </div>

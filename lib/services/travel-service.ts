@@ -6,7 +6,7 @@ import { cache } from "react";
 import { and, asc, desc, eq, inArray, isNotNull, isNull, notInArray, sql, type SQL } from "drizzle-orm";
 
 import { db } from "@/db";
-import { itemCost, tripCost } from "@/lib/travel/pricing";
+import { itemCost } from "@/lib/travel/pricing";
 
 /** `[{ itemId, memberId }]` → `Map<itemId, memberId[]>`, for payers and attendees alike. */
 function groupByItem(rows: { itemId: string; memberId: string }[]): Map<string, string[]> {
@@ -1146,22 +1146,13 @@ function buildScope(
 
 // ---------- Dashboard summary ----------
 
-/**
- * One-call summary for the /portal dashboard card. Picks a featured trip
- * (in-progress wins, then the next upcoming, then the most recent past) and
- * folds its items into a count + estimate so the card avoids a second query.
- */
-/** One trip as the dashboard card shows it: its state, items and estimate. */
+/** One trip as the dashboard card shows it: its state, who is going and what is next. */
 async function featuredTrip(pick: Trip, today: string): Promise<DashboardTravelFeaturedTrip> {
-  const [items, partySize, attendees, discounts, contributions] = await Promise.all([
+  const [items, travellers] = await Promise.all([
     db
       .select({
-        id: tripItems.id,
         title: tripItems.title,
         category: tripItems.category,
-        price: tripItems.price,
-        priceMax: tripItems.priceMax,
-        priceUnit: tripItems.priceUnit,
         scheduledOn: tripItems.scheduledOn,
         endsOn: tripItems.endsOn,
         sortOrder: tripItems.sortOrder,
@@ -1169,54 +1160,13 @@ async function featuredTrip(pick: Trip, today: string): Promise<DashboardTravelF
       .from(tripItems)
       .where(eq(tripItems.tripId, pick.id)),
     db.$count(tripMembers, eq(tripMembers.tripId, pick.id)),
-    // Who each item is for: a per-person price multiplies by its own
-    // attendees, not the whole party — a guided hike for two of four
-    // travellers is two tickets, and the card was charging four.
-    db
-      .select({ itemId: tripItemAttendees.itemId, memberId: tripItemAttendees.memberId })
-      .from(tripItemAttendees)
-      .innerJoin(tripItems, eq(tripItemAttendees.itemId, tripItems.id))
-      .where(eq(tripItems.tripId, pick.id)),
-    loadTripDiscounts(pick.id),
-    db
-      .select({ amount: tripContributions.amount })
-      .from(tripContributions)
-      .where(eq(tripContributions.tripId, pick.id)),
   ]);
-  const attendeesByItem = groupByItem(attendees ?? []);
-  // Who pays what moves the total only once somebody has a discount.
-  const hasDiscounts = discounts.byItem.size > 0 || discounts.anyMember;
-  const payersByItem = groupByItem(
-    hasDiscounts
-      ? await db
-          .select({ itemId: tripItemPayers.itemId, memberId: tripItemPayers.memberId })
-          .from(tripItemPayers)
-          .innerJoin(tripItems, eq(tripItemPayers.itemId, tripItems.id))
-          .where(eq(tripItems.tripId, pick.id))
-      : []
-  );
-  // Same maths as the trip page: summing the raw column reported a
-  // three-night hotel at one night's price and a per-person fare once.
   const state = tripState(pick, today);
-  const totalEstimate = tripCost(
-    await discounted(
-      pick.id,
-      items.map((i) => ({
-        ...i,
-        attendeeIds: attendeesByItem.get(i.id) ?? [],
-        payerIds: payersByItem.get(i.id) ?? [],
-      })),
-      discounts
-    ),
-    Math.max(1, partySize)
-  ).low;
   return {
     ...pick,
     state,
     itemCount: items.length,
-    totalEstimate,
-    travellers: partySize,
-    paid: (contributions ?? []).reduce((sum, c) => sum + (Number(c.amount) || 0), 0),
+    travellers,
     next: nextOnItinerary(items, state, today),
   };
 }
@@ -1248,10 +1198,8 @@ function nextOnItinerary(
     : null;
 }
 
-/** How many trips the dashboard card shows in full. */
+/** How many trips the dashboard card shows. */
 const FEATURED_TRIPS = 2;
-/** How many more it lists by name under them. */
-const MORE_TRIPS = 3;
 
 export async function getDashboardTravelSummary(
   userId: string,
@@ -1269,7 +1217,7 @@ export async function getDashboardTravelSummary(
     .orderBy(asc(trips.startDate));
 
   if (all.length === 0) {
-    return { totalTrips: 0, upcomingCount: 0, inProgressCount: 0, featured: [], more: [], moreCount: 0 };
+    return { totalTrips: 0, upcomingCount: 0, inProgressCount: 0, featured: [] };
   }
 
   const inProgress = all.filter((t) => tripState(t, today) === "in_progress");
@@ -1281,23 +1229,12 @@ export async function getDashboardTravelSummary(
   const picks = [...inProgress, ...upcoming, ...past.reverse()].slice(0, FEATURED_TRIPS);
 
   const featured = await Promise.all(picks.map((pick) => featuredTrip(pick, today)));
-  // Only what is still to come: a past trip fills an empty slot above, it is
-  // not something to list.
-  const ahead = [...inProgress, ...upcoming].slice(FEATURED_TRIPS);
 
   return {
     totalTrips: all.length,
     upcomingCount: upcoming.length,
     inProgressCount: inProgress.length,
     featured,
-    more: ahead.slice(0, MORE_TRIPS).map((t) => ({
-      id: t.id,
-      title: t.title,
-      startDate: t.startDate,
-      endDate: t.endDate,
-      color: t.color,
-    })),
-    moreCount: ahead.length,
   };
 }
 

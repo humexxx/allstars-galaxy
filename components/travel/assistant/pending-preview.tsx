@@ -1,6 +1,6 @@
 "use client";
 
-import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
+import { createContext, useContext, useEffect, useLayoutEffect, useMemo, useState, type ReactNode } from "react";
 import { Check } from "lucide-react";
 
 import { Badge } from "@/components/ui/badge";
@@ -112,7 +112,8 @@ export function PendingMarks({ preview, children }: { preview: TripPreview | nul
     };
   }, [settling]);
   const tripId = preview?.tripId;
-  useEffect(() => {
+  // Before the paint: one frame at full height is the shove this removes.
+  useLayoutEffect(() => {
     if (!proposalId || !tripId) return;
     const calm = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
     // What the proposal adds opens its own room, as what it removes closes it:
@@ -123,7 +124,12 @@ export function PendingMarks({ preview, children }: { preview: TripPreview | nul
       : [...document.querySelectorAll<HTMLElement>('[data-pending-row="add"]')].flatMap((row) => {
           const el = row.closest<HTMLElement>("[data-pending-box]") ?? row;
           if (typeof el.animate !== "function") return [];
+          // Measured with its badge at full size: the badge opens a line of
+          // its own, and a row measured before it grew snapped by that line.
+          const badges = [...el.querySelectorAll<HTMLElement>(".assistant-badge-in")];
+          badges.forEach((badge) => (badge.style.animation = "none"));
           const { height, paddingTop, paddingBottom } = getComputedStyle(el);
+          badges.forEach((badge) => badge.style.removeProperty("animation"));
           el.style.overflow = "hidden";
           boxes.push(el);
           const grow = el.animate(

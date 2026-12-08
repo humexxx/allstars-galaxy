@@ -6,6 +6,15 @@ import { safe, type ActionResult } from "@/lib/actions/safe";
 import { requireAdminCached } from "@/lib/services/auth-server";
 import { createDailyFinanceSnapshots } from "@/lib/services/finance-snapshot-service";
 import { createDailySnapshots } from "@/lib/services/snapshot-service";
+import { canUseAssistant } from "@/lib/ai/assistant/access";
+import { requireModuleContext } from "@/lib/services/module-access-service";
+import { previewTravelChanges, TravelChangeError } from "@/lib/services/travel-assistant-service";
+import { getTripWithRelations } from "@/lib/services/travel-service";
+import { emulatedChangeSet } from "@/lib/travel/assistant/emulate";
+import { getRequestTodayIso } from "@/lib/utils/request-today";
+import { idSchema } from "@/schemas/common";
+import { travelChangeSetSchema } from "@/schemas/travel-assistant";
+import type { TravelProposal } from "@/types/travel-assistant";
 
 type RunDailySnapshotsResult = {
   finance: { created: number; total: number; failed: number };
@@ -56,5 +65,39 @@ export async function runDailySnapshotsAction(): Promise<
         },
       },
     };
+  });
+}
+
+/**
+ * Dev/testing helper: a travel proposal as the assistant would make it, built
+ * from the trip's own rows without a message to the model, so the way a
+ * proposal lands on the page and settles can be watched on demand. It only
+ * previews (the same rolled-back transaction the assistant's tool runs);
+ * nothing is saved until the proposal is applied. Refused in production, and
+ * to an account without the assistant.
+ */
+export async function emulateTravelProposalAction(tripId: string): Promise<ActionResult<TravelProposal>> {
+  return safe("dev-tools:emulate-travel-proposal", async () => {
+    const ctx = await requireModuleContext("travel");
+    if (process.env.NODE_ENV === "production" || !(await canUseAssistant(ctx))) {
+      return { success: false, error: "Not available here" };
+    }
+    const id = idSchema.safeParse(tripId);
+    if (!id.success) return { success: false, error: "Open a trip first" };
+    const trip = await getTripWithRelations(id.data, ctx.effectiveUserId);
+    if (!trip) return { success: false, error: "Trip not found" };
+
+    const set = emulatedChangeSet(trip);
+    try {
+      const { lines, previews } = await previewTravelChanges(
+        ctx.effectiveUserId,
+        travelChangeSetSchema.parse(set),
+        await getRequestTodayIso()
+      );
+      return { success: true, data: { id: `emulated-${crypto.randomUUID()}`, set, lines, previews } };
+    } catch (err) {
+      if (err instanceof TravelChangeError) return { success: false, error: err.message };
+      throw err;
+    }
   });
 }

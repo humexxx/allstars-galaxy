@@ -2,9 +2,10 @@
 
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { useParams, usePathname, useRouter } from "next/navigation";
-import { Paperclip, X } from "lucide-react";
+import { Check, Paperclip, Sparkles, Undo2, X } from "lucide-react";
 import { toast } from "sonner";
 
+import { emulateTravelProposalAction } from "@/app/actions/dev-tools";
 import { applyTravelChangesAction, undoTravelChangesAction } from "@/app/actions/travel-assistant";
 import { AssistantButton, ChatHeader, ChatWindow } from "@/components/assistant/chat-window";
 import { Composer } from "@/components/assistant/composer";
@@ -15,6 +16,7 @@ import {
   Suggestions,
   UserBubble,
 } from "@/components/assistant/messages";
+import { useDevToolsCommands, useRegisterDevTool } from "@/components/dev-tools/dev-tools-context";
 import { Button } from "@/components/ui/button";
 import { Spinner } from "@/components/ui/spinner";
 import { useIsMobile } from "@/hooks/use-mobile";
@@ -51,6 +53,8 @@ const SUGGESTIONS = [
 ];
 
 const TRAVEL = "/portal/entertainment/travel-planner";
+/** The dev drawer's closing slide, waited out before a dev tool changes the page. */
+const DRAWER_CLOSE_MS = 350;
 const OFFLINE = { success: false as const, error: "Could not reach the server. Nothing was saved. Try again." };
 
 /**
@@ -283,6 +287,92 @@ export function TravelAssistant({ children }: { children?: ReactNode }) {
     setOpen(true);
     setUnread(false);
   };
+
+  // The dev drawer's way to watch a proposal land and settle without a
+  // message to the model. The tools are built once (the drawer re-registers
+  // on identity), so they reach this render's state through a ref.
+  const devTools = useDevToolsCommands();
+  const devRef = useRef({
+    emulate: async (): Promise<void> => {},
+    apply: async (): Promise<void> => {},
+    undo: (): void => {},
+  });
+  useEffect(() => {
+    // The drawer covers the page: it closes first, so the change is seen.
+    // From a timer: the drawer runs a tool inside a transition, which would
+    // hold the closing back until the tool is done.
+    const leaveDrawer = async (): Promise<void> => {
+      window.setTimeout(() => devTools?.setOpen(false), 0);
+      await new Promise((done) => window.setTimeout(done, DRAWER_CLOSE_MS));
+    };
+    devRef.current = {
+      emulate: async () => {
+        if (!tripId) {
+          toast.error("Open a trip first");
+          return;
+        }
+        await leaveDrawer();
+        const result = await emulateTravelProposalAction(tripId).catch(() => OFFLINE);
+        if (!result.success) {
+          toast.error(result.error);
+          return;
+        }
+        const proposal = result.data;
+        setEntries((all) => [
+          ...all.map((e) => (e.kind === "proposal" && e.state === "open" ? { ...e, state: "cancelled" as const } : e)),
+          { kind: "proposal", id: chat.newId(), proposal, state: "open" },
+        ]);
+        showOnPage(proposal);
+      },
+      apply: async () => {
+        if (!waiting) {
+          toast.error("No proposal is waiting. Emulate one first.");
+          return;
+        }
+        await leaveDrawer();
+        void apply(waiting);
+      },
+      undo: () => {
+        window.setTimeout(() => devTools?.setOpen(false), 0);
+        const last = entries.findLast(
+          (e): e is ProposalEntry => e.kind === "proposal" && e.state === "applied" && Boolean(e.undoToken)
+        );
+        if (last) void undo(last);
+        else toast.error("Nothing applied to undo");
+      },
+    };
+  });
+  const [emulateTool] = useState(() => ({
+    id: "travel:emulate-ai-changes",
+    kind: "action" as const,
+    label: "Emulate AI changes",
+    description:
+      "Draw a proposal on the open trip as the assistant would: a price, a moved day, a new row, a removal and a reordered day. Nothing is saved.",
+    section: "Travel assistant",
+    icon: Sparkles,
+    onRun: () => devRef.current.emulate(),
+  }));
+  const [applyTool] = useState(() => ({
+    id: "travel:apply-ai-changes",
+    kind: "action" as const,
+    label: "Apply the changes",
+    description: "Apply the proposal that is waiting, to watch it settle into the page. This saves it; undo it below.",
+    section: "Travel assistant",
+    icon: Check,
+    onRun: () => devRef.current.apply(),
+  }));
+  const [undoTool] = useState(() => ({
+    id: "travel:undo-ai-changes",
+    kind: "action" as const,
+    label: "Undo the last applied",
+    description: "Put the trip back as it was before the last proposal applied here.",
+    section: "Travel assistant",
+    icon: Undo2,
+    onRun: () => devRef.current.undo(),
+  }));
+  useRegisterDevTool(emulateTool);
+  useRegisterDevTool(applyTool);
+  useRegisterDevTool(undoTool);
 
   return (
     <PendingProposalProvider value={pending}>

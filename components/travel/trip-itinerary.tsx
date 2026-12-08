@@ -534,13 +534,16 @@ function ItemRow({
               {repriced ? (
                 // A soft chip in the proposal's own blue, with which way the
                 // price went; the solid slab it replaces shouted over the row.
-                <Mono className="assistant-now ml-auto flex w-fit items-center gap-1 whitespace-nowrap rounded-md bg-primary/10 px-1.5 py-0.5 text-xs font-medium text-primary ring-1 ring-inset ring-primary/25 dark:bg-primary/15">
+                // A block of text with the arrow in its line, not a flex row: a
+                // flex row takes its baseline from the arrow, which sat the
+                // rest of the grid row two pixels lower until the chip left.
+                <Mono className="assistant-now ml-auto block w-fit whitespace-nowrap rounded-md bg-primary/10 px-1.5 py-0.5 text-xs font-medium text-primary ring-1 ring-inset ring-primary/25 dark:bg-primary/15">
                   {priceWas && mine.high !== priceWas.high && (
                     <>
                       {mine.high < priceWas.high ? (
-                        <ArrowDown aria-hidden className="size-3 text-success" />
+                        <ArrowDown aria-hidden className="assistant-now-mark mr-1 inline size-3 align-middle text-success" />
                       ) : (
-                        <ArrowUp aria-hidden className="size-3 text-warning" />
+                        <ArrowUp aria-hidden className="assistant-now-mark mr-1 inline size-3 align-middle text-warning" />
                       )}
                       <span className="sr-only">{mine.high < priceWas.high ? "Down to" : "Up to"}</span>
                     </>
@@ -583,7 +586,7 @@ function ItemRow({
         <div className="col-start-1 row-start-2 flex flex-wrap items-center gap-x-3 gap-y-0.5 text-xs text-muted-foreground">
           <span className="capitalize">{meta.label}</span>
           {(moved("scheduledOn") || moved("endsOn")) && (
-            <span className="rounded bg-primary/10 px-1.5 text-primary">
+            <span className="assistant-was-inline rounded bg-primary/10 px-1.5 text-primary">
               moved from {before!.scheduledOn ? formatShortDay(before!.scheduledOn) : "no date"}
             </span>
           )}

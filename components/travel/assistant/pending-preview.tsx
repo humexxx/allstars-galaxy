@@ -115,7 +115,29 @@ export function PendingMarks({ preview, children }: { preview: TripPreview | nul
   useEffect(() => {
     if (!proposalId || !tripId) return;
     const calm = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    // What the proposal adds opens its own room, as what it removes closes it:
+    // a row landing at full height shoved everything under it down in a frame.
+    const boxes: HTMLElement[] = [];
+    const opening = calm
+      ? []
+      : [...document.querySelectorAll<HTMLElement>('[data-pending-row="add"]')].flatMap((row) => {
+          const el = row.closest<HTMLElement>("[data-pending-box]") ?? row;
+          if (typeof el.animate !== "function") return [];
+          const { height, paddingTop, paddingBottom } = getComputedStyle(el);
+          el.style.overflow = "hidden";
+          boxes.push(el);
+          const grow = el.animate(
+            [{ height: "0px", paddingTop: "0px", paddingBottom: "0px" }, { height, paddingTop, paddingBottom }],
+            { duration: 360, easing: "cubic-bezier(0.2, 0, 0, 1)" }
+          );
+          grow.onfinish = () => el.style.removeProperty("overflow");
+          return [grow];
+        });
     document.querySelector("[data-pending]")?.scrollIntoView({ behavior: calm ? "auto" : "smooth", block: "center" });
+    return () => {
+      opening.forEach((a) => a.cancel());
+      boxes.forEach((el) => el.style.removeProperty("overflow"));
+    };
   }, [proposalId, tripId]);
   return <MarksContext.Provider value={preview}>{children}</MarksContext.Provider>;
 }
@@ -227,7 +249,7 @@ export function PendingBadge({
     <Badge
       data-pending={mark}
       variant={mark === "remove" ? "destructive" : "info"}
-      className={cn("gap-1 text-2xs", className)}
+      className={cn("assistant-badge-in gap-1 text-2xs", className)}
     >
       <span
         aria-hidden

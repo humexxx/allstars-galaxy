@@ -10,6 +10,7 @@ vi.mock("next/navigation", () => ({
   useRouter: () => router,
   usePathname: () => `/portal/entertainment/travel-planner/${TRIP}`,
 }));
+vi.mock("@/app/actions/dev-tools", () => ({ emulateTravelProposalAction: vi.fn() }));
 vi.mock("@/app/actions/travel-assistant", () => ({
   applyTravelChangesAction: vi.fn(),
   undoTravelChangesAction: vi.fn(),

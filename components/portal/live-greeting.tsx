@@ -1,12 +1,15 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import { Clock, Sparkles } from "lucide-react";
+import { Sparkles } from "lucide-react";
 
 import { useDevToolsCommands, useRegisterDevTool } from "@/components/dev-tools/dev-tools-context";
 import { useReaderTimeZone } from "@/components/reader-time-zone";
 import { cn } from "@/lib/utils";
 import { DAY_PARTS, greeting, greetingFor, msToNextHour } from "@/lib/utils/greeting";
+
+/** How long the played change stays up before the check puts the real greeting back. */
+const PLAY_BACK_MS = 2500;
 
 type Shown = { text: string; previous: string | null; moved: boolean };
 
@@ -51,23 +54,12 @@ export function LiveGreeting({ initial, name }: { initial: string; name: string 
   useEffect(() => {
     current.current = { timeZone, name };
   }, [timeZone, name]);
-  const [checkTool] = useState(() => ({
-    id: "dashboard:check-greeting",
-    kind: "action" as const,
-    label: "Check the greeting now",
-    description: "Run the hourly check: the greeting goes to the one for this hour, if it is another.",
-    section: "Dashboard",
-    icon: Clock,
-    onRun: () => {
-      window.setTimeout(() => devTools?.setOpen(false), 0);
-      show(greeting(current.current.timeZone, current.current.name));
-    },
-  }));
   const [playTool] = useState(() => ({
     id: "dashboard:play-greeting",
     kind: "action" as const,
     label: "Play the greeting change",
-    description: "Move the greeting to the next part of the day, to watch it change. The next check puts it back.",
+    description:
+      "Move the greeting to the next part of the day, then run the hourly check, which puts it back.",
     section: "Dashboard",
     icon: Sparkles,
     onRun: () => {
@@ -77,9 +69,12 @@ export function LiveGreeting({ initial, name }: { initial: string; name: string 
         const text = greetingFor(DAY_PARTS[(at + 1) % DAY_PARTS.length], current.current.name);
         return { text, previous: now.text, moved: true };
       });
+      window.setTimeout(
+        () => show(greeting(current.current.timeZone, current.current.name)),
+        PLAY_BACK_MS
+      );
     },
   }));
-  useRegisterDevTool(checkTool);
   useRegisterDevTool(playTool);
 
   return (

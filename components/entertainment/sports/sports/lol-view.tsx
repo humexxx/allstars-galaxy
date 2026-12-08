@@ -50,6 +50,7 @@ import {
 } from "@/types/sports";
 
 import { ChampionCard } from "../shared/champion-card";
+import { CompetitionRail } from "../shared/competition-rail";
 import { KnockoutBracket } from "../shared/knockout-bracket";
 import { Last5Form } from "../shared/last-5-form";
 import { NewsTab } from "../shared/news-list";
@@ -106,6 +107,12 @@ export function LolView({ data, news = [], initialTab, initialRegion }: LolViewP
   const [region, setRegion] = useState<LolRegion>(
     data.splits.find((s) => s.region === initialRegion)?.region ?? data.splits[0]?.region ?? "lec"
   );
+  // Back and Forward move the address without a tap here: follow it.
+  const [regionAsked, setRegionAsked] = useState(initialRegion);
+  if (regionAsked !== initialRegion) {
+    setRegionAsked(initialRegion);
+    setRegion(data.splits.find((s) => s.region === initialRegion)?.region ?? data.splits[0]?.region ?? "lec");
+  }
   const latest = useMemo(
     () => data.splits.find((s) => s.region === region) ?? data.splits[0],
     [data.splits, region],
@@ -183,6 +190,18 @@ export function LolView({ data, news = [], initialTab, initialRegion }: LolViewP
   );
   const newsTrigger = hasNews && <TabsTrigger value="news">News</TabsTrigger>;
 
+  // The league or event on screen is part of the address, so a refresh keeps
+  // it and Back walks between them. Every one of them came with the page, so
+  // the address is all that changes: no request is made.
+  const pickRegion = (next: LolRegion): void => {
+    setRegion(next);
+    window.history.pushState(null, "", `?sport=lol&league=${next}`);
+  };
+  const railGroups = [
+    { label: "International", items: data.splits.filter((s) => s.international).map((s) => ({ id: s.region, name: s.name })) },
+    { label: "Leagues", items: data.splits.filter((s) => !s.international).map((s) => ({ id: s.region, name: s.name })) },
+  ];
+
   return (
     <Tabs value={tab} onValueChange={setTab} className="gap-6">
       <SportShell
@@ -193,7 +212,7 @@ export function LolView({ data, news = [], initialTab, initialRegion }: LolViewP
         title={split.name}
         subtitle={split.name.includes(String(split.season)) ? "League of Legends" : `League of Legends · ${split.season}`}
         titleMenu={
-          <DropdownMenuRadioGroup value={region} onValueChange={(v) => setRegion(v as LolRegion)}>
+          <DropdownMenuRadioGroup value={region} onValueChange={(v) => pickRegion(v as LolRegion)}>
             {/* International events first: they are the ones that matter most. */}
             {[
               { label: "International", splits: data.splits.filter((s) => s.international) },
@@ -213,6 +232,7 @@ export function LolView({ data, news = [], initialTab, initialRegion }: LolViewP
               ))}
           </DropdownMenuRadioGroup>
         }
+        rail={<CompetitionRail label="Leagues and events" groups={railGroups} value={region} onPick={pickRegion} />}
         tabs={
           <TabsList variant="line">
             {split.champion && playoffsTrigger}

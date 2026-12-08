@@ -19,6 +19,8 @@ type WorldCupViewProps = {
   data: FootballLeagueData;
   /** Football's competitions, under the title: the World Cup is one of its leagues. */
   leagues?: ReactNode;
+  /** The same competitions as a row of chips (`CompetitionRail`). */
+  rail?: ReactNode;
   /** ESPN's World Cup news; no News tab without any. */
   news?: NewsStory[];
   /** `?tab=`: the tab to open on, when the tournament has it. */
@@ -28,6 +30,7 @@ type WorldCupViewProps = {
 export function WorldCupView({
   data,
   leagues,
+  rail,
   news = [],
   initialTab,
 }: WorldCupViewProps): React.ReactElement {
@@ -56,6 +59,7 @@ export function WorldCupView({
         title={data.league.name}
         subtitle={`${data.league.region} · ${data.league.season}`}
         titleMenu={leagues}
+        rail={rail}
         tabs={
           <TabsList variant="line">
             {hasGroups && <TabsTrigger value="groups">Groups</TabsTrigger>}

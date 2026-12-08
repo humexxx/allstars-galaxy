@@ -33,6 +33,19 @@ import { revealInRow, scrollByFrom } from "./scroll";
  */
 export const SportHubControls = createContext<ReactNode>(null);
 
+/**
+ * Told which tab the reader opened, by its value. The hub writes it into the
+ * address, so a refresh, Back and a copied link keep the tab; a page outside
+ * the hub (a race, a tournament) gives none, and its tabs stay its own.
+ */
+export const SportTabShown = createContext<((tab: string) => void) | null>(null);
+
+/** A Radix tab's value, from the id it gives its trigger (`…-trigger-<value>`). */
+function tabValue(trigger: Element | null): string | null {
+  const at = trigger?.id.lastIndexOf("-trigger-") ?? -1;
+  return trigger && at >= 0 ? trigger.id.slice(at + "-trigger-".length) : null;
+}
+
 type SportShellProps = {
   /** The sport, whose emoji (the sport picker's) leads the title. */
   sportId?: SportId;
@@ -58,6 +71,11 @@ type SportShellProps = {
    * without going back to its list between each.
    */
   siblings?: { previous?: SiblingPage; next?: SiblingPage };
+  /**
+   * The same competitions in sight, as a row of chips between the name and the
+   * tabs (`CompetitionRail`).
+   */
+  rail?: ReactNode;
   /** Tab strip: the sticky row under the name. */
   tabs?: ReactNode;
   children: ReactNode;
@@ -89,11 +107,13 @@ export function SportShell({
   titleMenu,
   parent,
   siblings,
+  rail,
   tabs,
   children,
   className,
 }: SportShellProps): React.ReactElement {
   const hubControls = useContext(SportHubControls);
+  const tabShown = useContext(SportTabShown);
   const emoji = ownEmoji ?? (sportId && SPORTS_BY_ID.get(sportId)?.emoji);
   const titleRef = useRef<HTMLDivElement>(null);
   const tabsRef = useRef<HTMLDivElement>(null);
@@ -124,12 +144,14 @@ export function SportShell({
       );
       if (!picked) return;
       revealSelectedTab();
+      const value = tabValue(scroller.querySelector(SELECTED_TAB));
+      if (value) tabShown?.(value);
       const hidden = tabsRow.getBoundingClientRect().bottom - content.getBoundingClientRect().top;
       if (hidden > 0) scrollByFrom(content, -hidden);
     });
     observer.observe(tabsRow, { subtree: true, childList: true, attributes: true, attributeFilter: ["aria-selected"] });
     return () => observer.disconnect();
-  }, [hasTabs]);
+  }, [hasTabs, tabShown]);
 
   // The compact name takes its width out of the tabs' scroller, which can
   // leave the selected tab past the edge (LoL's fourth).
@@ -234,6 +256,7 @@ export function SportShell({
           </div>
         )}
       </div>
+      {rail}
       {tabs && (
         // globals.css gives what follows `data-sport-tabs` a scroll margin, so
         // a control that takes focus is scrolled clear of the bar.

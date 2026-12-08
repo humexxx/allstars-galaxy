@@ -11,7 +11,7 @@ import type { SavedTeamFilter, SportId } from "@/types/sports";
 
 import { ManageFavoritesSheet } from "./manage-favorites-sheet";
 import { recallSport, rememberSport, seenKey } from "./seen-sports";
-import { SportHubControls } from "./shared/sport-shell";
+import { SportHubControls, SportTabShown } from "./shared/sport-shell";
 import { SavedTeamFilterProvider } from "./shared/team-filter-context";
 import { SportsTodayProvider } from "./shared/time-zone-context";
 import { favoritesFirst, SportPicker } from "./sport-picker";
@@ -52,6 +52,7 @@ const SPORT_PICKER = '[role="group"][aria-label="Sports"]';
  */
 const RETURN_TO = {
   title: 'h1 [aria-haspopup="menu"]',
+  rail: '[data-competition-rail] [aria-current="true"]',
   sport: `${SPORT_PICKER} [aria-current="page"]`,
   view: null,
 } as const;
@@ -61,8 +62,17 @@ type ReturnTo = keyof typeof RETURN_TO;
 /** The title's menu is portalled to <body>, so a league picked in it is never inside the content. */
 function returnFrom(active: Element | null, content: HTMLElement | null): ReturnTo | null {
   if (active?.closest('[role="menu"]')) return "title";
+  if (active?.closest("[data-competition-rail]")) return "rail";
   if (active?.closest(SPORT_PICKER)) return "sport";
   return content?.contains(active) ? "view" : null;
+}
+
+/**
+ * League of Legends arrives with every league and event in one payload, and
+ * `?league=` only says which is on screen: one view, whichever it names.
+ */
+function viewKey(sport: SportId, league: string | null): string {
+  return seenKey(sport, sport === "lol" ? null : league);
 }
 
 export function SportsHub({
@@ -84,7 +94,7 @@ export function SportsHub({
 
   // Each sport is remembered as it arrives, by the address that asked for it.
   const league = useSearchParams().get("league");
-  const currentKey = seenKey(activeSport, league);
+  const currentKey = viewKey(activeSport, league);
   useEffect(() => {
     rememberSport(viewerId, currentKey, { payload, teamFilter, today });
   }, [viewerId, currentKey, payload, teamFilter, today]);
@@ -100,7 +110,7 @@ export function SportsHub({
       const sport = (params.get("sport") as SportId | null) ?? activeSport;
       returnTo.current = returnFrom(document.activeElement, contentRef.current);
       setTarget(sport);
-      setTargetKey(seenKey(sport, params.get("league")));
+      setTargetKey(viewKey(sport, params.get("league")));
       startLoading(() => router.push(href, { scroll: false }));
     },
     [router, activeSport]
@@ -131,6 +141,34 @@ export function SportsHub({
     if (!loading) returnTo.current = null;
   }, [loading, shownKey, skeleton]);
 
+  // The tab on screen is part of the address: a refresh, Back and a copied
+  // link keep it. Written with the History API, so no request is made. The
+  // address then names a tab the view is already on, and the page's next
+  // render (after a team pick saves, say) hands it back as `initialTab`: that
+  // must not rebuild the view, which a link to another tab still has to.
+  const asked = initialTab ?? "";
+  const [ownTab, setOwnTab] = useState<string | null>(null);
+  const [seenTab, setSeenTab] = useState(asked);
+  const [tabKey, setTabKey] = useState(asked);
+  const [tabsOf, setTabsOf] = useState(currentKey);
+  if (tabsOf !== currentKey) {
+    setTabsOf(currentKey);
+    setOwnTab(null);
+  } else if (asked !== seenTab) {
+    setSeenTab(asked);
+    if (asked !== ownTab) {
+      setTabKey(asked);
+      setOwnTab(null);
+    }
+  }
+  const tabShown = useCallback((tab: string): void => {
+    setOwnTab(tab);
+    const url = new URL(window.location.href);
+    if (url.searchParams.get("tab") === tab) return;
+    url.searchParams.set("tab", tab);
+    window.history.replaceState(null, "", url);
+  }, []);
+
   // Render favourites first so the user lands on their most-watched sports.
   const orderedSports = useMemo(() => favoritesFirst(favSet), [favSet]);
   const shownSport = loading && target ? target : activeSport;
@@ -158,6 +196,7 @@ export function SportsHub({
         <p role="status" className="sr-only">
           {loading ? `Loading ${loadingLabel ?? "sport"}…` : ""}
         </p>
+        <SportTabShown.Provider value={tabShown}>
         <div ref={contentRef} tabIndex={-1} aria-busy={loading} className="outline-none">
           {shown ? (
             // Keyed by address: a copy and the fresh one of the same sport are
@@ -170,7 +209,7 @@ export function SportsHub({
                       screen (the assistant's) opens it, which a view's
                       uncontrolled tabs would otherwise ignore. */}
                   <SportContent
-                    key={copy ? "" : (initialTab ?? "")}
+                    key={copy ? "" : tabKey}
                     payload={shown.payload}
                     initialTab={copy ? undefined : initialTab}
                     league={league}
@@ -182,6 +221,7 @@ export function SportsHub({
             <SportSkeleton sport={target ?? activeSport} />
           )}
         </div>
+        </SportTabShown.Provider>
       </SportHubControls.Provider>
     </SportsNavigationContext.Provider>
   );

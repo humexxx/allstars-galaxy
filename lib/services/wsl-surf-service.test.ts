@@ -184,6 +184,28 @@ describe("getSurfData", () => {
     expect(data.events[0].startDate).toBe("2025-04-01");
   });
 
+  it("lists next season's announced stops after a season that is over", async () => {
+    const over = SCHEDULE.replaceAll("event-status--upcoming", "event-status--over");
+    const next = SCHEDULE.replaceAll("/events/2026/", "/events/2027/").replaceAll("event-status--over", "event-status--upcoming");
+    const spy = site({ ...SAVED, "/events/2026/ct?all=1": over, "/events/2027/ct?all=1": next });
+    const data = await getSurfData();
+    expect(data.season).toBe(2026);
+    expect(data.events.filter((e) => e.startDate.startsWith("2027")).every((e) => e.status === "upcoming")).toBe(true);
+    expect(data.events.at(-1)?.startDate.slice(0, 4)).toBe("2027");
+    expect(spy.mock.calls.map(([url]) => url)).toContain("https://www.worldsurfleague.com/athletes/tour/mct?year=2026");
+  });
+
+  it("keeps the season just surfed, with the new one's stops after it, until the new one starts", async () => {
+    vi.setSystemTime(new Date("2027-01-05T12:00:00Z"));
+    const over = SCHEDULE.replaceAll("event-status--upcoming", "event-status--over");
+    const next = SCHEDULE.replaceAll("/events/2026/", "/events/2027/").replaceAll("event-status--over", "event-status--upcoming");
+    site({ ...SAVED, "/events/2026/ct?all=1": over, "/events/2027/ct?all=1": next });
+    const data = await getSurfData();
+    expect(data.season).toBe(2026);
+    expect(data.events[0].status).toBe("completed");
+    expect(data.events.at(-1)?.status).toBe("upcoming");
+  });
+
   it("keeps the last good schedule rather than reading a stop's unreadable status as upcoming", async () => {
     site({ ...SAVED, "/events/2026/ct?all=1": SCHEDULE.replaceAll("event-status--", "event-state--") });
     expect(await getSurfData()).toBe(SURF_DATA);

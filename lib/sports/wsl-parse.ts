@@ -90,7 +90,7 @@ function eventStatus(modifier: string): SurfStatus | "canceled" {
  * A stop as the service needs it: with the men's stat event id from its row,
  * which picks the men's draw off the joint event's results page.
  */
-export type WslEvent = SurfEvent & { statEventId?: string };
+export type WslEvent = SurfEvent & { statEventId?: string; year?: number };
 
 /**
  * The Championship Tour's stops, `tr.event-{statEventId}`, in date order.
@@ -99,6 +99,10 @@ export type WslEvent = SurfEvent & { statEventId?: string };
  * wrong year reads as empty rather than mis-dated. A cancelled stop is left
  * out too: the tour's status has no word for it, and listed as live or
  * upcoming it would be featured.
+ *
+ * A stop announced before it has a page of its own is a name with no link
+ * (most of next season's, months ahead): it is listed while still to come,
+ * under an id made from its row, with no slug — there is no draw to read.
  *
  * Throws on a stop whose status cannot be read: defaulting it would turn the
  * whole season "upcoming" on a renamed class, and the cache would keep that.
@@ -109,21 +113,30 @@ export function parseSchedule(html: string, year: number): WslEvent[] {
     const [, statEventId, cells] = row;
     const anchor = /<a\s[^>]*class="event-schedule-details__event-name"[^>]*>([\s\S]*?)<\/a>/.exec(cells);
     const link = anchor && /\/events\/(\d{4})\/ct\/(\d+)\/([^/?#"]+)/.exec(anchor[0]);
+    const announced = anchor
+      ? null
+      : /<span\s[^>]*class="event-schedule-details__event-name"[^>]*>([\s\S]*?)<span\s[^>]*class="event-schedule-details__(?:sponsor|location)"/.exec(
+          cells
+        );
     const dateText = /class="event-date-range[^"]*"[^>]*>([\s\S]*?)<\/td>/.exec(cells)?.[1];
     const dates = dateText ? parseDateRange(htmlText(dateText), year) : null;
-    if (!anchor || !link || Number(link[1]) !== year || !dates) continue;
+    if (!dates) continue;
+    if (anchor ? !link || Number(link[1]) !== year : !announced) continue;
+    const id = link ? link[2] : `stat-${statEventId}`;
     const modifier = /\bevent-status--([a-z-]+)/.exec(cells)?.[1];
-    if (!modifier) throw new Error(`wsl: no status read for event ${link[2]}`);
+    if (!modifier) throw new Error(`wsl: no status read for event ${id}`);
     const status = eventStatus(modifier);
     if (status === "canceled") continue;
+    if (!link && status !== "upcoming") continue;
 
-    const name = htmlText(anchor[1].split(/<span[^>]*event-schedule-details__sponsor/)[0])
+    const title = anchor ? anchor[1] : (announced?.[1] ?? "");
+    const name = htmlText(title.split(/<span[^>]*event-schedule-details__sponsor/)[0])
       .replace(/\s+Presented By\b.*$/i, "")
       .trim();
     const stop = Number(/Event\s+(\d+)/.exec(textIn(cells, "event-tour-details__secondary") ?? "")?.[1]);
     events.push({
-      id: link[2],
-      slug: link[3],
+      id,
+      slug: link ? link[3] : "",
       name,
       location: textIn(cells, "event-schedule-details__location", "span") ?? "",
       ...dates,

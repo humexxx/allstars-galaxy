@@ -94,18 +94,34 @@ function resultsPath(year: number, eventId: string, slug: string, statEventId: s
 
 type SurfSeason = { season: number; events: WslEvent[] };
 
+/** A season's stops, each carrying its year: two seasons can share a list. */
+async function readStops(season: number, signal: AbortSignal): Promise<WslEvent[]> {
+  const html = await fetchPage(schedulePath(season), { missingIsEmpty: true, signal });
+  return parseSchedule(html, season).map((event) => ({ ...event, year: season }));
+}
+
 /**
- * The season's stops, the previous season's while the new one lists none —
- * in January the next tour may not be published yet. Throws when neither
- * lists a stop, so the cache keeps its last good schedule. One timeout covers
- * both reads.
+ * The tour as it stands: the season being surfed, and between two seasons
+ * the one just finished with the next one's stops after it, as far as they
+ * are announced. From its last final (September) to its first heat (March
+ * or April) a season on its own was either all results or, from January 1,
+ * a handful of dates with no ranking; the reader wants the champion and what
+ * comes next. Throws when no season lists a stop, so the cache keeps its
+ * last good schedule. One timeout covers every read.
  */
 async function fetchSchedule(year: number): Promise<SurfSeason> {
   const signal = upstreamSignal();
-  for (const season of [year, year - 1]) {
-    const events = parseSchedule(await fetchPage(schedulePath(season), { missingIsEmpty: true, signal }), season);
-    if (events.length > 0) return { season, events };
+  const current = await readStops(year, signal);
+  const started = current.some((e) => e.status !== "upcoming");
+  if (started) {
+    const over = current.every((e) => e.status === "completed");
+    if (!over) return { season: year, events: current };
+    const next = await readStops(year + 1, signal).catch((): WslEvent[] => []);
+    return { season: year, events: [...current, ...next] };
   }
+  const previous = await readStops(year - 1, signal);
+  if (previous.length > 0) return { season: year - 1, events: [...previous, ...current] };
+  if (current.length > 0) return { season: year, events: current };
   throw new Error(`wsl: no Championship Tour stops listed for ${year} or ${year - 1}`);
 }
 
@@ -190,8 +206,10 @@ const getFinal = cachedFeed<[number, string, string, string], SurfFinal | null>(
 );
 
 function drawFor(season: number, event: WslEvent): Promise<SurfDraw | null> {
+  // Announced, with no page of its own yet: nothing to read.
+  if (!event.slug) return Promise.resolve(null);
   const read = event.status === "live" ? getLiveDraw : getDraw;
-  return read(season, event.id, event.slug, event.statEventId ?? "", event.status !== "upcoming");
+  return read(event.year ?? season, event.id, event.slug, event.statEventId ?? "", event.status !== "upcoming");
 }
 
 /**
@@ -201,6 +219,7 @@ function drawFor(season: number, event: WslEvent): Promise<SurfDraw | null> {
  */
 async function finalFor(season: number, event: WslEvent): Promise<SurfFinal | null> {
   const stat = event.statEventId ?? "";
+  season = event.year ?? season;
   if (Date.parse(`${event.endDate}T00:00:00Z`) + SETTLED_MS < Date.now()) {
     return getFinal(season, event.id, event.slug, stat);
   }
@@ -209,8 +228,9 @@ async function finalFor(season: number, event: WslEvent): Promise<SurfFinal | nu
 }
 
 function withFinals(events: WslEvent[], finals: Map<string, SurfFinal>): SurfEvent[] {
-  return events.map(({ statEventId, ...event }): SurfEvent => {
+  return events.map(({ statEventId, year, ...event }): SurfEvent => {
     void statEventId;
+    void year;
     const final = finals.get(event.id);
     return final ? { ...event, winner: final.winner, ...(final.runnerUp ? { runnerUp: final.runnerUp } : {}) } : event;
   });

@@ -253,3 +253,33 @@ describe("parseRankings", () => {
     expect(parseRankings("<table></table>")).toEqual([]);
   });
 });
+
+describe("parseSchedule, a stop announced before it has a page", () => {
+  const row = (name: string, status: string): string => `<table><tr class="event-5437">
+    <td class="event-date-range first">Mar 25 - Apr 4</td><td class="event-schedule-details">
+    <div class="event-schedule-details__wrap">
+    <span class="event-schedule-details__event-name">${name}<span class="event-schedule-details__sponsor"> <span>Presented By</span> <span>Bonsoy</span></span></span>
+    <span class="event-schedule-details__location">Bells Beach, Victoria, Australia</span></div></td>
+    <td class="event-tour-details"><div class="event-tour-details__secondary">Event 01</div></td>
+    <td class="event-tour last"><span class="event-status event-status--${status}"><span>x</span></span></td></tr></table>`;
+
+  it("lists it while still to come, under its row's id and with no slug", () => {
+    expect(parseSchedule(row("Rip Curl Pro Bells Beach", "upcoming"), 2027)).toEqual([
+      {
+        id: "stat-5437",
+        slug: "",
+        name: "Rip Curl Pro Bells Beach",
+        location: "Bells Beach, Victoria, Australia",
+        startDate: "2027-03-25",
+        endDate: "2027-04-04",
+        status: "upcoming",
+        stop: 1,
+        statEventId: "5437",
+      },
+    ]);
+  });
+
+  it("leaves it out once under way: it has no page to read", () => {
+    expect(parseSchedule(row("Rip Curl Pro Bells Beach", "live"), 2027)).toEqual([]);
+  });
+});

@@ -306,7 +306,7 @@ describe("TravelAssistant on the page", () => {
     fireEvent.click(within(chat).getByRole("button", { name: "Close" }));
     const bar = screen.getByRole("region", { name: "Changes to review" });
     expect(bar).toHaveTextContent("Universal on the 18th");
-    expect(bar).toHaveTextContent("1 change waiting for you");
+    expect(bar).toHaveTextContent("1change · nothing saved yet");
     // The bar carries the way back to the chat; the corner button steps aside.
     expect(screen.getByRole("button", { name: "Open the travel assistant" })).toHaveClass("hidden");
   });

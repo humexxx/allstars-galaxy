@@ -25,11 +25,19 @@ export const dynamic = "force-dynamic";
 
 export default async function FinancePlansPage() {
   const ctx = await requireModulePage("plans");
-  // Every account has a plan: one without gets its empty default before the
-  // list is read, once the reader's zone is known (it dates the plan).
-  const knownZone = await readRequestTimeZone();
-  if (knownZone) await ensureDefaultPlanLogged(ctx.effectiveUserId, todayInTimeZone(knownZone));
-  const plans = await listUserPlansWithLines(ctx.effectiveUserId);
+  // Every account has a plan: one without gets its empty default, once the
+  // reader's zone is known (it dates the plan). Only an empty list asks: the
+  // check used to run before every read of the list, a round trip to the
+  // database that every visit after the first waited on for nothing.
+  const [knownZone, listed] = await Promise.all([
+    readRequestTimeZone(),
+    listUserPlansWithLines(ctx.effectiveUserId),
+  ]);
+  let plans = listed;
+  if (plans.length === 0 && knownZone) {
+    await ensureDefaultPlanLogged(ctx.effectiveUserId, todayInTimeZone(knownZone));
+    plans = await listUserPlansWithLines(ctx.effectiveUserId);
+  }
 
   // Every plan calibrated and projected exactly as its own page does it
   // (latest confirmation, fixed end date, the reader's today), so the rail's

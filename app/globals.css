@@ -414,6 +414,65 @@ body {
   --assistant-to: var(--chart-4);
 }
 
+/* Charts drawn by hand (the landing's vignettes, a row's bar) arriving as
+   the recharts ones do: lines and stacked bars sweep in from the left, a bar
+   grows from its start, a mark pops once the line has reached it. `--chart-at`
+   is a part's own beat, `--chart-delay` its chart's. Under `data-draw="wait"`
+   (a chart still below the fold) the parts hold back, and start when the
+   attribute goes. */
+@keyframes chart-sweep {
+  from {
+    clip-path: inset(0 100% 0 0);
+  }
+  to {
+    clip-path: inset(0);
+  }
+}
+@keyframes chart-grow {
+  from {
+    transform: scaleX(0);
+  }
+}
+@keyframes chart-pop {
+  from {
+    opacity: 0;
+    transform: scale(0.4);
+  }
+}
+@keyframes chart-fade {
+  from {
+    opacity: 0;
+  }
+}
+@utility chart-sweep {
+  @media (prefers-reduced-motion: no-preference) {
+    animation: chart-sweep 1100ms calc(var(--chart-delay, 0ms) + var(--chart-at, 0ms)) var(--ease-emphasized) both;
+  }
+}
+@utility chart-grow {
+  transform-origin: left;
+  @media (prefers-reduced-motion: no-preference) {
+    animation: chart-grow 700ms calc(var(--chart-delay, 0ms) + var(--chart-at, 0ms)) var(--ease-emphasized) both;
+  }
+}
+@utility chart-pop {
+  transform-box: fill-box;
+  transform-origin: center;
+  @media (prefers-reduced-motion: no-preference) {
+    animation: chart-pop 360ms calc(var(--chart-delay, 0ms) + var(--chart-at, 0ms)) var(--ease-emphasized) both;
+  }
+}
+@utility chart-fade {
+  @media (prefers-reduced-motion: no-preference) {
+    animation: chart-fade 400ms calc(var(--chart-delay, 0ms) + var(--chart-at, 0ms)) ease-out both;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  [data-draw="wait"] :is(.chart-sweep, .chart-grow, .chart-pop, .chart-fade) {
+    animation: none;
+    opacity: 0;
+  }
+}
 /* The dashboard's greeting changing with the hour: the old line lifts away
    as the new one rises into its place. */
 @keyframes greeting-in {

@@ -153,6 +153,19 @@ separation, contrast). Re-run the validator from the `dataviz` skill before
 changing any slot, in **both** modes — the dark steps are chosen for the dark
 surface, not derived from the light ones.
 
+### Chart motion
+Every chart arrives the same way, and none is left on recharts' defaults (a
+1.5s ease that also ignores reduced motion). A recharts series spreads
+`useChartDraw(seriesCount)(order)` from
+[`components/ui/chart-motion.ts`](components/ui/chart-motion.ts): a 900ms sweep
+on the dashboard's curve, each series a beat after the last, then a short move
+when a range or filter changes. A chart drawn by hand uses the `chart-sweep` /
+`chart-grow` / `chart-pop` / `chart-fade` utilities in
+[`app/globals.css`](app/globals.css) (`--chart-at` is a part's own delay);
+below the fold, wrap it in `DrawOnView` so it plays when it is seen. The plan
+chart keeps its own choreography on the same clock
+(`components/finance/dashboard-motion.ts`).
+
 ### Roles
 Three, and the role answers exactly one question — may this account create
 investment methods? `user` (client) no, `provider` yes, `admin` yes plus

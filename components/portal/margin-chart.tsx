@@ -21,6 +21,7 @@ import {
   PopoverTrigger,
 } from "@/components/ui/popover";
 import { ChartContainer, ChartTooltip, ChartTooltipContent } from "@/components/ui/chart";
+import { useChartDraw } from "@/components/ui/chart-motion";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { Eyebrow, Mono, Text } from "@/components/ui/typography";
 import { maskValue } from "@/components/ui/stat-card";
@@ -85,6 +86,7 @@ export function MarginChart({
   // rather than hiding inside the popover.
   const [range, setRange] = useState<RangeValue>("all");
   const months = range === "all" ? null : Number(range);
+  const draw = useChartDraw(2);
 
   const data = useMemo(() => {
     const keep = <T extends { investorId: string; methodId: string }>(rows: T[]) =>
@@ -299,6 +301,7 @@ export function MarginChart({
             fill="var(--color-liability)"
             fillOpacity={0.06}
             strokeWidth={2}
+            {...draw(0)}
           />
           <Area
             dataKey="deployed"
@@ -307,6 +310,7 @@ export function MarginChart({
             fill="var(--color-deployed)"
             fillOpacity={0.1}
             strokeWidth={2}
+            {...draw(1)}
           />
         </AreaChart>
       </ChartContainer>

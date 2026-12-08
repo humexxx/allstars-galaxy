@@ -1049,7 +1049,45 @@ describe("getDashboardTravelSummary", () => {
       upcomingCount: 0,
       inProgressCount: 0,
       featured: [],
+      more: [],
+      moreCount: 0,
     });
+  });
+
+  it("names the trips still to come after the two it features, and the next entry of each", async () => {
+    const trip = (id: string, startDate: string, endDate: string): unknown =>
+      tripFixture({ id, title: id, startDate, endDate });
+    queueSelect([
+      trip("past-1", "2026-01-01", "2026-01-05"),
+      trip("up-1", "2026-07-01", "2026-07-05"),
+      trip("up-2", "2026-08-01", "2026-08-05"),
+      trip("up-3", "2026-09-01", "2026-09-05"),
+    ]);
+    queueSelect([
+      { id: "b", title: "Hotel", category: "lodging", price: null, scheduledOn: "2026-07-02", sortOrder: 1 },
+      { id: "a", title: "Flight out", category: "flight", price: null, scheduledOn: "2026-07-01", sortOrder: 2 },
+      { id: "c", title: "Someday", category: "activity", price: null, scheduledOn: null, sortOrder: 0 },
+    ]);
+
+    const out = await getDashboardTravelSummary(USER_ID, "2026-06-05");
+
+    expect(out.featured.map((t) => t.id)).toEqual(["up-1", "up-2"]);
+    expect(out.featured[0].next).toEqual({ title: "Flight out", category: "flight", on: "2026-07-01" });
+    expect(out.more.map((t) => t.id)).toEqual(["up-3"]);
+    expect(out.moreCount).toBe(1);
+  });
+
+  it("skips what is already over when a trip is under way", async () => {
+    queueSelect([tripFixture({ id: "ip-1", startDate: "2026-06-01", endDate: "2026-06-10" })]);
+    queueSelect([
+      { id: "a", title: "Flight out", category: "flight", price: null, scheduledOn: "2026-06-01", endsOn: null, sortOrder: 0 },
+      { id: "b", title: "Hotel", category: "lodging", price: null, scheduledOn: "2026-06-01", endsOn: "2026-06-10", sortOrder: 1 },
+      { id: "c", title: "Museum", category: "activity", price: null, scheduledOn: "2026-06-07", endsOn: null, sortOrder: 2 },
+    ]);
+
+    const out = await getDashboardTravelSummary(USER_ID, "2026-06-05");
+
+    expect(out.featured[0].next).toEqual({ title: "Hotel", category: "lodging", on: "2026-06-01" });
   });
 
   it("features the in-progress trip, then the next one, and folds item prices into a total", async () => {

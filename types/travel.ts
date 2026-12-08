@@ -226,7 +226,18 @@ export type DashboardTravelFeaturedTrip = Trip & {
   state: DashboardTravelTripState;
   itemCount: number;
   totalEstimate: number;
+  travellers: number;
+  /** What the travellers have put in so far. */
+  paid: number;
+  /** The next dated entry of the itinerary; null with none, or once the trip is over. */
+  next: { title: string; category: TripItemCategory; on: string } | null;
 };
+
+/** A trip the dashboard card only names. */
+export type DashboardTravelMoreTrip = Pick<
+  Trip,
+  "id" | "title" | "startDate" | "endDate" | "color"
+>;
 
 export type DashboardTravelSummary = {
   totalTrips: number;
@@ -234,6 +245,10 @@ export type DashboardTravelSummary = {
   inProgressCount: number;
   /** In progress first, then upcoming, then the latest past trip; at most two. */
   featured: DashboardTravelFeaturedTrip[];
+  /** The next trips still to come after the featured ones; at most three. */
+  more: DashboardTravelMoreTrip[];
+  /** How many trips are still to come after the featured ones. */
+  moreCount: number;
 };
 
 export type TravelMapTripState = "past" | "current" | "upcoming";

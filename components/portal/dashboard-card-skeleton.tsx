@@ -84,9 +84,9 @@ function RailBody({ figures }: { figures: number }) {
 
 /**
  * `DashboardTravelCard`'s tiles: the same grid and the same tile (cover beside
- * the text from `@sm`, at least 140px tall; above it on a phone), with the
- * badge and title as bars and the details row as its four pieces —
- * destination, dates, items, total — wrapping like the real one.
+ * the text from `@sm`, at least 176px tall; above it on a phone), with the
+ * badge and dates, the title, the place, the next entry's box and the figures
+ * pinned to the bottom, as in the real one.
  */
 function TripsBody() {
   return (
@@ -100,16 +100,16 @@ function TripsBody() {
               i > 0 && "hidden @3xl:block"
             )}
           >
-            <div className="grid @sm:grid-cols-[9rem_1fr] @xl:grid-cols-[12.5rem_1fr]">
-              <Skeleton className="aspect-video rounded-none @sm:aspect-auto @sm:h-full @sm:min-h-35" />
-              <div className="flex flex-col gap-2 p-4">
-                <Skeleton className="h-5 w-32" />
-                <Skeleton className="h-5 w-40 sm:h-6" />
-                <div className="flex min-w-0 flex-wrap gap-x-4 gap-y-1">
-                  <Skeleton className="h-4 min-w-0 shrink basis-56" />
-                  <Skeleton className="h-4 min-w-0 shrink basis-36" />
-                  <Skeleton className="h-4 min-w-0 shrink basis-18" />
-                  <Skeleton className="h-4 min-w-0 shrink basis-11" />
+            <div className="grid h-full @sm:grid-cols-[10rem_1fr] @xl:grid-cols-[14rem_1fr]">
+              <Skeleton className="aspect-video rounded-none @sm:aspect-auto @sm:h-full @sm:min-h-44" />
+              <div className="flex min-w-0 flex-col gap-2 p-4">
+                <Skeleton className="h-5 w-56 max-w-full" />
+                <Skeleton className="h-5 w-48 max-w-full sm:h-6" />
+                <Skeleton className="h-4 w-40 max-w-full" />
+                <Skeleton className="h-11 w-full" />
+                <div className="mt-auto flex justify-between gap-4 pt-1">
+                  <Skeleton className="h-4 w-40" />
+                  <Skeleton className="h-5 w-16" />
                 </div>
               </div>
             </div>

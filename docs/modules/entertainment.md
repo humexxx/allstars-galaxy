@@ -1,7 +1,7 @@
 # Entertainment
 
 > **Status:** In progress (travel shipped + dashboard card; sports UI shipped, favourites end-to-end on DB; LoL, F1, football, World Cup, padel, tennis, NBA and NFL wired to free live providers)
-> **Last reviewed:** 2026-12-07
+> **Last reviewed:** 2026-12-08
 
 ## Overview
 Two sub-modules: Travel Planner (trips, items, photos, public sharing) and
@@ -66,7 +66,9 @@ back to its fixture only when its feed has never answered.
   `getDashboardTravelSummary(userId, today)` (up to two featured trips —
   in progress, then upcoming, then the latest past — with state badge + counts
   for the dashboard card; costs per-person items by their attendees, not the
-  whole party). `ensureMemberBelongsToTrip` guards anything that names a
+  whole party; each also carries its `travellers`, what they have `paid` so far
+  and `next`, the itinerary's next dated entry; `more` names up to three trips
+  still to come after the featured ones, `moreCount` how many there are). `ensureMemberBelongsToTrip` guards anything that names a
   member: the foreign key proves the row exists, not which trip it is on.
   `updateTrip` / `deleteTrip` scope the WHERE by owner and `updateTrip` throws
   when no row matched
@@ -224,7 +226,7 @@ back to its fixture only when its feed has never answered.
   bar); both the itinerary and the public page read it
 - `components/travel/marquee-text.tsx` — a label that walks left on hover, but
   only when it does not fit
-- `components/travel/dashboard-travel-card.tsx` — server-component card mounted on `/portal`: two featured trips side by side once the card is `@3xl` wide, only the first on a phone (in progress → next upcoming → most recent past), each with cover photo, state badge, items count and estimated total
+- `components/travel/dashboard-travel-card.tsx` — server-component card mounted on `/portal`: two featured trips side by side once the card is `@3xl` wide, only the first on a phone (in progress → next upcoming → most recent past), each with cover photo, state badge, items count and estimated total Since 2026-12-08 the tile leads with a count on its cover (`tripCountdown` in `lib/travel/countdown.ts`: "35 days to go", "Day 2 of 5", months past 99 days), then dates and nights (`tripNights`), the itinerary's next entry ("First up" / "Next"), a bar of what is paid, and items, travellers and a whole-dollar total pinned to the bottom so two tiles line up. Trips to come without a tile are a line each under "Also coming up" — on a narrow card that includes the second featured one.
 - Module mascot — `ModuleMascot` ([`components/portal/module-mascot.tsx`](../../components/portal/module-mascot.tsx)) after the content, gated by the `showContextAvatar` preference and streamed in its own `Suspense`: the Sports hub page passes the sport on screen and the race and tournament pages their own (`variant="sports"`, [`mascot/sports-scene.tsx`](../../components/portal/mascot/sports-scene.tsx) — the hero playing that sport), and `app/portal/entertainment/travel-planner/layout.tsx` mounts `variant="travel"` under every Travel Planner page. The figure itself is described in [settings.md](./settings.md)
 - `components/entertainment/sports/sports-hub.tsx` — the per-sport view switcher. It hands every sport's shell, through `SportHubControls` (`shared/sport-shell.tsx`), the round favourites button (`ManageFavoritesSheet trigger="icon"`) and `SportPicker` (`sport-picker.tsx`), which the shell puts at the end of the name row; the skeleton shows them too, so they stay in reach while a sport loads. `SportPicker` is every sport as one `ButtonGroup` (`components/ui/button-group.tsx`) of links to each sport's page (`sportPath`, whole, so they work from a tournament's page too), the favourites first (`favoritesFirst`), every sport by its emoji and short name: the one on screen `aria-current` and shaded, a shortened name ("LoL") with the full one in a tooltip. On a phone the group runs past the screen's edge and slides sideways, starting at the sport on screen (`revealInRow`, `shared/scroll.ts`, which the tabs row uses too); each link is named "<short name>" or "<short name> (favorite)". Switching sport (or football league, via `useSportsNavigation()`) runs `router.push` in the hub's own transition: the picker shows the target at once, and until it lands the body shows the copy of that sport last seen in this visit (`seen-sports.ts`, within 30 minutes), else its `SportSkeleton`. A copy and the fresh page of the same address share one React key, so the tab and picks made on the copy stay. Modified clicks stay plain links
 - `components/entertainment/sports/seen-sports.ts` — the sports opened in this visit, in memory, by address (`seenKey`: `"nba|"`, `"football|la-liga"`): `rememberSport` as each lands, `recallSport` for a copy no older than `SEEN_MS` (30 min). It belongs to one account (`viewerId`, the effective user, from the page) and empties when another is looked at, since an impersonation starts and ends with a soft navigation; `rememberTeams` writes a saved team pick into every copy of that list, because the refresh after saving renews only the copy on screen, and another address can show the same list (football's default league with and without `?league=`). `recallSport` only reads, since the hub calls it while rendering: clearing the copies of another account happens in `rememberSport`, in the hub's effect, and an expired copy is just not returned. Server data is already cached (5 min); what a switch waited on was auth and the database, ~0.8s a sport in dev

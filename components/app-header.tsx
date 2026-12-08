@@ -19,6 +19,7 @@ import { NavUser } from "./nav-user";
 import { stopImpersonationAction } from "@/app/actions/impersonation";
 import type { UserRole } from "@/types/user";
 import { cn } from "@/lib/utils";
+import { LiveGreeting } from "@/components/portal/live-greeting";
 import { useTimeZoneCookie } from "@/hooks/use-time-zone-cookie";
 
 type ImpersonatedUser = {
@@ -31,6 +32,7 @@ type AppHeaderProps = {
   /** "Good evening, Jason", worked out on the server in the reader's zone: the
    *  dashboard's title, shown here so its cards start at the top of the page. */
   greeting?: string;
+  greetingName?: string | null;
   realUser: SessionUser;
   impersonatedUser: ImpersonatedUser | null;
   /** Effective role from the server context (DB-backed). Drives whether the
@@ -47,6 +49,7 @@ type AppHeaderProps = {
 // Header height is 56px (`h-14`), the same as the sidebar's own head.
 export function AppHeader({
   greeting,
+  greetingName = null,
   realUser,
   impersonatedUser,
   role,
@@ -122,7 +125,7 @@ export function AppHeader({
 
       <AreaTabs sections={sections} className="hidden md:flex" />
       {showGreeting && (
-        <p className="min-w-0 truncate text-lg font-semibold tracking-tight sm:text-xl">{greeting}</p>
+        <LiveGreeting initial={greeting ?? ""} name={greetingName} />
       )}
 
       {/* Takes the room between the tabs and the utilities; while

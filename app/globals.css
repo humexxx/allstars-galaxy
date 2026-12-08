@@ -414,6 +414,32 @@ body {
   --assistant-to: var(--chart-4);
 }
 
+/* The dashboard's greeting changing with the hour: the old line lifts away
+   as the new one rises into its place. */
+@keyframes greeting-in {
+  from {
+    opacity: 0;
+    transform: translateY(0.6em);
+    filter: blur(4px);
+  }
+}
+@keyframes greeting-out {
+  to {
+    opacity: 0;
+    transform: translateY(-0.6em);
+    filter: blur(4px);
+  }
+}
+@utility greeting-in {
+  @media (prefers-reduced-motion: no-preference) {
+    animation: greeting-in 520ms 120ms var(--ease-emphasized) both;
+  }
+}
+@utility greeting-out {
+  @media (prefers-reduced-motion: no-preference) {
+    animation: greeting-out 320ms var(--ease-emphasized) both;
+  }
+}
 @keyframes assistant-rise {
   from {
     opacity: 0;

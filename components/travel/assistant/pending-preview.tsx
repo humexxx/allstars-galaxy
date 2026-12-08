@@ -208,9 +208,11 @@ export function usePendingMark(id: string): PendingRow | null {
 
 /**
  * The pending look, one per kind of change: blue for what is coming or
- * changing, red for what is going. Each rises in with one pass of light,
- * staggered by its place in the list, so the proposal is seen arriving on the
- * page — and then it holds still, because it is waiting, not working.
+ * changing, red for what is going. Each rises in, staggered by its place in
+ * the list, while its outline is drawn round it once from the left edge — so
+ * the proposal is seen arriving on the page — and then it holds still,
+ * because it is waiting, not working. The fill is barely there: the outline
+ * says which rows, and the row stays as readable as its neighbours.
  */
 export function pendingRowClass(mark: TravelMark | undefined): string {
   if (!mark) return "";
@@ -218,10 +220,11 @@ export function pendingRowClass(mark: TravelMark | undefined): string {
     // A card of its own, with air around it: flush against the next one, two
     // changes read as one box with a line through it. And without the row's
     // hairline, which ran across the top of the outline and nicked its corners.
-    "assistant-pending-in my-1 rounded-lg ring-1 ring-inset before:hidden",
+    // The outline itself is drawn by `assistant-pending-in`, in `--sheen`.
+    "assistant-pending-in my-1 rounded-lg before:hidden",
     mark === "remove"
-      ? "bg-destructive/5 ring-destructive/40 [--sheen:var(--destructive)] dark:bg-destructive/10"
-      : "bg-primary/5 ring-primary/40 dark:bg-primary/10"
+      ? "bg-destructive/4 [--sheen:var(--destructive)] dark:bg-destructive/8"
+      : "bg-primary/3 dark:bg-primary/6"
   );
 }
 

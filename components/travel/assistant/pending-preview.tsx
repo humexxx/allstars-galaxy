@@ -112,6 +112,7 @@ export function PendingMarks({ preview, children }: { preview: TripPreview | nul
     };
   }, [settling]);
   const tripId = preview?.tripId;
+  const isNew = preview?.isNew ?? false;
   // Before the paint: one frame at full height is the shove this removes.
   useLayoutEffect(() => {
     if (!proposalId || !tripId) return;
@@ -121,7 +122,7 @@ export function PendingMarks({ preview, children }: { preview: TripPreview | nul
     const boxes: HTMLElement[] = [];
     const opening = calm
       ? []
-      : [...document.querySelectorAll<HTMLElement>('[data-pending-row="add"]')].flatMap((row) => {
+      : [...document.querySelectorAll<HTMLElement>('[data-pending-row="add"]')].flatMap((row, index) => {
           const el = row.closest<HTMLElement>("[data-pending-box]") ?? row;
           if (typeof el.animate !== "function") return [];
           // Measured with its badge at full size: the badge opens a line of
@@ -134,17 +135,22 @@ export function PendingMarks({ preview, children }: { preview: TripPreview | nul
           boxes.push(el);
           const grow = el.animate(
             [{ height: "0px", paddingTop: "0px", paddingBottom: "0px" }, { height, paddingTop, paddingBottom }],
-            { duration: 360, easing: "cubic-bezier(0.2, 0, 0, 1)" }
+            // One after another, on the beat their marks rise on: a trip
+            // made from nothing fills in down the page instead of all at once.
+            { duration: 360, delay: Math.min(index, 12) * 70, fill: "backwards", easing: "cubic-bezier(0.2, 0, 0, 1)" }
           );
           grow.onfinish = () => el.style.removeProperty("overflow");
           return [grow];
         });
-    document.querySelector("[data-pending]")?.scrollIntoView({ behavior: calm ? "auto" : "smooth", block: "center" });
+    // A trip made from nothing is marked from its banner down: the page goes
+    // to its plans, which is where it is being filled in.
+    const first = (isNew && document.querySelector('[data-pending-row="add"]')) || document.querySelector("[data-pending]");
+    first?.scrollIntoView({ behavior: calm ? "auto" : "smooth", block: "center" });
     return () => {
       opening.forEach((a) => a.cancel());
       boxes.forEach((el) => el.style.removeProperty("overflow"));
     };
-  }, [proposalId, tripId]);
+  }, [proposalId, tripId, isNew]);
   return <MarksContext.Provider value={preview}>{children}</MarksContext.Provider>;
 }
 

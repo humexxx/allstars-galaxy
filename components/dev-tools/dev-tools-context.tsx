@@ -119,10 +119,16 @@ export function useDevToolsCommands(): DevToolsCommandsContextValue | null {
  */
 export function useRegisterDevTool(helper: DevToolHelper | null): void {
   const commands = useDevToolsCommands();
+  const id = helper?.id ?? null;
 
+  // Two effects: a helper whose contents change (a button that enables) is
+  // replaced where it stands. Unregistered first, it went to the bottom of
+  // the drawer every time.
   React.useEffect(() => {
-    if (!commands || !helper) return;
-    commands.register(helper);
-    return () => commands.unregister(helper.id);
+    if (commands && helper) commands.register(helper);
   }, [commands, helper]);
+  React.useEffect(() => {
+    if (!commands || !id) return;
+    return () => commands.unregister(id);
+  }, [commands, id]);
 }

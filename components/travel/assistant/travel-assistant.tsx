@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useEffect, useMemo, useRef, useState, useTransition, type ReactNode } from "react";
 import { useParams, usePathname, useRouter } from "next/navigation";
 import { Check, Paperclip, Sparkles, Undo2, X } from "lucide-react";
 import { toast } from "sonner";
@@ -19,6 +19,7 @@ import {
 import { useDevToolsCommands, useRegisterDevTool } from "@/components/dev-tools/dev-tools-context";
 import { Button } from "@/components/ui/button";
 import { Spinner } from "@/components/ui/spinner";
+import { Text } from "@/components/ui/typography";
 import { useIsMobile } from "@/hooks/use-mobile";
 import { useAssistantChat } from "@/components/assistant/use-assistant-chat";
 import { uploadTripPhoto, type UploadedPhoto } from "@/lib/travel/photo-upload";
@@ -55,6 +56,8 @@ const SUGGESTIONS = [
 const TRAVEL = "/portal/entertainment/travel-planner";
 /** The dev drawer's closing slide, waited out before a dev tool changes the page. */
 const DRAWER_CLOSE_MS = 350;
+/** How long a trip the assistant proposes is watched opening in the list before its page takes over. */
+const LIST_BEAT_MS = 1100;
 const OFFLINE = { success: false as const, error: "Could not reach the server. Nothing was saved. Try again." };
 
 /**
@@ -98,7 +101,14 @@ export function TravelAssistant({ children }: { children?: ReactNode }) {
     document.documentElement.toggleAttribute("data-assistant-settling", settling !== null);
     return () => document.documentElement.removeAttribute("data-assistant-settling");
   }, [settling]);
-  useEffect(() => () => window.clearTimeout(settleTimer.current), []);
+  const listBeat = useRef<number | undefined>(undefined);
+  useEffect(
+    () => () => {
+      window.clearTimeout(settleTimer.current);
+      window.clearTimeout(listBeat.current);
+    },
+    []
+  );
 
   const chat = useAssistantChat<TravelAssistantEvent, ProposalEntry>({
     endpoint: "/api/travel/assistant",
@@ -176,7 +186,13 @@ export function TravelAssistant({ children }: { children?: ReactNode }) {
     const onMap = proposal.lines.some((l) => l.subject === "visit");
     const target = fresh ? `${TRAVEL}/preview` : first ? `${TRAVEL}/${first.tripId}` : onMap ? TRAVEL : null;
     if (!target) return;
-    if (target !== pathname) router.push(target);
+    window.clearTimeout(listBeat.current);
+    // From the list, a new trip is first seen taking its place among the
+    // others; then its page opens and its plans arrive on it.
+    const viaList =
+      Boolean(fresh) && pathname === TRAVEL && !window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    if (viaList) listBeat.current = window.setTimeout(() => router.push(target), LIST_BEAT_MS);
+    else if (target !== pathname) router.push(target);
     if (phone) {
       setOpen(false);
       setUnread(true);
@@ -225,6 +241,7 @@ export function TravelAssistant({ children }: { children?: ReactNode }) {
   }
 
   function cancel(entry: ProposalEntry): void {
+    window.clearTimeout(listBeat.current);
     update(entry.id, { state: "cancelled", error: undefined });
     chat.note(`[Note: the user cancelled "${entry.proposal.set.summary}"; nothing was saved.]`);
     if (pathname === `${TRAVEL}/preview`) router.push(TRAVEL);
@@ -307,10 +324,6 @@ export function TravelAssistant({ children }: { children?: ReactNode }) {
     };
     devRef.current = {
       emulate: async () => {
-        if (!tripId) {
-          toast.error("Open a trip first");
-          return;
-        }
         await leaveDrawer();
         const result = await emulateTravelProposalAction(tripId).catch(() => OFFLINE);
         if (!result.success) {
@@ -342,37 +355,28 @@ export function TravelAssistant({ children }: { children?: ReactNode }) {
       },
     };
   });
-  const [emulateTool] = useState(() => ({
-    id: "travel:emulate-ai-changes",
-    kind: "action" as const,
-    label: "Emulate AI changes",
-    description:
-      "Draw a proposal on the open trip as the assistant would: a price, a moved day, a new row, a removal and a reordered day. Nothing is saved.",
-    section: "Travel assistant",
-    icon: Sparkles,
-    onRun: () => devRef.current.emulate(),
-  }));
-  const [applyTool] = useState(() => ({
-    id: "travel:apply-ai-changes",
-    kind: "action" as const,
-    label: "Apply the changes",
-    description: "Apply the proposal that is waiting, to watch it settle into the page. This saves it; undo it below.",
-    section: "Travel assistant",
-    icon: Check,
-    onRun: () => devRef.current.apply(),
-  }));
-  const [undoTool] = useState(() => ({
-    id: "travel:undo-ai-changes",
-    kind: "action" as const,
-    label: "Undo the last applied",
-    description: "Put the trip back as it was before the last proposal applied here.",
-    section: "Travel assistant",
-    icon: Undo2,
-    onRun: () => devRef.current.undo(),
-  }));
-  useRegisterDevTool(emulateTool);
-  useRegisterDevTool(applyTool);
-  useRegisterDevTool(undoTool);
+  const canApply = waiting?.state === "open";
+  const canUndo = entries.some((e) => e.kind === "proposal" && e.state === "applied" && Boolean(e.undoToken));
+  const onTrip = tripId !== null;
+  const devTool = useMemo(
+    () => ({
+      id: "travel:emulate-assistant",
+      kind: "custom" as const,
+      section: "Travel assistant",
+      render: () => (
+        <EmulateBox
+          onTrip={onTrip}
+          canApply={canApply}
+          canUndo={canUndo}
+          onEmulate={() => devRef.current.emulate()}
+          onApply={() => devRef.current.apply()}
+          onUndo={() => devRef.current.undo()}
+        />
+      ),
+    }),
+    [onTrip, canApply, canUndo]
+  );
+  useRegisterDevTool(devTool);
 
   return (
     <PendingProposalProvider value={pending}>
@@ -498,5 +502,55 @@ export function TravelAssistant({ children }: { children?: ReactNode }) {
         />
       </ChatWindow>
     </PendingProposalProvider>
+  );
+}
+
+/**
+ * The dev drawer's one box for the assistant: emulate a proposal, apply it,
+ * undo it. What it emulates follows the page — a trip's changes on a trip, a
+ * whole new trip on the list — and a step that has nothing to act on is off.
+ */
+function EmulateBox({
+  onTrip,
+  canApply,
+  canUndo,
+  onEmulate,
+  onApply,
+  onUndo,
+}: {
+  onTrip: boolean;
+  canApply: boolean;
+  canUndo: boolean;
+  onEmulate: () => Promise<void>;
+  onApply: () => Promise<void>;
+  onUndo: () => void;
+}): React.ReactElement {
+  const [emulating, startEmulating] = useTransition();
+  return (
+    <div className="flex flex-col gap-3">
+      <div className="min-w-0">
+        <Text weight="medium">{onTrip ? "Emulate changes to this trip" : "Emulate a new trip"}</Text>
+        <Text variant="small">
+          {onTrip
+            ? "A proposal as the assistant would make it: a price, a moved day, a new row, a removal and a reordered day."
+            : "A proposal as the assistant would make it: a trip from nothing, opening in the list and then filling its page."}{" "}
+          Nothing is saved until it is applied.
+        </Text>
+      </div>
+      <div className="grid grid-cols-3 gap-2">
+        <Button size="sm" variant="outline" disabled={emulating} onClick={() => startEmulating(onEmulate)}>
+          {emulating ? <Spinner /> : <Sparkles />}
+          Emulate
+        </Button>
+        <Button size="sm" variant="outline" disabled={!canApply} onClick={() => void onApply()}>
+          <Check />
+          Apply
+        </Button>
+        <Button size="sm" variant="outline" disabled={!canUndo} onClick={onUndo}>
+          <Undo2 />
+          Undo
+        </Button>
+      </div>
+    </div>
   );
 }

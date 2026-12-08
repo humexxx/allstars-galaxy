@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import {
   ArrowRight,
@@ -44,7 +44,7 @@ import type { Trip } from "@/types/travel";
 
 import { TripPhoto } from "./trip-photo";
 import { TripsShareDialog, preloadTripsShare } from "./trips-share-dialog";
-import { usePendingProposal } from "./assistant/pending-preview";
+import { PendingBadge, reviveTrip, usePendingProposal } from "./assistant/pending-preview";
 import { LogVisitDialog } from "./map/log-visit-dialog";
 import { TravelMapView } from "./map/map-view";
 import { useTravelMap } from "./map/use-travel-map";
@@ -233,7 +233,20 @@ export function TripsOverview({ trips, visitCount = 0, today }: TripsOverviewPro
   // The page's own numbers are part of the version: the assistant logs a
   // visit or adds a trip without this component hearing of it.
   const map = useTravelMap(view === "map", `${mapVersion}|${visitCount}|${trips.length}`);
-  const { upcoming, past } = useMemo(() => partition(trips, today), [trips, today]);
+  // A trip the assistant proposes takes its place among the others before it
+  // exists, so it is seen arriving; its card opens the preview of its page.
+  const fresh = pending?.previews.find((p) => p.isNew && p.trip) ?? null;
+  const freshId = fresh?.tripId ?? null;
+  const [shownFresh, setShownFresh] = useState<string | null>(null);
+  if (freshId !== shownFresh) {
+    setShownFresh(freshId);
+    if (freshId) setView("list");
+  }
+  const listed = useMemo(
+    () => (fresh?.trip ? [...trips.filter((t) => t.id !== fresh.tripId), reviveTrip(fresh.trip)] : trips),
+    [trips, fresh]
+  );
+  const { upcoming, past } = useMemo(() => partition(listed, today), [listed, today]);
 
   // Picking trips to share together. Null is the ordinary list, where a card
   // opens its trip; a set — empty at first — is the list as things to pick.
@@ -368,6 +381,7 @@ export function TripsOverview({ trips, visitCount = 0, today }: TripsOverviewPro
             empty={{ title: "No upcoming trips", description: "Create one to start planning." }}
             picked={selecting ? picked : null}
             leaving={hasPicked && !selecting}
+            proposedId={freshId}
             onPick={togglePick}
           />
         </section>
@@ -377,7 +391,8 @@ export function TripsOverview({ trips, visitCount = 0, today }: TripsOverviewPro
               <h2>Past</h2>
             </Eyebrow>
             <TripGrid trips={past} today={today} dimmed picked={selecting ? picked : null}
-            leaving={hasPicked && !selecting} onPick={togglePick} />
+            leaving={hasPicked && !selecting}
+            proposedId={freshId} onPick={togglePick} />
           </section>
         )}
       </TabsContent>
@@ -397,6 +412,42 @@ export function TripsOverview({ trips, visitCount = 0, today }: TripsOverviewPro
   );
 }
 
+/**
+ * Cards that change place slide to it. When the list of ids changes — a trip
+ * the assistant proposes opens among them, or leaves — every card that was
+ * already there starts from where it stood. Places are read from the layout,
+ * not the screen, so scrolling and a card's own entrance do not count as moves.
+ */
+function useMovingCards(ids: string): React.RefObject<HTMLDivElement | null> {
+  const grid = useRef<HTMLDivElement>(null);
+  const places = useRef<{ ids: string; at: Map<string, { x: number; y: number }> }>({ ids, at: new Map() });
+  useLayoutEffect(() => {
+    const el = grid.current;
+    if (!el) return;
+    const names = ids.split(",");
+    const at = new Map<string, { x: number; y: number }>();
+    const cards = [...el.children] as HTMLElement[];
+    cards.forEach((card, index) => at.set(names[index], { x: card.offsetLeft, y: card.offsetTop }));
+    const before = places.current;
+    places.current = { ids, at };
+    if (before.ids === ids || before.at.size === 0) return;
+    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    cards.forEach((card, index) => {
+      const was = before.at.get(names[index]);
+      const now = at.get(names[index]);
+      if (!was || !now || typeof card.animate !== "function") return;
+      const dx = was.x - now.x;
+      const dy = was.y - now.y;
+      if (dx === 0 && dy === 0) return;
+      card.animate([{ transform: `translate(${dx}px, ${dy}px)` }, { transform: "none" }], {
+        duration: 520,
+        easing: "cubic-bezier(0.2, 0, 0, 1)",
+      });
+    });
+  }, [ids]);
+  return grid;
+}
+
 function TripGrid({
   trips,
   today,
@@ -404,6 +455,7 @@ function TripGrid({
   dimmed = false,
   picked = null,
   leaving = false,
+  proposedId = null,
   onPick,
 }: {
   trips: Trip[];
@@ -414,8 +466,11 @@ function TripGrid({
   picked?: ReadonlySet<string> | null;
   /** Picking has just been left; see `TripCard`. */
   leaving?: boolean;
+  /** The trip the assistant proposes, not saved yet. */
+  proposedId?: string | null;
   onPick?: (id: string) => void;
 }): React.ReactElement | null {
+  const grid = useMovingCards(trips.map((trip) => trip.id).join());
   if (trips.length === 0) {
     if (!empty) return null;
     return (
@@ -423,10 +478,11 @@ function TripGrid({
     );
   }
   return (
-    <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
+    <div ref={grid} className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
       {trips.map((trip) => (
         <TripCard
           key={trip.id}
+          proposed={trip.id === proposedId}
           trip={trip}
           today={today}
           dimmed={dimmed}
@@ -446,6 +502,7 @@ function TripCard({
   dimmed = false,
   picked = null,
   leaving = false,
+  proposed = false,
   full = false,
   onPick,
 }: {
@@ -456,6 +513,8 @@ function TripCard({
   picked?: boolean | null;
   /** Picking has just been left: the pick mark goes out instead of vanishing. */
   leaving?: boolean;
+  /** The assistant proposes it: not saved yet, and it opens its preview. */
+  proposed?: boolean;
   /** No room for another pick. */
   full?: boolean;
   onPick?: (id: string) => void;
@@ -465,7 +524,8 @@ function TripCard({
       <Card
         className={cn(
           "h-full overflow-hidden pt-0 transition-shadow hover:shadow-md hover:ring-foreground/15",
-          picked && "ring-2 ring-primary hover:ring-primary"
+          picked && "ring-2 ring-primary hover:ring-primary",
+          proposed && "ring-2 ring-primary/50 hover:ring-primary/50"
         )}
       >
         <div
@@ -496,6 +556,7 @@ function TripCard({
           <div className="absolute right-3 top-3 rounded-full bg-black/60 px-2 py-0.5 text-xs font-medium text-white backdrop-blur-sm">
             {relativeDays(trip, today)}
           </div>
+          {proposed && <PendingBadge mark="add" className="absolute left-3 top-3 bg-card shadow-sm" />}
           {/* The box a checkbox is, on a photograph: solid either way, so it
               reads over snow and over night alike. The card is another
               element in and out of picking, so the mark arrives and leaves by
@@ -542,6 +603,17 @@ function TripCard({
   // `h-full` on both: the grid stretches the link to the row's height, and
   // a card that did not follow it left a short card hanging beside a tall
   // one whose title ran to two lines.
+  if (proposed) {
+    return (
+      <Link
+        href={tripPath("preview")}
+        data-pending-trip
+        className="group block h-full animate-in duration-500 ease-out fade-in zoom-in-90 motion-reduce:animate-none"
+      >
+        {body}
+      </Link>
+    );
+  }
   if (picking) {
     return (
       <button

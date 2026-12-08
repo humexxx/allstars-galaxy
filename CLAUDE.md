@@ -166,6 +166,13 @@ below the fold, wrap it in `DrawOnView` so it plays when it is seen. The plan
 chart keeps its own choreography on the same clock
 (`components/finance/dashboard-motion.ts`).
 
+### Skeletons
+A dashboard card's skeleton carries `data-skeleton-wave`: its bars share one
+band of light fixed to the viewport (`skeleton-wave` in
+[`app/globals.css`](app/globals.css)) instead of pulsing each on its own. A
+skeleton is drawn in the shape of what it stands for — the ring, the ticks, the
+week's seven marks, a curve where a chart goes — never as one grey block.
+
 ### Roles
 Three, and the role answers exactly one question — may this account create
 investment methods? `user` (client) no, `provider` yes, `admin` yes plus

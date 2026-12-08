@@ -1,7 +1,7 @@
 # Productivity
 
 > **Status:** Active
-> **Last reviewed:** 2026-12-06
+> **Last reviewed:** 2026-12-08
 
 ## Overview
 Two surfaces: a *daily* kanban board — each day its own, with what was left
@@ -15,7 +15,7 @@ a target, milestones and a progress log; that model was removed on 2026-11-08.
 - `/portal/productivity/road-paths` — the habits, each a card; `?path=<id>` opens one (`road-paths/layout.tsx`, default container)
 
 ## Server actions — `/app/actions/`
-- `board.ts` — column/task CRUD, reordering (a move or edit that takes a habit's task into Done returns its streak line as `message`); `setDoneColumnAction`, `carryOverTasksAction` (moves or leaves each offered task; today from the `tz` cookie), `moveTaskToTodayAction` (refuses a habit's task)
+- `board.ts` — column/task CRUD, reordering (a move or edit that takes a habit's task into Done returns its streak line as `message`); `setDoneColumnAction`, `carryOverTasksAction` (moves or leaves each offered task; today from the `tz` cookie), `moveTaskToTodayAction` (refuses a habit's task); `setBoardTaskDoneAction({ taskId, done })` ticks a task off or unticks it without a drag (the dashboard's checklist), and `setHabitDoneTodayAction({ roadPathId, done })` does it for a habit's task of today from the road path itself, putting the task on the board first when nothing has opened it yet (zone known only) — both return the streak line as `message`
 - `road-path.ts` — create / update (every field) / delete a road path; create and update take the reader's today for `scheduleSince`. `reorderRoadPathsAction({ ids })` saves the order the cards were dragged into
 
 All return `ActionResult<X>` through `safe()`; raw ids are checked with
@@ -23,12 +23,12 @@ All return `ActionResult<X>` through `safe()`; raw ids are checked with
 getter actions were deleted — pages read through the services.
 
 ## Services — `/lib/services/`
-- `board-service.ts` — every positional write is scoped to (column, day); `getBoardTasksForDay`, `setDoneColumn`, `getCarryOverCandidates`, `carryOverTasks`, `moveTaskToDay`; a move into / out of the Done column sets `completedAt` and writes / removes the habit's check-in. `updateBoardColumn` / `updateBoardTask` return `null` when nothing matched
+- `board-service.ts` — every positional write is scoped to (column, day); `getBoardTasksForDay`, `setDoneColumn`, `getCarryOverCandidates`, `carryOverTasks`, `moveTaskToDay`, `setTaskDone(taskId, userId, done)` (to the end of the Done column, or back to the end of the first open one; a `Refusal` on a board with no such column) and `getHabitTaskForDay`; a move into / out of the Done column sets `completedAt` and writes / removes the habit's check-in. `updateBoardColumn` / `updateBoardTask` return `null` when nothing matched
 - `road-path-service.ts` — every write is scoped by owner;
   `getRoadPathDetail(id, userId, today, timeZone)` feeds the server-rendered detail view with its habit figures, `getCheckInMessage` builds the check-in line. `updateRoadPath` clears an old path's target, unit and target date the first time it is saved. `getUserRoadPaths` orders by `position` (nulls — never placed — first, newest first); `reorderRoadPaths(userId, ids)` numbers them in one statement, refusing a list with a path that is not the user's or one listed twice
 - `task-automation-service.ts` — `ensureHabitTasksForDay(userId, day, timeZone)`: today's habit tasks, called by the board page and the dashboard card
 - `productivity-dashboard-service.ts` — `getDashboardProductivity(userId, today, timeZone | null)`: generates today's habit tasks (zone known only), then reads the board, carry-over count and road paths
-- `lib/productivity/dashboard.ts` — `buildDashboardProductivity`: today's done / total, open tasks in board order, habits sorted due → done → next
+- `lib/productivity/dashboard.ts` — `buildDashboardProductivity`: today's done / total, open tasks in board order, habits sorted due → done → next; `tasks` is the card's checklist (open first, then finished) and `firstColumnId` the column a task added from the card goes to
 - `lib/productivity/habit.ts` — pure habit maths on `YYYY-MM-DD` days: `isDueOn`, `dayStatus`, `habitStats` (streaks, completion), `habitOf`, `scheduleLabel`, `isCalendarDay`, `checkInMessage` ("Gym done — 4 in a row, your best yet.": the record is against the best run before this check-in, so a tie says so)
 
 ## Schemas — `/schemas/`
@@ -42,13 +42,16 @@ getter actions were deleted — pages read through the services.
 `components/productivity/` — board UI, task cards, road paths.
 - `zoned-date.ts` — day keys and labels in the reader's zone (`tz` cookie), plus `calendarDayKey` / `formatCalendarDay` for road-path days stored as UTC midnight
 - `board/due-date.ts` — `dueTone` (overdue / today / tomorrow)
-- `board/board-day-nav.tsx` — previous / next day links and "Back to today"
+- `board/board-day-nav.tsx` — previous / next day links and "Back to today"; the board view sets the day's progress beside it (`DayProgress`) and gives every card a check that moves it to Done's end or back (`handleToggleDone`, the same optimistic move as a drag)
 - `board/carry-over-dialog.tsx` — "You didn't finish some things. Move them to today?"; a task named like one already on today's board starts unticked
 - `dashboard-productivity-card.tsx` — the dashboard's card (between finance and travel): today's board and each scheduled habit with its week and streak
+- `dashboard-today.tsx` — the card's left panel, a client checklist: a ring of the day's share done, each task with a `TaskCheck`, and "Add a task for today"; a tick or an added task shows at once, is saved behind it, and `router.refresh()` brings the dashboard's own data back (the actions revalidate `/portal/productivity` only)
+- `task-check.tsx` — the round check shared by the board's cards, the dashboard checklist and the habit check-in; its tick pops only when ticked there
+- `road-paths/habit-check-in.tsx` — where a habit stands today on its card and its detail page: "Due today" / "Done today" with the check, or "Next …" on a day off
 - `road-paths/road-path-dialog.tsx` — create and edit (title, description, weekday toggles, start date, completed); `road-path-menu.tsx` — edit / delete for the card and the detail header
 - `road-paths/road-paths-view.tsx` — the cards, sortable with dnd-kit (a drag starts after 8px, so a click still opens the card; space and the arrows move a focused one), over a faint grid in the charts' gridline tone that fades out downwards; the new order shows at once and is saved behind it
-- `road-paths/road-path-card.tsx` — no hover state (the card is dragged); the days badge, the week row, the streak and the share done; `road-path-detail.tsx` — streak and completion over the habit calendar
-- `road-paths/habit-days.tsx` — `HabitCalendar` (a month, paged back to the start) and `HabitWeek` (the card's row of seven)
+- `road-paths/road-path-card.tsx` — no hover state (the card is dragged); the days badge, today's check-in, the week row, the streak and the share done; `road-path-detail.tsx` — streak and completion over the habit calendar
+- `road-paths/habit-days.tsx` — `HabitCalendar` (a month, paged back to the start) and `HabitWeek` (the card's row of seven: each mark its weekday's letter, a tick once done)
 
 ## DB tables — `db/schema.ts`
 - `board_columns` — kanban columns per user; `is_done` flags the one Done column (partial unique index per user)

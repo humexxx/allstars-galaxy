@@ -60,3 +60,19 @@ export const carryOverSchema = z.object({
 });
 
 export type CarryOverData = z.infer<typeof carryOverSchema>;
+
+/** Tick a task off, or untick it, without dragging it. */
+export const setTaskDoneSchema = z.object({
+  taskId: idSchema,
+  done: z.boolean(),
+});
+
+export type SetTaskDoneData = z.infer<typeof setTaskDoneSchema>;
+
+/** Tick today's task of a habit off, or untick it, from the habit itself. */
+export const setHabitDoneSchema = z.object({
+  roadPathId: idSchema,
+  done: z.boolean(),
+});
+
+export type SetHabitDoneData = z.infer<typeof setHabitDoneSchema>;

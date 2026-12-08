@@ -40,6 +40,9 @@ export type DashboardOpenTask = {
   isHabit: boolean;
 };
 
+/** A task of today's board as the card's checklist shows it. */
+export type DashboardTask = DashboardOpenTask & { done: boolean };
+
 export type DashboardHabit = {
   id: string;
   title: string;
@@ -58,6 +61,10 @@ export type DashboardProductivity = {
   done: number;
   /** Unfinished, in board order: column by column, top to bottom. */
   open: DashboardOpenTask[];
+  /** The day's checklist: what is open in board order, then what is finished. */
+  tasks: DashboardTask[];
+  /** The column a task added from the card goes to: the first open one. */
+  firstColumnId: string | null;
   /** Open tasks from earlier days waiting for the carry-over answer. */
   carryOverCount: number;
   /** Scheduled, not completed: what is due today first. */
@@ -86,19 +93,19 @@ export function buildDashboardProductivity(input: {
   const finished = (task: TaskRow): boolean =>
     task.completedAt !== null || columnById.get(task.columnId)?.isDone === true;
 
-  const open = tasks
-    .filter((task) => !finished(task))
-    .sort(
-      (a, b) =>
-        (columnById.get(a.columnId)?.order ?? 0) - (columnById.get(b.columnId)?.order ?? 0) ||
-        a.order - b.order
-    )
-    .map((task) => ({
-      id: task.id,
-      title: task.title,
-      columnName: columnById.get(task.columnId)?.name ?? "",
-      isHabit: task.roadPathId !== null,
-    }));
+  const inBoardOrder = (a: TaskRow, b: TaskRow): number =>
+    (columnById.get(a.columnId)?.order ?? 0) - (columnById.get(b.columnId)?.order ?? 0) ||
+    a.order - b.order;
+  const row = (task: TaskRow): DashboardOpenTask => ({
+    id: task.id,
+    title: task.title,
+    columnName: columnById.get(task.columnId)?.name ?? "",
+    isHabit: task.roadPathId !== null,
+  });
+
+  const open = tasks.filter((task) => !finished(task)).sort(inBoardOrder).map(row);
+  const closed = tasks.filter(finished).sort(inBoardOrder).map(row);
+  const firstOpen = [...columns].sort((a, b) => a.order - b.order).find((c) => !c.isDone);
 
   const habits = roadPaths
     .filter((path) => path.completedAt === null)
@@ -124,6 +131,11 @@ export function buildDashboardProductivity(input: {
     total: tasks.length,
     done: tasks.length - open.length,
     open,
+    tasks: [
+      ...open.map((task) => ({ ...task, done: false })),
+      ...closed.map((task) => ({ ...task, done: true })),
+    ],
+    firstColumnId: firstOpen?.id ?? null,
     carryOverCount,
     habits,
   };

@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { ArrowRight, CircleCheck, Flame, Kanban, Repeat } from "lucide-react";
+import { ArrowRight, CircleCheck, Flame, Kanban } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 import {
@@ -10,7 +10,6 @@ import {
   CardHeader,
   CardTitle,
 } from "@/components/ui/card";
-import { Progress } from "@/components/ui/progress";
 import { Eyebrow, Mono, Text } from "@/components/ui/typography";
 import { cn } from "@/lib/utils";
 import { scheduleLabel } from "@/lib/productivity/habit";
@@ -19,11 +18,12 @@ import { getDashboardProductivity } from "@/lib/services/productivity-dashboard-
 import { formatWeekdayDay } from "@/lib/utils/date";
 import { getRequestTodayIso, readRequestTimeZone } from "@/lib/utils/request-today";
 
+import { DashboardToday } from "./dashboard-today";
 import { HabitWeek } from "./road-paths/habit-days";
 
 const BOARD_PATH = "/portal/productivity/board";
 const ROAD_PATHS_PATH = "/portal/productivity/road-paths";
-/** Rows per panel; the board and the road paths have the rest. */
+/** Habits listed; the road paths have the rest. */
 const SHOWN = 4;
 
 type DashboardProductivityCardProps = {
@@ -34,8 +34,7 @@ type DashboardProductivityCardProps = {
 export async function DashboardProductivityCard({ userId }: DashboardProductivityCardProps) {
   const [timeZone, today] = await Promise.all([readRequestTimeZone(), getRequestTodayIso()]);
   const summary = await getDashboardProductivity(userId, today, timeZone);
-  const { total, done, open, carryOverCount, habits } = summary;
-  const percent = total > 0 ? (done / total) * 100 : 0;
+  const { tasks, firstColumnId, carryOverCount, habits } = summary;
 
   return (
     <Card className="col-span-full">
@@ -44,15 +43,7 @@ export async function DashboardProductivityCard({ userId }: DashboardProductivit
           <Kanban className="size-5" />
           Productivity
         </CardTitle>
-        <CardDescription>
-          {formatWeekdayDay(today)}
-          {total > 0 ? (
-            <>
-              {" · "}
-              <Mono>{done}</Mono> of <Mono>{total}</Mono> done
-            </>
-          ) : null}
-        </CardDescription>
+        <CardDescription>{formatWeekdayDay(today)}</CardDescription>
         <CardAction>
           <Button variant="outline" size="sm" asChild>
             <Link href={BOARD_PATH}>
@@ -64,53 +55,20 @@ export async function DashboardProductivityCard({ userId }: DashboardProductivit
       {/* Side by side once the card is wide enough for two readable lists. */}
       <CardContent className="@container">
         <div className="grid gap-3 @2xl:grid-cols-2">
-          <section className="flex min-w-0 flex-col gap-3 rounded-lg border p-4" aria-labelledby="dash-today">
-            <Eyebrow asChild>
-              <h3 id="dash-today">Today’s board</h3>
-            </Eyebrow>
-            {total > 0 ? (
-              <Progress value={percent} aria-label={`${done} of ${total} tasks done`} />
-            ) : null}
-            {open.length > 0 ? (
-              <ul className="flex flex-col gap-2">
-                {open.slice(0, SHOWN).map((task) => (
-                  <li key={task.id} className="flex items-baseline justify-between gap-3">
-                    <Text as="span" className="inline-flex min-w-0 items-center gap-1.5">
-                      {task.isHabit ? (
-                        <Repeat className="size-3.5 shrink-0 text-primary" aria-label="Habit" />
-                      ) : null}
-                      <span className="truncate">{task.title}</span>
-                    </Text>
-                    <Text as="span" variant="small" className="shrink-0">
-                      {task.columnName}
-                    </Text>
-                  </li>
-                ))}
-              </ul>
-            ) : (
-              <Text variant="muted">
-                {total > 0 ? "Everything on today’s board is done." : "Nothing on today’s board yet."}
-              </Text>
-            )}
-            {open.length > SHOWN ? (
-              <Text variant="small">
-                and <Mono>{open.length - SHOWN}</Mono> more
-              </Text>
-            ) : null}
-            {carryOverCount > 0 ? (
-              <Link
-                href={BOARD_PATH}
-                className="mt-auto text-sm font-medium text-warning underline-offset-4 hover:underline"
-              >
-                {carryOverCount} unfinished from earlier days — review
-              </Link>
-            ) : null}
-          </section>
+          <DashboardToday
+            tasks={tasks}
+            today={today}
+            firstColumnId={firstColumnId}
+            carryOverCount={carryOverCount}
+          />
 
           <section className="flex min-w-0 flex-col gap-3 rounded-lg border p-4" aria-labelledby="dash-habits">
-            <Eyebrow asChild>
-              <h3 id="dash-habits">Habits</h3>
-            </Eyebrow>
+            <div className="flex min-h-10 items-center justify-between gap-3">
+              <Text asChild weight="medium">
+                <h3 id="dash-habits">Habits</h3>
+              </Text>
+              <Eyebrow>This week</Eyebrow>
+            </div>
             {habits.length > 0 ? (
               <ul className="flex flex-col gap-3">
                 {habits.slice(0, SHOWN).map((habit) => (

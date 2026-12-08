@@ -57,6 +57,20 @@ describe("buildDashboardProductivity", () => {
       { id: "write", title: "write", columnName: "Working", isHabit: false },
     ]);
     expect(summary.carryOverCount).toBe(2);
+    // The checklist: what is open first, then what is finished.
+    expect(summary.tasks.map((t) => [t.id, t.done])).toEqual([
+      ["gym", false],
+      ["call", false],
+      ["write", false],
+      ["finished elsewhere", true],
+      ["shipped", true],
+    ]);
+  });
+
+  it("adds a task from the card to the first open column", () => {
+    expect(build().firstColumnId).toBe(TODO.id);
+    expect(build({ columns: [{ ...TODO, order: 3 }, WORKING, DONE] }).firstColumnId).toBe(WORKING.id);
+    expect(build({ columns: [DONE] }).firstColumnId).toBeNull();
   });
 
   it("puts what is due today first, then what is done, then the rest by when it is next", () => {

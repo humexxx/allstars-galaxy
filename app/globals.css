@@ -473,6 +473,32 @@ body {
     opacity: 0;
   }
 }
+/* Skeletons under [data-skeleton-wave] share one band of light that crosses
+   the page, instead of each bar pulsing on its own: the gradient is fixed to
+   the viewport, so it lines up from bar to bar and card to card. Where a
+   browser will not fix a background (iOS), each bar sweeps by itself. */
+@keyframes skeleton-wave {
+  from {
+    background-position: -130vw 0;
+  }
+  to {
+    background-position: 30vw 0;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  [data-skeleton-wave] [data-slot="skeleton"] {
+    animation: skeleton-wave 1.8s linear infinite;
+    background-image: linear-gradient(
+      100deg,
+      transparent 42%,
+      color-mix(in oklab, var(--foreground) 8%, transparent) 50%,
+      transparent 58%
+    );
+    background-size: 200vw 100%;
+    background-repeat: no-repeat;
+    background-attachment: fixed;
+  }
+}
 /* The dashboard's greeting changing with the hour: the old line lifts away
    as the new one rises into its place. */
 @keyframes greeting-in {

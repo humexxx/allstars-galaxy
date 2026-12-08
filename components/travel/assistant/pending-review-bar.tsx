@@ -33,29 +33,25 @@ export function PendingReviewBar({
     <div
       role="region"
       aria-label="Changes to review"
-      className="assistant-rise fixed inset-x-4 bottom-safe-4 z-40 mx-auto max-w-2xl"
+      className="assistant-rise fixed inset-x-4 bottom-safe-4 z-40 mx-auto max-w-xl"
     >
       <div
         className={cn(
-          // Frosted, so the page it decides about still reads through it, and
-          // a pill once there is room for the summary on one line.
-          "assistant-glow flex items-center gap-2 rounded-3xl p-1.5 shadow-xl backdrop-blur-md [--assistant-surface:color-mix(in_oklch,var(--popover)_88%,transparent)] sm:gap-3 sm:rounded-full",
+          // The trips list's own picking pill, with the assistant's hairline:
+          // a solid surface, a count chip, a quiet way out and one action. On
+          // a phone the words get a row and the actions the one under it:
+          // side by side, a trip's name was cut to its first word.
+          "assistant-glow flex flex-col gap-2.5 rounded-3xl p-3 shadow-lg [--assistant-surface:var(--card)] sm:flex-row sm:items-center sm:gap-1 sm:rounded-full sm:p-1.5 sm:pl-4",
           proposal.applying && "assistant-glow-busy"
         )}
       >
-        {/* The spark on a tile of its own: whose proposal this is, at a glance. */}
-        <span
-          aria-hidden
-          className="grid size-10 shrink-0 place-items-center rounded-full bg-primary/10 max-sm:hidden"
-        >
-          <AssistantSpark thinking={proposal.applying} className="size-5" />
-        </span>
-        <div className="flex min-w-0 flex-1 flex-col max-sm:pl-2.5">
+        <AssistantSpark thinking={proposal.applying} className="mr-2 size-5 shrink-0 max-sm:hidden" />
+        <div className="flex min-w-0 flex-1 flex-col max-sm:px-1 sm:mr-1">
           <Text weight="medium" className="line-clamp-2 sm:line-clamp-1">
             {proposal.summary}
           </Text>
           <Text variant="small" className="flex items-center gap-1.5">
-            <span className="grid h-4 min-w-4 place-items-center rounded-full bg-primary px-1 text-2xs font-semibold text-primary-foreground tabular-nums">
+            <span className="grid h-4 min-w-4 shrink-0 place-items-center rounded-full bg-primary px-1 text-2xs font-semibold text-primary-foreground tabular-nums">
               {proposal.count}
             </span>
             <span className="truncate">
@@ -63,38 +59,34 @@ export function PendingReviewBar({
             </span>
           </Text>
         </div>
-        <span aria-hidden className="h-6 w-px shrink-0 bg-border max-sm:hidden" />
-        <Button
-          size="icon-sm"
-          variant="ghost"
-          onClick={onOpenChat}
-          aria-label="Open the chat"
-          className="relative shrink-0 rounded-full"
-        >
-          <MessageCircle />
-          {unread && (
-            <span aria-hidden className="absolute top-0.5 right-0.5 size-2 rounded-full bg-primary" />
-          )}
-        </Button>
-        <Button
-          size="sm"
-          variant="ghost"
-          onClick={proposal.discard}
-          disabled={proposal.applying}
-          aria-label="Discard"
-          className="shrink-0 rounded-full text-muted-foreground hover:text-foreground"
-        >
-          <X />
-          <span className="hidden sm:inline">Discard</span>
-        </Button>
-        <Button
-          onClick={proposal.apply}
-          disabled={proposal.applying}
-          className="h-10 shrink-0 rounded-full px-4"
-        >
-          {proposal.applying ? <Spinner /> : <Check />}
-          Apply
-        </Button>
+        <div className="flex items-center gap-1">
+          <Button
+            size="icon-sm"
+            variant="ghost"
+            onClick={onOpenChat}
+            aria-label="Open the chat"
+            className="relative shrink-0"
+          >
+            <MessageCircle />
+            {unread && (
+              <span aria-hidden className="absolute top-0.5 right-0.5 size-2 rounded-full bg-primary" />
+            )}
+          </Button>
+          <Button
+            size="sm"
+            variant="ghost"
+            onClick={proposal.discard}
+            disabled={proposal.applying}
+            className="shrink-0"
+          >
+            <X />
+            Discard
+          </Button>
+          <Button size="sm" onClick={proposal.apply} disabled={proposal.applying} className="shrink-0 max-sm:flex-1">
+            {proposal.applying ? <Spinner /> : <Check />}
+            Apply
+          </Button>
+        </div>
       </div>
     </div>
   );

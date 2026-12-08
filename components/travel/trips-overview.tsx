@@ -174,12 +174,14 @@ function SelectionActions({
   onCancel: () => void;
 }) {
   return (
+    // As tall as the buttons it stands in for (h-10): a pill two pixels
+    // taller pushed the whole list down every time picking opened.
     // One pill for the three of them: loose in the header, a grey sentence
     // and two buttons read as leftovers of the row rather than as a mode.
     <div
       role="group"
       aria-label="Trips to share"
-      className="ml-auto flex w-full min-w-0 animate-in items-center sm:w-auto gap-1 rounded-full border bg-card p-1 pl-3 shadow-xs fade-in zoom-in-95 duration-200"
+      className="ml-auto flex w-full min-w-0 animate-in items-center sm:w-auto h-10 gap-1 rounded-full border bg-card pr-1 pl-3 shadow-xs fade-in zoom-in-95 duration-200"
     >
       <Text as="p" role="status" className="mr-1 flex min-w-0 flex-1 items-center gap-1.5 truncate text-sm">
         {count > 0 && (

@@ -29,18 +29,22 @@ export async function POST(request: Request): Promise<Response> {
     return NextResponse.json({ error: "The assistant is not available" }, { status: 403 });
   }
 
-  const model = aiModel((await getAiSettings()).model);
-  if (!claimWarmUp(kind, model.id, Date.now())) return new NextResponse(null, { status: 204 });
+  const settings = await getAiSettings();
+  const model = aiModel(settings.model);
+  // Effort is part of what is cached: another effort is another entry.
+  const key = `${model.id}:${settings.effort}`;
+  if (!claimWarmUp(kind, key, Date.now())) return new NextResponse(null, { status: 204 });
   try {
     const usage = await warmAssistant({
       client: assistantClient(),
       model,
       system: prefix.system,
       tools: prefix.tools(model),
+      effort: settings.effort,
     });
     await recordAiUsage({ userId: ctx.realUser.id, feature: `${kind}-assistant`, model: model.id, usage });
   } catch (err) {
-    releaseWarmUp(kind, model.id);
+    releaseWarmUp(kind, key);
     console.warn(`[${kind}-assistant] warm-up failed:`, err);
   }
   return new NextResponse(null, { status: 204 });

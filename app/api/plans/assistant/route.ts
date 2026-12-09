@@ -54,7 +54,8 @@ export async function POST(request: Request): Promise<Response> {
   if (!parsed.success) return NextResponse.json({ error: "Invalid request" }, { status: 400 });
 
   const context = await planOperationContext(ctx.effectiveUserId);
-  const model = aiModel((await getAiSettings()).model);
+  const settings = await getAiSettings();
+  const model = aiModel(settings.model);
   const history = parsed.data.messages as PlansAssistantMessage[];
   const added: PlansAssistantMessage[] = [];
   if (parsed.data.context) {
@@ -69,6 +70,7 @@ export async function POST(request: Request): Promise<Response> {
       converse({
         client: assistantClient(),
         model,
+        effort: settings.effort,
         context,
         history,
         added,

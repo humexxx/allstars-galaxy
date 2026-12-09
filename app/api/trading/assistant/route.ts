@@ -52,7 +52,8 @@ export async function POST(request: Request): Promise<Response> {
   if (!parsed.success) return NextResponse.json({ error: "Invalid request" }, { status: 400 });
 
   const timeZone = await getRequestTimeZone();
-  const model = aiModel((await getAiSettings()).model);
+  const settings = await getAiSettings();
+  const model = aiModel(settings.model);
   const history = parsed.data.messages as TradingAssistantMessage[];
   const added: TradingAssistantMessage[] = [];
   if (parsed.data.context) added.push({ role: "system", content: tradingContextNote(timeZone, new Date()) });
@@ -65,6 +66,7 @@ export async function POST(request: Request): Promise<Response> {
       converse({
         client: assistantClient(),
         model,
+        effort: settings.effort,
         context: { userId: ctx.effectiveUserId, timeZone },
         history,
         added,

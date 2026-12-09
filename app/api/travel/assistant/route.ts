@@ -54,7 +54,8 @@ export async function POST(request: Request): Promise<Response> {
   if (!parsed.success) return NextResponse.json({ error: "Invalid request" }, { status: 400 });
 
   const userId = ctx.effectiveUserId;
-  const model = aiModel((await getAiSettings()).model);
+  const settings = await getAiSettings();
+  const model = aiModel(settings.model);
   const history = parsed.data.messages as TravelAssistantMessage[];
   const added: TravelAssistantMessage[] = [];
   // Read before the stream starts: the cookie is the request's.
@@ -71,6 +72,7 @@ export async function POST(request: Request): Promise<Response> {
       converse({
         client: assistantClient(),
         model,
+        effort: settings.effort,
         userId,
         today,
         history,

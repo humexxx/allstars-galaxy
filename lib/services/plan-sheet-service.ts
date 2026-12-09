@@ -325,9 +325,11 @@ export async function checkPlanSheet(
       tabs: spreadsheet.tabs.length,
       rows: spreadsheet.tabs.reduce((sum, tab) => sum + tab.rows.filter((r) => r.some((cell) => cell.trim())).length, 0),
     });
+    const ai = await getAiSettings();
     const found = await findSheetDifferences({
       client: assistantClient(),
-      model: aiModel((await getAiSettings()).model),
+      model: aiModel(ai.model),
+      effort: ai.effort,
       context: c,
       planId,
       plan: await getAssistantPlan(c, planId),

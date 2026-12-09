@@ -6,7 +6,7 @@ import { z } from "zod";
 
 import { converse as converseWith } from "@/lib/ai/assistant/converse";
 import { defineTool, ToolError, toolbox } from "@/lib/ai/assistant/tools";
-import type { AiModel, AiTokenUsage } from "@/lib/ai/models";
+import type { AiEffort, AiModel, AiTokenUsage } from "@/lib/ai/models";
 import {
   getAssistantTrip,
   listAssistantTrips,
@@ -27,6 +27,7 @@ import { getTripInputSchema, TRAVEL_ASSISTANT_SYSTEM } from "./prompt";
 export async function converse({
   client,
   model,
+  effort,
   userId,
   today,
   history,
@@ -38,6 +39,7 @@ export async function converse({
   client: Pick<Anthropic, "beta">;
   /** The model the admins picked in Settings. */
   model: AiModel;
+  effort?: AiEffort;
   userId: string;
   /** The reader's today as YYYY-MM-DD: an undated payment is previewed on it. */
   today: string;
@@ -50,6 +52,7 @@ export async function converse({
   await converseWith({
     client,
     model,
+    effort,
     system: TRAVEL_ASSISTANT_SYSTEM,
     tools: travelAssistantTools(model),
     runTool: (tool) => travelTools.run(tool, { userId, today }, send),

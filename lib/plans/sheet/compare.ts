@@ -10,7 +10,7 @@ import {
   toolOk,
   type AssistantToolUse,
 } from "@/lib/ai/assistant/converse";
-import type { AiModel, AiTokenUsage } from "@/lib/ai/models";
+import type { AiEffort, AiModel, AiTokenUsage } from "@/lib/ai/models";
 import type { PlanOperationContext } from "@/lib/services/finance-plan-operations";
 import { PlanChangeError, previewPlanChanges } from "@/lib/services/plans-assistant-service";
 import { planChangeSchema, type PlanChangeInput } from "@/schemas/plans-assistant";
@@ -91,6 +91,7 @@ export type SheetDifferences = {
 export async function findSheetDifferences({
   client,
   model,
+  effort,
   context,
   planId,
   plan,
@@ -103,6 +104,7 @@ export async function findSheetDifferences({
 }: {
   client: Pick<Anthropic, "beta">;
   model: AiModel;
+  effort?: AiEffort;
   context: PlanOperationContext;
   planId: string;
   /** The plan as the assistant reads it (`getAssistantPlan`). */
@@ -170,6 +172,7 @@ export async function findSheetDifferences({
     await converse({
       client,
       model,
+      effort,
       system: SHEET_COMPARE_SYSTEM,
       tools: [
         {

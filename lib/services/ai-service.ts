@@ -4,7 +4,7 @@ import { eq, sql } from "drizzle-orm";
 
 import { db } from "@/db";
 import { aiSettings, aiUsage } from "@/db/schema";
-import { aiCost, aiModel, aiRates, type AiTokenUsage } from "@/lib/ai/models";
+import { aiCost, aiEffort, aiModel, aiRates, type AiTokenUsage } from "@/lib/ai/models";
 import type { UpdateAiSettingsData } from "@/schemas/ai-settings";
 import type { AiSettings, AiUsageSummary } from "@/types/ai";
 
@@ -14,6 +14,7 @@ export async function getAiSettings(): Promise<AiSettings> {
   return {
     // A model since retired from the list falls back to the default.
     model: aiModel(row?.model).id,
+    effort: aiEffort(row?.effort),
     apiKeyExpiresOn: row?.apiKeyExpiresOn ?? null,
   };
 }

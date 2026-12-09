@@ -57,6 +57,23 @@ export const AI_MODELS: readonly AiModel[] = [
   },
 ];
 
+/** How much the model reasons before it answers: less is faster and cheaper. */
+export const AI_EFFORTS = [
+  { id: "low", label: "Low", blurb: "Fastest. Enough for reading, matching and filling in forms." },
+  { id: "medium", label: "Medium", blurb: "Thinks a step further before answering, and takes longer." },
+  { id: "high", label: "High", blurb: "The most careful, and the slowest and dearest." },
+] as const;
+
+export type AiEffort = (typeof AI_EFFORTS)[number]["id"];
+
+export const AI_EFFORT_IDS = AI_EFFORTS.map((e) => e.id) as [AiEffort, ...AiEffort[]];
+
+export const DEFAULT_AI_EFFORT: AiEffort = "low";
+
+export function aiEffort(id: string | null | undefined): AiEffort {
+  return AI_EFFORTS.find((e) => e.id === id)?.id ?? DEFAULT_AI_EFFORT;
+}
+
 /** Web search is billed per search on top of the tokens its results add. */
 export const WEB_SEARCH_USD = 0.01;
 

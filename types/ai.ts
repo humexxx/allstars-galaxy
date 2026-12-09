@@ -1,6 +1,10 @@
+import type { AiEffort } from "@/lib/ai/models";
+
 export type AiSettings = {
   /** A model id from `AI_MODELS`. */
   model: string;
+  /** How much the model reasons before answering. */
+  effort: AiEffort;
   /** YYYY-MM-DD, or null when nobody has entered it. */
   apiKeyExpiresOn: string | null;
 };

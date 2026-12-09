@@ -71,6 +71,7 @@ export async function POST(request: Request): Promise<Response> {
       converse({
         client: assistantClient(),
         model,
+        effort: settings.effort,
         system: SPORTS_ASSISTANT_SYSTEM,
         tools: SPORTS_ASSISTANT_TOOLS,
         runTool: (tool) =>

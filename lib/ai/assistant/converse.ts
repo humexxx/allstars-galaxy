@@ -3,7 +3,7 @@ import "server-only";
 import Anthropic from "@anthropic-ai/sdk";
 import { z } from "zod";
 
-import type { AiModel, AiTokenUsage } from "@/lib/ai/models";
+import { DEFAULT_AI_EFFORT, type AiEffort, type AiModel, type AiTokenUsage } from "@/lib/ai/models";
 
 /** Model calls one message may make: reads, an action, a retry and an answer fit easily. */
 const MAX_CALLS = 8;
@@ -27,13 +27,6 @@ export function assistantClient(): Anthropic {
 }
 
 /**
- * How much the model reasons before it answers. The assistants read, match and
- * fill in forms: low is the fast setting and loses nothing there.
- */
-export type AssistantEffort = "low" | "medium" | "high";
-export const ASSISTANT_EFFORT: AssistantEffort = "low";
-
-/**
  * The system prompt with a cache point of its own. Tools and system are the
  * same bytes for every user, so this is the entry `warmAssistant` writes ahead
  * of the first message and every conversation then reads.
@@ -53,13 +46,13 @@ export async function warmAssistant({
   model,
   system,
   tools,
-  effort = ASSISTANT_EFFORT,
+  effort = DEFAULT_AI_EFFORT,
 }: {
   client: Pick<Anthropic, "beta">;
   model: AiModel;
   system: string;
   tools: Anthropic.Beta.BetaToolUnion[];
-  effort?: AssistantEffort;
+  effort?: AiEffort;
 }): Promise<AiTokenUsage> {
   const message = await client.beta.messages.create({
     model: model.id,
@@ -103,7 +96,7 @@ export async function converse({
   record,
   tag,
   truncated = "Your output was cut off. Try a smaller step.",
-  effort = ASSISTANT_EFFORT,
+  effort = DEFAULT_AI_EFFORT,
   signal,
 }: {
   client: Pick<Anthropic, "beta">;
@@ -126,8 +119,8 @@ export async function converse({
   tag: string;
   /** What a tool call cut off by the token limit is answered with. */
   truncated?: string;
-  /** How much the model reasons before it answers: less is faster. */
-  effort?: AssistantEffort;
+  /** The effort the admins picked in Settings. */
+  effort?: AiEffort;
   signal?: AbortSignal;
 }): Promise<void> {
   let parseRetries = 0;

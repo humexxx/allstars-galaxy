@@ -1640,6 +1640,9 @@ export const aiSettings = pgTable(
     // the list in lib/ai/models.ts, not a pg enum: Anthropic ships models
     // faster than this table should need migrating.
     model: text("model"),
+    // How much the model reasons before answering: low, medium or high,
+    // validated in lib/ai/models.ts like the model. Null reads as the default.
+    effort: text("effort"),
     // When the API key in ANTHROPIC_API_KEY stops working. The Admin API
     // could read it, but it is unavailable to an individual Console account,
     // so an admin types it in when they create the key.

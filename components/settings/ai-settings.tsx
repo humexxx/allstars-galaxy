@@ -18,7 +18,7 @@ import {
 import { Spinner } from "@/components/ui/spinner";
 import { Mono, Text } from "@/components/ui/typography";
 import { daysUntil } from "@/lib/ai/key-expiry";
-import { AI_MODELS, aiModel, MONTHLY_AI_CREDIT_USD } from "@/lib/ai/models";
+import { AI_EFFORTS, AI_MODELS, aiModel, MONTHLY_AI_CREDIT_USD, type AiEffort } from "@/lib/ai/models";
 import { formatDay, formatMonthLong } from "@/lib/utils/date";
 import { formatCurrency } from "@/lib/utils/format";
 import type { AiSettings, AiUsageSummary } from "@/types/ai";
@@ -49,12 +49,13 @@ export function AiSettingsPane({
   today: string;
 }) {
   const [model, setModel] = useState(settings.model);
+  const [effort, setEffort] = useState<AiEffort>(settings.effort);
   const [expiresOn, setExpiresOn] = useState(settings.apiKeyExpiresOn ?? "");
-  const [saving, setSaving] = useState<"model" | "expiry" | null>(null);
+  const [saving, setSaving] = useState<"model" | "effort" | "expiry" | null>(null);
 
   async function save(
-    field: "model" | "expiry",
-    patch: { model?: string; apiKeyExpiresOn?: string | null },
+    field: "model" | "effort" | "expiry",
+    patch: { model?: string; effort?: AiEffort; apiKeyExpiresOn?: string | null },
     undo: () => void
   ): Promise<void> {
     setSaving(field);
@@ -89,13 +90,42 @@ export function AiSettingsPane({
                 void save("model", { model: next }, () => setModel(previous));
               }}
             >
-              <SelectTrigger aria-label="Model the travel assistant uses" className="w-48">
+              <SelectTrigger aria-label="Model the assistants use" className="w-48">
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
                 {AI_MODELS.map((m) => (
                   <SelectItem key={m.id} value={m.id}>
                     {m.label}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </div>
+        }
+      />
+
+      <SettingRow
+        label="Effort"
+        description={AI_EFFORTS.find((e) => e.id === effort)?.blurb}
+        control={
+          <div className="flex items-center gap-2">
+            {saving === "effort" && <Spinner className="size-3.5 text-muted-foreground" />}
+            <Select
+              value={effort}
+              onValueChange={(next) => {
+                const previous = effort;
+                setEffort(next as AiEffort);
+                void save("effort", { effort: next as AiEffort }, () => setEffort(previous));
+              }}
+            >
+              <SelectTrigger aria-label="How much the assistants reason before answering" className="w-48">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                {AI_EFFORTS.map((e) => (
+                  <SelectItem key={e.id} value={e.id}>
+                    {e.label}
                   </SelectItem>
                 ))}
               </SelectContent>

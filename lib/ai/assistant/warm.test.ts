@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from "vitest";
 
 import { aiModel } from "@/lib/ai/models";
 
-import { ASSISTANT_EFFORT, warmAssistant } from "./converse";
+import { warmAssistant } from "./converse";
 import { claimWarmUp, releaseWarmUp } from "./warm-claim";
 
 describe("claimWarmUp", () => {
@@ -28,11 +28,11 @@ describe("warmAssistant", () => {
     const client = { beta: { messages: { create } } } as never;
     const tools = [{ name: "echo", description: "Echo", input_schema: { type: "object" as const } }];
 
-    expect(await warmAssistant({ client, model: aiModel("claude-haiku-5-5"), system: "You echo.", tools })).toBe(usage);
+    expect(await warmAssistant({ client, model: aiModel("claude-haiku-5-5"), system: "You echo.", tools, effort: "medium" })).toBe(usage);
     expect(create).toHaveBeenCalledWith({
       model: "claude-haiku-5-5",
       max_tokens: 0,
-      output_config: { effort: ASSISTANT_EFFORT },
+      output_config: { effort: "medium" },
       system: [{ type: "text", text: "You echo.", cache_control: { type: "ephemeral" } }],
       tools,
       messages: [{ role: "user", content: "warmup" }],

@@ -1,7 +1,7 @@
 "use client";
 
 import { useRef, useState } from "react";
-import { Check, ChevronDown } from "lucide-react";
+import { Check, ChevronDown, ChevronRight } from "lucide-react";
 import { toast } from "sonner";
 
 import { updateAiSettingsAction } from "@/app/actions/ai-settings";
@@ -14,7 +14,6 @@ import {
   DialogDescription,
   DialogHeader,
   DialogTitle,
-  DialogTrigger,
 } from "@/components/ui/dialog";
 import { DateField } from "@/components/ui/date-field";
 import { Progress } from "@/components/ui/progress";
@@ -39,6 +38,7 @@ import {
   MONTHLY_AI_CREDIT_USD,
   type AiEffort,
   type AiFeature,
+  type AiFeatureEfforts,
   type AiFeatureModels,
 } from "@/lib/ai/models";
 import { formatDay, formatMonthLong } from "@/lib/utils/date";
@@ -79,7 +79,10 @@ export function AiSettingsPane({
   const savedEffort = useRef<AiEffort>(settings.effort);
   const effortNow = AI_EFFORTS.find((e) => e.id === effort) ?? AI_EFFORTS[0];
   const [expiresOn, setExpiresOn] = useState(settings.apiKeyExpiresOn ?? "");
+  const [pickerOpen, setPickerOpen] = useState(false);
+  const [featuresOpen, setFeaturesOpen] = useState(false);
   const [featureModels, setFeatureModels] = useState<AiFeatureModels>(settings.featureModels);
+  const [featureEfforts, setFeatureEfforts] = useState<AiFeatureEfforts>(settings.featureEfforts);
   const [saving, setSaving] = useState<"model" | "effort" | "feature" | "expiry" | null>(null);
 
   async function save(
@@ -88,6 +91,7 @@ export function AiSettingsPane({
       model?: string;
       effort?: AiEffort;
       featureModel?: { feature: AiFeature; model: string | null };
+      featureEffort?: { feature: AiFeature; effort: AiEffort | null };
       apiKeyExpiresOn?: string | null;
     },
     undo: () => void
@@ -104,11 +108,15 @@ export function AiSettingsPane({
     }
   }
 
-  const own = AI_FEATURES.filter((f) => featureModels[f.id]);
-  const ownModels =
-    own.length === 0
-      ? "Every feature answers with the model above."
-      : `${own.map((f) => `${f.label}: ${aiModel(featureModels[f.id]).label}`).join(" · ")}. The rest use the model above.`;
+  const own = AI_FEATURES.filter((f) => featureModels[f.id] || featureEfforts[f.id]);
+  const ownModels = own
+    .map((f) => {
+      const itsModel = featureModels[f.id] ? aiModel(featureModels[f.id]).label : null;
+      const itsEffort = AI_EFFORTS.find((e) => e.id === featureEfforts[f.id])?.label.toLowerCase();
+      if (itsModel) return `${f.label} uses ${itsModel}${itsEffort ? ` at ${itsEffort} effort` : ""}.`;
+      return `${f.label} runs at ${itsEffort} effort.`;
+    })
+    .join(" ");
   const [month, ...earlier] = usage.months;
   const spent = month.costUsd;
   const daysLeft = expiresOn ? daysUntil(today, expiresOn) : null;
@@ -117,11 +125,11 @@ export function AiSettingsPane({
     <>
       <SettingRow
         label="Model"
-        description={`${aiModel(model).blurb} ${effortNow.blurb}`}
+        description={[aiModel(model).blurb, effortNow.blurb, ownModels].filter(Boolean).join(" ")}
         control={
           <div className="flex items-center gap-2">
             {saving !== null && saving !== "expiry" && <Spinner className="size-3.5 text-muted-foreground" />}
-            <Popover>
+            <Popover open={pickerOpen} onOpenChange={setPickerOpen}>
               <PopoverTrigger asChild>
                 <Button
                   type="button"
@@ -192,33 +200,44 @@ export function AiSettingsPane({
                     <Text variant="small">More careful</Text>
                   </div>
                 </div>
+                <Separator />
+                <button
+                  type="button"
+                  onClick={() => {
+                    setPickerOpen(false);
+                    setFeaturesOpen(true);
+                  }}
+                  className="flex items-center justify-between gap-3 rounded-md px-2 py-2 text-left outline-none hover:bg-muted/60 focus-visible:ring-2 focus-visible:ring-ring/50"
+                >
+                  <Text weight="medium">Models by feature</Text>
+                  <span className="flex items-center gap-1 text-muted-foreground">
+                    <Text variant="small">{own.length === 0 ? "All follow this" : `${own.length} on ${own.length === 1 ? "its" : "their"} own`}</Text>
+                    <ChevronRight className="size-4" aria-hidden="true" />
+                  </span>
+                </button>
               </PopoverContent>
             </Popover>
           </div>
         }
       />
 
-      <SettingRow
-        label="Models by feature"
-        description={ownModels}
-        control={
-          <Dialog>
-            <DialogTrigger asChild>
-              <Button type="button" variant="outline">
-                Choose
-              </Button>
-            </DialogTrigger>
-            <DialogContent className="sm:max-w-md">
-              <DialogHeader>
-                <DialogTitle>Models by feature</DialogTitle>
-                <DialogDescription>
-                  A model for one feature alone. Default follows the model chosen for the app.
-                </DialogDescription>
-              </DialogHeader>
-              <div className="flex flex-col gap-3">
-              {AI_FEATURES.map((feature) => (
-                <div key={feature.id} className="flex items-center justify-between gap-3">
-                  <Text id={`ai-feature-${feature.id}`}>{feature.label}</Text>
+      <Dialog open={featuresOpen} onOpenChange={setFeaturesOpen}>
+        <DialogContent className="sm:max-w-2xl">
+          <DialogHeader>
+            <DialogTitle>Models by feature</DialogTitle>
+            <DialogDescription>
+              A feature can answer with a model and an effort of its own. Default follows what is chosen for the
+              app.
+            </DialogDescription>
+          </DialogHeader>
+          <div className="flex flex-col gap-4 sm:gap-3">
+            {AI_FEATURES.map((feature) => (
+              <div
+                key={feature.id}
+                className="flex flex-col gap-1.5 sm:flex-row sm:items-center sm:justify-between sm:gap-3"
+              >
+                <Text className="whitespace-nowrap">{feature.label}</Text>
+                <div className="flex gap-2">
                   <Select
                     value={featureModels[feature.id] ?? DEFAULT_CHOICE}
                     onValueChange={(next) => {
@@ -233,7 +252,7 @@ export function AiSettingsPane({
                       );
                     }}
                   >
-                    <SelectTrigger aria-labelledby={`ai-feature-${feature.id}`} className="w-60">
+                    <SelectTrigger aria-label={`${feature.label} model`} className="min-w-0 flex-1 sm:w-60 sm:flex-none">
                       <SelectValue />
                     </SelectTrigger>
                     <SelectContent>
@@ -245,13 +264,38 @@ export function AiSettingsPane({
                       ))}
                     </SelectContent>
                   </Select>
+                  <Select
+                    value={featureEfforts[feature.id] ?? DEFAULT_CHOICE}
+                    onValueChange={(next) => {
+                      const previous = featureEfforts;
+                      const picked = AI_EFFORTS.find((e) => e.id === next)?.id ?? null;
+                      const after = { ...featureEfforts };
+                      if (picked === null) delete after[feature.id];
+                      else after[feature.id] = picked;
+                      setFeatureEfforts(after);
+                      void save("feature", { featureEffort: { feature: feature.id, effort: picked } }, () =>
+                        setFeatureEfforts(previous)
+                      );
+                    }}
+                  >
+                    <SelectTrigger aria-label={`${feature.label} effort`} className="w-36 shrink-0">
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value={DEFAULT_CHOICE}>Default ({effortNow.label})</SelectItem>
+                      {AI_EFFORTS.map((e) => (
+                        <SelectItem key={e.id} value={e.id}>
+                          {e.label}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
                 </div>
-              ))}
               </div>
-            </DialogContent>
-          </Dialog>
-        }
-      />
+            ))}
+          </div>
+        </DialogContent>
+      </Dialog>
 
       <SettingRow
         label={formatMonthLong(`${month.month}-01`)}

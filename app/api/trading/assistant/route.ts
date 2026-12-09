@@ -5,7 +5,7 @@ import { canUseAssistant } from "@/lib/ai/assistant/access";
 import { bodyTooLarge, readAssistantBody } from "@/lib/ai/assistant/body";
 import { assistantClient } from "@/lib/ai/assistant/converse";
 import { streamAssistantTurn } from "@/lib/ai/assistant/respond";
-import { featureModel } from "@/lib/ai/models";
+import { featureEffort, featureModel } from "@/lib/ai/models";
 import { converse } from "@/lib/trading/assistant/converse";
 import { tradingContextNote } from "@/lib/trading/assistant/prompt";
 import { getAiSettings, recordAiUsage } from "@/lib/services/ai-service";
@@ -66,7 +66,7 @@ export async function POST(request: Request): Promise<Response> {
       converse({
         client: assistantClient(),
         model,
-        effort: settings.effort,
+        effort: featureEffort(settings, "trading-assistant"),
         context: { userId: ctx.effectiveUserId, timeZone },
         history,
         added,

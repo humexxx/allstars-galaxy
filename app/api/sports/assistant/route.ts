@@ -5,7 +5,7 @@ import { canUseAssistant } from "@/lib/ai/assistant/access";
 import { bodyTooLarge, readAssistantBody } from "@/lib/ai/assistant/body";
 import { assistantClient, converse } from "@/lib/ai/assistant/converse";
 import { streamAssistantTurn } from "@/lib/ai/assistant/respond";
-import { featureModel } from "@/lib/ai/models";
+import { featureEffort, featureModel } from "@/lib/ai/models";
 import { getAiSettings, recordAiUsage } from "@/lib/services/ai-service";
 import { getEffectiveContext } from "@/lib/services/impersonation";
 import { isModuleEnabled } from "@/lib/services/module-access-service";
@@ -71,7 +71,7 @@ export async function POST(request: Request): Promise<Response> {
       converse({
         client: assistantClient(),
         model,
-        effort: settings.effort,
+        effort: featureEffort(settings, "sports-assistant"),
         system: SPORTS_ASSISTANT_SYSTEM,
         tools: SPORTS_ASSISTANT_TOOLS,
         runTool: (tool) =>

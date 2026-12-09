@@ -5,17 +5,25 @@ import { eq, sql } from "drizzle-orm";
 import { db } from "@/db";
 import { aiSettings, aiUsage } from "@/db/schema";
 import {
+  AI_EFFORT_IDS,
   AI_FEATURE_IDS,
   AI_MODEL_IDS,
   aiCost,
   aiEffort,
   aiModel,
   aiRates,
+  type AiFeatureEfforts,
   type AiFeatureModels,
   type AiTokenUsage,
 } from "@/lib/ai/models";
 import type { UpdateAiSettingsData } from "@/schemas/ai-settings";
 import type { AiSettings, AiUsageSummary } from "@/types/ai";
+
+/**
+ * One column holds both per-feature maps: a feature's id keys its model, and
+ * `effort:<feature>` its effort.
+ */
+const EFFORT_KEY = "effort:";
 
 /** The stored per-feature models, less any feature or model since retired. */
 function featureModels(stored: Record<string, string> | null | undefined): AiFeatureModels {
@@ -23,6 +31,15 @@ function featureModels(stored: Record<string, string> | null | undefined): AiFea
   for (const feature of AI_FEATURE_IDS) {
     const model = stored?.[feature];
     if (model && AI_MODEL_IDS.includes(model)) kept[feature] = model;
+  }
+  return kept;
+}
+
+function featureEfforts(stored: Record<string, string> | null | undefined): AiFeatureEfforts {
+  const kept: AiFeatureEfforts = {};
+  for (const feature of AI_FEATURE_IDS) {
+    const effort = AI_EFFORT_IDS.find((id) => id === stored?.[`${EFFORT_KEY}${feature}`]);
+    if (effort) kept[feature] = effort;
   }
   return kept;
 }
@@ -35,6 +52,7 @@ export async function getAiSettings(): Promise<AiSettings> {
     model: aiModel(row?.model).id,
     effort: aiEffort(row?.effort),
     featureModels: featureModels(row?.featureModels),
+    featureEfforts: featureEfforts(row?.featureModels),
     apiKeyExpiresOn: row?.apiKeyExpiresOn ?? null,
   };
 }
@@ -43,12 +61,18 @@ export async function updateAiSettings(
   userId: string,
   data: UpdateAiSettingsData
 ): Promise<AiSettings> {
-  const { featureModel, ...fields } = data;
-  let models: AiFeatureModels | undefined;
-  if (featureModel) {
-    models = { ...(await getAiSettings()).featureModels };
-    if (featureModel.model === null) delete models[featureModel.feature];
-    else models[featureModel.feature] = featureModel.model;
+  const { featureModel, featureEffort, ...fields } = data;
+  let models: Record<string, string> | undefined;
+  if (featureModel || featureEffort) {
+    const current = await getAiSettings();
+    const kept: AiFeatureModels = { ...current.featureModels };
+    const efforts: AiFeatureEfforts = { ...current.featureEfforts };
+    if (featureModel?.model === null) delete kept[featureModel.feature];
+    else if (featureModel) kept[featureModel.feature] = featureModel.model;
+    if (featureEffort?.effort === null) delete efforts[featureEffort.feature];
+    else if (featureEffort) efforts[featureEffort.feature] = featureEffort.effort;
+    models = { ...kept };
+    for (const [feature, effort] of Object.entries(efforts)) models[`${EFFORT_KEY}${feature}`] = effort;
   }
   const values = {
     ...fields,

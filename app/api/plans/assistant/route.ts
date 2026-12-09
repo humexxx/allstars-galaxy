@@ -5,7 +5,7 @@ import { canUseAssistant } from "@/lib/ai/assistant/access";
 import { bodyTooLarge, readAssistantBody } from "@/lib/ai/assistant/body";
 import { assistantClient } from "@/lib/ai/assistant/converse";
 import { streamAssistantTurn } from "@/lib/ai/assistant/respond";
-import { featureModel } from "@/lib/ai/models";
+import { featureEffort, featureModel } from "@/lib/ai/models";
 import { converse } from "@/lib/plans/assistant/converse";
 import { getAiSettings, recordAiUsage } from "@/lib/services/ai-service";
 import { listUserPlans } from "@/lib/services/finance-plan-service";
@@ -70,7 +70,7 @@ export async function POST(request: Request): Promise<Response> {
       converse({
         client: assistantClient(),
         model,
-        effort: settings.effort,
+        effort: featureEffort(settings, "plans-assistant"),
         context,
         history,
         added,

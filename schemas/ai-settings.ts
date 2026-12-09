@@ -12,6 +12,10 @@ export const updateAiSettingsSchema = z
     featureModel: z
       .object({ feature: z.enum(AI_FEATURE_IDS), model: z.enum(AI_MODEL_IDS).nullable() })
       .optional(),
+    /** One feature's own effort; null hands it back to the app's. */
+    featureEffort: z
+      .object({ feature: z.enum(AI_FEATURE_IDS), effort: z.enum(AI_EFFORT_IDS).nullable() })
+      .optional(),
     apiKeyExpiresOn: isoDateSchema.nullable().optional(),
   })
   .refine((v) => Object.values(v).some((field) => field !== undefined), {

@@ -40,6 +40,7 @@ describe("getAiSettings", () => {
       model: "claude-haiku-5-5",
       effort: "low",
       featureModels: {},
+      featureEfforts: {},
       apiKeyExpiresOn: null,
     });
   });
@@ -49,7 +50,7 @@ describe("getAiSettings", () => {
       {
         model: "claude-retired",
         effort: "medium",
-        featureModels: { "plan-sheet": "claude-sonnet-5-5", "travel-assistant": "claude-retired", gone: "x" },
+        featureModels: { "plan-sheet": "claude-sonnet-5-5", "travel-assistant": "claude-retired", gone: "x", "effort:plan-sheet": "high", "effort:gone": "high", "effort:plans-assistant": "maximum" },
         apiKeyExpiresOn: "2027-10-19",
       },
     ]);
@@ -57,6 +58,7 @@ describe("getAiSettings", () => {
       model: "claude-haiku-5-5",
       effort: "medium",
       featureModels: { "plan-sheet": "claude-sonnet-5-5" },
+      featureEfforts: { "plan-sheet": "high" },
       apiKeyExpiresOn: "2027-10-19",
     });
   });
@@ -82,6 +84,25 @@ describe("a feature's own model", () => {
     selects.push([{ model: "claude-haiku-5-5", featureModels: { "plan-sheet": "claude-sonnet-5-5" } }], []);
     await updateAiSettings("admin-1", { featureModel: { feature: "plan-sheet", model: null } });
     expect(calls.conflict[1]).toMatchObject({ set: { featureModels: {} } });
+  });
+});
+
+describe("a feature's own effort", () => {
+  it("is kept beside the feature's model, and null hands it back", async () => {
+    selects.push([{ model: "claude-haiku-5-5", featureModels: { "plan-sheet": "claude-sonnet-5-5" } }], []);
+    await updateAiSettings("admin-1", { featureEffort: { feature: "plan-sheet", effort: "medium" } });
+    expect(calls.conflict[0]).toMatchObject({
+      set: { featureModels: { "plan-sheet": "claude-sonnet-5-5", "effort:plan-sheet": "medium" } },
+    });
+
+    selects.push(
+      [{ model: "claude-haiku-5-5", featureModels: { "plan-sheet": "claude-sonnet-5-5", "effort:plan-sheet": "medium" } }],
+      []
+    );
+    await updateAiSettings("admin-1", { featureEffort: { feature: "plan-sheet", effort: null } });
+    expect(calls.conflict[1]).toEqual(
+      expect.objectContaining({ set: expect.objectContaining({ featureModels: { "plan-sheet": "claude-sonnet-5-5" } }) })
+    );
   });
 });
 

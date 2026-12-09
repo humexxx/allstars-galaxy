@@ -91,7 +91,7 @@ export function aiModel(id: string | null | undefined): AiModel {
   );
 }
 
-/** What the app asks a model to do: each can be given its own model in Settings. */
+/** What the app asks a model to do: each can be given its own model and effort in Settings. */
 export const AI_FEATURES = [
   { id: "plans-assistant", label: "Plans assistant" },
   { id: "trading-assistant", label: "Trading assistant" },
@@ -106,12 +106,22 @@ export const AI_FEATURE_IDS = AI_FEATURES.map((f) => f.id) as [AiFeature, ...AiF
 
 export type AiFeatureModels = Partial<Record<AiFeature, string>>;
 
+export type AiFeatureEfforts = Partial<Record<AiFeature, AiEffort>>;
+
 /** The model a feature answers with: its own when one was picked, else the app's. */
 export function featureModel(
   settings: { model: string; featureModels: AiFeatureModels },
   feature: AiFeature
 ): AiModel {
   return aiModel(settings.featureModels[feature] ?? settings.model);
+}
+
+/** The effort a feature answers at: its own when one was picked, else the app's. */
+export function featureEffort(
+  settings: { effort: AiEffort; featureEfforts?: AiFeatureEfforts },
+  feature: AiFeature
+): AiEffort {
+  return settings.featureEfforts?.[feature] ?? settings.effort;
 }
 
 /**

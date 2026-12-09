@@ -5,7 +5,7 @@ import { and, eq, isNull, lt, or } from "drizzle-orm";
 import { db } from "@/db";
 import { financePlanSheets, financePlans, googleConnections, type PlanSheetProposal } from "@/db/schema";
 import { assistantClient } from "@/lib/ai/assistant/converse";
-import { featureModel } from "@/lib/ai/models";
+import { featureEffort, featureModel } from "@/lib/ai/models";
 import { Refusal } from "@/lib/errors/refusal";
 import {
   accessTokenScopes,
@@ -354,7 +354,7 @@ export async function checkPlanSheet(
     const found = await findSheetDifferences({
       client: assistantClient(),
       model: featureModel(ai, "plan-sheet"),
-      effort: ai.effort,
+      effort: featureEffort(ai, "plan-sheet"),
       context: c,
       planId,
       plan,

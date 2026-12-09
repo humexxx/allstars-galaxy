@@ -15,7 +15,7 @@ import { AiSettingsPane } from "./ai-settings";
 import { SettingsShell, type AiPaneData } from "./settings-shell";
 
 const AI: AiPaneData = {
-  settings: { model: "claude-opus-5-5", effort: "low", featureModels: {}, apiKeyExpiresOn: "2027-10-19" },
+  settings: { model: "claude-opus-5-5", effort: "low", featureModels: {}, featureEfforts: {}, apiKeyExpiresOn: "2027-10-19" },
   usage: {
     today: { costUsd: 0.07, requests: 4 },
     months: [
@@ -45,7 +45,7 @@ describe("AiSettingsPane", () => {
   it("clears the expiry date and saves that there is none", async () => {
     vi.mocked(updateAiSettingsAction).mockResolvedValue({
       success: true,
-      data: { model: "claude-opus-5-5", effort: "low", featureModels: {}, apiKeyExpiresOn: null },
+      data: { model: "claude-opus-5-5", effort: "low", featureModels: {}, featureEfforts: {}, apiKeyExpiresOn: null },
     });
     render(<AiSettingsPane {...AI} />);
     await act(async () => {

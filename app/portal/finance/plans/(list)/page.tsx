@@ -11,7 +11,7 @@ import type { PlanTimeline } from "@/lib/finance/chart-series";
 import { requireModulePage } from "@/lib/services/module-access-service";
 import { ensureDefaultPlanLogged } from "@/lib/services/finance-default-plan";
 import { listUserPlansWithLines } from "@/lib/services/finance-plan-service";
-import { getLastConfirmedDay } from "@/lib/services/finance-confirmation-service";
+import { getLastConfirmedDay, getLatestConfirmation } from "@/lib/services/finance-confirmation-service";
 import { loadPlanOverviews } from "@/lib/services/finance-snapshot-service";
 import { getRequestTimeZone, readRequestTimeZone } from "@/lib/utils/request-today";
 import { todayInTimeZone } from "@/lib/utils/date";
@@ -29,9 +29,13 @@ export default async function FinancePlansPage() {
   // reader's zone is known (it dates the plan). Only an empty list asks: the
   // check used to run before every read of the list, a round trip to the
   // database that every visit after the first waited on for nothing.
-  const [knownZone, listed] = await Promise.all([
+  // What every plan calibrates from does not depend on the plans: it leaves
+  // with them, and `loadPlanOverviews` finds it already answered.
+  getLatestConfirmation(ctx.effectiveUserId).catch(() => undefined);
+  const [knownZone, listed, lastConfirmedDay] = await Promise.all([
     readRequestTimeZone(),
     listUserPlansWithLines(ctx.effectiveUserId),
+    getLastConfirmedDay(ctx.effectiveUserId),
   ]);
   let plans = listed;
   if (plans.length === 0 && knownZone) {
@@ -44,10 +48,7 @@ export default async function FinancePlansPage() {
   // figures and the chart match what the plan page shows.
   const timeZone = await getRequestTimeZone();
   const today = todayInTimeZone(timeZone);
-  const [overviews, lastConfirmedDay] = await Promise.all([
-    loadPlanOverviews(plans, ctx.effectiveUserId, today, timeZone),
-    getLastConfirmedDay(ctx.effectiveUserId),
-  ]);
+  const overviews = await loadPlanOverviews(plans, ctx.effectiveUserId, today, timeZone);
   const summaries: Record<string, PlanSummary> = Object.fromEntries(
     overviews.map((o) => [o.plan.id, o.summary])
   );

@@ -34,7 +34,7 @@ if (process.env.NODE_ENV === "development") {
 // writes the next query onto a connection whose current one has not answered
 // yet, and Supabase's transaction pooler does not survive that: the answers of
 // the queued queries never arrive. A page that fires more queries at once than
-// the pool has connections (10) then waits forever on a few of them, and each
+// the pool has connections then waits forever on a few of them, and each
 // one takes its connection out of the pool for good. Measured: 9 of 30 lost in
 // one burst with the default, 0 of 360 with this.
 //
@@ -47,6 +47,10 @@ export const client = postgres(url, {
   prepare: false,
   // Read by the driver, missing from its typings.
   ...({ max_pipeline: 0 } as object),
+  // The dashboard asks about 25 things at once. With the driver's default of
+  // 10 connections the rest queued behind the first ten, a whole round trip
+  // later, however flat the page's reads were.
+  max: 20,
   idle_timeout: 20, // drop a connection after 20s idle (recycles stale ones)
   max_lifetime: 60 * 30, // hard-recycle any connection after 30 min
   connect_timeout: 10, // fail fast on connect instead of hanging

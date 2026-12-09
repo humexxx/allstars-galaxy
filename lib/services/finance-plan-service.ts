@@ -13,7 +13,7 @@ import {
   financePlanLineOverrides,
   investmentMethods,
 } from "@/db/schema";
-import { and, asc, eq, inArray } from "drizzle-orm";
+import { and, asc, eq, inArray, sql, type AnyColumn, type SQL } from "drizzle-orm";
 
 import type {
   FinancePlan,
@@ -89,13 +89,13 @@ export const getPlanWithLines = cache(async function getPlanWithLines(
   planId: string,
   userId: string
 ): Promise<FinancePlanWithLines | null> {
-  const [plan] = await db
-    .select()
-    .from(financePlans)
-    .where(and(eq(financePlans.id, planId), eq(financePlans.userId, userId)));
-  if (!plan) return null;
-
-  const [incomes, expenses, debts, overrides] = await Promise.all([
+  // The lines leave with the plan instead of after it. They are only handed
+  // back once the plan row proves the plan is this user's.
+  const [[plan], incomes, expenses, debts, overrides] = await Promise.all([
+    db
+      .select()
+      .from(financePlans)
+      .where(and(eq(financePlans.id, planId), eq(financePlans.userId, userId))),
     db
       .select()
       .from(financePlanIncomes)
@@ -116,42 +116,46 @@ export const getPlanWithLines = cache(async function getPlanWithLines(
       .from(financePlanLineOverrides)
       .where(eq(financePlanLineOverrides.planId, planId)),
   ]);
+  if (!plan) return null;
 
   return { ...plan, incomes, expenses, debts, overrides };
 });
 
+/** A line table's rows for every plan of one user, named in the statement. */
+function ofUsersPlans(planId: AnyColumn, userId: string): SQL {
+  return sql`${planId} in (select ${financePlans.id} from ${financePlans} where ${financePlans.userId} = ${userId})`;
+}
+
 /**
- * Every plan the user owns with its lines, in five queries however many plans
- * there are. The list and compare pages project every plan; loading each one
- * through `getPlanWithLines` was one round-trip per plan.
+ * Every plan the user owns with its lines, in five queries that leave
+ * together however many plans there are. The list and compare pages project
+ * every plan; loading each one through `getPlanWithLines` was one round-trip
+ * per plan, and reading the lines by the plans' ids was a second one.
  */
 export const listUserPlansWithLines = cache(async function listUserPlansWithLines(
   userId: string
 ): Promise<FinancePlanWithLines[]> {
-  const plans = await listUserPlans(userId);
-  if (plans.length === 0) return [];
-  const ids = plans.map((p) => p.id);
-
-  const [incomes, expenses, debts, overrides] = await Promise.all([
+  const [plans, incomes, expenses, debts, overrides] = await Promise.all([
+    listUserPlans(userId),
     db
       .select()
       .from(financePlanIncomes)
-      .where(inArray(financePlanIncomes.planId, ids))
+      .where(ofUsersPlans(financePlanIncomes.planId, userId))
       .orderBy(asc(financePlanIncomes.sortOrder), asc(financePlanIncomes.createdAt)),
     db
       .select()
       .from(financePlanExpenses)
-      .where(inArray(financePlanExpenses.planId, ids))
+      .where(ofUsersPlans(financePlanExpenses.planId, userId))
       .orderBy(asc(financePlanExpenses.sortOrder), asc(financePlanExpenses.createdAt)),
     db
       .select()
       .from(financePlanDebts)
-      .where(inArray(financePlanDebts.planId, ids))
+      .where(ofUsersPlans(financePlanDebts.planId, userId))
       .orderBy(asc(financePlanDebts.sortOrder), asc(financePlanDebts.createdAt)),
     db
       .select()
       .from(financePlanLineOverrides)
-      .where(inArray(financePlanLineOverrides.planId, ids)),
+      .where(ofUsersPlans(financePlanLineOverrides.planId, userId)),
   ]);
 
   const byPlan = <T extends { planId: string }>(rows: T[], planId: string): T[] =>

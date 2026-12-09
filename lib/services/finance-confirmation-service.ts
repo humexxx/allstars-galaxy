@@ -166,23 +166,24 @@ export async function getConfirmationStatus(
     };
   }
 
-  // The period's newest: both ends are calendar days, as the column is.
-  const [existing = null] = await db
-    .select()
-    .from(financePlanConfirmations)
-    .where(
-      and(
-        confirmationsOf(await historyOwner(userId)),
-        gte(financePlanConfirmations.confirmationMonth, isoDay(period.start)),
-        lte(financePlanConfirmations.confirmationMonth, isoDay(period.end))
+  const [[existing = null], projectedState] = await Promise.all([
+    // The period's newest: both ends are calendar days, as the column is.
+    db
+      .select()
+      .from(financePlanConfirmations)
+      .where(
+        and(
+          confirmationsOf(await historyOwner(userId)),
+          gte(financePlanConfirmations.confirmationMonth, isoDay(period.start)),
+          lte(financePlanConfirmations.confirmationMonth, isoDay(period.end))
+        )
       )
-    )
-    .orderBy(desc(financePlanConfirmations.confirmationMonth))
-    .limit(1);
-
-  // Pre-fill = the projected position ON today: that is what a confirmation
-  // records, so saving the pre-fill unchanged doesn't move anything.
-  const projectedState = await getProjectedStateOnDay(plan, userId, today);
+      .orderBy(desc(financePlanConfirmations.confirmationMonth))
+      .limit(1),
+    // Pre-fill = the projected position ON today: that is what a confirmation
+    // records, so saving the pre-fill unchanged doesn't move anything.
+    getProjectedStateOnDay(plan, userId, today),
+  ]);
 
   return {
     isDue: !existing,

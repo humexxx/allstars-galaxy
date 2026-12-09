@@ -12,6 +12,7 @@ import { keyExpiryWarning, type KeyExpiryWarning } from "@/lib/ai/key-expiry";
 import { getAiSettings } from "@/lib/services/ai-service";
 import { getEffectiveContext } from "@/lib/services/impersonation";
 import { getDisabledModules } from "@/lib/services/module-access-service";
+import { getUserPreferences } from "@/lib/services/user-preferences-service";
 import { getRequestTimeZone, getRequestTodayIso } from "@/lib/utils/request-today";
 
 /**
@@ -36,6 +37,11 @@ export default async function PortalLayout({
   if (!ctx) {
     redirect("/login");
   }
+
+  // Every page ends in a mascot that asks for the preferences once the page
+  // has its data, a round trip of its own behind everything else. Asked for
+  // here, the answer is waiting (the read is request-cached).
+  getUserPreferences(ctx.effectiveUserId).catch(() => undefined);
 
   // Admins only, and only once the key's date has been entered in Settings.
   const [keyExpiry, disabledModules] = await Promise.all([

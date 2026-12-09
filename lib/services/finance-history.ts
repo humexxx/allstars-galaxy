@@ -1,10 +1,8 @@
 import "server-only";
 
-import { and, eq, isNull, or, type SQL } from "drizzle-orm";
+import { and, eq, isNull, or, sql, type SQL } from "drizzle-orm";
 
-import { financePlanConfirmations, financePlanSnapshots } from "@/db/schema";
-
-import { getMainPlan } from "./finance-plan-service";
+import { financePlanConfirmations, financePlanSnapshots, financePlans } from "@/db/schema";
 
 /**
  * The user's one timeline: every snapshot and confirmation is the USER's, not
@@ -15,19 +13,27 @@ import { getMainPlan } from "./finance-plan-service";
  * Code older than this wrote rows for every plan and without `user_id`. Those
  * count only when the plan that wrote them is the current main plan, so a
  * what-if plan's own records never reach the timeline.
+ *
+ * `mainPlanId` left out means "whichever plan is main": the statement finds
+ * it itself, so a read does not wait on a lookup of the main plan first.
  */
-export type HistoryOwner = { userId: string; mainPlanId: string | null };
+export type HistoryOwner = { userId: string; mainPlanId?: string | null };
 
 export async function historyOwner(userId: string): Promise<HistoryOwner> {
-  return { userId, mainPlanId: (await getMainPlan(userId))?.id ?? null };
+  return { userId };
 }
 
 type Owned = typeof financePlanSnapshots | typeof financePlanConfirmations;
 
+function writtenByMain(table: Owned, owner: HistoryOwner): SQL | undefined {
+  if (owner.mainPlanId === null) return undefined;
+  if (owner.mainPlanId) return eq(table.planId, owner.mainPlanId);
+  return sql`${table.planId} in (select ${financePlans.id} from ${financePlans} where ${financePlans.userId} = ${owner.userId} and ${financePlans.isMain})`;
+}
+
 function ownedBy(table: Owned, owner: HistoryOwner): SQL {
-  const legacy = owner.mainPlanId
-    ? and(isNull(table.userId), eq(table.planId, owner.mainPlanId))
-    : undefined;
+  const main = writtenByMain(table, owner);
+  const legacy = main ? and(isNull(table.userId), main) : undefined;
   return (legacy ? or(eq(table.userId, owner.userId), legacy) : eq(table.userId, owner.userId)) as SQL;
 }
 

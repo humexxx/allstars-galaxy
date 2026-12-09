@@ -146,7 +146,7 @@ export default async function PlanDetailPage({ params, searchParams }: PageProps
     listInvestmentMethods({ includeDisabled: true }),
     // Real recorded history for the chart's past. 36 months covers the
     // largest horizon's ~25% past budget.
-    getRecentMonthlySnapshots(plan.id, userId, 36, now, plan.confirmationDayOfMonth),
+    getRecentMonthlySnapshots(plan, userId, 36, now, plan.confirmationDayOfMonth),
     // Only the main plan is confirmed; the warning beside its chart says when
     // the current period still waits for one.
     plan.isMain ? getConfirmationStatus(plan, userId, now).then((s) => s.isDue) : false,

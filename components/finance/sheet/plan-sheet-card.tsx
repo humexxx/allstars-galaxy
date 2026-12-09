@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState, useTransition } from "react";
+import { useEffect, useRef, useState, useTransition } from "react";
 
 import { useRouter } from "next/navigation";
 import { ExternalLink, FolderSearch, RefreshCw, TriangleAlert } from "lucide-react";
@@ -25,6 +25,12 @@ import type { PlanSheetSetup } from "@/types/plan-sheet";
 import { GooglePermissionDialog, type GooglePermissionReason } from "./google-permission-dialog";
 import { pickSpreadsheet, type PickerAccess } from "./google-picker";
 import { GoogleSheetsMark } from "./google-sheets-mark";
+import {
+  SheetCheckDialog,
+  type SheetCheckOutcome,
+  type SheetCheckRun,
+  type SheetCheckStep,
+} from "./sheet-check-dialog";
 import { SheetReviewDialog } from "./sheet-review-dialog";
 import { checkPlanSheet, useSheetReview } from "./use-sheet-review";
 
@@ -75,10 +81,18 @@ export function PlanSheetCard({
   // Without the picker, changing the spreadsheet brings the link field back.
   const [changing, setChanging] = useState(false);
   const [isPending, startTransition] = useTransition();
-  const [working, setWorking] = useState<{ step: "opening" | "attaching" | "checking"; name: string | null } | null>(
-    null
-  );
-  const checking = working?.step === "checking";
+  // The picker is opening: a moment, shown on the button itself.
+  const [opening, setOpening] = useState(false);
+  const [run, setRun] = useState<SheetCheckRun | null>(null);
+  // The wizard can be closed while the check goes on; the ref lets the end of
+  // the check know whether anybody is still watching it.
+  const [watching, setWatching] = useState(false);
+  const watchingRef = useRef(false);
+  const watch = (on: boolean): void => {
+    watchingRef.current = on;
+    setWatching(on);
+  };
+  const checking = run !== null && run.step !== null && !run.failure;
   const { review, openReview, closeReview } = useSheetReview();
   const [asking, setAsking] = useState<GooglePermissionReason | null>(() => explainedResult(signInResult));
   const { sheet } = setup;
@@ -97,73 +111,104 @@ export function PlanSheetCard({
     `/portal/finance/plans/${planId}?tab=settings`
   )}`;
 
-  // Not a transition: the steps after the pick each change what the card
-  // shows, and a transition would hold all of that back until the last one.
+  const fail = (at: SheetCheckStep, message: string): void => {
+    setRun((r) => (r ? { ...r, failure: { at, message } } : r));
+    if (!watchingRef.current) toast.error(message);
+  };
+
+  /** Reads the sheet and compares it, reporting each step to the wizard. */
+  const runCheck = async (): Promise<void> => {
+    let at: SheetCheckStep = "reading";
+    const result = await checkPlanSheet(planId, true, (stage) => {
+      at = stage.stage;
+      setRun((r) =>
+        r ? { ...r, step: stage.stage, read: stage.stage === "comparing" ? { tabs: stage.tabs, rows: stage.rows } : r.read } : r
+      );
+    });
+    router.refresh();
+    if ("error" in result) return fail(at, result.error);
+    if (result.status === "error") return fail(at, result.message);
+    const outcome: SheetCheckOutcome =
+      result.status === "pending"
+        ? { kind: "pending", count: result.sheet.pendingCount }
+        : { kind: result.status };
+    setRun((r) => (r ? { ...r, step: null, outcome, name: result.sheet.title ?? r.name } : r));
+    // Nobody watching: say how it ended where they will see it.
+    if (watchingRef.current) return;
+    if (outcome.kind === "pending") {
+      toast(`Your spreadsheet has ${outcome.count} change${outcome.count === 1 ? "" : "s"} for the plan`, {
+        id: `plan-sheet-${planId}`,
+        duration: Infinity,
+        closeButton: true,
+        action: { label: "Review", onClick: () => void openReview(planId) },
+      });
+    } else if (outcome.kind === "up-to-date") toast.success("Your plan matches the spreadsheet");
+  };
+
+  const start = (name: string | null, withAttach: boolean): void => {
+    setRun({ name, withAttach, step: withAttach ? "attaching" : "reading", read: null, outcome: null, failure: null });
+    watch(true);
+  };
+
+  /** Attaches the spreadsheet `link` names, then checks it: the wizard's whole run. */
+  const attachAndCheck = async (link: string, name: string | null): Promise<boolean> => {
+    start(name, true);
+    let attached: Awaited<ReturnType<typeof attachPlanSheetAction>>;
+    try {
+      attached = await attachPlanSheetAction({ planId, link });
+    } catch {
+      fail("attaching", "The spreadsheet could not be attached");
+      return false;
+    }
+    if (!attached.success) {
+      fail("attaching", attached.error || "The spreadsheet could not be attached");
+      return false;
+    }
+    router.refresh();
+    setRun((r) => (r ? { ...r, step: "reading", name: attached.data.title ?? r.name } : r));
+    await runCheck();
+    return true;
+  };
+
+  // Not a transition: each step changes what is on screen, and a transition
+  // would hold all of that back until the last one.
   const choose = async (): Promise<void> => {
-    setWorking({ step: "opening", name: null });
+    setOpening(true);
     const access = await pickerAccess();
     if ("reconnect" in access) {
-      setWorking(null);
+      setOpening(false);
       router.refresh();
       setAsking("reconnect");
       return;
     }
     if ("error" in access) {
-      setWorking(null);
+      setOpening(false);
       toast.error(access.error);
       return;
     }
-    let picked: Awaited<ReturnType<typeof pickSpreadsheet>>;
+    let picked: Awaited<ReturnType<typeof pickSpreadsheet>> = null;
     try {
       picked = await pickSpreadsheet(access);
     } catch {
-      setWorking(null);
       toast.error("Google's file picker could not be opened. Try again.");
-      return;
     }
-    if (!picked) {
-      setWorking(null);
-      return;
-    }
-    setWorking({ step: "attaching", name: picked.name });
-    const result = await runAction(attachPlanSheetAction({ planId, link: picked.id }), {
-      failure: "The spreadsheet could not be attached",
-    });
-    if (!result.ok) {
-      setWorking(null);
-      return;
-    }
-    router.refresh();
-    await check(picked.name);
+    setOpening(false);
+    if (picked) await attachAndCheck(picked.id, picked.name);
   };
 
-  const attach = (): void => {
-    startTransition(async () => {
-      const result = await runAction(attachPlanSheetAction({ planId, link }), {
-        success: "Spreadsheet attached",
-        failure: "The spreadsheet could not be attached",
-      });
-      if (result.ok) {
-        setLink("");
-        setChanging(false);
-        void check(result.data?.title ?? null);
-      }
-    });
+  const attach = async (): Promise<void> => {
+    if (await attachAndCheck(link, null)) {
+      setLink("");
+      setChanging(false);
+    }
   };
 
-  const check = async (name: string | null = sheet?.title ?? null): Promise<void> => {
-    setWorking({ step: "checking", name });
-    const result = await checkPlanSheet(planId, true);
-    setWorking(null);
-    router.refresh();
-    if ("error" in result) toast.error(result.error);
-    else if (result.status === "error") toast.error(result.message);
-    else if (result.status === "busy") toast.info("A check is already running. Give it a minute.");
-    else if (result.status === "up-to-date") toast.success("Your plan matches the spreadsheet");
-    else await openReview(planId);
+  const check = (): void => {
+    start(sheet?.title ?? null, false);
+    void runCheck();
   };
 
-  const busy = isPending || working !== null;
+  const busy = isPending || opening || checking;
 
   return (
     <Card>
@@ -218,30 +263,12 @@ export function PlanSheetCard({
           </div>
         )}
 
-        {setup.connected && !sheet && setup.picker && (working === null || working.step === "opening") && (
+        {setup.connected && !sheet && setup.picker && (
           <div>
             <Button type="button" size="sm" onClick={() => void choose()} disabled={busy}>
-              {working ? <Spinner /> : <FolderSearch />}
+              {busy ? <Spinner /> : <FolderSearch />}
               Choose a spreadsheet
             </Button>
-          </div>
-        )}
-
-        {working && working.step !== "opening" && (
-          <div role="status" className="flex items-start gap-3 rounded-lg bg-muted/40 p-4">
-            <Spinner className="mt-0.5 shrink-0" />
-            <div className="flex min-w-0 flex-col gap-0.5">
-              <Text weight="medium">
-                {working.step === "attaching" ? "Attaching " : "Comparing "}
-                {working.name ? `“${working.name}”` : "your spreadsheet"}
-                {working.step === "checking" && " with your plan"}
-              </Text>
-              <Text variant="small">
-                {working.step === "attaching"
-                  ? "Making sure the plan can read it."
-                  : "Reading every tab and looking for amounts, items and balances that differ from the plan. This usually takes under a minute, and nothing changes until you review it."}
-              </Text>
-            </div>
           </div>
         )}
 
@@ -250,7 +277,7 @@ export function PlanSheetCard({
             className="flex flex-wrap items-center gap-2"
             onSubmit={(e) => {
               e.preventDefault();
-              attach();
+              void attach();
             }}
           >
             <Input
@@ -287,6 +314,17 @@ export function PlanSheetCard({
                     ? `Last checked ${formatDateTime(sheet.lastCheckedAt, timeZone)}`
                     : "Not checked yet"}
               </Text>
+              {checking && !watching && (
+                <div>
+                  <button
+                    type="button"
+                    className="rounded-sm text-xs underline underline-offset-4 outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring/50"
+                    onClick={() => watch(true)}
+                  >
+                    Show progress
+                  </button>
+                </div>
+              )}
               {sheet.lastError && !checking && (
                 <Text variant="small" role="alert" className="text-destructive">
                   {sheet.lastError}
@@ -300,7 +338,7 @@ export function PlanSheetCard({
                 </Button>
               )}
               {!needsGoogle && (
-                <Button type="button" variant="outline" size="sm" onClick={() => void check()} disabled={busy}>
+                <Button type="button" variant="outline" size="sm" onClick={check} disabled={busy}>
                   {checking ? <Spinner /> : <RefreshCw />}
                   Check now
                 </Button>
@@ -366,6 +404,16 @@ export function PlanSheetCard({
       </CardContent>
 
       {review && <SheetReviewDialog key={review.planId} review={review} onClose={closeReview} />}
+      {run && watching && (
+        <SheetCheckDialog
+          run={run}
+          onClose={() => watch(false)}
+          onReview={() => {
+            watch(false);
+            void openReview(planId);
+          }}
+        />
+      )}
       {asking && (
         <GooglePermissionDialog reason={asking} picker={setup.picker} connectHref={connectHref} onClose={() => setAsking(null)} />
       )}

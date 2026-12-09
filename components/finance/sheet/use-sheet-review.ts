@@ -5,20 +5,48 @@ import { useCallback, useState } from "react";
 import { toast } from "sonner";
 
 import { getPlanSheetReviewAction } from "@/app/actions/plan-sheet";
-import type { PlanSheetCheck, PlanSheetReview } from "@/types/plan-sheet";
+import type { PlanSheetCheck, PlanSheetCheckEvent, PlanSheetReview, PlanSheetStage } from "@/types/plan-sheet";
 
-/** Asks the server to check a plan's sheet; a model call, so it can take a minute. */
-export async function checkPlanSheet(planId: string, manual: boolean): Promise<PlanSheetCheck | { error: string }> {
+const FAILED = "The spreadsheet could not be checked";
+
+/**
+ * Asks the server to check a plan's sheet; a model call, so it can take a
+ * minute. With `onStage` the answer is streamed and each step is reported as
+ * the server starts it.
+ */
+export async function checkPlanSheet(
+  planId: string,
+  manual: boolean,
+  onStage?: (stage: PlanSheetStage) => void
+): Promise<PlanSheetCheck | { error: string }> {
   try {
     const response = await fetch("/api/plans/sheet/check", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ planId, manual }),
+      body: JSON.stringify({ planId, manual, progress: onStage !== undefined }),
     });
-    const body = (await response.json()) as PlanSheetCheck | { error: string };
-    return response.ok ? body : { error: "error" in body ? body.error : "The spreadsheet could not be checked" };
+    if (!onStage || !response.ok || !response.body) {
+      const body = (await response.json()) as PlanSheetCheck | { error: string };
+      return response.ok ? body : { error: "error" in body ? body.error : FAILED };
+    }
+    const reader = response.body.pipeThrough(new TextDecoderStream()).getReader();
+    let buffer = "";
+    for (;;) {
+      const { value, done } = await reader.read();
+      buffer += value ?? "";
+      const lines = buffer.split("\n");
+      buffer = lines.pop() ?? "";
+      for (const line of lines) {
+        if (!line.trim()) continue;
+        const event = JSON.parse(line) as PlanSheetCheckEvent;
+        if ("result" in event) return event.result;
+        if ("error" in event) return { error: event.error };
+        onStage(event);
+      }
+      if (done) return { error: FAILED };
+    }
   } catch {
-    return { error: "The spreadsheet could not be checked" };
+    return { error: FAILED };
   }
 }
 

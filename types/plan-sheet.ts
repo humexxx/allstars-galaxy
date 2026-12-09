@@ -42,3 +42,12 @@ export type PlanSheetCheck =
   /** Another tab is already checking. */
   | { status: "busy"; sheet: PlanSheetState }
   | { status: "error"; sheet: PlanSheetState; message: string };
+
+/** Where a running check is, as the server streams it to the wizard. */
+export type PlanSheetStage =
+  | { stage: "reading" }
+  /** The sheet was read; `tabs` and `rows` say how much of it there is. */
+  | { stage: "comparing"; tabs: number; rows: number };
+
+/** One line of the check route's progress stream. */
+export type PlanSheetCheckEvent = PlanSheetStage | { result: PlanSheetCheck } | { error: string };

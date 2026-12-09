@@ -9,6 +9,7 @@ import { getEffectiveContext } from "@/lib/services/impersonation";
 import { isModuleEnabled } from "@/lib/services/module-access-service";
 import { checkPlanSheet } from "@/lib/services/plan-sheet-service";
 import { idSchema } from "@/schemas/common";
+import type { PlanSheetCheckEvent } from "@/types/plan-sheet";
 
 /**
  * Checks a plan's attached spreadsheet for differences. A route rather than a
@@ -19,7 +20,12 @@ import { idSchema } from "@/schemas/common";
 // The model's turn, on the same clock as the assistants' routes.
 export const maxDuration = 120;
 
-const bodySchema = z.object({ planId: idSchema, manual: z.boolean().optional() });
+const bodySchema = z.object({
+  planId: idSchema,
+  manual: z.boolean().optional(),
+  /** Answer as a stream of `PlanSheetCheckEvent` lines, one per stage, then the result. */
+  progress: z.boolean().optional(),
+});
 
 export async function POST(request: Request): Promise<Response> {
   const ctx = await getEffectiveContext();
@@ -36,11 +42,40 @@ export async function POST(request: Request): Promise<Response> {
   const parsed = bodySchema.safeParse(await request.json().catch(() => null));
   if (!parsed.success) return NextResponse.json({ error: "Invalid request" }, { status: 400 });
 
-  try {
-    const result = await checkPlanSheet(await planOperationContext(ctx.effectiveUserId), parsed.data.planId, {
-      manual: parsed.data.manual === true,
-      spendUserId: ctx.realUser.id,
+  const context = await planOperationContext(ctx.effectiveUserId);
+  const options = { manual: parsed.data.manual === true, spendUserId: ctx.realUser.id };
+
+  if (parsed.data.progress) {
+    const encoder = new TextEncoder();
+    const stream = new ReadableStream<Uint8Array>({
+      async start(controller) {
+        const send = (event: PlanSheetCheckEvent): void => {
+          try {
+            controller.enqueue(encoder.encode(`${JSON.stringify(event)}\n`));
+          } catch {
+            // The browser left; the check still finishes and stores what it finds.
+          }
+        };
+        try {
+          send({ result: await checkPlanSheet(context, parsed.data.planId, { ...options, onStage: send }) });
+        } catch (err) {
+          if (!(err instanceof Refusal)) console.error("[plan-sheet] check route failed:", err);
+          send({ error: err instanceof Refusal ? err.message : "The spreadsheet could not be checked" });
+        }
+        try {
+          controller.close();
+        } catch {
+          // Already closed by the browser leaving.
+        }
+      },
     });
+    return new Response(stream, {
+      headers: { "Content-Type": "application/x-ndjson; charset=utf-8", "Cache-Control": "no-store, no-transform" },
+    });
+  }
+
+  try {
+    const result = await checkPlanSheet(context, parsed.data.planId, options);
     return NextResponse.json(result, { headers: { "Cache-Control": "no-store" } });
   } catch (err) {
     if (err instanceof Refusal) return NextResponse.json({ error: err.message }, { status: 404 });

@@ -29,7 +29,13 @@ import {
 import { findSheetDifferences } from "@/lib/plans/sheet/compare";
 import type { PlanChangeInput } from "@/schemas/plans-assistant";
 import type { PlanChangeLine } from "@/types/plans-assistant";
-import type { PlanSheetCheck, PlanSheetReview, PlanSheetSetup, PlanSheetState } from "@/types/plan-sheet";
+import type {
+  PlanSheetCheck,
+  PlanSheetReview,
+  PlanSheetSetup,
+  PlanSheetStage,
+  PlanSheetState,
+} from "@/types/plan-sheet";
 
 import { getAiSettings, recordAiUsage } from "./ai-service";
 import type { PlanOperationContext } from "./finance-plan-operations";
@@ -229,12 +235,17 @@ export async function detachPlanSheet(userId: string, planId: string): Promise<v
  * changed. The plan's own button always reads the sheet and compares again,
  * declined differences included.
  *
- * `spendUserId` is the account the model call is booked to.
+ * `spendUserId` is the account the model call is booked to. `onStage` hears
+ * each step as it starts, for the wizard that shows a check in progress.
  */
 export async function checkPlanSheet(
   c: PlanOperationContext,
   planId: string,
-  { manual, spendUserId }: { manual: boolean; spendUserId: string }
+  {
+    manual,
+    spendUserId,
+    onStage,
+  }: { manual: boolean; spendUserId: string; onStage?: (stage: PlanSheetStage) => void }
 ): Promise<PlanSheetCheck> {
   const sheet = await sheetOf(c.userId, planId);
   if (!sheet) throw new Refusal("This plan has no spreadsheet attached");
@@ -283,6 +294,7 @@ export async function checkPlanSheet(
   };
 
   try {
+    onStage?.({ stage: "reading" });
     const spreadsheet = await readSpreadsheet(await accessTokenFor(c.userId), row.spreadsheetId);
     const hash = spreadsheetHash(spreadsheet);
 
@@ -297,6 +309,11 @@ export async function checkPlanSheet(
     }
 
     const { text, truncated } = spreadsheetText(spreadsheet);
+    onStage?.({
+      stage: "comparing",
+      tabs: spreadsheet.tabs.length,
+      rows: spreadsheet.tabs.reduce((sum, tab) => sum + tab.rows.filter((r) => r.some((cell) => cell.trim())).length, 0),
+    });
     const found = await findSheetDifferences({
       client: assistantClient(),
       model: aiModel((await getAiSettings()).model),

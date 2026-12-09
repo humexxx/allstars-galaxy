@@ -12,6 +12,8 @@ import {
   CardHeader,
   CardTitle,
 } from "@/components/ui/card";
+import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
+import { GoogleSheetsMark } from "@/components/finance/sheet/google-sheets-mark";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -61,6 +63,7 @@ import {
   type PlanTimeline,
 } from "@/lib/finance/chart-series";
 import { changeBaseline, checkpointLabels } from "@/lib/finance/dashboard";
+import type { PlanSheetState } from "@/types/plan-sheet";
 import type { FinancePlan, PlanSummary } from "@/types/finance";
 
 const END_LABEL = new Intl.DateTimeFormat("en-US", {
@@ -112,6 +115,8 @@ export function PlansWorkspace({
   timelines,
   today,
   lastConfirmedDay = null,
+  sheets = {},
+  canAttachSheet = false,
 }: {
   plans: FinancePlan[];
   summaries: Record<string, PlanSummary>;
@@ -121,6 +126,10 @@ export function PlansWorkspace({
   today: Date;
   /** The user's last own confirmation (YYYY-MM-DD): net worth's change is from there. */
   lastConfirmedDay?: string | null;
+  /** The Google Sheet attached to a plan, keyed by plan id. */
+  sheets?: Record<string, PlanSheetState>;
+  /** Spreadsheet checks can run for whoever is looking: the row's menu offers attaching one. */
+  canAttachSheet?: boolean;
 }) {
   const [isPending, startTransition] = useTransition();
   // Deleting a row unmounts the menu that opened the dialog, so focus would
@@ -431,6 +440,7 @@ export function PlansWorkspace({
                         >
                           {plan.name}
                         </Link>
+                        {sheets[plan.id] && <LinkedSheetMark sheet={sheets[plan.id]} />}
                         {plan.isMain && (
                           <>
                             <Star
@@ -516,6 +526,14 @@ export function PlansWorkspace({
                           <Star />
                           {plan.isMain ? "Main plan" : "Set as main"}
                         </DropdownMenuItem>
+                        {(canAttachSheet || sheets[plan.id]) && (
+                          <DropdownMenuItem asChild>
+                            <Link href={`/portal/finance/plans/${plan.id}?tab=settings`}>
+                              <GoogleSheetsMark muted />
+                              {sheets[plan.id] ? "Google Sheet settings" : "Attach a Google Sheet"}
+                            </Link>
+                          </DropdownMenuItem>
+                        )}
                         <DropdownMenuItem onSelect={() => handleClone(plan)}>
                           <Copy />
                           Clone
@@ -579,5 +597,43 @@ export function PlansWorkspace({
         </AlertDialogContent>
       </AlertDialog>
     </>
+  );
+}
+
+/**
+ * Says a plan follows a Google Sheet, and opens that sheet. Sits above the
+ * row's stretched link; greyed with a warning when Google is not connected.
+ */
+function LinkedSheetMark({ sheet }: { sheet: PlanSheetState }): React.ReactElement {
+  const name = sheet.title ? `“${sheet.title}”` : "a Google Sheet";
+  const label = sheet.needsGoogle
+    ? `Linked to ${name}, but Google is not connected. Reconnect it in the plan's settings.`
+    : sheet.pendingCount > 0
+      ? `Linked to ${name}: ${sheet.pendingCount} change${sheet.pendingCount === 1 ? "" : "s"} to review`
+      : `Linked to ${name}. Open the spreadsheet`;
+  return (
+    <Tooltip>
+      <TooltipTrigger asChild>
+        <a
+          href={sheet.url}
+          target="_blank"
+          rel="noreferrer"
+          aria-label={label}
+          className="relative z-10 flex shrink-0 rounded-sm outline-none focus-visible:ring-2 focus-visible:ring-ring/50"
+        >
+          <GoogleSheetsMark className="size-3.5" muted={sheet.needsGoogle} />
+          {(sheet.needsGoogle || sheet.pendingCount > 0) && (
+            <span
+              aria-hidden="true"
+              className={cn(
+                "absolute -top-0.5 -right-0.5 size-1.5 rounded-full ring-1 ring-background",
+                sheet.needsGoogle ? "bg-warning" : "bg-primary-fill"
+              )}
+            />
+          )}
+        </a>
+      </TooltipTrigger>
+      <TooltipContent>{label}</TooltipContent>
+    </Tooltip>
   );
 }

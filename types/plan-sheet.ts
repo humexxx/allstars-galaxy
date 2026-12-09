@@ -12,6 +12,8 @@ export type PlanSheetState = {
   /** Differences waiting on the user. */
   pendingCount: number;
   lastError: string | null;
+  /** No working Google link behind it: it cannot be read until the user connects again. */
+  needsGoogle: boolean;
 };
 
 /** What the plan's settings need to draw the Google Sheet card. */

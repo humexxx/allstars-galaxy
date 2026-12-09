@@ -8,6 +8,7 @@ import { assistantClient } from "@/lib/ai/assistant/converse";
 import { aiModel } from "@/lib/ai/models";
 import { Refusal } from "@/lib/errors/refusal";
 import {
+  GoogleAccessLostError,
   GoogleAuthError,
   googleAccessToken,
   openToken,
@@ -63,15 +64,34 @@ export async function removeGoogleConnection(userId: string): Promise<void> {
   }
 }
 
+/**
+ * A link Google no longer honours is removed, so the card stops calling the
+ * account connected and offers to connect it again.
+ */
 async function accessTokenFor(userId: string): Promise<string> {
   const [row] = await db.select().from(googleConnections).where(eq(googleConnections.userId, userId));
-  if (!row) throw new GoogleAuthError("Connect your Google account first.");
-  return googleAccessToken(openToken(row.refreshToken));
+  if (!row) throw new GoogleAccessLostError("Connect your Google account to read this spreadsheet.");
+  try {
+    return await googleAccessToken(openToken(row.refreshToken));
+  } catch (err) {
+    if (err instanceof GoogleAccessLostError) {
+      await db.delete(googleConnections).where(eq(googleConnections.id, row.id));
+    }
+    throw err;
+  }
+}
+
+async function isConnected(userId: string): Promise<boolean> {
+  const [row] = await db
+    .select({ id: googleConnections.id })
+    .from(googleConnections)
+    .where(eq(googleConnections.userId, userId));
+  return row !== undefined;
 }
 
 // ---------- reads ----------
 
-function stateOf(row: SheetRow, planName: string): PlanSheetState {
+function stateOf(row: SheetRow, planName: string, connected: boolean): PlanSheetState {
   return {
     planId: row.planId,
     planName,
@@ -81,6 +101,7 @@ function stateOf(row: SheetRow, planName: string): PlanSheetState {
     lastCheckedAt: row.lastCheckedAt?.toISOString() ?? null,
     pendingCount: row.pendingProposal?.changes.length ?? 0,
     lastError: row.lastError,
+    needsGoogle: !connected,
   };
 }
 
@@ -100,7 +121,9 @@ export async function listPlanSheets(userId: string): Promise<PlanSheetState[]> 
     .from(financePlanSheets)
     .innerJoin(financePlans, eq(financePlans.id, financePlanSheets.planId))
     .where(eq(financePlanSheets.userId, userId));
-  return rows.map(({ row, planName }) => stateOf(row, planName));
+  if (rows.length === 0) return [];
+  const connected = await isConnected(userId);
+  return rows.map(({ row, planName }) => stateOf(row, planName, connected));
 }
 
 export async function getPlanSheetSetup(userId: string, planId: string): Promise<PlanSheetSetup> {
@@ -114,7 +137,7 @@ export async function getPlanSheetSetup(userId: string, planId: string): Promise
   return {
     connected: connection !== undefined,
     googleEmail: connection?.email ?? null,
-    sheet: sheet ? stateOf(sheet.row, sheet.planName) : null,
+    sheet: sheet ? stateOf(sheet.row, sheet.planName, connection !== undefined) : null,
   };
 }
 
@@ -168,7 +191,7 @@ export async function attachPlanSheet(userId: string, planId: string, link: stri
     .values({ planId, userId, ...values })
     .onConflictDoUpdate({ target: financePlanSheets.planId, set: values })
     .returning();
-  return stateOf(row, plan.name);
+  return stateOf(row, plan.name, true);
 }
 
 export async function detachPlanSheet(userId: string, planId: string): Promise<void> {
@@ -200,8 +223,17 @@ export async function checkPlanSheet(
   const { row, planName } = sheet;
   const settled = (r: SheetRow): PlanSheetCheck => ({
     status: (r.pendingProposal?.changes.length ?? 0) > 0 ? "pending" : "up-to-date",
-    sheet: stateOf(r, planName),
+    sheet: stateOf(r, planName, true),
   });
+
+  // Nothing to read with: say so without stamping an error over the last check.
+  if (!(await isConnected(c.userId))) {
+    return {
+      status: "error",
+      sheet: stateOf(row, planName, false),
+      message: "Connect your Google account to read this spreadsheet.",
+    };
+  }
 
   if (!manual && row.lastCheckedAt && Date.now() - row.lastCheckedAt.getTime() < AUTO_CHECK_EVERY_MS) {
     return settled(row);
@@ -221,7 +253,7 @@ export async function checkPlanSheet(
       )
     )
     .returning();
-  if (!claimed) return { status: "busy", sheet: stateOf(row, planName) };
+  if (!claimed) return { status: "busy", sheet: stateOf(row, planName, true) };
 
   const save = async (set: Partial<SheetRow>): Promise<SheetRow> => {
     const [saved] = await db
@@ -284,8 +316,9 @@ export async function checkPlanSheet(
     if (!(err instanceof GoogleAuthError || err instanceof SheetReadError)) {
       console.error("[plan-sheet] check failed:", err);
     }
-    const saved = await save({ lastError: message });
-    return { status: "error", sheet: stateOf(saved, planName), message };
+    const lost = err instanceof GoogleAccessLostError;
+    const saved = await save({ lastError: lost ? null : message });
+    return { status: "error", sheet: stateOf(saved, planName, !lost), message };
   }
 }
 

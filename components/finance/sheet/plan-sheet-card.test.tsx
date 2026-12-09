@@ -1,0 +1,79 @@
+// @vitest-environment jsdom
+import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { afterEach, describe, expect, it, vi } from "vitest";
+
+import type { PlanSheetSetup, PlanSheetState } from "@/types/plan-sheet";
+
+vi.mock("@/app/actions/plan-sheet", () => ({
+  attachPlanSheetAction: vi.fn(),
+  detachPlanSheetAction: vi.fn(),
+  disconnectGoogleAction: vi.fn(),
+  getPlanSheetReviewAction: vi.fn(),
+  resolvePlanSheetAction: vi.fn(),
+}));
+vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh: vi.fn(), replace: vi.fn() }) }));
+vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: vi.fn(), info: vi.fn() } }));
+vi.mock("@/components/reader-time-zone", () => ({ useReaderTimeZone: () => "UTC" }));
+
+import { PlanSheetCard } from "./plan-sheet-card";
+
+const PLAN = "11111111-1111-4111-8111-111111111111";
+const sheet: PlanSheetState = {
+  planId: PLAN,
+  planName: "Main",
+  spreadsheetId: "abc",
+  title: "Budget 2026",
+  url: "https://docs.google.com/spreadsheets/d/abc",
+  lastCheckedAt: null,
+  pendingCount: 0,
+  lastError: null,
+  needsGoogle: false,
+};
+const setup = (over: Partial<PlanSheetSetup>): PlanSheetSetup => ({
+  connected: false,
+  googleEmail: null,
+  sheet: null,
+  ...over,
+});
+
+describe("PlanSheetCard", () => {
+  afterEach(cleanup);
+
+  it("explains the permission before sending an unconnected account to Google", () => {
+    render(<PlanSheetCard planId={PLAN} setup={setup({})} />);
+    expect(screen.queryByRole("link", { name: "Continue with Google" })).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Connect Google" }));
+    expect(screen.getByText("Let your plan read your spreadsheet")).toBeTruthy();
+    expect(screen.getByText("Read-only")).toBeTruthy();
+    const go = screen.getByRole("link", { name: "Continue with Google" });
+    expect(go.getAttribute("href")).toBe(
+      `/api/google/connect?returnTo=${encodeURIComponent(`/portal/finance/plans/${PLAN}?tab=settings`)}`
+    );
+  });
+
+  it("says which permission was left out when the sign-in came back without it", () => {
+    render(<PlanSheetCard planId={PLAN} setup={setup({})} signInResult="scope" />);
+    expect(screen.getByText("One permission was left out")).toBeTruthy();
+    expect(screen.getByRole("link", { name: "Continue with Google" })).toBeTruthy();
+  });
+
+  it("asks for the link once Google is connected", () => {
+    render(<PlanSheetCard planId={PLAN} setup={setup({ connected: true, googleEmail: "me@example.com" })} />);
+    expect(screen.getByLabelText("Spreadsheet link")).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Connect Google" })).toBeNull();
+  });
+
+  it("offers to reconnect, not to check, when an attached sheet lost its Google link", () => {
+    render(<PlanSheetCard planId={PLAN} setup={setup({ sheet: { ...sheet, needsGoogle: true } })} />);
+    expect(screen.getByText("Google is not connected")).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Check now" })).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Reconnect Google" }));
+    expect(screen.getByText("Connect Google again")).toBeTruthy();
+  });
+
+  it("checks an attached sheet on demand", () => {
+    render(<PlanSheetCard planId={PLAN} setup={setup({ connected: true, sheet })} />);
+    expect(screen.getByRole("button", { name: "Check now" })).toBeTruthy();
+    expect(screen.getByRole("link", { name: /Budget 2026/ })).toBeTruthy();
+  });
+});

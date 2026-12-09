@@ -5,6 +5,8 @@ import { Plus } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { PageHeader } from "@/components/portal/page-header";
 import { PlansWorkspace } from "@/components/finance/plans-workspace";
+import { sheetSyncAvailable } from "@/components/finance/sheet/sheet-sync-host";
+import { listPlanSheets } from "@/lib/services/plan-sheet-service";
 import type { PlanSummary } from "@/types/finance";
 import type { PlanTimeline } from "@/lib/finance/chart-series";
 
@@ -32,10 +34,12 @@ export default async function FinancePlansPage() {
   // What every plan calibrates from does not depend on the plans: it leaves
   // with them, and `loadPlanOverviews` finds it already answered.
   getLatestConfirmation(ctx.effectiveUserId).catch(() => undefined);
-  const [knownZone, listed, lastConfirmedDay] = await Promise.all([
+  const [knownZone, listed, lastConfirmedDay, sheetList, canAttachSheet] = await Promise.all([
     readRequestTimeZone(),
     listUserPlansWithLines(ctx.effectiveUserId),
     getLastConfirmedDay(ctx.effectiveUserId),
+    listPlanSheets(ctx.effectiveUserId),
+    sheetSyncAvailable(),
   ]);
   let plans = listed;
   if (plans.length === 0 && knownZone) {
@@ -79,6 +83,8 @@ export default async function FinancePlansPage() {
         timelines={timelines}
         today={today}
         lastConfirmedDay={lastConfirmedDay}
+        sheets={Object.fromEntries(sheetList.map((sheet) => [sheet.planId, sheet]))}
+        canAttachSheet={canAttachSheet}
       />
     </section>
   );

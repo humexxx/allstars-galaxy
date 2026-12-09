@@ -29,6 +29,9 @@ export function googleConfig(): GoogleConfig | null {
 
 export class GoogleAuthError extends Error {}
 
+/** The stored link no longer works: revoked at Google, expired, or sealed under an old secret. */
+export class GoogleAccessLostError extends GoogleAuthError {}
+
 function requireConfig(): GoogleConfig {
   const config = googleConfig();
   if (!config) throw new GoogleAuthError("Google sign-in is not set up on this server");
@@ -65,11 +68,10 @@ async function tokenRequest(params: Record<string, string>): Promise<Record<stri
   const body = (await response.json().catch(() => ({}))) as Record<string, unknown>;
   if (!response.ok) {
     // `invalid_grant`: the user revoked access, or the token expired.
-    throw new GoogleAuthError(
-      body.error === "invalid_grant"
-        ? "Google no longer allows access. Connect your Google account again."
-        : "Google refused the sign-in"
-    );
+    if (body.error === "invalid_grant") {
+      throw new GoogleAccessLostError("Google no longer allows access. Connect your Google account again.");
+    }
+    throw new GoogleAuthError("Google refused the sign-in");
   }
   return body;
 }
@@ -147,12 +149,12 @@ export function sealToken(token: string): string {
 
 export function openToken(sealed: string): string {
   const [iv, tag, body] = sealed.split(".").map((part) => Buffer.from(part, "base64url"));
-  if (!iv || !tag || !body) throw new GoogleAuthError("Connect your Google account again.");
+  if (!iv || !tag || !body) throw new GoogleAccessLostError("Connect your Google account again.");
   try {
     const decipher = createDecipheriv("aes-256-gcm", tokenKey(), iv);
     decipher.setAuthTag(tag);
     return Buffer.concat([decipher.update(body), decipher.final()]).toString("utf8");
   } catch {
-    throw new GoogleAuthError("Connect your Google account again.");
+    throw new GoogleAccessLostError("Connect your Google account again.");
   }
 }

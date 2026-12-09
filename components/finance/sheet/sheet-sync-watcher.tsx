@@ -2,6 +2,8 @@
 
 import { useEffect } from "react";
 
+import { useRouter } from "next/navigation";
+
 import { toast } from "sonner";
 
 import type { PlanSheetState } from "@/types/plan-sheet";
@@ -21,6 +23,24 @@ function announce(sheet: PlanSheetState, review: (planId: string) => void): void
   });
 }
 
+/** Once per browser session: a lost link is worth saying, not repeating on every page. */
+function announceLostAccess(sheet: PlanSheetState, open: (href: string) => void): void {
+  const key = `cg-sheet-reconnect:${sheet.planId}`;
+  try {
+    if (sessionStorage.getItem(key)) return;
+    sessionStorage.setItem(key, "1");
+  } catch {
+    // No storage: say it anyway.
+  }
+  toast.warning(`${sheet.planName}'s spreadsheet cannot be read`, {
+    id: `plan-sheet-${sheet.planId}`,
+    description: "Google is no longer connected. Connect it again to keep checking for changes.",
+    duration: 12_000,
+    closeButton: true,
+    action: { label: "Reconnect", onClick: () => open(`/portal/finance/plans/${sheet.planId}?tab=settings`) },
+  });
+}
+
 /**
  * On the dashboard and the Plans pages: once the page is up, asks the server
  * to check each attached spreadsheet in the background and raises an alert
@@ -31,15 +51,22 @@ function announce(sheet: PlanSheetState, review: (planId: string) => void): void
  */
 export function SheetSyncWatcher({ sheets }: { sheets: PlanSheetState[] }): React.ReactElement | null {
   const { review, openReview, closeReview } = useSheetReview();
+  const router = useRouter();
 
   useEffect(() => {
     let live = true;
     const review = (planId: string): void => void openReview(planId);
+    const open = (href: string): void => router.push(href);
     for (const sheet of sheets) {
+      if (sheet.needsGoogle) {
+        announceLostAccess(sheet, open);
+        continue;
+      }
       if (sheet.pendingCount > 0) announce(sheet, review);
       void checkPlanSheet(sheet.planId, false).then((result) => {
         if (!live || "error" in result) return;
-        if (result.status === "pending") announce(result.sheet, review);
+        if (result.status === "error" && result.sheet.needsGoogle) announceLostAccess(result.sheet, open);
+        else if (result.status === "pending") announce(result.sheet, review);
         else if (result.status === "up-to-date") toast.dismiss(`plan-sheet-${sheet.planId}`);
       });
     }
@@ -49,7 +76,7 @@ export function SheetSyncWatcher({ sheets }: { sheets: PlanSheetState[] }): Reac
     // The list as the server rendered it: a refresh after a review re-renders
     // this with new objects, and that must not start another round of checks.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [sheets.map((s) => s.planId).join(","), openReview]);
+  }, [sheets.map((s) => s.planId).join(","), openReview, router]);
 
   return review ? <SheetReviewDialog key={review.planId} review={review} onClose={closeReview} /> : null;
 }

@@ -3,7 +3,7 @@
 import { useEffect, useState, useTransition } from "react";
 
 import { useRouter } from "next/navigation";
-import { ExternalLink, FileSpreadsheet, RefreshCw } from "lucide-react";
+import { ExternalLink, RefreshCw, TriangleAlert } from "lucide-react";
 import { toast } from "sonner";
 
 import {
@@ -22,18 +22,23 @@ import { useReaderTimeZone } from "@/components/reader-time-zone";
 import { formatDateTime } from "@/lib/utils/date";
 import type { PlanSheetSetup } from "@/types/plan-sheet";
 
+import { GooglePermissionDialog, type GooglePermissionReason } from "./google-permission-dialog";
+import { GoogleSheetsMark } from "./google-sheets-mark";
 import { SheetReviewDialog } from "./sheet-review-dialog";
 import { checkPlanSheet, useSheetReview } from "./use-sheet-review";
 
 /** What the Google sign-in came back with (`?google=` on the plan's page). */
 const SIGN_IN_RESULT: Record<string, { ok: boolean; text: string }> = {
-  connected: { ok: true, text: "Google connected. Paste your spreadsheet's link to attach it." },
-  denied: { ok: false, text: "Google was not connected." },
-  scope: { ok: false, text: "Allow “See all your Google Sheets spreadsheets” so the plan can read yours." },
+  connected: { ok: true, text: "Google connected" },
   failed: { ok: false, text: "Google sign-in did not finish. Try again." },
   unavailable: { ok: false, text: "Google sign-in is not set up on this server." },
   refused: { ok: false, text: "Only the account's owner can connect Google." },
 };
+
+/** A sign-in that came back short reopens the explanation, saying what was missing. */
+function explainedResult(result: string | undefined): GooglePermissionReason | null {
+  return result === "scope" || result === "denied" ? result : null;
+}
 
 /**
  * The plan's link to a Google Sheets spreadsheet the user keeps their finances
@@ -56,13 +61,15 @@ export function PlanSheetCard({
   const [isPending, startTransition] = useTransition();
   const [checking, setChecking] = useState(false);
   const { review, openReview, closeReview } = useSheetReview();
+  const [asking, setAsking] = useState<GooglePermissionReason | null>(() => explainedResult(signInResult));
   const { sheet } = setup;
+  const needsGoogle = sheet?.needsGoogle === true;
 
   useEffect(() => {
-    const result = signInResult ? SIGN_IN_RESULT[signInResult] : undefined;
-    if (!result) return;
-    if (result.ok) toast.success(result.text);
-    else toast.error(result.text);
+    if (!signInResult) return;
+    const result = SIGN_IN_RESULT[signInResult];
+    if (result?.ok) toast.success(result.text);
+    else if (result) toast.error(result.text);
     // Announced once: without the parameter a reload stays quiet.
     router.replace(`/portal/finance/plans/${planId}?tab=settings`, { scroll: false });
   }, [signInResult, planId, router]);
@@ -102,7 +109,7 @@ export function PlanSheetCard({
     <Card>
       <CardContent className="flex flex-col gap-4">
         <div className="flex items-start gap-3">
-          <FileSpreadsheet className="mt-0.5 size-5 shrink-0 text-muted-foreground" aria-hidden="true" />
+          <GoogleSheetsMark className="mt-0.5 size-5" />
           <div className="flex min-w-0 flex-col gap-0.5">
             <Text weight="medium">Google Sheet</Text>
             <Text variant="small">
@@ -112,10 +119,37 @@ export function PlanSheetCard({
           </div>
         </div>
 
-        {!setup.connected && (
-          <div>
-            <Button asChild variant="outline" size="sm">
-              <a href={connectHref}>Connect Google</a>
+        {!setup.connected && !sheet && (
+          <div className="flex flex-col gap-3 rounded-lg bg-muted/40 p-4">
+            <ol className="flex flex-col gap-1 text-sm">
+              <li>
+                <span className="font-medium">1. Connect Google</span>
+                <span className="text-muted-foreground"> — read-only access to your spreadsheets.</span>
+              </li>
+              <li className="text-muted-foreground">2. Paste your spreadsheet&apos;s link.</li>
+              <li className="text-muted-foreground">3. Review what it changes in the plan.</li>
+            </ol>
+            <div>
+              <Button type="button" size="sm" onClick={() => setAsking("connect")}>
+                Connect Google
+              </Button>
+            </div>
+          </div>
+        )}
+
+        {needsGoogle && (
+          <div role="alert" className="flex flex-wrap items-center justify-between gap-3 rounded-lg bg-warning/10 p-4">
+            <div className="flex min-w-0 items-start gap-3">
+              <TriangleAlert className="mt-0.5 size-4 shrink-0 text-warning" aria-hidden="true" />
+              <div className="flex min-w-0 flex-col gap-0.5">
+                <Text weight="medium">Google is not connected</Text>
+                <Text variant="small">
+                  The spreadsheet is still attached, but it cannot be read until you connect again.
+                </Text>
+              </div>
+            </div>
+            <Button type="button" size="sm" onClick={() => setAsking("reconnect")}>
+              Reconnect Google
             </Button>
           </div>
         )}
@@ -169,15 +203,17 @@ export function PlanSheetCard({
               )}
             </div>
             <div className="flex flex-wrap items-center gap-2">
-              {sheet.pendingCount > 0 && (
+              {sheet.pendingCount > 0 && !needsGoogle && (
                 <Button type="button" size="sm" onClick={() => void openReview(planId)} disabled={busy}>
                   Review {sheet.pendingCount} change{sheet.pendingCount === 1 ? "" : "s"}
                 </Button>
               )}
-              <Button type="button" variant="outline" size="sm" onClick={() => void check()} disabled={busy}>
-                {checking ? <Spinner /> : <RefreshCw />}
-                Check now
-              </Button>
+              {!needsGoogle && (
+                <Button type="button" variant="outline" size="sm" onClick={() => void check()} disabled={busy}>
+                  {checking ? <Spinner /> : <RefreshCw />}
+                  Check now
+                </Button>
+              )}
               <ConfirmAction
                 title="Remove this spreadsheet from the plan?"
                 description="The plan stops checking it. The spreadsheet itself and the plan's entries stay as they are."
@@ -228,6 +264,9 @@ export function PlanSheetCard({
       </CardContent>
 
       {review && <SheetReviewDialog key={review.planId} review={review} onClose={closeReview} />}
+      {asking && (
+        <GooglePermissionDialog reason={asking} connectHref={connectHref} onClose={() => setAsking(null)} />
+      )}
     </Card>
   );
 }

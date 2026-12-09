@@ -73,7 +73,10 @@ export function PlanSheetCard({
   const timeZone = useReaderTimeZone();
   const [link, setLink] = useState("");
   const [isPending, startTransition] = useTransition();
-  const [checking, setChecking] = useState(false);
+  const [working, setWorking] = useState<{ step: "opening" | "attaching" | "checking"; name: string | null } | null>(
+    null
+  );
+  const checking = working?.step === "checking";
   const { review, openReview, closeReview } = useSheetReview();
   const [asking, setAsking] = useState<GooglePermissionReason | null>(() => explainedResult(signInResult));
   const { sheet } = setup;
@@ -92,32 +95,44 @@ export function PlanSheetCard({
     `/portal/finance/plans/${planId}?tab=settings`
   )}`;
 
-  const choose = (): void => {
-    startTransition(async () => {
-      const access = await pickerAccess();
-      if ("reconnect" in access) {
-        router.refresh();
-        setAsking("reconnect");
-        return;
-      }
-      if ("error" in access) {
-        toast.error(access.error);
-        return;
-      }
-      let picked: Awaited<ReturnType<typeof pickSpreadsheet>>;
-      try {
-        picked = await pickSpreadsheet(access);
-      } catch {
-        toast.error("Google's file picker could not be opened. Try again.");
-        return;
-      }
-      if (!picked) return;
-      const result = await runAction(attachPlanSheetAction({ planId, link: picked.id }), {
-        success: "Spreadsheet attached",
-        failure: "The spreadsheet could not be attached",
-      });
-      if (result.ok) await check();
+  // Not a transition: the steps after the pick each change what the card
+  // shows, and a transition would hold all of that back until the last one.
+  const choose = async (): Promise<void> => {
+    setWorking({ step: "opening", name: null });
+    const access = await pickerAccess();
+    if ("reconnect" in access) {
+      setWorking(null);
+      router.refresh();
+      setAsking("reconnect");
+      return;
+    }
+    if ("error" in access) {
+      setWorking(null);
+      toast.error(access.error);
+      return;
+    }
+    let picked: Awaited<ReturnType<typeof pickSpreadsheet>>;
+    try {
+      picked = await pickSpreadsheet(access);
+    } catch {
+      setWorking(null);
+      toast.error("Google's file picker could not be opened. Try again.");
+      return;
+    }
+    if (!picked) {
+      setWorking(null);
+      return;
+    }
+    setWorking({ step: "attaching", name: picked.name });
+    const result = await runAction(attachPlanSheetAction({ planId, link: picked.id }), {
+      failure: "The spreadsheet could not be attached",
     });
+    if (!result.ok) {
+      setWorking(null);
+      return;
+    }
+    router.refresh();
+    await check(picked.name);
   };
 
   const attach = (): void => {
@@ -128,15 +143,15 @@ export function PlanSheetCard({
       });
       if (result.ok) {
         setLink("");
-        await check();
+        void check(result.data?.title ?? null);
       }
     });
   };
 
-  const check = async (): Promise<void> => {
-    setChecking(true);
+  const check = async (name: string | null = sheet?.title ?? null): Promise<void> => {
+    setWorking({ step: "checking", name });
     const result = await checkPlanSheet(planId, true);
-    setChecking(false);
+    setWorking(null);
     router.refresh();
     if ("error" in result) toast.error(result.error);
     else if (result.status === "error") toast.error(result.message);
@@ -145,7 +160,7 @@ export function PlanSheetCard({
     else await openReview(planId);
   };
 
-  const busy = isPending || checking;
+  const busy = isPending || working !== null;
 
   return (
     <Card>
@@ -200,12 +215,30 @@ export function PlanSheetCard({
           </div>
         )}
 
-        {setup.connected && !sheet && setup.picker && (
+        {setup.connected && !sheet && setup.picker && (working === null || working.step === "opening") && (
           <div>
-            <Button type="button" size="sm" onClick={choose} disabled={busy}>
-              {busy ? <Spinner /> : <FolderSearch />}
+            <Button type="button" size="sm" onClick={() => void choose()} disabled={busy}>
+              {working ? <Spinner /> : <FolderSearch />}
               Choose a spreadsheet
             </Button>
+          </div>
+        )}
+
+        {working && working.step !== "opening" && (
+          <div role="status" className="flex items-start gap-3 rounded-lg bg-muted/40 p-4">
+            <Spinner className="mt-0.5 shrink-0" />
+            <div className="flex min-w-0 flex-col gap-0.5">
+              <Text weight="medium">
+                {working.step === "attaching" ? "Attaching " : "Comparing "}
+                {working.name ? `“${working.name}”` : "your spreadsheet"}
+                {working.step === "checking" && " with your plan"}
+              </Text>
+              <Text variant="small">
+                {working.step === "attaching"
+                  ? "Making sure the plan can read it."
+                  : "Reading every tab and looking for amounts, items and balances that differ from the plan. This usually takes under a minute, and nothing changes until you review it."}
+              </Text>
+            </div>
           </div>
         )}
 
@@ -246,7 +279,7 @@ export function PlanSheetCard({
               </a>
               <Text variant="small">
                 {checking
-                  ? "Reading the spreadsheet and comparing it with the plan…"
+                  ? "Checking now…"
                   : sheet.lastCheckedAt
                     ? `Last checked ${formatDateTime(sheet.lastCheckedAt, timeZone)}`
                     : "Not checked yet"}

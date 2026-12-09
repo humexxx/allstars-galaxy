@@ -18,6 +18,7 @@ import { statToneClass } from "@/components/ui/stat-card";
 import { Eyebrow, Mono } from "@/components/ui/typography";
 import { cn } from "@/lib/utils";
 
+import { ConfirmationDueButton } from "./confirmation-due";
 import { CountUpCurrency } from "./count-up";
 import { DeltaChip } from "./delta-chip";
 import { SeriesSwatch } from "./series-swatch";
@@ -256,7 +257,8 @@ export async function DashboardFinanceCard({ userId }: DashboardFinanceCardProps
           <Wallet className="size-5 shrink-0" aria-hidden="true" />
           <span className="truncate">{featured.name}</span>
         </CardTitle>
-        <CardAction>
+        <CardAction className="flex items-center gap-2">
+          <ConfirmationDueButton />
           <Button variant="outline" size="sm" asChild>
             <Link href={`/portal/finance/plans/${featured.id}`}>
               Open

@@ -18,7 +18,6 @@ import {
   RotateCcw,
   Star,
   Table2,
-  TriangleAlert,
   Unlink,
   Zap,
 } from "lucide-react";
@@ -57,6 +56,7 @@ import { useRegisterDevTool } from "@/components/dev-tools/dev-tools-context";
 import { runDailySnapshotsAction } from "@/app/actions/dev-tools";
 
 import { ConfirmationDialog } from "./confirmation-dialog";
+import { ConfirmationWarningButton, useDailyConfirmation } from "./confirmation-due";
 import { FinancialHealthDonut } from "./financial-health-donut";
 import { PlanLineEditor } from "./plan-line-editor";
 import { PlanDebtEditor } from "./plan-debt-editor";
@@ -501,8 +501,11 @@ export function PlanEditor({
   // can be exercised on demand. The helper is built once via useState so it
   // keeps a stable identity (useRegisterDevTool re-registers on identity
   // change, which would loop with an inline object).
-  const [confirmOpen, setConfirmOpen] = useState(false);
-  const openConfirmation = useCallback(() => setConfirmOpen(true), [setConfirmOpen]);
+  // Opens by itself once a day while the main plan's period is unconfirmed,
+  // as on the dashboard: a skip there or here holds for both until tomorrow.
+  const confirmation = useDailyConfirmation(plan.id, plan.isMain && confirmationDue);
+  const confirmOpen = confirmation.open;
+  const openConfirmation = confirmation.show;
   const [forceConfirmationTool] = useState(() => ({
     id: "finance:force-confirmation",
     kind: "action" as const,
@@ -511,7 +514,7 @@ export function PlanEditor({
       "Open the monthly confirmation + balance-update dialog now, ignoring the confirmation day and the per-day dismiss.",
     section: "Finance",
     icon: ClipboardCheck,
-    onRun: () => setConfirmOpen(true),
+    onRun: openConfirmation,
   }));
   useRegisterDevTool(forceConfirmationTool);
 
@@ -983,8 +986,12 @@ export function PlanEditor({
           otherwise never reach it (and a new debt was confirmed at $0). */}
       {confirmOpen && (
         <ConfirmationDialog
-          open={confirmOpen}
-          onOpenChange={setConfirmOpen}
+          open
+          onOpenChange={(next) => {
+            if (!next) confirmation.close();
+          }}
+          onSkip={confirmation.dismissForToday}
+          onSaved={confirmation.dismissForToday}
           planId={plan.id}
           planName={plan.name}
           monthLabel={confirmDialogLabel}
@@ -1673,22 +1680,7 @@ function ProjectionPanel({
   // step up for a thumb), so the cluster wraps as one row height.
   const viewControls = (
     <div className="flex flex-wrap items-center gap-2">
-      {confirmationDue && onConfirmToday && (
-        <Tooltip>
-          <TooltipTrigger asChild>
-            <Button
-              variant="outline"
-              size="icon-sm"
-              onClick={onConfirmToday}
-              aria-label="This period isn't confirmed yet: confirm your balances"
-              className="text-warning"
-            >
-              <TriangleAlert />
-            </Button>
-          </TooltipTrigger>
-          <TooltipContent>This period isn&apos;t confirmed yet — confirm your balances</TooltipContent>
-        </Tooltip>
-      )}
+      {confirmationDue && onConfirmToday && <ConfirmationWarningButton onClick={onConfirmToday} />}
       <ViewSwitcher value={view} onChange={goView} />
     </div>
   );

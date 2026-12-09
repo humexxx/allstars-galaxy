@@ -406,7 +406,7 @@ export function PlansWorkspace({
                     className={cn(
                       // The negative margin lets the hover surface reach past
                       // the text while the text stays on the card's gutter.
-                      "-mx-2 flex items-start gap-3 rounded-lg px-2 py-3 transition-colors hover:bg-muted/40",
+                      "relative -mx-2 flex items-start gap-3 rounded-lg px-2 py-3 transition-colors hover:bg-muted/40 has-[a:focus-visible]:ring-2 has-[a:focus-visible]:ring-ring/50",
                       focusedId === plan.id && "bg-muted/50"
                     )}
                   >
@@ -414,14 +414,19 @@ export function PlansWorkspace({
                       checked={inChart}
                       onCheckedChange={() => toggle(plan.id)}
                       aria-label={`Toggle ${plan.name} in chart`}
-                      className="mt-0.5"
+                      // Above the row's stretched link, like the dot and the menu.
+                      className="relative z-10 mt-0.5"
                     />
                     <div className="flex min-w-0 flex-1 flex-col gap-1">
                       <div className="flex min-w-0 items-center gap-2">
-                        <PlanColorPicker plan={plan} pinned={pinnedId === plan.id} />
+                        <span className="relative z-10 flex shrink-0">
+                          <PlanColorPicker plan={plan} pinned={pinnedId === plan.id} />
+                        </span>
+                        {/* A stretched link: the whole row opens the plan, and
+                            the controls on it sit above the link. */}
                         <Link
                           href={`/portal/finance/plans/${plan.id}`}
-                          className="truncate text-sm font-medium underline-offset-4 hover:underline"
+                          className="truncate text-sm font-medium outline-none after:absolute after:inset-0 after:rounded-lg"
                           title={plan.name}
                         >
                           {plan.name}
@@ -482,7 +487,7 @@ export function PlansWorkspace({
                         <Button
                           variant="ghost"
                           size="icon-sm"
-                          className="-my-1 text-muted-foreground"
+                          className="relative z-10 -my-1 text-muted-foreground"
                           aria-label={`Actions for ${plan.name}`}
                         >
                           <MoreHorizontal />

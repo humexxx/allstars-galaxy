@@ -170,8 +170,8 @@ export function PlansWorkspace({
     if (!main || !timeline || !now) return null;
     const baseline = changeBaseline(
       timeline.points.slice(0, timeline.todayIndex).filter((p) => !p.skipped),
-      (p) => checkpointLabels(p.date).time,
-      (p) => checkpointLabels(p.date),
+      (p) => checkpointLabels(p).time,
+      (p) => checkpointLabels(p),
       lastConfirmedDay,
       today,
       main.confirmationDayOfMonth

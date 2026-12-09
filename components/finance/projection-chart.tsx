@@ -16,6 +16,7 @@ import {
   calendarTicks,
   chartParts,
   milestoneCrossings,
+  periodDayOf,
   wholeSeries,
   type PlanTimeline,
 } from "@/lib/finance/chart-series";
@@ -531,7 +532,9 @@ export const ProjectionChart = memo(function ProjectionChart({
       // Today shares its month with that month's checkpoint, so it is named
       // by its day.
       const monthLabel =
-        isBoundary && todayLabel ? TODAY_DAY.format(p.date) : MONTH_FORMATTER.format(p.date);
+        isBoundary && todayLabel
+          ? TODAY_DAY.format(p.date)
+          : MONTH_FORMATTER.format(periodDayOf(p));
       const debt = parts.debt?.[i] ?? null;
       const owedNow = parts.owed?.[i] ?? null;
       const trading = parts.trading?.[i] ?? null;

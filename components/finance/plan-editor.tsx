@@ -1661,8 +1661,8 @@ function ProjectionPanel({
   const changeFrom = changeBaseline(
     // A skipped period is a straight-line guess, never a baseline.
     chartSeries.points.slice(0, chartSeries.pastCount).filter((p) => !p.skipped),
-    (p) => checkpointLabels(p.date).time,
-    (p) => checkpointLabels(p.date),
+    (p) => checkpointLabels(p).time,
+    (p) => checkpointLabels(p),
     lastConfirmedDay,
     now,
     effAnchor

@@ -149,7 +149,7 @@ function partsOfPoint(p: ChartPoint): DashboardParts {
 export function changeBaseline<P extends { netWorth: number }>(
   closes: readonly P[],
   closeTime: (point: P) => number,
-  closeLabel: (point: P) => { month: string; label: string },
+  closeLabel: (point: P) => { month: string; label: string; confirmed?: true },
   confirmedDay: string | null,
   today: Date,
   anchorDay: number
@@ -159,8 +159,7 @@ export function changeBaseline<P extends { netWorth: number }>(
   if (confirmed && confirmed.getTime() >= opening) {
     const previous = closes.findLast((p) => closeTime(p) < opening - DAY_MS);
     if (previous) {
-      const labels = closeLabel(previous);
-      return { point: previous, since: { month: labels.month, label: `the close of ${labels.label}` } };
+      return { point: previous, since: sinceOf(closeLabel(previous)) };
     }
   }
   const atConfirmation = confirmed
@@ -174,16 +173,43 @@ export function changeBaseline<P extends { netWorth: number }>(
   }
   const last = closes.at(-1);
   if (!last) return null;
-  const labels = closeLabel(last);
-  return { point: last, since: { month: labels.month, label: `the close of ${labels.label}` } };
+  return { point: last, since: sinceOf(closeLabel(last)) };
+}
+
+function sinceOf(labels: { month: string; label: string; confirmed?: true }): {
+  month: string;
+  label: string;
+} {
+  return {
+    month: labels.month,
+    label: labels.confirmed
+      ? `your confirmation of ${labels.label}`
+      : `the close of ${labels.label}`,
+  };
 }
 
 /**
- * The names of the close a timeline checkpoint marks (see `ChartPoint`): the
- * point sits on the period's first day, the close is the day before it.
+ * The names of a timeline checkpoint (see `ChartPoint`). One on its period's
+ * first day marks the close the day before. A confirmation made later in the
+ * period (`period` set) is named by the day it was made, under the month of
+ * the close it stands in for; its `time` stays the day before it, like every
+ * checkpoint's, so the order against a confirmation day holds.
  */
-export function checkpointLabels(date: Date): { time: number; month: string; label: string } {
-  const close = new Date(date.getTime() - DAY_MS);
+export function checkpointLabels(point: { date: Date; period?: Date }): {
+  time: number;
+  month: string;
+  label: string;
+  confirmed?: true;
+} {
+  const close = new Date(point.date.getTime() - DAY_MS);
+  if (point.period) {
+    return {
+      time: close.getTime(),
+      month: MONTH_FMT.format(new Date(point.period.getTime() - DAY_MS)),
+      label: CLOSE_FMT.format(point.date),
+      confirmed: true,
+    };
+  }
   return { time: close.getTime(), month: MONTH_FMT.format(close), label: CLOSE_FMT.format(close) };
 }
 
@@ -252,11 +278,10 @@ export function buildDashboardFigures(
   const now = partsOf(today);
   const todayStart = new Date(today.date);
   todayStart.setUTCHours(0, 0, 0, 0);
-  const closes = behind.map((p) => ({
-    kind: "close" as const,
-    ...checkpointLabels(p.date),
-    ...inCents(partsOfPoint(p)),
-  }));
+  const closes = behind.map((p) => {
+    const { time, month, label } = checkpointLabels(p);
+    return { kind: "close" as const, time, month, label, ...inCents(partsOfPoint(p)) };
+  });
   const pastPoints = closes.map((p, i) => ({ ...p, tick: i === 0 }));
   const points: DashboardPoint[] = [
     ...pastPoints,

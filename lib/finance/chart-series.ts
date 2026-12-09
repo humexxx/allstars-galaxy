@@ -53,6 +53,10 @@ export type ChartPoint = {
   /** A period the user never confirmed: kept on the axis, its figures read
    *  straight across from the points either side (see `fillSkippedPeriods`). */
   skipped?: boolean;
+  /** Set on a confirmation made after its period opened: the period's first
+   *  day. The point sits on the day the user confirmed, and whatever names or
+   *  joins points by period reads this instead of `date`. */
+  period?: Date;
 };
 
 function effAnchor(anchorDay: number): number {
@@ -64,11 +68,17 @@ export function dayBefore(date: Date): Date {
   return new Date(date.getTime() - MS_PER_DAY);
 }
 
+/** The day a checkpoint stands for by period: see `ChartPoint.period`. */
+export function periodDayOf(point: Pick<ChartPoint, "date" | "period">): Date {
+  return point.period ?? point.date;
+}
+
 /**
- * Real snapshots as checkpoints, one per period, dated at the period's first
- * day: a snapshot records the balance its period opened with. A confirmation
- * wins its period; otherwise the earliest snapshot does, since the cron's later
- * rows already carry the period's own payments. Oldest first.
+ * Real snapshots as checkpoints, one per period. A confirmation wins its
+ * period and sits on the day it was made: confirmed three days after the cut,
+ * its balances are that day's, not the cut's. Any other row is dated at the
+ * period's first day (the earliest one wins, since the cron's later rows
+ * already carry the period's own payments). Oldest first.
  */
 export function historyToCheckpoints(
   history: readonly PlanHistoryPoint[],
@@ -85,7 +95,7 @@ export function historyToCheckpoints(
   return [...byPeriod.entries()]
     .sort(([a1], [b1]) => a1 - b1)
     .map(([start, h]) => ({
-      date: new Date(start),
+      ...confirmedOn(h, start),
       netWorth: h.netWorth,
       savings: h.savings,
       totalDebt: h.totalDebt,
@@ -95,6 +105,12 @@ export function historyToCheckpoints(
       portfolioClaims: h.portfolioClaims,
       tradingValue: h.tradingValue,
     }));
+}
+
+function confirmedOn(h: PlanHistoryPoint, periodStart: number): Pick<ChartPoint, "date" | "period"> {
+  const day = Date.UTC(h.date.getUTCFullYear(), h.date.getUTCMonth(), h.date.getUTCDate());
+  if (!h.confirmed || day <= periodStart) return { date: new Date(periodStart) };
+  return { date: new Date(day), period: new Date(periodStart) };
 }
 
 /** A plan's whole timeline: real past, today, and the closes ahead. */
@@ -162,10 +178,11 @@ export function buildPlanTimeline(
   }
 
   const opening = past.at(-1) ?? closeOf(months[todayIdx]);
-  const todayPoint: ChartPoint = { ...opening, date: today };
+  const todayPoint: ChartPoint = { ...opening, date: today, period: undefined };
   const before = withSkippedPeriods(
     [...past.filter((p) => p.date < today), todayPoint],
-    a
+    a,
+    new Set(past.map((p) => periodStartFor(p.date, a).getTime()))
   ).slice(0, -1);
   const ahead = months.slice(todayIdx).map(closeOf);
   return {
@@ -178,9 +195,14 @@ export function buildPlanTimeline(
  * The period starts missing between consecutive checkpoints — periods the
  * user never confirmed — put back as `skipped` points, so the axis keeps
  * every month and the line runs straight across instead of the month
- * vanishing. Their figures are filled by `interpolateSkipped`.
+ * vanishing. Their figures are filled by `interpolateSkipped`. A period in
+ * `held` has a checkpoint of its own, wherever in the period it sits.
  */
-function withSkippedPeriods(points: readonly ChartPoint[], anchorDay: number): ChartPoint[] {
+function withSkippedPeriods(
+  points: readonly ChartPoint[],
+  anchorDay: number,
+  held: ReadonlySet<number>
+): ChartPoint[] {
   const out: ChartPoint[] = [];
   points.forEach((p, i) => {
     const prev = out.at(-1);
@@ -190,6 +212,7 @@ function withSkippedPeriods(points: readonly ChartPoint[], anchorDay: number): C
         d < p.date;
         d = nextPeriodStart(d, anchorDay)
       ) {
+        if (held.has(d.getTime())) continue;
         out.push({ date: d, netWorth: prev.netWorth, skipped: true });
       }
     }
@@ -386,7 +409,7 @@ export function mapGhostValues(
 ): (number | null)[] {
   const a = effAnchor(anchorDay);
   return points.map((p) => {
-    const closing = dayBefore(p.date);
+    const closing = dayBefore(periodDayOf(p));
     const m = ghost.months.find((gm) => periodIndexForDate(gm.date, a, closing) === 0);
     return m ? m.netWorth : null;
   });
@@ -613,7 +636,7 @@ export function buildCompareRows(
     const map = new Map<number, number>();
     const set = (p: ChartPoint): void => {
       const v = metric === "netWorth" ? p.netWorth : p.totalDebt ?? 0;
-      map.set(monthKey(p.date), Number(v.toFixed(2)));
+      map.set(monthKey(periodDayOf(p)), Number(v.toFixed(2)));
     };
     // Today shares its month with that month's checkpoint and wins it.
     s.timeline.points.forEach((p, i) => i !== s.timeline.todayIndex && set(p));

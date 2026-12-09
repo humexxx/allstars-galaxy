@@ -108,7 +108,6 @@ export function PlanSheetCard({
   const [changing, setChanging] = useState(false);
   const [isPending, startTransition] = useTransition();
   // The picker is opening: a moment, shown on the button itself.
-  const [opening, setOpening] = useState(false);
   const [run, setRun] = useState<SheetCheckRun | null>(null);
   const [confirming, setConfirming] = useState<"remove" | "disconnect" | null>(null);
   // The run in progress: what its Cancel aborts, and a number that tells a
@@ -167,8 +166,16 @@ export function PlanSheetCard({
     setRun((r) => (r ? { ...r, step: null, outcome, name: result.sheet.title ?? r.name } : r));
   };
 
-  const start = (name: string | null, withAttach: boolean): number => {
-    setRun({ name, withAttach, step: withAttach ? "attaching" : "reading", read: null, outcome: null, failure: null });
+  const start = (name: string | null, from: SheetCheckStep): number => {
+    setRun({
+      name,
+      withChoose: from === "choosing",
+      withAttach: from !== "reading",
+      step: from,
+      read: null,
+      outcome: null,
+      failure: null,
+    });
     runIdRef.current += 1;
     return runIdRef.current;
   };
@@ -187,8 +194,9 @@ export function PlanSheetCard({
   };
 
   /** Attaches the spreadsheet `link` names, then checks it: the wizard's whole run. */
-  const attachAndCheck = async (link: string, name: string | null): Promise<boolean> => {
-    const id = start(name, true);
+  const attachAndCheck = async (link: string, name: string | null, chosenIn?: number): Promise<boolean> => {
+    const id = chosenIn ?? start(name, "attaching");
+    if (chosenIn !== undefined) setRun((r) => (r ? { ...r, step: "attaching", name } : r));
     let attached: Awaited<ReturnType<typeof attachPlanSheetAction>>;
     try {
       attached = await attachPlanSheetAction({ planId, link });
@@ -210,27 +218,25 @@ export function PlanSheetCard({
   // Not a transition: each step changes what is on screen, and a transition
   // would hold all of that back until the last one.
   const choose = async (): Promise<void> => {
-    setOpening(true);
+    const id = start(null, "choosing");
     const access = await pickerAccess();
+    if (runIdRef.current !== id) return;
     if ("reconnect" in access) {
-      setOpening(false);
+      setRun(null);
       router.refresh();
       setAsking("reconnect");
       return;
     }
-    if ("error" in access) {
-      setOpening(false);
-      toast.error(access.error);
-      return;
-    }
+    if ("error" in access) return fail("choosing", access.error);
     let picked: Awaited<ReturnType<typeof pickSpreadsheet>> = null;
     try {
       picked = await pickSpreadsheet(access);
     } catch {
-      toast.error("Google's file picker could not be opened. Try again.");
+      return fail("choosing", "Google's file picker could not be opened. Try again.");
     }
-    setOpening(false);
-    if (picked) await attachAndCheck(picked.id, picked.name);
+    if (runIdRef.current !== id) return;
+    if (picked) await attachAndCheck(picked.id, picked.name, id);
+    else setRun(null);
   };
 
   const attach = async (): Promise<void> => {
@@ -241,14 +247,14 @@ export function PlanSheetCard({
   };
 
   const check = (): void => {
-    start(sheet?.title ?? null, false);
+    start(sheet?.title ?? null, "reading");
     void runCheck();
   };
 
   // Leaving the page with a check running stops it, as closing its dialog does.
   useEffect(() => () => abortRef.current?.abort(), []);
 
-  const busy = isPending || opening || checking;
+  const busy = isPending || checking;
 
   const remove = (): void => {
     startTransition(async () => {

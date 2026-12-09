@@ -15,7 +15,7 @@ import { Spinner } from "@/components/ui/spinner";
 import { Text } from "@/components/ui/typography";
 import { cn } from "@/lib/utils";
 
-export type SheetCheckStep = "attaching" | "reading" | "comparing";
+export type SheetCheckStep = "choosing" | "attaching" | "reading" | "comparing";
 
 /** How a finished check came out. */
 export type SheetCheckOutcome =
@@ -30,6 +30,8 @@ export type SheetCheckRun = {
   name: string | null;
   /** The run starts by attaching the sheet; a plain Check now does not. */
   withAttach: boolean;
+  /** The run starts in Google's file picker, before there is a sheet to attach. */
+  withChoose?: boolean;
   /** The step in progress; null once the run has ended. */
   step: SheetCheckStep | null;
   /** What the read found, once it is read. */
@@ -39,9 +41,14 @@ export type SheetCheckRun = {
   failure: { at: SheetCheckStep; message: string } | null;
 };
 
-const ORDER: SheetCheckStep[] = ["attaching", "reading", "comparing"];
+const ORDER: SheetCheckStep[] = ["choosing", "attaching", "reading", "comparing"];
 
 const COPY: Record<SheetCheckStep, { doing: string; done: string; hint: string }> = {
+  choosing: {
+    doing: "Choosing a spreadsheet",
+    done: "Spreadsheet chosen",
+    hint: "Pick it in Google's window. Only the file you choose is shared with the app.",
+  },
   attaching: {
     doing: "Attaching the spreadsheet",
     done: "Spreadsheet attached",
@@ -128,12 +135,18 @@ export function SheetCheckDialog({
   onReview: () => void;
 }): React.ReactElement {
   const running = run.step !== null && !run.failure;
-  const steps = ORDER.filter((step) => step !== "attaching" || run.withAttach);
+  const choosing = running && run.step === "choosing";
+  const steps = ORDER.filter(
+    (step) => (step !== "choosing" || run.withChoose) && (step !== "attaching" || run.withAttach)
+  );
   const end = ending(run);
 
   return (
+    // Google's picker is a window of its own above this one: a modal dialog
+    // would keep the pointer and the focus from ever reaching it.
     <Dialog
       open
+      modal={!choosing}
       onOpenChange={(next) => {
         if (!next) onClose();
       }}
@@ -146,9 +159,13 @@ export function SheetCheckDialog({
         onEscapeKeyDown={(event) => event.preventDefault()}
       >
         <DialogHeader>
-          <DialogTitle>{running ? "Checking your spreadsheet" : end.title}</DialogTitle>
+          <DialogTitle>
+            {choosing ? "Choose a spreadsheet" : running ? "Checking your spreadsheet" : end.title}
+          </DialogTitle>
           <DialogDescription>
-            {running
+            {choosing
+              ? "The plan checks the one you choose as soon as it is attached."
+              : running
               ? run.name
                 ? `“${run.name}” is being checked against your plan. Closing this cancels the check.`
                 : "Closing this cancels the check."

@@ -36,6 +36,12 @@ describe("SheetCheckDialog", () => {
     expect(screen.getByText("3 tabs, 214 rows with content.")).toBeTruthy();
   });
 
+  it("starts in Google's picker when the sheet is still to be chosen", () => {
+    render(<SheetCheckDialog run={run({ withChoose: true, step: "choosing", name: null })} onClose={noop} onReview={noop} />);
+    expect(states()).toEqual(["active", "waiting", "waiting", "waiting"]);
+    expect(screen.getByText("Choose a spreadsheet")).toBeTruthy();
+  });
+
   it("leaves the attaching step out of a plain check", () => {
     render(<SheetCheckDialog run={run({ withAttach: false, step: "reading" })} onClose={noop} onReview={noop} />);
     expect(states()).toEqual(["active", "waiting"]);

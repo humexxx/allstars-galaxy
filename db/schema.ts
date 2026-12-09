@@ -1676,6 +1676,68 @@ export const aiUsage = pgTable(
   ]
 ).enableRLS();
 
+// ---------- Google Sheets attached to plans ----------
+
+/** The differences a check found, as stored until the user settles them. */
+export type PlanSheetProposal = {
+  summary: string;
+  /** Each a `planChangeSchema` input naming the plan by `planId`. */
+  changes: unknown[];
+  /** One per change, in order: the change in words. */
+  lines: {
+    action: "create" | "add" | "update" | "remove";
+    subject: "plan" | "income" | "expense" | "debt";
+    planName: string;
+    title: string;
+    details: string[];
+  }[];
+};
+
+// The Google account a user linked so the app can read their spreadsheets.
+// The refresh token is encrypted before it gets here (`lib/google/oauth.ts`).
+export const googleConnections = pgTable("google_connections", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  userId: uuid("user_id")
+    .notNull()
+    .unique()
+    .references(() => users.id, { onDelete: "cascade" }),
+  email: text("email"),
+  refreshToken: text("refresh_token").notNull(),
+  createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow().notNull(),
+}).enableRLS();
+
+// A spreadsheet attached to a plan, and where its review stands: the content
+// the user last settled (`reviewed_hash`) and the differences waiting on them.
+export const financePlanSheets = pgTable(
+  "finance_plan_sheets",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    planId: uuid("plan_id")
+      .notNull()
+      .unique()
+      .references(() => financePlans.id, { onDelete: "cascade" }),
+    userId: uuid("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    spreadsheetId: text("spreadsheet_id").notNull(),
+    title: text("title"),
+    reviewedHash: text("reviewed_hash"),
+    pendingHash: text("pending_hash"),
+    pendingProposal: jsonb("pending_proposal").$type<PlanSheetProposal>(),
+    // What the user turned down, in words, so the next check does not bring
+    // the same differences back.
+    declined: jsonb("declined").$type<string[]>().default([]).notNull(),
+    lastCheckedAt: timestamp("last_checked_at", { withTimezone: true }),
+    // Held while a check runs, so two tabs do not pay for the same model call.
+    checkingAt: timestamp("checking_at", { withTimezone: true }),
+    lastError: text("last_error"),
+    createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow().notNull(),
+  },
+  (t) => [index("finance_plan_sheets_user_id_idx").on(t.userId)]
+).enableRLS();
+
 // ---------- trading journal ----------
 
 // Long buys first and sells to close; short sells first and buys back.

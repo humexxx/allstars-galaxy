@@ -413,6 +413,18 @@ ANTHROPIC_API_KEY       # Claude API key for the assistants' chats.
                         # monthly API credit covers it (claim it by linking a
                         # Console organization from claude.ai Billing).
 
+# Google Sheets attached to plans
+GOOGLE_CLIENT_ID        # OAuth client (type "Web application") in a Google
+GOOGLE_CLIENT_SECRET    # Cloud project with the Google Sheets API enabled.
+                        # Authorised redirect URI: <origin>/api/google/callback
+                        # (http://localhost:3000 and the production origin).
+                        # Scope asked for: spreadsheets.readonly. The secret
+                        # also keys the stored refresh tokens: rotating it
+                        # makes every user connect Google again.
+                        # Unset = no Google Sheet card on a plan, no checks.
+                        # Also needs ANTHROPIC_API_KEY (the comparison is a
+                        # model call, booked as `plan-sheet`).
+
 # DORMANT — kept for reference, not used by any service today:
 API_SPORTS_KEY          # Free tier hard-locked to seasons 2022-2024, unusable
                         # for current data. ~$100/mo for the All Sports paid

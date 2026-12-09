@@ -56,6 +56,7 @@ import { useRegisterDevTool } from "@/components/dev-tools/dev-tools-context";
 import { runDailySnapshotsAction } from "@/app/actions/dev-tools";
 
 import { ConfirmationDialog } from "./confirmation-dialog";
+import { PlanSheetCard } from "./sheet/plan-sheet-card";
 import { ConfirmationWarningButton, useDailyConfirmation } from "./confirmation-due";
 import { FinancialHealthDonut } from "./financial-health-donut";
 import { PlanLineEditor } from "./plan-line-editor";
@@ -148,6 +149,7 @@ import type {
   StrategyComparison,
   TodayState,
 } from "@/types/finance";
+import type { PlanSheetSetup } from "@/types/plan-sheet";
 import { changeBaseline, checkpointLabels } from "@/lib/finance/dashboard";
 import { CountUpCurrency } from "./count-up";
 import { DeltaChip } from "./delta-chip";
@@ -271,6 +273,12 @@ type PlanEditorProps = {
   /** The account runs investment methods: only then does the Portfolio card
    *  break the managed margin out from its own money. */
   managesMoney?: boolean;
+  /** The plan's Google Sheet link; null where spreadsheet checks are not available. */
+  sheetSetup?: PlanSheetSetup | null;
+  /** `?google=`, as the Google sign-in left it. */
+  googleSignIn?: string;
+  /** The tab the page opens on: Settings when it returns from the Google sign-in. */
+  initialTab?: "overview" | "setup" | "settings";
 };
 
 export function PlanEditor({
@@ -297,6 +305,9 @@ export function PlanEditor({
   trading = null,
   portfolioOn = true,
   managesMoney = false,
+  sheetSetup = null,
+  googleSignIn,
+  initialTab = "overview",
 }: PlanEditorProps) {
   const router = useRouter();
   const [isPending, startTransition] = useTransition();
@@ -469,7 +480,7 @@ export function PlanEditor({
   // Controlled tab value. Overview is the primary surface (it hosts the
   // Graph / Table / Calendar view-switcher); Setup / Settings are reached via
   // the More dropdown.
-  const [tab, setTab] = useState<"overview" | "setup" | "settings">("overview");
+  const [tab, setTab] = useState<"overview" | "setup" | "settings">(initialTab);
   const setupTabRef = useRef<HTMLButtonElement>(null);
 
   // The payoff comparison is drawn inside the Settings form's Debt
@@ -950,6 +961,7 @@ export function PlanEditor({
             </CardContent>
           </Card>
         )}
+        {sheetSetup && <PlanSheetCard planId={plan.id} setup={sheetSetup} signInResult={googleSignIn} />}
         {/* Always mounted, so re-seeded by key: whenever what the form was
             given changes on the server (a save, the assistant, the strategy),
             a form left as it was would save the old

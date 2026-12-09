@@ -1,3 +1,5 @@
+import { sheetSyncAvailable } from "@/components/finance/sheet/sheet-sync-host";
+import { getPlanSheetSetup } from "@/lib/services/plan-sheet-service";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 
@@ -36,7 +38,7 @@ export const dynamic = "force-dynamic";
 
 type PageProps = {
   params: Promise<{ id: string }>;
-  searchParams: Promise<{ view?: string | string[] }>;
+  searchParams: Promise<{ view?: string | string[]; tab?: string | string[]; google?: string | string[] }>;
 };
 
 type Ghost = {
@@ -112,7 +114,10 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
 }
 
 export default async function PlanDetailPage({ params, searchParams }: PageProps) {
-  const [{ id }, { view: viewParam }] = await Promise.all([params, searchParams]);
+  const [{ id }, { view: viewParam, tab: tabParam, google: googleParam }] = await Promise.all([
+    params,
+    searchParams,
+  ]);
   if (!idSchema.safeParse(id).success) notFound();
   const ctx = await requireModulePage("plans");
   const userId = ctx.effectiveUserId;
@@ -140,6 +145,7 @@ export default async function PlanDetailPage({ params, searchParams }: PageProps
     trading,
     managesMoney,
     portfolioHistory,
+    sheetSetup,
   ] = await Promise.all([
     loadProjections(plan, userId, now, timeZone),
     getUserPreferences(userId),
@@ -164,6 +170,8 @@ export default async function PlanDetailPage({ params, searchParams }: PageProps
     // portfolio series when the plan includes the portfolio. Calibration
     // never changes `includePortfolio`, so the raw plan answers it.
     plan.includePortfolio && portfolioOn ? portfolioHistoryOf(userId) : [],
+    // The Google Sheet card, where spreadsheet checks can run at all.
+    sheetSyncAvailable().then((on) => (on ? getPlanSheetSetup(userId, plan.id) : null)),
   ]);
   const { view, rawPlan, rawOptions, ghost } = projections;
   const { baseline, projection, options, today } = view;
@@ -215,6 +223,9 @@ export default async function PlanDetailPage({ params, searchParams }: PageProps
         portfolioOn={portfolioOn}
         managesMoney={managesMoney}
         initialView={parsePlanView(viewParam)}
+        sheetSetup={sheetSetup}
+        googleSignIn={typeof googleParam === "string" ? googleParam : undefined}
+        initialTab={tabParam === "settings" ? "settings" : "overview"}
       />
     </section>
   );

@@ -1,14 +1,21 @@
 "use client";
 
 import { useRef, useState } from "react";
-import { Check, ChevronDown, ChevronRight } from "lucide-react";
+import { Check, ChevronDown } from "lucide-react";
 import { toast } from "sonner";
 
 import { updateAiSettingsAction } from "@/app/actions/ai-settings";
 import { SettingRow } from "@/components/settings/settings-shell";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+  DialogTrigger,
+} from "@/components/ui/dialog";
 import { DateField } from "@/components/ui/date-field";
 import { Progress } from "@/components/ui/progress";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
@@ -97,6 +104,7 @@ export function AiSettingsPane({
     }
   }
 
+  const own = Object.keys(featureModels).length;
   const [month, ...earlier] = usage.months;
   const spent = month.costUsd;
   const daysLeft = expiresOn ? daysUntil(today, expiresOn) : null;
@@ -184,57 +192,56 @@ export function AiSettingsPane({
             </Popover>
           </div>
         }
-      />
-
-      <Collapsible className="border-t pt-4">
-        <CollapsibleTrigger className="group flex w-full items-center gap-1.5 rounded-sm text-left outline-none focus-visible:ring-2 focus-visible:ring-ring/50">
-          <ChevronRight
-            className="size-4 text-muted-foreground transition-transform group-data-[state=open]:rotate-90"
-            aria-hidden="true"
-          />
-          <Text weight="medium">Advanced</Text>
-          {Object.keys(featureModels).length > 0 && (
-            <Text variant="small">· {Object.keys(featureModels).length} on their own model</Text>
-          )}
-        </CollapsibleTrigger>
-        <CollapsibleContent className="flex flex-col gap-3 pt-3">
-          <Text variant="small">
-            A model for one feature alone. The rest keep the one above, and so does this one when set back to
-            Default.
-          </Text>
-          {AI_FEATURES.map((feature) => (
-            <div key={feature.id} className="flex items-center justify-between gap-3">
-              <Text id={`ai-feature-${feature.id}`}>{feature.label}</Text>
-              <Select
-                value={featureModels[feature.id] ?? DEFAULT_CHOICE}
-                onValueChange={(next) => {
-                  const previous = featureModels;
-                  const picked = next === DEFAULT_CHOICE ? null : next;
-                  const after = { ...featureModels };
-                  if (picked === null) delete after[feature.id];
-                  else after[feature.id] = picked;
-                  setFeatureModels(after);
-                  void save("feature", { featureModel: { feature: feature.id, model: picked } }, () =>
-                    setFeatureModels(previous)
-                  );
-                }}
-              >
-                <SelectTrigger aria-labelledby={`ai-feature-${feature.id}`} className="w-56">
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value={DEFAULT_CHOICE}>Default ({aiModel(model).label})</SelectItem>
-                  {AI_MODELS.map((m) => (
-                    <SelectItem key={m.id} value={m.id}>
-                      {m.label}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
+      >
+        <Dialog>
+          <DialogTrigger asChild>
+            <Button type="button" variant="link" size="sm" className="h-auto self-start p-0 text-muted-foreground">
+              {own === 0 ? "Models by feature" : `Models by feature · ${own} on ${own === 1 ? "its" : "their"} own`}
+            </Button>
+          </DialogTrigger>
+          <DialogContent className="sm:max-w-md">
+            <DialogHeader>
+              <DialogTitle>Models by feature</DialogTitle>
+              <DialogDescription>
+                A model for one feature alone. Default follows the model chosen for the app.
+              </DialogDescription>
+            </DialogHeader>
+            <div className="flex flex-col gap-3">
+            {AI_FEATURES.map((feature) => (
+              <div key={feature.id} className="flex items-center justify-between gap-3">
+                <Text id={`ai-feature-${feature.id}`}>{feature.label}</Text>
+                <Select
+                  value={featureModels[feature.id] ?? DEFAULT_CHOICE}
+                  onValueChange={(next) => {
+                    const previous = featureModels;
+                    const picked = next === DEFAULT_CHOICE ? null : next;
+                    const after = { ...featureModels };
+                    if (picked === null) delete after[feature.id];
+                    else after[feature.id] = picked;
+                    setFeatureModels(after);
+                    void save("feature", { featureModel: { feature: feature.id, model: picked } }, () =>
+                      setFeatureModels(previous)
+                    );
+                  }}
+                >
+                  <SelectTrigger aria-labelledby={`ai-feature-${feature.id}`} className="w-60">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value={DEFAULT_CHOICE}>Default ({aiModel(model).label})</SelectItem>
+                    {AI_MODELS.map((m) => (
+                      <SelectItem key={m.id} value={m.id}>
+                        {m.label}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
+            ))}
             </div>
-          ))}
-        </CollapsibleContent>
-      </Collapsible>
+          </DialogContent>
+        </Dialog>
+      </SettingRow>
 
       <SettingRow
         label={formatMonthLong(`${month.month}-01`)}

@@ -35,10 +35,19 @@ export type PlanSheetReview = {
   lines: PlanChangeLine[];
 };
 
-/** What a check answers. */
+/** Something in the sheet the comparison could not place, put to the user. */
+export type PlanSheetQuestion = {
+  question: string;
+  /** Answers to pick from; the user can also write their own. */
+  options: string[];
+};
+
+export type PlanSheetAnswer = { question: string; answer: string };
+
+/** What a check answers. `questions` come only from a check the user is watching. */
 export type PlanSheetCheck =
-  | { status: "pending"; sheet: PlanSheetState }
-  | { status: "up-to-date"; sheet: PlanSheetState }
+  | { status: "pending"; sheet: PlanSheetState; questions?: PlanSheetQuestion[] }
+  | { status: "up-to-date"; sheet: PlanSheetState; questions?: PlanSheetQuestion[] }
   /** Another tab is already checking. */
   | { status: "busy"; sheet: PlanSheetState }
   | { status: "error"; sheet: PlanSheetState; message: string };

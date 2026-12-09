@@ -5,7 +5,7 @@ import { useCallback, useState } from "react";
 import { toast } from "sonner";
 
 import { getPlanSheetReviewAction } from "@/app/actions/plan-sheet";
-import type { PlanSheetCheck, PlanSheetCheckEvent, PlanSheetReview, PlanSheetStage } from "@/types/plan-sheet";
+import type { PlanSheetAnswer, PlanSheetCheck, PlanSheetCheckEvent, PlanSheetReview, PlanSheetStage } from "@/types/plan-sheet";
 
 const FAILED = "The spreadsheet could not be checked";
 
@@ -18,13 +18,14 @@ export async function checkPlanSheet(
   planId: string,
   manual: boolean,
   onStage?: (stage: PlanSheetStage) => void,
-  signal?: AbortSignal
+  signal?: AbortSignal,
+  answers?: PlanSheetAnswer[]
 ): Promise<PlanSheetCheck | { error: string }> {
   try {
     const response = await fetch("/api/plans/sheet/check", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ planId, manual, progress: onStage !== undefined }),
+      body: JSON.stringify({ planId, manual, progress: onStage !== undefined, answers }),
       signal,
     });
     if (!onStage || !response.ok || !response.body) {

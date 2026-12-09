@@ -1,5 +1,6 @@
 "use client";
 
+import { useState } from "react";
 import { Check, X } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
@@ -11,9 +12,11 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
+import { Input } from "@/components/ui/input";
 import { Spinner } from "@/components/ui/spinner";
 import { Text } from "@/components/ui/typography";
 import { cn } from "@/lib/utils";
+import type { PlanSheetAnswer, PlanSheetQuestion } from "@/types/plan-sheet";
 
 export type SheetCheckStep = "choosing" | "attaching" | "reading" | "comparing";
 
@@ -37,6 +40,8 @@ export type SheetCheckRun = {
   /** What the read found, once it is read. */
   read: { tabs: number; rows: number } | null;
   outcome: SheetCheckOutcome | null;
+  /** What the comparison could not place and asks about, before the outcome is shown. */
+  questions?: PlanSheetQuestion[];
   /** Why it stopped, and at which step. */
   failure: { at: SheetCheckStep; message: string } | null;
 };
@@ -119,8 +124,75 @@ function ending(run: SheetCheckRun): { title: string; text: string } {
 }
 
 /**
+ * What the comparison could not place, for the user to say: an answer picked
+ * from the ones offered or written in their own words. Unanswered questions
+ * are simply not sent.
+ */
+function SheetQuestions({
+  questions,
+  onAnswer,
+  onSkip,
+}: {
+  questions: PlanSheetQuestion[];
+  onAnswer: (answers: PlanSheetAnswer[]) => void;
+  onSkip: () => void;
+}): React.ReactElement {
+  const [given, setGiven] = useState<Record<number, string>>({});
+  const answers = questions.flatMap((q, i) => {
+    const answer = (given[i] ?? "").trim();
+    return answer ? [{ question: q.question, answer }] : [];
+  });
+  return (
+    <>
+      <ol className="flex flex-col gap-5">
+        {questions.map((q, i) => (
+          <li key={q.question} className="flex flex-col gap-2">
+            <Text weight="medium" id={`sheet-question-${i}`}>
+              {q.question}
+            </Text>
+            {q.options.length > 0 && (
+              <div role="radiogroup" aria-labelledby={`sheet-question-${i}`} className="flex flex-wrap gap-2">
+                {q.options.map((option) => (
+                  <Button
+                    key={option}
+                    type="button"
+                    size="sm"
+                    role="radio"
+                    aria-checked={given[i] === option}
+                    variant={given[i] === option ? "default" : "outline"}
+                    className="h-auto min-h-8 py-1.5 whitespace-normal"
+                    onClick={() => setGiven((g) => ({ ...g, [i]: g[i] === option ? "" : option }))}
+                  >
+                    {option}
+                  </Button>
+                ))}
+              </div>
+            )}
+            <Input
+              aria-label={`${q.question} In your own words`}
+              placeholder="Or in your own words"
+              maxLength={200}
+              value={q.options.includes(given[i] ?? "") ? "" : (given[i] ?? "")}
+              onChange={(event) => setGiven((g) => ({ ...g, [i]: event.target.value }))}
+            />
+          </li>
+        ))}
+      </ol>
+      <DialogFooter>
+        <Button type="button" variant="outline" onClick={onSkip}>
+          Skip
+        </Button>
+        <Button type="button" disabled={answers.length === 0} onClick={() => onAnswer(answers)}>
+          Compare again
+        </Button>
+      </DialogFooter>
+    </>
+  );
+}
+
+/**
  * A spreadsheet check, step by step: attaching it (the first time), reading
- * it, comparing it with the plan, and how it came out. The comparison is a
+ * it, comparing it with the plan, what it needs to ask, and how it came out. The comparison is a
  * model call of most of a minute, and a bare spinner for that long reads as a
  * hang. It closes only by its own buttons, and closing it while it runs
  * cancels the check (`onClose`).
@@ -129,10 +201,16 @@ export function SheetCheckDialog({
   run,
   onClose,
   onReview,
+  onAnswer,
+  onSkipQuestions,
 }: {
   run: SheetCheckRun;
   onClose: () => void;
   onReview: () => void;
+  /** Keeps the answers and compares the sheet again with them. */
+  onAnswer: (answers: PlanSheetAnswer[]) => void;
+  /** Leaves the questions unanswered and goes on to how the check came out. */
+  onSkipQuestions: () => void;
 }): React.ReactElement {
   const running = run.step !== null && !run.failure;
   const choosing = running && run.step === "choosing";
@@ -140,6 +218,7 @@ export function SheetCheckDialog({
     (step) => (step !== "choosing" || run.withChoose) && (step !== "attaching" || run.withAttach)
   );
   const end = ending(run);
+  const asking = !running && !run.failure && (run.questions?.length ?? 0) > 0;
 
   return (
     // Google's picker is a window of its own above this one: a modal dialog
@@ -160,7 +239,13 @@ export function SheetCheckDialog({
       >
         <DialogHeader>
           <DialogTitle>
-            {choosing ? "Choose a spreadsheet" : running ? "Checking your spreadsheet" : end.title}
+            {choosing
+              ? "Choose a spreadsheet"
+              : running
+              ? "Checking your spreadsheet"
+              : asking
+              ? "A few questions about your spreadsheet"
+              : end.title}
           </DialogTitle>
           <DialogDescription>
             {choosing
@@ -169,68 +254,76 @@ export function SheetCheckDialog({
               ? run.name
                 ? `“${run.name}” is being checked against your plan. Closing this cancels the check.`
                 : "Closing this cancels the check."
+              : asking
+              ? "Some of it could be read more than one way. Your answers are remembered for this spreadsheet."
               : end.text}
           </DialogDescription>
         </DialogHeader>
 
-        <ol className="flex flex-col gap-4" aria-live="polite">
-          {steps.map((step) => {
-            const state = stateOf(run, step);
-            const detail = detailOf(run, step, state);
-            return (
-              <li key={step} className="flex items-start gap-3" data-state={state}>
-                <span
-                  aria-hidden="true"
-                  className={cn(
-                    "mt-0.5 grid size-5 shrink-0 place-items-center rounded-full",
-                    state === "done" && "bg-success text-white",
-                    state === "failed" && "bg-destructive text-white",
-                    state === "waiting" && "border border-dashed border-muted-foreground/40"
-                  )}
-                >
-                  {state === "done" && <Check className="size-3" />}
-                  {state === "failed" && <X className="size-3" />}
-                  {state === "active" && <Spinner />}
-                </span>
-                <div className="flex min-w-0 flex-col gap-0.5">
-                  <Text weight="medium" className={cn(state === "waiting" && "text-muted-foreground")}>
-                    {state === "done" ? COPY[step].done : COPY[step].doing}
-                  </Text>
-                  {detail && (
-                    <Text
-                      variant="small"
-                      role={state === "failed" ? "alert" : undefined}
-                      className={cn(state === "failed" && "text-destructive")}
+        {asking ? (
+          <SheetQuestions questions={run.questions ?? []} onAnswer={onAnswer} onSkip={onSkipQuestions} />
+        ) : (
+          <>
+            <ol className="flex flex-col gap-4" aria-live="polite">
+              {steps.map((step) => {
+                const state = stateOf(run, step);
+                const detail = detailOf(run, step, state);
+                return (
+                  <li key={step} className="flex items-start gap-3" data-state={state}>
+                    <span
+                      aria-hidden="true"
+                      className={cn(
+                        "mt-0.5 grid size-5 shrink-0 place-items-center rounded-full",
+                        state === "done" && "bg-success text-white",
+                        state === "failed" && "bg-destructive text-white",
+                        state === "waiting" && "border border-dashed border-muted-foreground/40"
+                      )}
                     >
-                      {detail}
-                    </Text>
-                  )}
-                </div>
-              </li>
-            );
-          })}
-        </ol>
+                      {state === "done" && <Check className="size-3" />}
+                      {state === "failed" && <X className="size-3" />}
+                      {state === "active" && <Spinner />}
+                    </span>
+                    <div className="flex min-w-0 flex-col gap-0.5">
+                      <Text weight="medium" className={cn(state === "waiting" && "text-muted-foreground")}>
+                        {state === "done" ? COPY[step].done : COPY[step].doing}
+                      </Text>
+                      {detail && (
+                        <Text
+                          variant="small"
+                          role={state === "failed" ? "alert" : undefined}
+                          className={cn(state === "failed" && "text-destructive")}
+                        >
+                          {detail}
+                        </Text>
+                      )}
+                    </div>
+                  </li>
+                );
+              })}
+            </ol>
 
-        <DialogFooter>
-          {running ? (
-            <Button type="button" variant="outline" onClick={onClose}>
-              Cancel
-            </Button>
-          ) : run.outcome?.kind === "pending" ? (
-            <>
-              <Button type="button" variant="outline" onClick={onClose}>
-                Later
-              </Button>
-              <Button type="button" onClick={onReview}>
-                Review {plural(run.outcome.count, "change")}
-              </Button>
-            </>
-          ) : (
-            <Button type="button" onClick={onClose}>
-              Done
-            </Button>
-          )}
-        </DialogFooter>
+            <DialogFooter>
+              {running ? (
+                <Button type="button" variant="outline" onClick={onClose}>
+                  Cancel
+                </Button>
+              ) : run.outcome?.kind === "pending" ? (
+                <>
+                  <Button type="button" variant="outline" onClick={onClose}>
+                    Later
+                  </Button>
+                  <Button type="button" onClick={onReview}>
+                    Review {plural(run.outcome.count, "change")}
+                  </Button>
+                </>
+              ) : (
+                <Button type="button" onClick={onClose}>
+                  Done
+                </Button>
+              )}
+            </DialogFooter>
+          </>
+        )}
       </DialogContent>
     </Dialog>
   );

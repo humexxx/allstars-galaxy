@@ -46,7 +46,7 @@ import { Text } from "@/components/ui/typography";
 import { runAction } from "@/lib/actions/run";
 import { useReaderTimeZone } from "@/components/reader-time-zone";
 import { formatDateTime } from "@/lib/utils/date";
-import type { PlanSheetSetup } from "@/types/plan-sheet";
+import type { PlanSheetAnswer, PlanSheetSetup } from "@/types/plan-sheet";
 
 import { GooglePermissionDialog, type GooglePermissionReason } from "./google-permission-dialog";
 import { pickSpreadsheet, type PickerAccess } from "./google-picker";
@@ -138,7 +138,7 @@ export function PlanSheetCard({
   };
 
   /** Reads the sheet and compares it, reporting each step to the wizard. */
-  const runCheck = async (): Promise<void> => {
+  const runCheck = async (answers?: PlanSheetAnswer[]): Promise<void> => {
     const controller = new AbortController();
     abortRef.current = controller;
     let at: SheetCheckStep = "reading";
@@ -153,7 +153,8 @@ export function PlanSheetCard({
             : r
         );
       },
-      controller.signal
+      controller.signal,
+      answers
     );
     if (controller.signal.aborted) return;
     router.refresh();
@@ -163,8 +164,16 @@ export function PlanSheetCard({
       result.status === "pending"
         ? { kind: "pending", count: result.sheet.pendingCount }
         : { kind: result.status };
-    setRun((r) => (r ? { ...r, step: null, outcome, name: result.sheet.title ?? r.name } : r));
-    if (outcome.kind !== "pending") return;
+    const questions = "questions" in result ? result.questions : undefined;
+    setRun((r) => (r ? { ...r, step: null, outcome, questions, name: result.sheet.title ?? r.name } : r));
+    // Questions come first: their answers may change what there is to review.
+    if (questions?.length) return;
+    await showOutcome(outcome);
+  };
+
+  /** Changes found go straight on to their review; anything else stays as the wizard's last word. */
+  const showOutcome = async (outcome: SheetCheckOutcome | null): Promise<void> => {
+    if (outcome?.kind !== "pending") return;
     // Changes found: straight on to their review. If it cannot be opened the
     // wizard stays, with its own button to try again.
     const id = runIdRef.current;
@@ -254,6 +263,17 @@ export function PlanSheetCard({
   const check = (): void => {
     start(sheet?.title ?? null, "reading");
     void runCheck();
+  };
+
+  const answer = (answers: PlanSheetAnswer[]): void => {
+    start(run?.name ?? sheet?.title ?? null, "reading");
+    void runCheck(answers);
+  };
+
+  const skipQuestions = (): void => {
+    const outcome = run?.outcome ?? null;
+    setRun((r) => (r ? { ...r, questions: undefined } : r));
+    void showOutcome(outcome);
   };
 
   // Leaving the page with a check running stops it, as closing its dialog does.
@@ -482,6 +502,8 @@ export function PlanSheetCard({
             setRun(null);
             void openReview(planId);
           }}
+          onAnswer={answer}
+          onSkipQuestions={skipQuestions}
         />
       )}
       {asking && (

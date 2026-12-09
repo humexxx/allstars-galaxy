@@ -41,7 +41,7 @@ Road Paths, playing the sport on screen on Sports, reading a map on Travel.
 
 ## DB tables — `db/schema.ts`
 - `user_preferences` — one row per user, created lazily on first write; absence of a row means "all defaults" (the service layer owns the default values); `mascot_character` (text, default `explorer`) is who plays the mascot
-- `ai_settings` — app-wide, at most one row (`id = 1`, checked), created on the first save: `model`, `effort`, `api_key_expires_on`, `updated_by`
+- `ai_settings` — app-wide, at most one row (`id = 1`, checked), created on the first save: `model`, `effort`, `feature_models` (feature id → model id), `api_key_expires_on`, `updated_by`
 - `ai_usage` — one row per Claude API call: feature, model, token counts (fresh, cache write, cache read, output) and `cost_usd`
 
 ## Notes
@@ -68,4 +68,5 @@ Road Paths, playing the sport on screen on Sports, reading a map on Travel.
   over, and each shown once per browser (`localStorage`).
 - Assistants (2026-11-20): one `assistantClient()` (60s timeout, one retry) for all four; no model call starts within 20s of the routes' 120s limit, and tokens of a cut or failed stream are recorded. A travel undo receipt restores only while the row still carries the `updatedAt` the Apply left.
 
+- **A model per feature** (2026-12-09). The AI pane's **Advanced** section gives one feature a model of its own (`AI_FEATURES` in `lib/ai/models.ts`: the four assistants and the spreadsheet check); Default hands it back to the app's model. Stored as `ai_settings.feature_models`, saved one feature at a time (`updateAiSettingsAction({ featureModel: { feature, model | null } })`), read through `featureModel(settings, feature)` by every route that calls a model. Effort stays one setting for all. Why it exists: measured on a real sheet, the spreadsheet check took about 50 s on Haiku and 13–28 s on Sonnet, while the chats are fine on Haiku.
 - **Effort and warm-up** (2026-12-09). Every assistant call runs at the effort an admin picks beside the model (`ai_settings.effort`, `AI_EFFORTS` in `lib/ai/models.ts`: low, medium or high; null reads as `DEFAULT_AI_EFFORT`, low). The spreadsheet comparison uses it too. `converse` marks the system prompt as a cache point of its own, and opening any chat window posts to `/api/assistant/warm` (`{ assistant }`), which writes that cache with a `max_tokens: 0` request (`warmAssistant`: no output, only the cache write is billed, booked under the assistant's own feature) so the first message does not pay for it. Tools and system are the same bytes for every user, so one warm-up per assistant, model and effort serves everybody for four minutes (`warm-claim.ts`, per server instance).

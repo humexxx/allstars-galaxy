@@ -91,6 +91,29 @@ export function aiModel(id: string | null | undefined): AiModel {
   );
 }
 
+/** What the app asks a model to do: each can be given its own model in Settings. */
+export const AI_FEATURES = [
+  { id: "plans-assistant", label: "Plans assistant" },
+  { id: "trading-assistant", label: "Trading assistant" },
+  { id: "travel-assistant", label: "Travel assistant" },
+  { id: "sports-assistant", label: "Sports assistant" },
+  { id: "plan-sheet", label: "Spreadsheet check" },
+] as const;
+
+export type AiFeature = (typeof AI_FEATURES)[number]["id"];
+
+export const AI_FEATURE_IDS = AI_FEATURES.map((f) => f.id) as [AiFeature, ...AiFeature[]];
+
+export type AiFeatureModels = Partial<Record<AiFeature, string>>;
+
+/** The model a feature answers with: its own when one was picked, else the app's. */
+export function featureModel(
+  settings: { model: string; featureModels: AiFeatureModels },
+  feature: AiFeature
+): AiModel {
+  return aiModel(settings.featureModels[feature] ?? settings.model);
+}
+
 /**
  * The rates a response is booked at. A model outside the list (a safety
  * fallback's) is priced as the dearest one, so the spend shown never runs low.

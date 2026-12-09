@@ -5,7 +5,7 @@ import { canUseAssistant } from "@/lib/ai/assistant/access";
 import { bodyTooLarge, readAssistantBody } from "@/lib/ai/assistant/body";
 import { assistantClient } from "@/lib/ai/assistant/converse";
 import { streamAssistantTurn } from "@/lib/ai/assistant/respond";
-import { aiModel } from "@/lib/ai/models";
+import { featureModel } from "@/lib/ai/models";
 import { getAiSettings, recordAiUsage } from "@/lib/services/ai-service";
 import { getEffectiveContext } from "@/lib/services/impersonation";
 import { isModuleEnabled } from "@/lib/services/module-access-service";
@@ -55,7 +55,7 @@ export async function POST(request: Request): Promise<Response> {
 
   const userId = ctx.effectiveUserId;
   const settings = await getAiSettings();
-  const model = aiModel(settings.model);
+  const model = featureModel(settings, "travel-assistant");
   const history = parsed.data.messages as TravelAssistantMessage[];
   const added: TravelAssistantMessage[] = [];
   // Read before the stream starts: the cookie is the request's.

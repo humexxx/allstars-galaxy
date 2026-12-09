@@ -25,6 +25,11 @@ const bodySchema = z.object({
   manual: z.boolean().optional(),
   /** Answer as a stream of `PlanSheetCheckEvent` lines, one per stage, then the result. */
   progress: z.boolean().optional(),
+  /** The user's answers to the questions the last check asked: kept, then compared again. */
+  answers: z
+    .array(z.object({ question: z.string().trim().min(1).max(200), answer: z.string().trim().min(1).max(200) }))
+    .max(4)
+    .optional(),
 });
 
 export async function POST(request: Request): Promise<Response> {
@@ -43,7 +48,9 @@ export async function POST(request: Request): Promise<Response> {
   if (!parsed.success) return NextResponse.json({ error: "Invalid request" }, { status: 400 });
 
   const context = await planOperationContext(ctx.effectiveUserId);
-  const options = { manual: parsed.data.manual === true, spendUserId: ctx.realUser.id };
+  const answers = parsed.data.answers ?? [];
+  // Answering is something only a person watching the check does.
+  const options = { manual: parsed.data.manual === true || answers.length > 0, spendUserId: ctx.realUser.id, answers };
 
   if (parsed.data.progress) {
     // The wizard's check is the user's to stop: closing it aborts the request,

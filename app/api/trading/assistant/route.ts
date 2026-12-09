@@ -5,7 +5,7 @@ import { canUseAssistant } from "@/lib/ai/assistant/access";
 import { bodyTooLarge, readAssistantBody } from "@/lib/ai/assistant/body";
 import { assistantClient } from "@/lib/ai/assistant/converse";
 import { streamAssistantTurn } from "@/lib/ai/assistant/respond";
-import { aiModel } from "@/lib/ai/models";
+import { featureModel } from "@/lib/ai/models";
 import { converse } from "@/lib/trading/assistant/converse";
 import { tradingContextNote } from "@/lib/trading/assistant/prompt";
 import { getAiSettings, recordAiUsage } from "@/lib/services/ai-service";
@@ -53,7 +53,7 @@ export async function POST(request: Request): Promise<Response> {
 
   const timeZone = await getRequestTimeZone();
   const settings = await getAiSettings();
-  const model = aiModel(settings.model);
+  const model = featureModel(settings, "trading-assistant");
   const history = parsed.data.messages as TradingAssistantMessage[];
   const added: TradingAssistantMessage[] = [];
   if (parsed.data.context) added.push({ role: "system", content: tradingContextNote(timeZone, new Date()) });

@@ -5,7 +5,7 @@ import { canUseAssistant } from "@/lib/ai/assistant/access";
 import { assistantClient, warmAssistant } from "@/lib/ai/assistant/converse";
 import { ASSISTANT_KINDS, ASSISTANT_PREFIX } from "@/lib/ai/assistant/warm";
 import { claimWarmUp, releaseWarmUp } from "@/lib/ai/assistant/warm-claim";
-import { aiModel } from "@/lib/ai/models";
+import { featureModel } from "@/lib/ai/models";
 import { getAiSettings, recordAiUsage } from "@/lib/services/ai-service";
 import { getEffectiveContext } from "@/lib/services/impersonation";
 import { isModuleEnabled } from "@/lib/services/module-access-service";
@@ -30,7 +30,7 @@ export async function POST(request: Request): Promise<Response> {
   }
 
   const settings = await getAiSettings();
-  const model = aiModel(settings.model);
+  const model = featureModel(settings, `${kind}-assistant`);
   // Effort is part of what is cached: another effort is another entry.
   const key = `${model.id}:${settings.effort}`;
   if (!claimWarmUp(kind, key, Date.now())) return new NextResponse(null, { status: 204 });

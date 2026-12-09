@@ -1643,6 +1643,9 @@ export const aiSettings = pgTable(
     // How much the model reasons before answering: low, medium or high,
     // validated in lib/ai/models.ts like the model. Null reads as the default.
     effort: text("effort"),
+    // A model for one feature (a chat, the spreadsheet check) in place of the
+    // one above: feature id to model id, both validated in lib/ai/models.ts.
+    featureModels: jsonb("feature_models").$type<Record<string, string>>(),
     // When the API key in ANTHROPIC_API_KEY stops working. The Admin API
     // could read it, but it is unavailable to an individual Console account,
     // so an admin types it in when they create the key.
@@ -1731,6 +1734,9 @@ export const financePlanSheets = pgTable(
     // What the user turned down, in words, so the next check does not bring
     // the same differences back.
     declined: jsonb("declined").$type<string[]>().default([]).notNull(),
+    // What the user answered when the comparison asked what something in the
+    // sheet means, as "question: answer", so no check asks it twice.
+    answers: jsonb("answers").$type<string[]>().default([]).notNull(),
     lastCheckedAt: timestamp("last_checked_at", { withTimezone: true }),
     // Held while a check runs, so two tabs do not pay for the same model call.
     checkingAt: timestamp("checking_at", { withTimezone: true }),

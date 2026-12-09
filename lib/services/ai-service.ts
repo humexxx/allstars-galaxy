@@ -4,9 +4,28 @@ import { eq, sql } from "drizzle-orm";
 
 import { db } from "@/db";
 import { aiSettings, aiUsage } from "@/db/schema";
-import { aiCost, aiEffort, aiModel, aiRates, type AiTokenUsage } from "@/lib/ai/models";
+import {
+  AI_FEATURE_IDS,
+  AI_MODEL_IDS,
+  aiCost,
+  aiEffort,
+  aiModel,
+  aiRates,
+  type AiFeatureModels,
+  type AiTokenUsage,
+} from "@/lib/ai/models";
 import type { UpdateAiSettingsData } from "@/schemas/ai-settings";
 import type { AiSettings, AiUsageSummary } from "@/types/ai";
+
+/** The stored per-feature models, less any feature or model since retired. */
+function featureModels(stored: Record<string, string> | null | undefined): AiFeatureModels {
+  const kept: AiFeatureModels = {};
+  for (const feature of AI_FEATURE_IDS) {
+    const model = stored?.[feature];
+    if (model && AI_MODEL_IDS.includes(model)) kept[feature] = model;
+  }
+  return kept;
+}
 
 /** The app's AI settings, with the defaults filled in when nothing is saved. */
 export async function getAiSettings(): Promise<AiSettings> {
@@ -15,6 +34,7 @@ export async function getAiSettings(): Promise<AiSettings> {
     // A model since retired from the list falls back to the default.
     model: aiModel(row?.model).id,
     effort: aiEffort(row?.effort),
+    featureModels: featureModels(row?.featureModels),
     apiKeyExpiresOn: row?.apiKeyExpiresOn ?? null,
   };
 }
@@ -23,7 +43,19 @@ export async function updateAiSettings(
   userId: string,
   data: UpdateAiSettingsData
 ): Promise<AiSettings> {
-  const values = { ...data, updatedBy: userId, updatedAt: new Date() };
+  const { featureModel, ...fields } = data;
+  let models: AiFeatureModels | undefined;
+  if (featureModel) {
+    models = { ...(await getAiSettings()).featureModels };
+    if (featureModel.model === null) delete models[featureModel.feature];
+    else models[featureModel.feature] = featureModel.model;
+  }
+  const values = {
+    ...fields,
+    ...(models ? { featureModels: models } : {}),
+    updatedBy: userId,
+    updatedAt: new Date(),
+  };
   await db
     .insert(aiSettings)
     .values({ id: 1, ...values })

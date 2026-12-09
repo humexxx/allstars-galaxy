@@ -5,7 +5,7 @@ import { canUseAssistant } from "@/lib/ai/assistant/access";
 import { bodyTooLarge, readAssistantBody } from "@/lib/ai/assistant/body";
 import { assistantClient, converse } from "@/lib/ai/assistant/converse";
 import { streamAssistantTurn } from "@/lib/ai/assistant/respond";
-import { aiModel } from "@/lib/ai/models";
+import { featureModel } from "@/lib/ai/models";
 import { getAiSettings, recordAiUsage } from "@/lib/services/ai-service";
 import { getEffectiveContext } from "@/lib/services/impersonation";
 import { isModuleEnabled } from "@/lib/services/module-access-service";
@@ -56,7 +56,7 @@ export async function POST(request: Request): Promise<Response> {
 
   const userId = ctx.effectiveUserId;
   const [settings, timeZone] = await Promise.all([getAiSettings(), getRequestTimeZone()]);
-  const model = aiModel(settings.model);
+  const model = featureModel(settings, "sports-assistant");
   const history = parsed.data.messages as SportsAssistantMessage[];
   const added: SportsAssistantMessage[] = [];
   if (parsed.data.context) {

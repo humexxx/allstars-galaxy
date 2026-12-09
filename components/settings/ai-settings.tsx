@@ -1,25 +1,45 @@
 "use client";
 
 import { useRef, useState } from "react";
-import { Check, ChevronDown } from "lucide-react";
+import { Check, ChevronDown, ChevronRight } from "lucide-react";
 import { toast } from "sonner";
 
 import { updateAiSettingsAction } from "@/app/actions/ai-settings";
 import { SettingRow } from "@/components/settings/settings-shell";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
 import { DateField } from "@/components/ui/date-field";
 import { Progress } from "@/components/ui/progress";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 import { Separator } from "@/components/ui/separator";
 import { Slider } from "@/components/ui/slider";
 import { Spinner } from "@/components/ui/spinner";
 import { Mono, Text } from "@/components/ui/typography";
 import { daysUntil } from "@/lib/ai/key-expiry";
-import { AI_EFFORTS, AI_MODELS, aiModel, MONTHLY_AI_CREDIT_USD, type AiEffort } from "@/lib/ai/models";
+import {
+  AI_EFFORTS,
+  AI_FEATURES,
+  AI_MODELS,
+  aiModel,
+  MONTHLY_AI_CREDIT_USD,
+  type AiEffort,
+  type AiFeature,
+  type AiFeatureModels,
+} from "@/lib/ai/models";
 import { formatDay, formatMonthLong } from "@/lib/utils/date";
 import { formatCurrency } from "@/lib/utils/format";
 import type { AiSettings, AiUsageSummary } from "@/types/ai";
+
+/** The picker's value for "no model of its own". */
+const DEFAULT_CHOICE = "default";
 
 /** The first day of the month after `today`'s, as YYYY-MM-DD. */
 function nextMonth(today: string): string {
@@ -52,11 +72,17 @@ export function AiSettingsPane({
   const savedEffort = useRef<AiEffort>(settings.effort);
   const effortNow = AI_EFFORTS.find((e) => e.id === effort) ?? AI_EFFORTS[0];
   const [expiresOn, setExpiresOn] = useState(settings.apiKeyExpiresOn ?? "");
-  const [saving, setSaving] = useState<"model" | "effort" | "expiry" | null>(null);
+  const [featureModels, setFeatureModels] = useState<AiFeatureModels>(settings.featureModels);
+  const [saving, setSaving] = useState<"model" | "effort" | "feature" | "expiry" | null>(null);
 
   async function save(
-    field: "model" | "effort" | "expiry",
-    patch: { model?: string; effort?: AiEffort; apiKeyExpiresOn?: string | null },
+    field: "model" | "effort" | "feature" | "expiry",
+    patch: {
+      model?: string;
+      effort?: AiEffort;
+      featureModel?: { feature: AiFeature; model: string | null };
+      apiKeyExpiresOn?: string | null;
+    },
     undo: () => void
   ): Promise<void> {
     setSaving(field);
@@ -159,6 +185,56 @@ export function AiSettingsPane({
           </div>
         }
       />
+
+      <Collapsible className="border-t pt-4">
+        <CollapsibleTrigger className="group flex w-full items-center gap-1.5 rounded-sm text-left outline-none focus-visible:ring-2 focus-visible:ring-ring/50">
+          <ChevronRight
+            className="size-4 text-muted-foreground transition-transform group-data-[state=open]:rotate-90"
+            aria-hidden="true"
+          />
+          <Text weight="medium">Advanced</Text>
+          {Object.keys(featureModels).length > 0 && (
+            <Text variant="small">· {Object.keys(featureModels).length} on their own model</Text>
+          )}
+        </CollapsibleTrigger>
+        <CollapsibleContent className="flex flex-col gap-3 pt-3">
+          <Text variant="small">
+            A model for one feature alone. The rest keep the one above, and so does this one when set back to
+            Default.
+          </Text>
+          {AI_FEATURES.map((feature) => (
+            <div key={feature.id} className="flex items-center justify-between gap-3">
+              <Text id={`ai-feature-${feature.id}`}>{feature.label}</Text>
+              <Select
+                value={featureModels[feature.id] ?? DEFAULT_CHOICE}
+                onValueChange={(next) => {
+                  const previous = featureModels;
+                  const picked = next === DEFAULT_CHOICE ? null : next;
+                  const after = { ...featureModels };
+                  if (picked === null) delete after[feature.id];
+                  else after[feature.id] = picked;
+                  setFeatureModels(after);
+                  void save("feature", { featureModel: { feature: feature.id, model: picked } }, () =>
+                    setFeatureModels(previous)
+                  );
+                }}
+              >
+                <SelectTrigger aria-labelledby={`ai-feature-${feature.id}`} className="w-56">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value={DEFAULT_CHOICE}>Default ({aiModel(model).label})</SelectItem>
+                  {AI_MODELS.map((m) => (
+                    <SelectItem key={m.id} value={m.id}>
+                      {m.label}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+          ))}
+        </CollapsibleContent>
+      </Collapsible>
 
       <SettingRow
         label={formatMonthLong(`${month.month}-01`)}

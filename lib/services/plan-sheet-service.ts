@@ -5,7 +5,7 @@ import { and, eq, isNull, lt, or } from "drizzle-orm";
 import { db } from "@/db";
 import { financePlanSheets, financePlans, googleConnections, type PlanSheetProposal } from "@/db/schema";
 import { assistantClient } from "@/lib/ai/assistant/converse";
-import { aiModel } from "@/lib/ai/models";
+import { featureModel } from "@/lib/ai/models";
 import { Refusal } from "@/lib/errors/refusal";
 import {
   accessTokenScopes,
@@ -26,10 +26,12 @@ import {
   spreadsheetText,
   spreadsheetUrl,
 } from "@/lib/google/sheets";
+import { mergeAnswers } from "@/lib/plans/sheet/answers";
 import { findSheetDifferences, planDatedAmounts } from "@/lib/plans/sheet/compare";
 import type { PlanChangeInput } from "@/schemas/plans-assistant";
 import type { PlanChangeLine } from "@/types/plans-assistant";
 import type {
+  PlanSheetAnswer,
   PlanSheetCheck,
   PlanSheetReview,
   PlanSheetSetup,
@@ -212,6 +214,7 @@ export async function attachPlanSheet(userId: string, planId: string, link: stri
     pendingHash: null,
     pendingProposal: null,
     declined: [],
+    answers: [],
     lastCheckedAt: null,
     checkingAt: null,
     lastError: null,
@@ -255,11 +258,14 @@ export async function checkPlanSheet(
   {
     manual,
     spendUserId,
+    answers = [],
     onStage,
     signal,
   }: {
     manual: boolean;
     spendUserId: string;
+    /** What the user answered to the last check's questions: kept, and the sheet compared again with them. */
+    answers?: readonly PlanSheetAnswer[];
     onStage?: (stage: PlanSheetStage) => void;
     signal?: AbortSignal;
   }
@@ -316,8 +322,9 @@ export async function checkPlanSheet(
     signal?.throwIfAborted();
     const hash = spreadsheetHash(spreadsheet);
 
-    // The same content already compared: the proposal stands.
-    if (hash === row.pendingHash && (row.pendingProposal?.changes.length ?? 0) > 0) {
+    // The same content already compared: the proposal stands. Somebody
+    // pressing Check now, or answering its questions, asked for a fresh one.
+    if (!manual && hash === row.pendingHash && (row.pendingProposal?.changes.length ?? 0) > 0) {
       return settled(await save({ title: spreadsheet.title, lastError: null }));
     }
     if (!manual && hash === row.reviewedHash) {
@@ -327,6 +334,12 @@ export async function checkPlanSheet(
     }
 
     const plan = await getAssistantPlan(c, planId);
+    // Kept before the comparison: an answer is the user's, whatever the check then does.
+    const known = mergeAnswers(row.answers, answers);
+    if (known !== row.answers) {
+      await db.update(financePlanSheets).set({ answers: known }).where(eq(financePlanSheets.id, row.id));
+    }
+
     const { text, truncated } = spreadsheetText(spreadsheet, {
       today: c.today.toISOString().slice(0, 10),
       dated: planDatedAmounts(plan),
@@ -340,7 +353,7 @@ export async function checkPlanSheet(
     const ai = await getAiSettings();
     const found = await findSheetDifferences({
       client: assistantClient(),
-      model: aiModel(ai.model),
+      model: featureModel(ai, "plan-sheet"),
       effort: ai.effort,
       context: c,
       planId,
@@ -349,26 +362,38 @@ export async function checkPlanSheet(
       sheetText: text,
       truncated,
       declined: manual ? [] : row.declined,
+      answers: known,
       record: (usage, answeredBy) =>
         recordAiUsage({ userId: spendUserId, feature: "plan-sheet", model: answeredBy, usage }),
       signal,
     });
     signal?.throwIfAborted();
 
+    // Asked only of somebody watching, and once: a check that carries answers
+    // is the reply to the questions, not a reason for more.
+    const asked = (check: PlanSheetCheck): PlanSheetCheck =>
+      manual && answers.length === 0 && found.questions.length > 0 && check.status !== "error" && check.status !== "busy"
+        ? { ...check, questions: found.questions }
+        : check;
+
     if (found.changes.length === 0) {
-      return settled(
-        await save({
-          title: spreadsheet.title,
-          reviewedHash: hash,
-          pendingHash: null,
-          pendingProposal: null,
-          lastError: null,
-        })
+      return asked(
+        settled(
+          await save({
+            title: spreadsheet.title,
+            reviewedHash: hash,
+            pendingHash: null,
+            pendingProposal: null,
+            lastError: null,
+          })
+        )
       );
     }
     const proposal: PlanSheetProposal = { summary: found.summary, changes: found.changes, lines: found.lines };
-    return settled(
-      await save({ title: spreadsheet.title, pendingHash: hash, pendingProposal: proposal, lastError: null })
+    return asked(
+      settled(
+        await save({ title: spreadsheet.title, pendingHash: hash, pendingProposal: proposal, lastError: null })
+      )
     );
   } catch (err) {
     if (signal?.aborted) {

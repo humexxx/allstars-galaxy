@@ -13,7 +13,7 @@ vi.mock("@/lib/services/finance-plan-operations", () => ({
 }));
 vi.mock("@/lib/plans/assistant/converse", () => ({ converse: vi.fn() }));
 vi.mock("@/lib/services/ai-service", () => ({
-  getAiSettings: vi.fn(async () => ({ model: "claude-sonnet-5-5", apiKeyExpiresOn: null })),
+  getAiSettings: vi.fn(async () => ({ model: "claude-sonnet-5-5", featureModels: {}, apiKeyExpiresOn: null })),
   recordAiUsage: vi.fn(async () => undefined),
 }));
 

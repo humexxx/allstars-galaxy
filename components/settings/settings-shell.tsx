@@ -76,7 +76,7 @@ export function SettingsShell({
         {
           id: "ai",
           label: "AI",
-          blurb: "The travel assistant's model, its spend and its API key. Admins only.",
+          blurb: "The assistants' model and effort, their spend and the API key. Admins only.",
           icon: Sparkles,
           tint: "bg-warning/10 text-warning",
           render: () => <AiSettingsPane {...ai} />,

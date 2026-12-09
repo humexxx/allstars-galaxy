@@ -1,20 +1,18 @@
 "use client";
 
-import { useState } from "react";
+import { useRef, useState } from "react";
+import { Check, ChevronDown } from "lucide-react";
 import { toast } from "sonner";
 
 import { updateAiSettingsAction } from "@/app/actions/ai-settings";
 import { SettingRow } from "@/components/settings/settings-shell";
 import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
 import { DateField } from "@/components/ui/date-field";
 import { Progress } from "@/components/ui/progress";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
+import { Separator } from "@/components/ui/separator";
+import { Slider } from "@/components/ui/slider";
 import { Spinner } from "@/components/ui/spinner";
 import { Mono, Text } from "@/components/ui/typography";
 import { daysUntil } from "@/lib/ai/key-expiry";
@@ -50,6 +48,9 @@ export function AiSettingsPane({
 }) {
   const [model, setModel] = useState(settings.model);
   const [effort, setEffort] = useState<AiEffort>(settings.effort);
+  // The slider moves `effort` as it is dragged; this is the one last saved.
+  const savedEffort = useRef<AiEffort>(settings.effort);
+  const effortNow = AI_EFFORTS.find((e) => e.id === effort) ?? AI_EFFORTS[0];
   const [expiresOn, setExpiresOn] = useState(settings.apiKeyExpiresOn ?? "");
   const [saving, setSaving] = useState<"model" | "effort" | "expiry" | null>(null);
 
@@ -78,58 +79,83 @@ export function AiSettingsPane({
     <>
       <SettingRow
         label="Model"
-        description={aiModel(model).blurb}
+        description={`${aiModel(model).blurb} ${effortNow.blurb}`}
         control={
           <div className="flex items-center gap-2">
-            {saving === "model" && <Spinner className="size-3.5 text-muted-foreground" />}
-            <Select
-              value={model}
-              onValueChange={(next) => {
-                const previous = model;
-                setModel(next);
-                void save("model", { model: next }, () => setModel(previous));
-              }}
-            >
-              <SelectTrigger aria-label="Model the assistants use" className="w-48">
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                {AI_MODELS.map((m) => (
-                  <SelectItem key={m.id} value={m.id}>
-                    {m.label}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-          </div>
-        }
-      />
-
-      <SettingRow
-        label="Effort"
-        description={AI_EFFORTS.find((e) => e.id === effort)?.blurb}
-        control={
-          <div className="flex items-center gap-2">
-            {saving === "effort" && <Spinner className="size-3.5 text-muted-foreground" />}
-            <Select
-              value={effort}
-              onValueChange={(next) => {
-                const previous = effort;
-                setEffort(next as AiEffort);
-                void save("effort", { effort: next as AiEffort }, () => setEffort(previous));
-              }}
-            >
-              <SelectTrigger aria-label="How much the assistants reason before answering" className="w-48">
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                {AI_EFFORTS.map((e) => (
-                  <SelectItem key={e.id} value={e.id}>
-                    {e.label}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
+            {saving !== null && saving !== "expiry" && <Spinner className="size-3.5 text-muted-foreground" />}
+            <Popover>
+              <PopoverTrigger asChild>
+                <Button
+                  type="button"
+                  variant="outline"
+                  aria-label="Model and effort the assistants use"
+                  className="w-56 justify-between font-normal"
+                >
+                  <span className="truncate">
+                    {aiModel(model).label}
+                    <span className="text-muted-foreground"> · {effortNow.label}</span>
+                  </span>
+                  <ChevronDown className="text-muted-foreground" />
+                </Button>
+              </PopoverTrigger>
+              <PopoverContent align="end" className="flex w-80 flex-col gap-1 p-2">
+                <div role="radiogroup" aria-label="Model" className="flex flex-col">
+                  {AI_MODELS.map((m) => (
+                    <button
+                      key={m.id}
+                      type="button"
+                      role="radio"
+                      aria-checked={m.id === model}
+                      onClick={() => {
+                        if (m.id === model) return;
+                        const previous = model;
+                        setModel(m.id);
+                        void save("model", { model: m.id }, () => setModel(previous));
+                      }}
+                      className="flex items-center justify-between gap-3 rounded-md px-2 py-2 text-left outline-none hover:bg-muted/60 focus-visible:ring-2 focus-visible:ring-ring/50"
+                    >
+                      <span className="flex min-w-0 flex-col gap-0.5">
+                        <Text weight="medium">{m.label}</Text>
+                        <Text variant="small">{m.blurb}</Text>
+                      </span>
+                      {m.id === model && <Check className="size-4 shrink-0" aria-hidden="true" />}
+                    </button>
+                  ))}
+                </div>
+                <Separator />
+                <div className="flex flex-col gap-3 px-2 pt-2 pb-1">
+                  <div className="flex items-baseline justify-between gap-3">
+                    <Text weight="medium" id="ai-effort-label">
+                      Effort
+                    </Text>
+                    <Text variant="small">{effortNow.label}</Text>
+                  </div>
+                  <Slider
+                    aria-labelledby="ai-effort-label"
+                    aria-valuetext={effortNow.label}
+                    min={0}
+                    max={AI_EFFORTS.length - 1}
+                    step={1}
+                    value={[AI_EFFORTS.findIndex((e) => e.id === effort)]}
+                    onValueChange={([at]) => setEffort(AI_EFFORTS[at].id)}
+                    onValueCommit={([at]) => {
+                      const next = AI_EFFORTS[at].id;
+                      if (next === savedEffort.current) return;
+                      const previous = savedEffort.current;
+                      savedEffort.current = next;
+                      void save("effort", { effort: next }, () => {
+                        savedEffort.current = previous;
+                        setEffort(previous);
+                      });
+                    }}
+                  />
+                  <div className="flex justify-between" aria-hidden="true">
+                    <Text variant="small">Faster</Text>
+                    <Text variant="small">More careful</Text>
+                  </div>
+                </div>
+              </PopoverContent>
+            </Popover>
           </div>
         }
       />

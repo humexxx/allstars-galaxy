@@ -120,12 +120,19 @@ export async function findSheetDifferences({
   // not worth another call.
   const done = new AbortController();
 
+  // A refused report costs a second model call: the log says what to teach
+  // the prompt so the first one lands.
+  const refuse = (tool: AssistantToolUse, why: string): Anthropic.Beta.BetaToolResultBlockParam => {
+    console.warn("[plan-sheet] report refused:", why);
+    return toolFailed(tool, why);
+  };
+
   const runTool = async (tool: AssistantToolUse): Promise<Anthropic.Beta.BetaToolResultBlockParam> => {
     if (tool.name !== "report_differences") return toolFailed(tool, "Unknown tool");
     const parsed = reportSchema.safeParse(tool.input);
     if (!parsed.success) {
       const issue = parsed.error.issues[0];
-      return toolFailed(tool, `${issue.path.join(".")}: ${issue.message}`);
+      return refuse(tool, `${issue.path.join(".")}: ${issue.message}`);
     }
     const changes = (tool.input as { changes: PlanChangeInput[] }).changes;
     if (changes.length === 0) {
@@ -135,7 +142,7 @@ export async function findSheetDifferences({
     }
     for (const [i, change] of changes.entries()) {
       const refused = refusedSheetChange(change, planId);
-      if (refused) return toolFailed(tool, `changes.${i}: ${refused}`);
+      if (refused) return refuse(tool, `changes.${i}: ${refused}`);
     }
     try {
       const { lines } = await previewPlanChanges(context, { summary: parsed.data.summary, changes });
@@ -143,7 +150,7 @@ export async function findSheetDifferences({
       done.abort();
       return toolOk(tool, "Recorded.");
     } catch (err) {
-      if (err instanceof PlanChangeError) return toolFailed(tool, err.message);
+      if (err instanceof PlanChangeError) return refuse(tool, err.message);
       throw err;
     }
   };
@@ -178,6 +185,9 @@ export async function findSheetDifferences({
       send: () => undefined,
       record,
       tag: "plan-sheet",
+      // Matching rows to lines is close reading, not long reasoning, and
+      // every difference is put to the user before it counts.
+      effort: "low",
       signal: signal ? AbortSignal.any([done.signal, signal]) : done.signal,
     });
   } catch (err) {

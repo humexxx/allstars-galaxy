@@ -55,21 +55,23 @@ export async function checkPlanSheet(
 /** The review dialog's state: loaded when asked for, since a check may have just replaced it. */
 export function useSheetReview(): {
   review: PlanSheetReview | null;
-  openReview: (planId: string) => Promise<void>;
+  /** Resolves true once the review is on screen. */
+  openReview: (planId: string) => Promise<boolean>;
   closeReview: () => void;
 } {
   const [review, setReview] = useState<PlanSheetReview | null>(null);
-  const openReview = useCallback(async (planId: string): Promise<void> => {
+  const openReview = useCallback(async (planId: string): Promise<boolean> => {
     const result = await getPlanSheetReviewAction(planId);
     if (!result.success) {
       toast.error(result.error);
-      return;
+      return false;
     }
     if (!result.data) {
       toast.info("Nothing left to review: your plan matches the spreadsheet.");
-      return;
+      return false;
     }
     setReview(result.data);
+    return true;
   }, []);
   const closeReview = useCallback((): void => setReview(null), []);
   return { review, openReview, closeReview };

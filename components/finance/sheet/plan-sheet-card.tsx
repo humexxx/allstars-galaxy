@@ -164,6 +164,11 @@ export function PlanSheetCard({
         ? { kind: "pending", count: result.sheet.pendingCount }
         : { kind: result.status };
     setRun((r) => (r ? { ...r, step: null, outcome, name: result.sheet.title ?? r.name } : r));
+    if (outcome.kind !== "pending") return;
+    // Changes found: straight on to their review. If it cannot be opened the
+    // wizard stays, with its own button to try again.
+    const id = runIdRef.current;
+    if ((await openReview(planId)) && runIdRef.current === id) setRun(null);
   };
 
   const start = (name: string | null, from: SheetCheckStep): number => {

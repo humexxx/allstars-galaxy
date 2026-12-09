@@ -57,6 +57,7 @@ export async function converse({
   record,
   tag,
   truncated = "Your output was cut off. Try a smaller step.",
+  effort = "medium",
   signal,
 }: {
   client: Pick<Anthropic, "beta">;
@@ -79,6 +80,8 @@ export async function converse({
   tag: string;
   /** What a tool call cut off by the token limit is answered with. */
   truncated?: string;
+  /** How much the model reasons before it answers: less is faster. */
+  effort?: "low" | "medium" | "high";
   signal?: AbortSignal;
 }): Promise<void> {
   let parseRetries = 0;
@@ -101,7 +104,7 @@ export async function converse({
         ...(model.fallbacks
           ? { betas: ["server-side-fallback-2026-07-01"], fallbacks: "default" as const }
           : {}),
-        output_config: { effort: "medium" },
+        output_config: { effort },
         cache_control: { type: "ephemeral" },
         system,
         tools,

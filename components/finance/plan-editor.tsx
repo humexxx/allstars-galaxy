@@ -914,7 +914,9 @@ export function PlanEditor({
       <TabsContent
         value="settings"
         forceMount
-        className="flex flex-col gap-6 data-[state=inactive]:hidden"
+        // One column for every card: the form is a reading width, and cards
+        // left at full width beside it looked like a different page.
+        className="flex w-full max-w-3xl flex-col gap-6 data-[state=inactive]:hidden"
       >
         <MainPlanToggle plan={plan} wrap={wrap} pending={isPending} />
         {plan.basedOnPlanId && (

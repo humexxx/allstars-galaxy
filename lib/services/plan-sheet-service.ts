@@ -138,7 +138,6 @@ export async function getPlanSheetSetup(userId: string, planId: string): Promise
     connected: connection !== undefined,
     googleEmail: connection?.email ?? null,
     sheet: sheet ? stateOf(sheet.row, sheet.planName, connection !== undefined) : null,
-    configured: true,
   };
 }
 

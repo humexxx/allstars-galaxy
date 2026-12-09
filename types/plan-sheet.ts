@@ -22,8 +22,6 @@ export type PlanSheetSetup = {
   googleEmail: string | null;
   connected: boolean;
   sheet: PlanSheetState | null;
-  /** False where the server has no Google sign-in yet: an admin sees what to set up. */
-  configured: boolean;
 };
 
 /** The differences a check found, for the review dialog. */

@@ -1,4 +1,5 @@
-import { planSheetSetupFor } from "@/components/finance/sheet/sheet-sync-host";
+import { sheetSyncAvailable } from "@/components/finance/sheet/sheet-sync-host";
+import { getPlanSheetSetup } from "@/lib/services/plan-sheet-service";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 
@@ -169,8 +170,8 @@ export default async function PlanDetailPage({ params, searchParams }: PageProps
     // portfolio series when the plan includes the portfolio. Calibration
     // never changes `includePortfolio`, so the raw plan answers it.
     plan.includePortfolio && portfolioOn ? portfolioHistoryOf(userId) : [],
-    // The Google Sheet card: where checks can run, or for an admin still to set them up.
-    planSheetSetupFor(userId, plan.id),
+    // The Google Sheet card, where spreadsheet checks can run at all.
+    sheetSyncAvailable().then((on) => (on ? getPlanSheetSetup(userId, plan.id) : null)),
   ]);
   const { view, rawPlan, rawOptions, ghost } = projections;
   const { baseline, projection, options, today } = view;

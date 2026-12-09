@@ -211,7 +211,7 @@ function MilestoneLabel(props: {
           {/* Focusable so the time-gap tip is reachable without a pointer. */}
           <span
             tabIndex={0}
-            className="block cursor-help rounded-sm text-center text-2xs font-medium leading-none text-foreground outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            className="block cursor-help rounded-sm text-center text-2xs font-medium leading-none text-muted-foreground outline-none focus-visible:ring-2 focus-visible:ring-ring"
           >
             {formatMoneyTick(props.milestone)}
           </span>
@@ -508,8 +508,10 @@ export const ProjectionChart = memo(function ProjectionChart({
   const reducedMotion = usePrefersReducedMotion();
   // Gradient ids, unique per chart: two charts on a page must not share them.
   const gradientId = useId().replace(/:/g, "");
-  const fillOf = (series: "net" | "portfolio" | "trading" | "debt" | "owed"): string =>
-    `url(#${gradientId}-${series})`;
+  // Net worth is the chart's subject and the only series with a wash under
+  // it. The parts are bare lines: even a faint tint under each of four piled
+  // into a grey that read as a fifth series.
+  const netFill = `url(#${gradientId}-net)`;
 
   // Build the per-point split between past (solid) and future (dashed). We use
   // a numeric x-axis (each row's `idx` is its x coordinate) so milestone
@@ -758,31 +760,17 @@ export const ProjectionChart = memo(function ProjectionChart({
               each half's own height, the past and the projection met at today
               in two different shades. */}
           <defs>
-            {(
-              [
-                // Net worth is the chart's subject and the only wash that
-                // reads; the parts are lines with a breath of colour under
-                // them, or four tinted areas pile into mud.
-                ["net", lineColor, 0.22, data.map((r) => r.rawValue)],
-                ["portfolio", PORTFOLIO, 0.06, data.map((r) => r.portfolioRaw)],
-                ["trading", TRADING, 0.06, data.map((r) => r.tradingPast ?? r.tradingFuture)],
-                ["debt", DEBT, 0.06, data.map((r) => r.debtPast ?? r.debtFuture)],
-                ["owed", OWED, 0.06, data.map((r) => r.owedPast ?? r.owedFuture)],
-              ] as const
-            ).map(([key, colour, opacity, values]) => (
-              <linearGradient
-                key={key}
-                id={`${gradientId}-${key}`}
-                gradientUnits="userSpaceOnUse"
-                x1="0"
-                y1={fadeStart(values, yTicks[yTicks.length - 1], yTicks[0])}
-                x2="0"
-                y2="100%"
-              >
-                <stop offset="0%" stopColor={colour} stopOpacity={opacity} />
-                <stop offset="100%" stopColor={colour} stopOpacity={0} />
-              </linearGradient>
-            ))}
+            <linearGradient
+              id={`${gradientId}-net`}
+              gradientUnits="userSpaceOnUse"
+              x1="0"
+              y1={fadeStart(data.map((r) => r.rawValue), yTicks[yTicks.length - 1], yTicks[0])}
+              x2="0"
+              y2="100%"
+            >
+              <stop offset="0%" stopColor={lineColor} stopOpacity={0.22} />
+              <stop offset="100%" stopColor={lineColor} stopOpacity={0} />
+            </linearGradient>
           </defs>
           {/* Horizontal-only grid (vertical={false}) matches the shadcn
               Line-Label example — the vertical milestone markers below carry
@@ -827,8 +815,8 @@ export const ProjectionChart = memo(function ProjectionChart({
               key={c.milestone}
               x={c.x}
               stroke="currentColor"
-              strokeOpacity={0.35}
-              strokeDasharray="4 4"
+              strokeOpacity={0.18}
+              strokeDasharray="2 4"
               label={
                 labelRows[i] == null ? undefined : (
                   <MilestoneLabel
@@ -872,8 +860,8 @@ export const ProjectionChart = memo(function ProjectionChart({
               name="Portfolio"
               type="monotone"
               stroke={PORTFOLIO}
-              strokeWidth={1.5}
-              fill={fillOf("portfolio")}
+              strokeWidth={1.25}
+              fill="none"
               {...draw("past", 0)}
               connectNulls
               dot={false}
@@ -886,9 +874,10 @@ export const ProjectionChart = memo(function ProjectionChart({
               name="Portfolio"
               type="monotone"
               stroke={PORTFOLIO}
-              strokeWidth={1.5}
-              strokeDasharray="6 4"
-              fill={fillOf("portfolio")}
+              strokeWidth={1.25}
+              strokeOpacity={0.7}
+              strokeDasharray="2 4"
+              fill="none"
               {...draw("future", 0)}
               connectNulls
               dot={false}
@@ -904,8 +893,8 @@ export const ProjectionChart = memo(function ProjectionChart({
               name="Trading"
               type="monotone"
               stroke={TRADING}
-              strokeWidth={1.5}
-              fill={fillOf("trading")}
+              strokeWidth={1.25}
+              fill="none"
               {...draw("past", 0)}
               connectNulls
               dot={false}
@@ -918,9 +907,10 @@ export const ProjectionChart = memo(function ProjectionChart({
               name="Trading"
               type="monotone"
               stroke={TRADING}
-              strokeWidth={1.5}
-              strokeDasharray="6 4"
-              fill={fillOf("trading")}
+              strokeWidth={1.25}
+              strokeOpacity={0.7}
+              strokeDasharray="2 4"
+              fill="none"
               {...draw("future", 0)}
               connectNulls
               dot={false}
@@ -936,8 +926,8 @@ export const ProjectionChart = memo(function ProjectionChart({
               name="Debt"
               type="monotone"
               stroke={DEBT}
-              strokeWidth={1.5}
-              fill={fillOf("debt")}
+              strokeWidth={1.25}
+              fill="none"
               {...draw("past", STAGGER_MS)}
               connectNulls={false}
               dot={false}
@@ -950,9 +940,10 @@ export const ProjectionChart = memo(function ProjectionChart({
               name="Debt"
               type="monotone"
               stroke={DEBT}
-              strokeWidth={1.5}
-              strokeDasharray="6 4"
-              fill={fillOf("debt")}
+              strokeWidth={1.25}
+              strokeOpacity={0.7}
+              strokeDasharray="2 4"
+              fill="none"
               {...draw("future", STAGGER_MS)}
               connectNulls={false}
               dot={false}
@@ -968,8 +959,8 @@ export const ProjectionChart = memo(function ProjectionChart({
               name="Owed to you"
               type="monotone"
               stroke={OWED}
-              strokeWidth={1.5}
-              fill={fillOf("owed")}
+              strokeWidth={1.25}
+              fill="none"
               {...draw("past", STAGGER_MS)}
               connectNulls={false}
               dot={false}
@@ -982,9 +973,10 @@ export const ProjectionChart = memo(function ProjectionChart({
               name="Owed to you"
               type="monotone"
               stroke={OWED}
-              strokeWidth={1.5}
-              strokeDasharray="6 4"
-              fill={fillOf("owed")}
+              strokeWidth={1.25}
+              strokeOpacity={0.7}
+              strokeDasharray="2 4"
+              fill="none"
               {...draw("future", STAGGER_MS)}
               connectNulls={false}
               dot={false}
@@ -1000,7 +992,7 @@ export const ProjectionChart = memo(function ProjectionChart({
             type="monotone"
             stroke={lineColor}
             strokeWidth={2}
-            fill={fillOf("net")}
+            fill={netFill}
             {...draw("past", lineBegin)}
             connectNulls={false}
             dot={renderDot(false)}
@@ -1016,7 +1008,7 @@ export const ProjectionChart = memo(function ProjectionChart({
             stroke={lineColor}
             strokeWidth={2}
             strokeDasharray="6 4"
-            fill={fillOf("net")}
+            fill={netFill}
             {...draw("future", lineBegin)}
             connectNulls={false}
             dot={renderDot(true)}

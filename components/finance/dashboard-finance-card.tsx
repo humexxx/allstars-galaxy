@@ -361,14 +361,17 @@ function managedNote(managed: ManagedAssets | null, positions: number, claims: n
     </span>
   );
   return (
-    <Mono className="block text-2xs text-muted-foreground">
+    <Mono className="flex flex-col gap-0.5 text-2xs text-muted-foreground">
       {claims > 0 && (
-        <>
-          {formatCurrency(positions)} positions · {formatCurrency(claims)} owed ·{" "}
-        </>
+        <span>
+          {formatCurrency(positions)} positions · {formatCurrency(claims)} owed
+        </span>
       )}
-      ({managed.monthMarginPercent !== null && <>{part(managed.monthMarginPercent, "mo")} · </>}
-      {part(managed.allTimeMarginPercent, "all")}) margin
+      <span>
+        Margin{" "}
+        {managed.monthMarginPercent !== null && <>{part(managed.monthMarginPercent, "mo")} · </>}
+        {part(managed.allTimeMarginPercent, "all")}
+      </span>
     </Mono>
   );
 }

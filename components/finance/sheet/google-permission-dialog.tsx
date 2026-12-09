@@ -16,36 +16,38 @@ import { Text } from "@/components/ui/typography";
 /** Why the dialog is up: a first link, a link Google dropped, or a sign-in that came back short. */
 export type GooglePermissionReason = "connect" | "reconnect" | "scope" | "denied";
 
-const HEADLINE: Record<GooglePermissionReason, { title: string; lead: string }> = {
-  connect: {
-    title: "Let your plan read your spreadsheet",
-    lead: "The plan needs your permission to read Google Sheets. It takes one step at Google, and works however you sign in to this app.",
-  },
-  reconnect: {
-    title: "Connect Google again",
-    lead: "Google stopped allowing access, so your spreadsheet cannot be read. Granting it again takes one step; the spreadsheet stays attached.",
-  },
-  scope: {
-    title: "One permission was left out",
-    lead: "Google connected, but without permission to read spreadsheets. On Google's screen, tick “See all your Google Sheets spreadsheets” before continuing.",
-  },
-  denied: {
-    title: "Google was not connected",
-    lead: "The sign-in was cancelled, so nothing changed. You can try again whenever you like.",
-  },
-};
+function headline(reason: GooglePermissionReason, picker: boolean): { title: string; lead: string } {
+  switch (reason) {
+    case "connect":
+      return {
+        title: "Let your plan read your spreadsheet",
+        lead: picker
+          ? "The plan needs your permission at Google first. It takes one step, and works however you sign in to this app. Then you choose the spreadsheet."
+          : "The plan needs your permission to read Google Sheets. It takes one step at Google, and works however you sign in to this app.",
+      };
+    case "reconnect":
+      return {
+        title: "Connect Google again",
+        lead: "Google's permission has to be granted again before a spreadsheet can be read or chosen. It takes one step; nothing in your plan changes.",
+      };
+    case "scope":
+      return {
+        title: "One permission was left out",
+        lead: picker
+          ? "Google connected, but without the permission for the files you choose. On Google's screen, leave its box ticked before continuing."
+          : "Google connected, but without permission to read spreadsheets. On Google's screen, tick “See all your Google Sheets spreadsheets” before continuing.",
+      };
+    case "denied":
+      return {
+        title: "Google was not connected",
+        lead: "The sign-in was cancelled, so nothing changed. You can try again whenever you like.",
+      };
+  }
+}
 
-const POINTS = [
-  {
-    icon: Eye,
-    title: "Read-only",
-    text: "The app can read your spreadsheets. It can never edit, create or delete one.",
-  },
-  {
-    icon: Link2,
-    title: "Only the one you attach",
-    text: "Google grants reading for all your sheets, as it has no narrower permission. The app opens only the spreadsheet whose link you paste.",
-  },
+type Point = { icon: typeof Eye; title: string; text: string };
+
+const SHARED_POINTS: Point[] = [
   {
     icon: ShieldCheck,
     title: "Nothing changes without you",
@@ -56,7 +58,37 @@ const POINTS = [
     title: "Yours to undo",
     text: "Disconnect from this plan's settings at any time, or from your Google account's security page.",
   },
-] as const;
+];
+
+/** What is granted differs: one chosen file with the picker, every sheet with a pasted link. */
+function points(picker: boolean): Point[] {
+  const access: Point[] = picker
+    ? [
+        {
+          icon: Link2,
+          title: "Only the file you choose",
+          text: "You pick the spreadsheet in Google's own window. The app cannot see or open anything else in your Drive.",
+        },
+        {
+          icon: Eye,
+          title: "It only reads",
+          text: "Google words this permission as covering edits to the files you choose. This app never edits: it only reads your spreadsheet.",
+        },
+      ]
+    : [
+        {
+          icon: Eye,
+          title: "Read-only",
+          text: "The app can read your spreadsheets. It can never edit, create or delete one.",
+        },
+        {
+          icon: Link2,
+          title: "Only the one you attach",
+          text: "Google grants reading for all your sheets, as it has no narrower permission. The app opens only the spreadsheet whose link you paste.",
+        },
+      ];
+  return [...access, ...SHARED_POINTS];
+}
 
 /**
  * What connecting Google means, before the user is sent there: the permission
@@ -65,14 +97,17 @@ const POINTS = [
  */
 export function GooglePermissionDialog({
   reason,
+  picker,
   connectHref,
   onClose,
 }: {
   reason: GooglePermissionReason;
+  /** The spreadsheet is chosen in Google's picker: the narrower, per-file permission. */
+  picker: boolean;
   connectHref: string;
   onClose: () => void;
 }): React.ReactElement {
-  const { title, lead } = HEADLINE[reason];
+  const { title, lead } = headline(reason, picker);
   return (
     <Dialog
       open
@@ -87,7 +122,7 @@ export function GooglePermissionDialog({
         </DialogHeader>
 
         <ul className="flex flex-col gap-3">
-          {POINTS.map(({ icon: Icon, title: pointTitle, text }) => (
+          {points(picker).map(({ icon: Icon, title: pointTitle, text }) => (
             <li key={pointTitle} className="flex items-start gap-3">
               <Icon className="mt-0.5 size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
               <div className="flex min-w-0 flex-col gap-0.5">

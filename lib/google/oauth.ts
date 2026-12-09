@@ -7,14 +7,28 @@ import { createCipheriv, createDecipheriv, createHash, randomBytes } from "node:
  * attached to a plan. Separate from the Supabase login — an account that signs
  * in with a password can still link Google here.
  *
- * `spreadsheets.readonly` is all it asks for. Google has no narrower scope
- * that reads a sheet picked by its link.
+ * With Google's file picker set up (`GOOGLE_PICKER_API_KEY`) it asks for
+ * `drive.file`: only the files the user picks with the app, which Google does
+ * not class as sensitive. Without it the user pastes a link, and reading a
+ * sheet named by its link needs `spreadsheets.readonly` — every sheet.
  */
-export const GOOGLE_SCOPES = [
-  "openid",
-  "email",
-  "https://www.googleapis.com/auth/spreadsheets.readonly",
-] as const;
+export const PICKED_FILES_SCOPE = "https://www.googleapis.com/auth/drive.file";
+export const ALL_SHEETS_SCOPE = "https://www.googleapis.com/auth/spreadsheets.readonly";
+
+/** Google's picker needs a browser API key and the Cloud project's number. */
+export function googlePickerConfig(): { apiKey: string; appId: string } | null {
+  const apiKey = process.env.GOOGLE_PICKER_API_KEY;
+  const config = googleConfig();
+  if (!apiKey || !config) return null;
+  // A client id is "<project number>-<random>.apps.googleusercontent.com".
+  const appId = config.clientId.split("-")[0];
+  return /^\d+$/.test(appId) ? { apiKey, appId } : null;
+}
+
+/** The scope a link must carry to read a plan's sheet. */
+export function sheetScope(): string {
+  return googlePickerConfig() ? PICKED_FILES_SCOPE : ALL_SHEETS_SCOPE;
+}
 
 export const GOOGLE_CALLBACK_PATH = "/api/google/callback";
 
@@ -46,7 +60,7 @@ export function googleAuthUrl(origin: string, state: string): string {
     client_id: clientId,
     redirect_uri: `${origin}${GOOGLE_CALLBACK_PATH}`,
     response_type: "code",
-    scope: GOOGLE_SCOPES.join(" "),
+    scope: ["openid", "email", sheetScope()].join(" "),
     // A refresh token, every time: without `consent` Google hands one out
     // only on the first grant, and a re-link would come back without it.
     access_type: "offline",
@@ -99,6 +113,16 @@ export async function googleAccessToken(refreshToken: string): Promise<string> {
   const body = await tokenRequest({ refresh_token: refreshToken, grant_type: "refresh_token" });
   if (typeof body.access_token !== "string") throw new GoogleAuthError("Google sent no access token");
   return body.access_token;
+}
+
+/** The scopes an access token carries, as Google reports them. */
+export async function accessTokenScopes(accessToken: string): Promise<string[]> {
+  const response = await fetch(
+    `https://oauth2.googleapis.com/tokeninfo?access_token=${encodeURIComponent(accessToken)}`,
+    { cache: "no-store", signal: AbortSignal.timeout(10_000) }
+  );
+  const body = (await response.json().catch(() => ({}))) as { scope?: unknown };
+  return response.ok && typeof body.scope === "string" ? body.scope.split(" ") : [];
 }
 
 /** Best effort: the link is removed here whatever Google answers. */

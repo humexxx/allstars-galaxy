@@ -8,10 +8,13 @@ import { assistantClient } from "@/lib/ai/assistant/converse";
 import { aiModel } from "@/lib/ai/models";
 import { Refusal } from "@/lib/errors/refusal";
 import {
+  accessTokenScopes,
   GoogleAccessLostError,
   GoogleAuthError,
   googleAccessToken,
+  googlePickerConfig,
   openToken,
+  PICKED_FILES_SCOPE,
   revokeGoogleToken,
   sealToken,
 } from "@/lib/google/oauth";
@@ -81,6 +84,20 @@ async function accessTokenFor(userId: string): Promise<string> {
   }
 }
 
+/**
+ * A short-lived token for Google's picker in the user's browser. It can reach
+ * only files picked with the app. A link granted before the picker existed
+ * carries the wrong scope and cannot pick: it is dropped, to be made again.
+ */
+export async function pickerAccessToken(userId: string): Promise<string> {
+  const token = await accessTokenFor(userId);
+  if (!(await accessTokenScopes(token)).includes(PICKED_FILES_SCOPE)) {
+    await db.delete(googleConnections).where(eq(googleConnections.userId, userId));
+    throw new GoogleAccessLostError("Connect your Google account again to choose a spreadsheet.");
+  }
+  return token;
+}
+
 async function isConnected(userId: string): Promise<boolean> {
   const [row] = await db
     .select({ id: googleConnections.id })
@@ -138,6 +155,7 @@ export async function getPlanSheetSetup(userId: string, planId: string): Promise
     connected: connection !== undefined,
     googleEmail: connection?.email ?? null,
     sheet: sheet ? stateOf(sheet.row, sheet.planName, connection !== undefined) : null,
+    picker: googlePickerConfig() !== null,
   };
 }
 

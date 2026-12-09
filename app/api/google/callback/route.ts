@@ -3,12 +3,10 @@ import { timingSafeEqual } from "node:crypto";
 import { cookies } from "next/headers";
 import { NextResponse } from "next/server";
 
-import { exchangeGoogleCode, GoogleAuthError } from "@/lib/google/oauth";
+import { exchangeGoogleCode, GoogleAuthError, sheetScope } from "@/lib/google/oauth";
 import { GOOGLE_STATE_COOKIE, safeReturnTo, withResult } from "@/lib/google/oauth-state";
 import { getEffectiveContext } from "@/lib/services/impersonation";
 import { saveGoogleConnection } from "@/lib/services/plan-sheet-service";
-
-const SHEETS_SCOPE = "https://www.googleapis.com/auth/spreadsheets.readonly";
 
 function sameState(a: string, b: string): boolean {
   const left = Buffer.from(a);
@@ -19,7 +17,7 @@ function sameState(a: string, b: string): boolean {
 /**
  * Google sends the browser back here. The `state` must be the one this
  * browser was sent out with — otherwise somebody else's consent could be
- * attached to this account — and the grant must include reading sheets,
+ * attached to this account — and the grant must include the files scope,
  * which the consent screen lets the user untick.
  */
 export async function GET(request: Request): Promise<Response> {
@@ -50,7 +48,7 @@ export async function GET(request: Request): Promise<Response> {
 
   try {
     const grant = await exchangeGoogleCode(url.origin, code);
-    if (!grant.scopes.includes(SHEETS_SCOPE)) return back("scope");
+    if (!grant.scopes.includes(sheetScope())) return back("scope");
     await saveGoogleConnection(ctx.effectiveUserId, grant);
     return back("connected");
   } catch (err) {

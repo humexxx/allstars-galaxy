@@ -22,6 +22,8 @@ export type PlanSheetSetup = {
   googleEmail: string | null;
   connected: boolean;
   sheet: PlanSheetState | null;
+  /** The spreadsheet is chosen in Google's own picker, not by pasting its link. */
+  picker: boolean;
 };
 
 /** The differences a check found, for the review dialog. */

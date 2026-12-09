@@ -1,10 +1,11 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { googleAuthUrl, googleConfig, openToken, sealToken } from "./oauth";
+import { googleAuthUrl, googleConfig, googlePickerConfig, openToken, sealToken } from "./oauth";
 import { safeReturnTo, withResult } from "./oauth-state";
 
 describe("google sign-in", () => {
   beforeEach(() => {
+    vi.stubEnv("GOOGLE_PICKER_API_KEY", "");
     vi.stubEnv("GOOGLE_CLIENT_ID", "client-id");
     vi.stubEnv("GOOGLE_CLIENT_SECRET", "client-secret");
   });
@@ -24,6 +25,15 @@ describe("google sign-in", () => {
     );
     expect(url.searchParams.get("access_type")).toBe("offline");
     expect(url.searchParams.get("state")).toBe("abc");
+  });
+
+  it("asks only for the files the user picks once the picker is set up", () => {
+    vi.stubEnv("GOOGLE_CLIENT_ID", "885690487226-abc.apps.googleusercontent.com");
+    vi.stubEnv("GOOGLE_PICKER_API_KEY", "browser-key");
+    expect(googlePickerConfig()).toEqual({ apiKey: "browser-key", appId: "885690487226" });
+    expect(new URL(googleAuthUrl("https://app.example", "abc")).searchParams.get("scope")).toBe(
+      "openid email https://www.googleapis.com/auth/drive.file"
+    );
   });
 
   it("stores a refresh token sealed, and opens it again", () => {

@@ -418,23 +418,32 @@ GOOGLE_CLIENT_ID        # OAuth client (type "Web application") in a Google
 GOOGLE_CLIENT_SECRET    # Cloud project with the Google Sheets API enabled.
                         # Authorised redirect URI: <origin>/api/google/callback
                         # (http://localhost:3000 and the production origin).
-                        # Scope asked for: spreadsheets.readonly. The secret
+                        # The secret
                         # also keys the stored refresh tokens: rotating it
                         # makes every user connect Google again.
                         # Unset = no Google Sheet card on a plan, no checks.
                         # Also needs ANTHROPIC_API_KEY (the comparison is a
                         # model call, booked as `plan-sheet`).
+GOOGLE_PICKER_API_KEY   # Optional, with the two above. A browser API key
+                        # restricted to the Google Picker API and the site's
+                        # origins (also listed as the OAuth client's
+                        # authorised JavaScript origins). Set = the user
+                        # chooses the sheet in Google's picker and the app
+                        # asks only for `drive.file` (not a sensitive scope,
+                        # so no Google verification). Unset = paste a link,
+                        # scope `spreadsheets.readonly`. Changing it makes
+                        # existing links reconnect.
                         # TODO (open as of 2026-12-09): the Google Cloud
                         # project's OAuth app is still in "Testing". Only
                         # the test users listed under Google Auth Platform
                         # → Audience can connect, and their access expires
                         # every 7 days. Before other accounts use this:
                         # Publish app ("In production"), then submit it for
-                        # verification — spreadsheets.readonly is a
-                        # sensitive scope, so until verified users get an
-                        # "unverified app" warning and there is a 100-user
-                        # cap. Also fix the app name there ("allstarts-
-                        # galaxy" has a stray t; Branding).
+                        # verification only if GOOGLE_PICKER_API_KEY is left
+                        # unset (spreadsheets.readonly is a sensitive scope:
+                        # "unverified app" warning, 100-user cap). Also fix
+                        # the app name there ("allstarts-galaxy" has a stray
+                        # t; Branding).
 
 # DORMANT — kept for reference, not used by any service today:
 API_SPORTS_KEY          # Free tier hard-locked to seasons 2022-2024, unusable

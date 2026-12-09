@@ -33,6 +33,7 @@ const setup = (over: Partial<PlanSheetSetup>): PlanSheetSetup => ({
   connected: false,
   googleEmail: null,
   sheet: null,
+  picker: false,
   ...over,
 });
 
@@ -61,6 +62,19 @@ describe("PlanSheetCard", () => {
     render(<PlanSheetCard planId={PLAN} setup={setup({ connected: true, googleEmail: "me@example.com" })} />);
     expect(screen.getByLabelText("Spreadsheet link")).toBeTruthy();
     expect(screen.queryByRole("button", { name: "Connect Google" })).toBeNull();
+  });
+
+  it("offers Google's picker in place of the link where it is set up", () => {
+    render(<PlanSheetCard planId={PLAN} setup={setup({ connected: true, picker: true })} />);
+    expect(screen.getByRole("button", { name: "Choose a spreadsheet" })).toBeTruthy();
+    expect(screen.queryByLabelText("Spreadsheet link")).toBeNull();
+  });
+
+  it("names the per-file permission when the picker is set up", () => {
+    render(<PlanSheetCard planId={PLAN} setup={setup({ picker: true })} />);
+    fireEvent.click(screen.getByRole("button", { name: "Connect Google" }));
+    expect(screen.getByText("Only the file you choose")).toBeTruthy();
+    expect(screen.queryByText("Read-only")).toBeNull();
   });
 
   it("offers to reconnect, not to check, when an attached sheet lost its Google link", () => {

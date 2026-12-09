@@ -3,7 +3,7 @@
 import { useEffect, useState, useTransition } from "react";
 
 import { useRouter } from "next/navigation";
-import { ExternalLink, RefreshCw, TriangleAlert } from "lucide-react";
+import { ExternalLink, FolderSearch, RefreshCw, TriangleAlert } from "lucide-react";
 import { toast } from "sonner";
 
 import {
@@ -23,17 +23,31 @@ import { formatDateTime } from "@/lib/utils/date";
 import type { PlanSheetSetup } from "@/types/plan-sheet";
 
 import { GooglePermissionDialog, type GooglePermissionReason } from "./google-permission-dialog";
+import { pickSpreadsheet, type PickerAccess } from "./google-picker";
 import { GoogleSheetsMark } from "./google-sheets-mark";
 import { SheetReviewDialog } from "./sheet-review-dialog";
 import { checkPlanSheet, useSheetReview } from "./use-sheet-review";
 
 /** What the Google sign-in came back with (`?google=` on the plan's page). */
 const SIGN_IN_RESULT: Record<string, { ok: boolean; text: string }> = {
-  connected: { ok: true, text: "Google connected" },
+  connected: { ok: true, text: "Google connected. Now choose your spreadsheet." },
   failed: { ok: false, text: "Google sign-in did not finish. Try again." },
   unavailable: { ok: false, text: "Google sign-in is not set up on this server." },
   refused: { ok: false, text: "Only the account's owner can connect Google." },
 };
+
+/** What Google's picker opens with, from the server; `reconnect` when the link must be made again. */
+async function pickerAccess(): Promise<PickerAccess | { error: string } | { reconnect: true }> {
+  try {
+    const response = await fetch("/api/google/picker-token", { method: "POST" });
+    const body = (await response.json()) as PickerAccess | { error: string; reconnect?: boolean };
+    if (response.ok && "accessToken" in body) return body;
+    if ("reconnect" in body && body.reconnect) return { reconnect: true };
+    return { error: "error" in body ? body.error : "Google could not be reached. Try again." };
+  } catch {
+    return { error: "Google could not be reached. Try again." };
+  }
+}
 
 /** A sign-in that came back short reopens the explanation, saying what was missing. */
 function explainedResult(result: string | undefined): GooglePermissionReason | null {
@@ -77,6 +91,34 @@ export function PlanSheetCard({
   const connectHref = `/api/google/connect?returnTo=${encodeURIComponent(
     `/portal/finance/plans/${planId}?tab=settings`
   )}`;
+
+  const choose = (): void => {
+    startTransition(async () => {
+      const access = await pickerAccess();
+      if ("reconnect" in access) {
+        router.refresh();
+        setAsking("reconnect");
+        return;
+      }
+      if ("error" in access) {
+        toast.error(access.error);
+        return;
+      }
+      let picked: Awaited<ReturnType<typeof pickSpreadsheet>>;
+      try {
+        picked = await pickSpreadsheet(access);
+      } catch {
+        toast.error("Google's file picker could not be opened. Try again.");
+        return;
+      }
+      if (!picked) return;
+      const result = await runAction(attachPlanSheetAction({ planId, link: picked.id }), {
+        success: "Spreadsheet attached",
+        failure: "The spreadsheet could not be attached",
+      });
+      if (result.ok) await check();
+    });
+  };
 
   const attach = (): void => {
     startTransition(async () => {
@@ -124,9 +166,13 @@ export function PlanSheetCard({
             <ol className="flex flex-col gap-1 text-sm">
               <li>
                 <span className="font-medium">1. Connect Google</span>
-                <span className="text-muted-foreground"> — read-only access to your spreadsheets.</span>
+                <span className="text-muted-foreground">
+                  {setup.picker ? " — one permission, for the files you choose." : " — read-only access to your spreadsheets."}
+                </span>
               </li>
-              <li className="text-muted-foreground">2. Paste your spreadsheet&apos;s link.</li>
+              <li className="text-muted-foreground">
+                2. {setup.picker ? "Choose your spreadsheet." : "Paste your spreadsheet's link."}
+              </li>
               <li className="text-muted-foreground">3. Review what it changes in the plan.</li>
             </ol>
             <div>
@@ -154,7 +200,16 @@ export function PlanSheetCard({
           </div>
         )}
 
-        {setup.connected && !sheet && (
+        {setup.connected && !sheet && setup.picker && (
+          <div>
+            <Button type="button" size="sm" onClick={choose} disabled={busy}>
+              {busy ? <Spinner /> : <FolderSearch />}
+              Choose a spreadsheet
+            </Button>
+          </div>
+        )}
+
+        {setup.connected && !sheet && !setup.picker && (
           <form
             className="flex flex-wrap items-center gap-2"
             onSubmit={(e) => {
@@ -265,7 +320,7 @@ export function PlanSheetCard({
 
       {review && <SheetReviewDialog key={review.planId} review={review} onClose={closeReview} />}
       {asking && (
-        <GooglePermissionDialog reason={asking} connectHref={connectHref} onClose={() => setAsking(null)} />
+        <GooglePermissionDialog reason={asking} picker={setup.picker} connectHref={connectHref} onClose={() => setAsking(null)} />
       )}
     </Card>
   );

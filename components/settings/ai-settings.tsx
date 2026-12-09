@@ -104,7 +104,11 @@ export function AiSettingsPane({
     }
   }
 
-  const own = Object.keys(featureModels).length;
+  const own = AI_FEATURES.filter((f) => featureModels[f.id]);
+  const ownModels =
+    own.length === 0
+      ? "Every feature answers with the model above."
+      : `${own.map((f) => `${f.label}: ${aiModel(featureModels[f.id]).label}`).join(" · ")}. The rest use the model above.`;
   const [month, ...earlier] = usage.months;
   const spent = month.costUsd;
   const daysLeft = expiresOn ? daysUntil(today, expiresOn) : null;
@@ -192,56 +196,62 @@ export function AiSettingsPane({
             </Popover>
           </div>
         }
-      >
-        <Dialog>
-          <DialogTrigger asChild>
-            <Button type="button" variant="link" size="sm" className="h-auto self-start p-0 text-muted-foreground">
-              {own === 0 ? "Models by feature" : `Models by feature · ${own} on ${own === 1 ? "its" : "their"} own`}
-            </Button>
-          </DialogTrigger>
-          <DialogContent className="sm:max-w-md">
-            <DialogHeader>
-              <DialogTitle>Models by feature</DialogTitle>
-              <DialogDescription>
-                A model for one feature alone. Default follows the model chosen for the app.
-              </DialogDescription>
-            </DialogHeader>
-            <div className="flex flex-col gap-3">
-            {AI_FEATURES.map((feature) => (
-              <div key={feature.id} className="flex items-center justify-between gap-3">
-                <Text id={`ai-feature-${feature.id}`}>{feature.label}</Text>
-                <Select
-                  value={featureModels[feature.id] ?? DEFAULT_CHOICE}
-                  onValueChange={(next) => {
-                    const previous = featureModels;
-                    const picked = next === DEFAULT_CHOICE ? null : next;
-                    const after = { ...featureModels };
-                    if (picked === null) delete after[feature.id];
-                    else after[feature.id] = picked;
-                    setFeatureModels(after);
-                    void save("feature", { featureModel: { feature: feature.id, model: picked } }, () =>
-                      setFeatureModels(previous)
-                    );
-                  }}
-                >
-                  <SelectTrigger aria-labelledby={`ai-feature-${feature.id}`} className="w-60">
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value={DEFAULT_CHOICE}>Default ({aiModel(model).label})</SelectItem>
-                    {AI_MODELS.map((m) => (
-                      <SelectItem key={m.id} value={m.id}>
-                        {m.label}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
+      />
+
+      <SettingRow
+        label="Models by feature"
+        description={ownModels}
+        control={
+          <Dialog>
+            <DialogTrigger asChild>
+              <Button type="button" variant="outline">
+                Choose
+              </Button>
+            </DialogTrigger>
+            <DialogContent className="sm:max-w-md">
+              <DialogHeader>
+                <DialogTitle>Models by feature</DialogTitle>
+                <DialogDescription>
+                  A model for one feature alone. Default follows the model chosen for the app.
+                </DialogDescription>
+              </DialogHeader>
+              <div className="flex flex-col gap-3">
+              {AI_FEATURES.map((feature) => (
+                <div key={feature.id} className="flex items-center justify-between gap-3">
+                  <Text id={`ai-feature-${feature.id}`}>{feature.label}</Text>
+                  <Select
+                    value={featureModels[feature.id] ?? DEFAULT_CHOICE}
+                    onValueChange={(next) => {
+                      const previous = featureModels;
+                      const picked = next === DEFAULT_CHOICE ? null : next;
+                      const after = { ...featureModels };
+                      if (picked === null) delete after[feature.id];
+                      else after[feature.id] = picked;
+                      setFeatureModels(after);
+                      void save("feature", { featureModel: { feature: feature.id, model: picked } }, () =>
+                        setFeatureModels(previous)
+                      );
+                    }}
+                  >
+                    <SelectTrigger aria-labelledby={`ai-feature-${feature.id}`} className="w-60">
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value={DEFAULT_CHOICE}>Default ({aiModel(model).label})</SelectItem>
+                      {AI_MODELS.map((m) => (
+                        <SelectItem key={m.id} value={m.id}>
+                          {m.label}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                </div>
+              ))}
               </div>
-            ))}
-            </div>
-          </DialogContent>
-        </Dialog>
-      </SettingRow>
+            </DialogContent>
+          </Dialog>
+        }
+      />
 
       <SettingRow
         label={formatMonthLong(`${month.month}-01`)}

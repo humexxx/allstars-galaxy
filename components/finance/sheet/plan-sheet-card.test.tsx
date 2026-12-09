@@ -90,4 +90,11 @@ describe("PlanSheetCard", () => {
     expect(screen.getByRole("button", { name: "Check now" })).toBeTruthy();
     expect(screen.getByRole("link", { name: /Budget 2026/ })).toBeTruthy();
   });
+
+  it("lets an attached sheet be swapped for another", () => {
+    render(<PlanSheetCard planId={PLAN} setup={setup({ connected: true, sheet })} />);
+    expect(screen.queryByLabelText("Spreadsheet link")).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Change spreadsheet" }));
+    expect(screen.getByLabelText("Spreadsheet link")).toBeTruthy();
+  });
 });

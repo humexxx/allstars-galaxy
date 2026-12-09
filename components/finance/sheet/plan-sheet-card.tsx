@@ -72,6 +72,8 @@ export function PlanSheetCard({
   const router = useRouter();
   const timeZone = useReaderTimeZone();
   const [link, setLink] = useState("");
+  // Without the picker, changing the spreadsheet brings the link field back.
+  const [changing, setChanging] = useState(false);
   const [isPending, startTransition] = useTransition();
   const [working, setWorking] = useState<{ step: "opening" | "attaching" | "checking"; name: string | null } | null>(
     null
@@ -143,6 +145,7 @@ export function PlanSheetCard({
       });
       if (result.ok) {
         setLink("");
+        setChanging(false);
         void check(result.data?.title ?? null);
       }
     });
@@ -242,7 +245,7 @@ export function PlanSheetCard({
           </div>
         )}
 
-        {setup.connected && !sheet && !setup.picker && (
+        {setup.connected && (!sheet || changing) && !setup.picker && (
           <form
             className="flex flex-wrap items-center gap-2"
             onSubmit={(e) => {
@@ -300,6 +303,17 @@ export function PlanSheetCard({
                 <Button type="button" variant="outline" size="sm" onClick={() => void check()} disabled={busy}>
                   {checking ? <Spinner /> : <RefreshCw />}
                   Check now
+                </Button>
+              )}
+              {setup.connected && (
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="sm"
+                  onClick={() => (setup.picker ? void choose() : setChanging((on) => !on))}
+                  disabled={busy}
+                >
+                  Change spreadsheet
                 </Button>
               )}
               <ConfirmAction

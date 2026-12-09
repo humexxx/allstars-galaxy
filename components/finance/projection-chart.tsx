@@ -1341,9 +1341,11 @@ export function ComparePlansChart({
             span the whole chart, so a series' past and projection share one
             shade where they meet. */}
         <defs>
-          {seriesByPlan.map(({ plan, key }) => {
-            const top =
-              key === emphasisedKey ? 0.24 : focusedPlanId && plan.id !== focusedPlanId ? 0.04 : 0.1;
+          {seriesByPlan.map(({ key }) => {
+            // One wash, under the emphasised plan: a tint per plan stacked
+            // into a haze where the projections overlap.
+            if (key !== emphasisedKey) return null;
+            const top = 0.2;
             return (
               <linearGradient
                 key={key}
@@ -1363,37 +1365,10 @@ export function ComparePlansChart({
               </linearGradient>
             );
           })}
-          {(
-            [
-              ["debt", 0.16],
-              ["debt-dim", 0.04],
-            ] as const
-          ).map(([id, top]) => (
-            <linearGradient
-              key={id}
-              id={`${fillId}-${id}`}
-              gradientUnits="userSpaceOnUse"
-              x1="0"
-              y1={fadeStart(
-                data.flatMap((r) =>
-                  seriesByPlan.map(({ key }) => (r[`${key}DebtPast`] ?? r[`${key}DebtFuture`]) as number | null)
-                ),
-                valueTop,
-                valueBottom
-              )}
-              x2="0"
-              y2="100%"
-            >
-              <stop offset="0%" stopColor={DEBT} stopOpacity={top} />
-              <stop offset="100%" stopColor={DEBT} stopOpacity={0} />
-            </linearGradient>
-          ))}
         </defs>
-        {/* Full grid here (unlike the single-plan chart above, which stays
-            horizontal-only because its milestone markers already carry the x
-            axis). Kept recessive — dashed and low opacity — so it reads as
-            background, never competing with the series. */}
-        <CartesianGrid strokeDasharray="3 3" strokeOpacity={0.4} />
+        {/* Horizontal rules only, as faint as the single-plan chart's: the
+            dashed full grid drew a cage the lines had to be read through. */}
+        <CartesianGrid vertical={false} strokeOpacity={0.15} />
         <XAxis
           dataKey="month"
           ticks={xTicks}
@@ -1440,7 +1415,7 @@ export function ComparePlansChart({
             const shared = {
               type: "monotone" as const,
               stroke: DEBT,
-              strokeWidth: 1.5,
+              strokeWidth: 1.25,
               strokeOpacity: dimmed ? 0.22 : 0.85,
               dot: false as const,
               // The hovered month's dot, as on net worth's line.
@@ -1448,17 +1423,15 @@ export function ComparePlansChart({
               connectNulls: false,
               legendType: "none" as const,
             };
-            // An area, as on a plan's own page: a red fade to the baseline —
-            // once, on the series that draws the past. Plans usually owe the
-            // same, and a fill per plan stacked from today on, so the red
-            // darkened at today. The others keep their line.
-            const fill = key === pastKey ? `url(#${fillId}-debt${dimmed ? "-dim" : ""})` : "none";
+            // A bare line, as on a plan's own page: debt is read off its
+            // slope to zero, and a red field under it fought net worth's wash.
+            const fill = "none";
             return [
               <Area key={`${key}DebtPast`} dataKey={`${key}DebtPast`} {...shared} fill={fill} {...drawIn("past", 0)} />,
               <Area
                 key={`${key}DebtFuture`}
                 dataKey={`${key}DebtFuture`}
-                strokeDasharray="6 4"
+                strokeDasharray="2 4"
                 {...shared}
                 fill={fill}
                 {...drawIn("future", 0)}
@@ -1509,7 +1482,7 @@ export function ComparePlansChart({
             };
             // Every plan an area; the emphasised one is the fuller wash and the
             // heavier line. No halo: a clean line reads better than a glowing one.
-            const fill = `url(#${fillId}-${key})`;
+            const fill = key === emphasisedKey ? `url(#${fillId}-${key})` : "none";
             return [
               <Area key={`${key}Past`} {...past} fill={fill} />,
               <Area key={`${key}Future`} {...future} fill={fill} />,

@@ -37,6 +37,11 @@ const setup = (over: Partial<PlanSheetSetup>): PlanSheetSetup => ({
   ...over,
 });
 
+function openMenu(): void {
+  const trigger = screen.getByRole("button", { name: "More options" });
+  fireEvent.pointerDown(trigger, { button: 0, ctrlKey: false, pointerType: "mouse" });
+}
+
 describe("PlanSheetCard", () => {
   afterEach(cleanup);
 
@@ -94,7 +99,18 @@ describe("PlanSheetCard", () => {
   it("lets an attached sheet be swapped for another", () => {
     render(<PlanSheetCard planId={PLAN} setup={setup({ connected: true, sheet })} />);
     expect(screen.queryByLabelText("Spreadsheet link")).toBeNull();
-    fireEvent.click(screen.getByRole("button", { name: "Change spreadsheet" }));
+    openMenu();
+    fireEvent.click(screen.getByRole("menuitem", { name: "Change spreadsheet" }));
     expect(screen.getByLabelText("Spreadsheet link")).toBeTruthy();
+  });
+
+  it("keeps the rare actions in a menu, and asks before removing", () => {
+    render(<PlanSheetCard planId={PLAN} setup={setup({ connected: true, googleEmail: "me@example.com", sheet })} />);
+    expect(screen.queryByText("Remove spreadsheet")).toBeNull();
+    openMenu();
+    expect(screen.getByText("me@example.com")).toBeTruthy();
+    expect(screen.getByRole("menuitem", { name: "Disconnect Google" })).toBeTruthy();
+    fireEvent.click(screen.getByRole("menuitem", { name: "Remove spreadsheet" }));
+    expect(screen.getByText("Remove this spreadsheet from the plan?")).toBeTruthy();
   });
 });

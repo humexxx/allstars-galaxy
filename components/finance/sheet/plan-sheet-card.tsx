@@ -3,7 +3,16 @@
 import { useEffect, useRef, useState, useTransition } from "react";
 
 import { useRouter } from "next/navigation";
-import { ExternalLink, FolderSearch, RefreshCw, TriangleAlert } from "lucide-react";
+import {
+  ExternalLink,
+  FolderSearch,
+  MoreHorizontal,
+  RefreshCw,
+  Replace,
+  Trash2,
+  TriangleAlert,
+  Unplug,
+} from "lucide-react";
 import { toast } from "sonner";
 
 import {
@@ -13,7 +22,24 @@ import {
 } from "@/app/actions/plan-sheet";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
-import { ConfirmAction } from "@/components/ui/confirm-action";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuLabel,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
 import { Input } from "@/components/ui/input";
 import { Spinner } from "@/components/ui/spinner";
 import { Text } from "@/components/ui/typography";
@@ -84,6 +110,7 @@ export function PlanSheetCard({
   // The picker is opening: a moment, shown on the button itself.
   const [opening, setOpening] = useState(false);
   const [run, setRun] = useState<SheetCheckRun | null>(null);
+  const [confirming, setConfirming] = useState<"remove" | "disconnect" | null>(null);
   // The run in progress: what its Cancel aborts, and a number that tells a
   // step finishing late that its run is no longer the one on screen.
   const abortRef = useRef<AbortController | null>(null);
@@ -223,6 +250,24 @@ export function PlanSheetCard({
 
   const busy = isPending || opening || checking;
 
+  const remove = (): void => {
+    startTransition(async () => {
+      await runAction(detachPlanSheetAction(planId), {
+        success: "Spreadsheet removed",
+        failure: "The spreadsheet could not be removed",
+      });
+    });
+  };
+
+  const disconnect = (): void => {
+    startTransition(async () => {
+      await runAction(disconnectGoogleAction(), {
+        success: "Google disconnected",
+        failure: "Google could not be disconnected",
+      });
+    });
+  };
+
   return (
     <Card>
       <CardContent className="flex flex-col gap-4">
@@ -309,7 +354,7 @@ export function PlanSheetCard({
         )}
 
         {sheet && (
-          <div className="flex flex-col gap-3">
+          <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-3">
             <div className="flex min-w-0 flex-col gap-0.5">
               <a
                 href={sheet.url}
@@ -333,7 +378,7 @@ export function PlanSheetCard({
                 </Text>
               )}
             </div>
-            <div className="flex flex-wrap items-center gap-2">
+            <div className="flex items-center gap-2">
               {sheet.pendingCount > 0 && !needsGoogle && (
                 <Button type="button" size="sm" onClick={() => void openReview(planId)} disabled={busy}>
                   Review {sheet.pendingCount} change{sheet.pendingCount === 1 ? "" : "s"}
@@ -345,66 +390,78 @@ export function PlanSheetCard({
                   Check now
                 </Button>
               )}
-              {setup.connected && (
-                <Button
-                  type="button"
-                  variant="ghost"
-                  size="sm"
-                  onClick={() => (setup.picker ? void choose() : setChanging((on) => !on))}
-                  disabled={busy}
-                >
-                  Change spreadsheet
-                </Button>
-              )}
-              <ConfirmAction
-                title="Remove this spreadsheet from the plan?"
-                description="The plan stops checking it. The spreadsheet itself and the plan's entries stay as they are."
-                confirmLabel="Remove"
-                onConfirm={() =>
-                  startTransition(async () => {
-                    await runAction(detachPlanSheetAction(planId), {
-                      success: "Spreadsheet removed",
-                      failure: "The spreadsheet could not be removed",
-                    });
-                  })
-                }
-              >
-                <Button type="button" variant="ghost" size="sm" disabled={busy}>
-                  Remove
-                </Button>
-              </ConfirmAction>
+              <DropdownMenu>
+                <DropdownMenuTrigger asChild>
+                  <Button type="button" variant="ghost" size="icon-sm" aria-label="More options" disabled={busy}>
+                    <MoreHorizontal />
+                  </Button>
+                </DropdownMenuTrigger>
+                <DropdownMenuContent align="end" className="w-56">
+                  {setup.connected && (
+                    <DropdownMenuItem onSelect={() => (setup.picker ? void choose() : setChanging((on) => !on))}>
+                      <Replace />
+                      Change spreadsheet
+                    </DropdownMenuItem>
+                  )}
+                  <DropdownMenuItem variant="destructive" onSelect={() => setConfirming("remove")}>
+                    <Trash2 />
+                    Remove spreadsheet
+                  </DropdownMenuItem>
+                  {setup.connected && (
+                    <>
+                      <DropdownMenuSeparator />
+                      {setup.googleEmail && (
+                        <DropdownMenuLabel className="text-xs font-normal text-muted-foreground">
+                          {setup.googleEmail}
+                        </DropdownMenuLabel>
+                      )}
+                      <DropdownMenuItem onSelect={() => setConfirming("disconnect")}>
+                        <Unplug />
+                        Disconnect Google
+                      </DropdownMenuItem>
+                    </>
+                  )}
+                </DropdownMenuContent>
+              </DropdownMenu>
             </div>
           </div>
         )}
 
-        {setup.connected && (
+        {setup.connected && !sheet && (
           <Text variant="small" className="flex flex-wrap items-center gap-x-2">
             Connected{setup.googleEmail ? ` as ${setup.googleEmail}` : " to Google"}
-            <ConfirmAction
-              title="Disconnect Google?"
-              description="The app loses access to your spreadsheets. Any spreadsheet attached to a plan stays attached but cannot be checked until you connect again."
-              confirmLabel="Disconnect"
-              onConfirm={() =>
-                startTransition(async () => {
-                  await runAction(disconnectGoogleAction(), {
-                    success: "Google disconnected",
-                    failure: "Google could not be disconnected",
-                  });
-                })
-              }
+            <button
+              type="button"
+              className="rounded-sm underline underline-offset-4 outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring/50"
+              onClick={() => setConfirming("disconnect")}
+              disabled={busy}
             >
-              <button
-                type="button"
-                className="rounded-sm underline underline-offset-4 outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring/50"
-                disabled={busy}
-              >
-                Disconnect
-              </button>
-            </ConfirmAction>
+              Disconnect
+            </button>
           </Text>
         )}
       </CardContent>
 
+      <AlertDialog open={confirming !== null} onOpenChange={(open) => !open && setConfirming(null)}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>
+              {confirming === "disconnect" ? "Disconnect Google?" : "Remove this spreadsheet from the plan?"}
+            </AlertDialogTitle>
+            <AlertDialogDescription>
+              {confirming === "disconnect"
+                ? "The app loses access to your spreadsheets. Any spreadsheet attached to a plan stays attached but cannot be checked until you connect again."
+                : "The plan stops checking it. The spreadsheet itself and the plan's entries stay as they are."}
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Keep it</AlertDialogCancel>
+            <AlertDialogAction variant="destructive" onClick={confirming === "disconnect" ? disconnect : remove}>
+              {confirming === "disconnect" ? "Disconnect" : "Remove"}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
       {review && <SheetReviewDialog key={review.planId} review={review} onClose={closeReview} />}
       {run && (
         <SheetCheckDialog

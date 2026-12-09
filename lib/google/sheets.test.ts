@@ -47,6 +47,11 @@ describe("spreadsheetText", () => {
     expect(truncated).toBe(false);
   });
 
+  it("skips a row of nothing but unticked checkboxes", () => {
+    const { text } = spreadsheetText(sheet([["Item", "Paid"], ["", "FALSE"], ["Rent", "FALSE"]]));
+    expect(text).toBe("## Tab: 2026\n1\tItem\tPaid\n3\tRent\tFALSE");
+  });
+
   it("cuts a sheet too long for one model call, and says so", () => {
     const rows = Array.from({ length: 5000 }, (_, i) => [`Item ${i}`, "1234.56", "monthly"]);
     const { text, truncated } = spreadsheetText(sheet(rows));

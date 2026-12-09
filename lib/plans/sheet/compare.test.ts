@@ -5,7 +5,7 @@ vi.mock("@/lib/services/plans-assistant-service", () => ({
   previewPlanChanges: vi.fn(),
 }));
 
-import { refusedSheetChange } from "./compare";
+import { planDatedAmounts, refusedSheetChange } from "./compare";
 
 const PLAN = "11111111-1111-4111-8111-111111111111";
 const OTHER = "22222222-2222-4222-8222-222222222222";
@@ -30,5 +30,22 @@ describe("what a spreadsheet may ask a plan to change", () => {
       refusedSheetChange({ op: "update_plan", planId: PLAN, settings: { savingsToday: 1, name: "Hacked" } }, PLAN)
     ).toContain("name");
     expect(refusedSheetChange({ op: "update_plan", planId: PLAN, settings: {} }, PLAN)).toContain("nothing");
+  });
+});
+
+describe("the plan's dated amounts", () => {
+  it("are its one-off incomes and expenses", () => {
+    const plan = {
+      incomes: [
+        { kind: "one_time", date: "2030-08-15", amount: "25642.00" },
+        { kind: "recurring", date: null, amount: "3500.00" },
+      ],
+      expenses: [{ kind: "one_time", date: "2031-01-01", amount: "75000.00" }],
+    };
+    expect(planDatedAmounts(plan)).toEqual([
+      { date: "2030-08-15", amount: 25642 },
+      { date: "2031-01-01", amount: 75000 },
+    ]);
+    expect(planDatedAmounts(null)).toEqual([]);
   });
 });

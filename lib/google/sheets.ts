@@ -1,5 +1,7 @@
 import { createHash } from "node:crypto";
 
+import { calendarText, type CalendarClock } from "@/lib/google/sheet-calendar";
+
 /** One tab of a spreadsheet, as the cells read on screen. */
 export type SheetTab = { title: string; rows: string[][] };
 export type Spreadsheet = { title: string; tabs: SheetTab[] };
@@ -90,19 +92,27 @@ function trimRows(rows: string[][]): string[][] {
   return trimmed.slice(0, end);
 }
 
+/** A cell that says something: not blank, and not a checkbox left unticked. */
+const filled = (cell: string): boolean => cell.trim() !== "" && cell !== "FALSE";
+
 /** What one model call is given of a sheet, in characters. */
 const MAX_TEXT = 60_000;
 
 /**
  * The sheet as text for the model: each tab under its name, a row per line,
- * cells tab-separated and prefixed with their row number.
+ * cells tab-separated and prefixed with their row number. Given a clock, a tab
+ * laid out as a calendar comes by column instead (`calendarText`).
  */
-export function spreadsheetText(sheet: Spreadsheet): { text: string; truncated: boolean } {
+export function spreadsheetText(
+  sheet: Spreadsheet,
+  clock?: CalendarClock
+): { text: string; truncated: boolean } {
   const parts = sheet.tabs.map((tab) => {
-    const rows = trimRows(tab.rows)
-      .map((row, i) => (row.length > 0 ? `${i + 1}\t${row.join("\t")}` : null))
+    const trimmed = trimRows(tab.rows);
+    const rows = trimmed
+      .map((row, i) => (row.some(filled) ? `${i + 1}\t${row.join("\t")}` : null))
       .filter((row): row is string => row !== null);
-    return `## Tab: ${tab.title}\n${rows.join("\n")}`;
+    return `## Tab: ${tab.title}\n${(clock && calendarText(trimmed, clock)) ?? rows.join("\n")}`;
   });
   const text = parts.join("\n\n");
   return text.length > MAX_TEXT

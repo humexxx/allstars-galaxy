@@ -26,7 +26,7 @@ import {
   spreadsheetText,
   spreadsheetUrl,
 } from "@/lib/google/sheets";
-import { findSheetDifferences } from "@/lib/plans/sheet/compare";
+import { findSheetDifferences, planDatedAmounts } from "@/lib/plans/sheet/compare";
 import type { PlanChangeInput } from "@/schemas/plans-assistant";
 import type { PlanChangeLine } from "@/types/plans-assistant";
 import type {
@@ -72,6 +72,13 @@ export async function removeGoogleConnection(userId: string): Promise<void> {
     // A token that no longer opens has nothing left to revoke.
   }
 }
+
+/**
+ * How far ahead a calendar in a sheet is compared. Further out the figures are
+ * guesses the user will rewrite, and every extra year is more for the model
+ * to reconcile; what lies beyond is picked up as it comes nearer.
+ */
+const SHEET_MONTHS_AHEAD = 24;
 
 /**
  * A link Google no longer honours is removed, so the card stops calling the
@@ -319,7 +326,12 @@ export async function checkPlanSheet(
       );
     }
 
-    const { text, truncated } = spreadsheetText(spreadsheet);
+    const plan = await getAssistantPlan(c, planId);
+    const { text, truncated } = spreadsheetText(spreadsheet, {
+      today: c.today.toISOString().slice(0, 10),
+      dated: planDatedAmounts(plan),
+      monthsAhead: SHEET_MONTHS_AHEAD,
+    });
     onStage?.({
       stage: "comparing",
       tabs: spreadsheet.tabs.length,
@@ -332,7 +344,7 @@ export async function checkPlanSheet(
       effort: ai.effort,
       context: c,
       planId,
-      plan: await getAssistantPlan(c, planId),
+      plan,
       sheetTitle: spreadsheet.title,
       sheetText: text,
       truncated,

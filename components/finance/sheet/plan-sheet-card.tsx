@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState, useTransition } from "react";
+import { useEffect, useState, useSyncExternalStore, useTransition } from "react";
 
 import { useRouter } from "next/navigation";
 import { ExternalLink, RefreshCw, TriangleAlert } from "lucide-react";
@@ -16,7 +16,7 @@ import { Card, CardContent } from "@/components/ui/card";
 import { ConfirmAction } from "@/components/ui/confirm-action";
 import { Input } from "@/components/ui/input";
 import { Spinner } from "@/components/ui/spinner";
-import { Text } from "@/components/ui/typography";
+import { Code, Text } from "@/components/ui/typography";
 import { runAction } from "@/lib/actions/run";
 import { useReaderTimeZone } from "@/components/reader-time-zone";
 import { formatDateTime } from "@/lib/utils/date";
@@ -74,6 +74,14 @@ export function PlanSheetCard({
     router.replace(`/portal/finance/plans/${planId}?tab=settings`, { scroll: false });
   }, [signInResult, planId, router]);
 
+  // Empty on the server, then this origin: the URI to register is the one being looked at.
+  const origin = useSyncExternalStore(
+    () => () => undefined,
+    () => window.location.origin,
+    () => ""
+  );
+  const redirectUri = `${origin}/api/google/callback`;
+
   const connectHref = `/api/google/connect?returnTo=${encodeURIComponent(
     `/portal/finance/plans/${planId}?tab=settings`
   )}`;
@@ -119,7 +127,27 @@ export function PlanSheetCard({
           </div>
         </div>
 
-        {!setup.connected && !sheet && (
+        {!setup.configured && (
+          <div className="flex flex-col gap-2 rounded-lg bg-muted/40 p-4">
+            <Text weight="medium">Not set up on this server yet</Text>
+            <Text variant="small">
+              Only admins see this. Attaching a spreadsheet needs a Google sign-in for the app:
+            </Text>
+            <ol className="flex list-decimal flex-col gap-1 pl-5 text-sm text-muted-foreground">
+              <li>In Google Cloud, enable the Google Sheets API.</li>
+              <li>
+                Create an OAuth client of type “Web application” with the redirect URI{" "}
+                <Code>{redirectUri}</Code>
+              </li>
+              <li>
+                Set <Code>GOOGLE_CLIENT_ID</Code> and <Code>GOOGLE_CLIENT_SECRET</Code> in the server&apos;s
+                environment, then restart it.
+              </li>
+            </ol>
+          </div>
+        )}
+
+        {setup.configured && !setup.connected && !sheet && (
           <div className="flex flex-col gap-3 rounded-lg bg-muted/40 p-4">
             <ol className="flex flex-col gap-1 text-sm">
               <li>

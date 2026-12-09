@@ -33,6 +33,7 @@ const setup = (over: Partial<PlanSheetSetup>): PlanSheetSetup => ({
   connected: false,
   googleEmail: null,
   sheet: null,
+  configured: true,
   ...over,
 });
 
@@ -55,6 +56,13 @@ describe("PlanSheetCard", () => {
     render(<PlanSheetCard planId={PLAN} setup={setup({})} signInResult="scope" />);
     expect(screen.getByText("One permission was left out")).toBeTruthy();
     expect(screen.getByRole("link", { name: "Continue with Google" })).toBeTruthy();
+  });
+
+  it("tells an admin what to set up where the server has no Google sign-in", () => {
+    render(<PlanSheetCard planId={PLAN} setup={setup({ configured: false })} />);
+    expect(screen.getByText("Not set up on this server yet")).toBeTruthy();
+    expect(screen.getByText("http://localhost:3000/api/google/callback")).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Connect Google" })).toBeNull();
   });
 
   it("asks for the link once Google is connected", () => {

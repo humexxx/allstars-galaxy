@@ -71,7 +71,7 @@ export function SportsAssistant(): React.ReactElement {
     <>
       <AssistantButton label="Open the sports assistant" onClick={() => setOpen(true)} hidden={open} />
 
-      <ChatWindow open={open} onOpenChange={setOpen} phone={phone} slot="sports-assistant-window" focus={input}>
+      <ChatWindow open={open} onOpenChange={setOpen} phone={phone} slot="sports-assistant-window" focus={input} warm="sports">
         <ChatHeader
           title="Sports assistant"
           description="Ask about results, tables and news, find a page, or change your favourite sports."

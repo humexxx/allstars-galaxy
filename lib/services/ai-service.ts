@@ -4,7 +4,7 @@ import { eq, sql } from "drizzle-orm";
 
 import { db } from "@/db";
 import { aiSettings, aiUsage } from "@/db/schema";
-import { aiCost, aiModel, type AiTokenUsage } from "@/lib/ai/models";
+import { aiCost, aiModel, aiRates, type AiTokenUsage } from "@/lib/ai/models";
 import type { UpdateAiSettingsData } from "@/schemas/ai-settings";
 import type { AiSettings, AiUsageSummary } from "@/types/ai";
 
@@ -40,7 +40,7 @@ export async function recordAiUsage(entry: {
   model: string;
   usage: AiTokenUsage;
 }): Promise<void> {
-  const model = aiModel(entry.model);
+  const model = aiRates(entry.model);
   await db.insert(aiUsage).values({
     userId: entry.userId,
     feature: entry.feature,

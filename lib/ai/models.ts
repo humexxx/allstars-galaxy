@@ -60,7 +60,8 @@ export const AI_MODELS: readonly AiModel[] = [
 /** Web search is billed per search on top of the tokens its results add. */
 export const WEB_SEARCH_USD = 0.01;
 
-export const DEFAULT_AI_MODEL = AI_MODELS[0].id;
+/** What answers until an admin picks another: nothing the assistants do needs long reasoning. */
+export const DEFAULT_AI_MODEL = "claude-haiku-5-5";
 
 export const AI_MODEL_IDS = AI_MODELS.map((m) => m.id) as [string, ...string[]];
 
@@ -68,6 +69,16 @@ export const AI_MODEL_IDS = AI_MODELS.map((m) => m.id) as [string, ...string[]];
 export const MONTHLY_AI_CREDIT_USD = 100;
 
 export function aiModel(id: string | null | undefined): AiModel {
+  return (
+    AI_MODELS.find((m) => m.id === id) ?? AI_MODELS.find((m) => m.id === DEFAULT_AI_MODEL) ?? AI_MODELS[0]
+  );
+}
+
+/**
+ * The rates a response is booked at. A model outside the list (a safety
+ * fallback's) is priced as the dearest one, so the spend shown never runs low.
+ */
+export function aiRates(id: string): AiModel {
   return AI_MODELS.find((m) => m.id === id) ?? AI_MODELS[0];
 }
 

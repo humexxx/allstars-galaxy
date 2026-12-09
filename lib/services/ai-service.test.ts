@@ -36,12 +36,12 @@ afterEach(() => {
 describe("getAiSettings", () => {
   it("is the defaults until somebody saves", async () => {
     selects.push([]);
-    expect(await getAiSettings()).toEqual({ model: "claude-opus-5-5", apiKeyExpiresOn: null });
+    expect(await getAiSettings()).toEqual({ model: "claude-haiku-5-5", apiKeyExpiresOn: null });
   });
 
   it("falls back to the default when the saved model is no longer offered", async () => {
     selects.push([{ model: "claude-retired", apiKeyExpiresOn: "2027-10-19" }]);
-    expect(await getAiSettings()).toEqual({ model: "claude-opus-5-5", apiKeyExpiresOn: "2027-10-19" });
+    expect(await getAiSettings()).toEqual({ model: "claude-haiku-5-5", apiKeyExpiresOn: "2027-10-19" });
   });
 });
 
@@ -77,7 +77,7 @@ describe("recordAiUsage", () => {
       model: "claude-opus-4-8",
       usage: { input_tokens: 0, output_tokens: 1000 },
     });
-    // Priced at the default's rates ($20 out per million).
+    // Priced at the dearest listed rates ($20 out per million).
     expect(calls.insert[0]).toMatchObject({ model: "claude-opus-4-8", costUsd: "0.020000" });
   });
 });

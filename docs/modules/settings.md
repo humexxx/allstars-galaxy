@@ -26,7 +26,7 @@ Road Paths, playing the sport on screen on Sports, reading a map on Travel.
 
 ## Services — `/lib/services/`
 - `user-preferences-service.ts` — `getUserPreferences` (returns defaults when the user has no row) / `setShowContextAvatar` / `setMascotCharacter` (upserts; a stored character the app no longer knows reads as the default)
-- `ai-service.ts` — `getAiSettings` (defaults when there is no row; a retired model reads as the default), `updateAiSettings` (upsert of the one row), `recordAiUsage` (one Claude call's tokens and cost), `getAiUsageSummary(timeZone, today)` (today and the last six calendar months, reader's zone)
+- `ai-service.ts` — `getAiSettings` (defaults when there is no row; a retired model reads as the default, `DEFAULT_AI_MODEL`: Claude Haiku 5.5 since 2026-12-09; a call answered by a model outside the list is priced at the dearest rates, `aiRates`), `updateAiSettings` (upsert of the one row), `recordAiUsage` (one Claude call's tokens and cost), `getAiUsageSummary(timeZone, today)` (today and the last six calendar months, reader's zone)
 
 ## Schemas — `/schemas/`
 - `user-preferences.ts` — `setShowContextAvatarSchema` / `SetShowContextAvatarData`, `setMascotCharacterSchema` / `SetMascotCharacterData` (one of `MASCOT_CHARACTERS`)
@@ -67,3 +67,5 @@ Road Paths, playing the sport on screen on Sports, reading a map on Travel.
   daily once expired), each named after the expiry date so a new key starts
   over, and each shown once per browser (`localStorage`).
 - Assistants (2026-11-20): one `assistantClient()` (60s timeout, one retry) for all four; no model call starts within 20s of the routes' 120s limit, and tokens of a cut or failed stream are recorded. A travel undo receipt restores only while the row still carries the `updatedAt` the Apply left.
+
+- **Effort and warm-up** (2026-12-09). Every assistant call runs at `ASSISTANT_EFFORT` (`low`, `lib/ai/assistant/converse.ts`); it is a constant, not a setting. `converse` marks the system prompt as a cache point of its own, and opening any chat window posts to `/api/assistant/warm` (`{ assistant }`), which writes that cache with a `max_tokens: 0` request (`warmAssistant`: no output, only the cache write is billed, booked under the assistant's own feature) so the first message does not pay for it. Tools and system are the same bytes for every user, so one warm-up per assistant and model serves everybody for four minutes (`warm-claim.ts`, per server instance).

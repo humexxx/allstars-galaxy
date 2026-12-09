@@ -26,6 +26,52 @@ export function assistantClient(): Anthropic {
   return new Anthropic({ timeout: CALL_TIMEOUT_MS, maxRetries: 1 });
 }
 
+/**
+ * How much the model reasons before it answers. The assistants read, match and
+ * fill in forms: low is the fast setting and loses nothing there.
+ */
+export type AssistantEffort = "low" | "medium" | "high";
+export const ASSISTANT_EFFORT: AssistantEffort = "low";
+
+/**
+ * The system prompt with a cache point of its own. Tools and system are the
+ * same bytes for every user, so this is the entry `warmAssistant` writes ahead
+ * of the first message and every conversation then reads.
+ */
+function cachedSystem(system: string): Anthropic.Beta.BetaTextBlockParam[] {
+  return [{ type: "text", text: system, cache_control: { type: "ephemeral" } }];
+}
+
+/**
+ * Writes the cache for an assistant's tools and system prompt without asking
+ * the model anything (`max_tokens: 0`: no output, only the cache write is
+ * billed). Sent when a chat opens, so the first message finds it warm. Effort
+ * is part of what is cached and must be the one `converse` sends.
+ */
+export async function warmAssistant({
+  client,
+  model,
+  system,
+  tools,
+  effort = ASSISTANT_EFFORT,
+}: {
+  client: Pick<Anthropic, "beta">;
+  model: AiModel;
+  system: string;
+  tools: Anthropic.Beta.BetaToolUnion[];
+  effort?: AssistantEffort;
+}): Promise<AiTokenUsage> {
+  const message = await client.beta.messages.create({
+    model: model.id,
+    max_tokens: 0,
+    output_config: { effort },
+    system: cachedSystem(system),
+    tools,
+    messages: [{ role: "user", content: "warmup" }],
+  });
+  return message.usage;
+}
+
 type Block = Anthropic.Beta.BetaContentBlock;
 
 /** A conversation as the API stores it; the browser keeps it and sends it back. */
@@ -57,7 +103,7 @@ export async function converse({
   record,
   tag,
   truncated = "Your output was cut off. Try a smaller step.",
-  effort = "medium",
+  effort = ASSISTANT_EFFORT,
   signal,
 }: {
   client: Pick<Anthropic, "beta">;
@@ -81,7 +127,7 @@ export async function converse({
   /** What a tool call cut off by the token limit is answered with. */
   truncated?: string;
   /** How much the model reasons before it answers: less is faster. */
-  effort?: "low" | "medium" | "high";
+  effort?: AssistantEffort;
   signal?: AbortSignal;
 }): Promise<void> {
   let parseRetries = 0;
@@ -106,7 +152,7 @@ export async function converse({
           : {}),
         output_config: { effort },
         cache_control: { type: "ephemeral" },
-        system,
+        system: cachedSystem(system),
         tools,
         messages: [...history, ...added],
       },

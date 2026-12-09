@@ -393,7 +393,7 @@ export function TravelAssistant({ children }: { children?: ReactNode }) {
       {/* The review bar carries its own way back to the chat. */}
       <AssistantButton label="Open the travel assistant" onClick={openChat} hidden={open || Boolean(waiting)} />
 
-      <ChatWindow open={open} onOpenChange={setOpen} phone={phone} slot="travel-assistant-window" focus={input}>
+      <ChatWindow open={open} onOpenChange={setOpen} phone={phone} slot="travel-assistant-window" focus={input} warm="travel">
         <ChatHeader
           title="Travel assistant"
           description="Describe a trip or a change. Nothing is saved until you apply it."

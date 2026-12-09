@@ -185,9 +185,6 @@ export async function findSheetDifferences({
       send: () => undefined,
       record,
       tag: "plan-sheet",
-      // Matching rows to lines is close reading, not long reasoning, and
-      // every difference is put to the user before it counts.
-      effort: "low",
       signal: signal ? AbortSignal.any([done.signal, signal]) : done.signal,
     });
   } catch (err) {

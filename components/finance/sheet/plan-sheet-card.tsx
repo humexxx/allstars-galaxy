@@ -84,14 +84,10 @@ export function PlanSheetCard({
   // The picker is opening: a moment, shown on the button itself.
   const [opening, setOpening] = useState(false);
   const [run, setRun] = useState<SheetCheckRun | null>(null);
-  // The wizard can be closed while the check goes on; the ref lets the end of
-  // the check know whether anybody is still watching it.
-  const [watching, setWatching] = useState(false);
-  const watchingRef = useRef(false);
-  const watch = (on: boolean): void => {
-    watchingRef.current = on;
-    setWatching(on);
-  };
+  // The run in progress: what its Cancel aborts, and a number that tells a
+  // step finishing late that its run is no longer the one on screen.
+  const abortRef = useRef<AbortController | null>(null);
+  const runIdRef = useRef(0);
   const checking = run !== null && run.step !== null && !run.failure;
   const { review, openReview, closeReview } = useSheetReview();
   const [asking, setAsking] = useState<GooglePermissionReason | null>(() => explainedResult(signInResult));
@@ -113,18 +109,27 @@ export function PlanSheetCard({
 
   const fail = (at: SheetCheckStep, message: string): void => {
     setRun((r) => (r ? { ...r, failure: { at, message } } : r));
-    if (!watchingRef.current) toast.error(message);
   };
 
   /** Reads the sheet and compares it, reporting each step to the wizard. */
   const runCheck = async (): Promise<void> => {
+    const controller = new AbortController();
+    abortRef.current = controller;
     let at: SheetCheckStep = "reading";
-    const result = await checkPlanSheet(planId, true, (stage) => {
-      at = stage.stage;
-      setRun((r) =>
-        r ? { ...r, step: stage.stage, read: stage.stage === "comparing" ? { tabs: stage.tabs, rows: stage.rows } : r.read } : r
-      );
-    });
+    const result = await checkPlanSheet(
+      planId,
+      true,
+      (stage) => {
+        at = stage.stage;
+        setRun((r) =>
+          r
+            ? { ...r, step: stage.stage, read: stage.stage === "comparing" ? { tabs: stage.tabs, rows: stage.rows } : r.read }
+            : r
+        );
+      },
+      controller.signal
+    );
+    if (controller.signal.aborted) return;
     router.refresh();
     if ("error" in result) return fail(at, result.error);
     if (result.status === "error") return fail(at, result.message);
@@ -133,26 +138,30 @@ export function PlanSheetCard({
         ? { kind: "pending", count: result.sheet.pendingCount }
         : { kind: result.status };
     setRun((r) => (r ? { ...r, step: null, outcome, name: result.sheet.title ?? r.name } : r));
-    // Nobody watching: say how it ended where they will see it.
-    if (watchingRef.current) return;
-    if (outcome.kind === "pending") {
-      toast(`Your spreadsheet has ${outcome.count} change${outcome.count === 1 ? "" : "s"} for the plan`, {
-        id: `plan-sheet-${planId}`,
-        duration: Infinity,
-        closeButton: true,
-        action: { label: "Review", onClick: () => void openReview(planId) },
-      });
-    } else if (outcome.kind === "up-to-date") toast.success("Your plan matches the spreadsheet");
   };
 
-  const start = (name: string | null, withAttach: boolean): void => {
+  const start = (name: string | null, withAttach: boolean): number => {
     setRun({ name, withAttach, step: withAttach ? "attaching" : "reading", read: null, outcome: null, failure: null });
-    watch(true);
+    runIdRef.current += 1;
+    return runIdRef.current;
+  };
+
+  /**
+   * Stops the run on screen. The read and the model call are aborted on the
+   * server through the request; attaching is one short write and is let
+   * finish, so a sheet cancelled there stays attached, unchecked.
+   */
+  const cancel = (): void => {
+    runIdRef.current += 1;
+    abortRef.current?.abort();
+    abortRef.current = null;
+    setRun(null);
+    router.refresh();
   };
 
   /** Attaches the spreadsheet `link` names, then checks it: the wizard's whole run. */
   const attachAndCheck = async (link: string, name: string | null): Promise<boolean> => {
-    start(name, true);
+    const id = start(name, true);
     let attached: Awaited<ReturnType<typeof attachPlanSheetAction>>;
     try {
       attached = await attachPlanSheetAction({ planId, link });
@@ -165,6 +174,7 @@ export function PlanSheetCard({
       return false;
     }
     router.refresh();
+    if (runIdRef.current !== id) return true;
     setRun((r) => (r ? { ...r, step: "reading", name: attached.data.title ?? r.name } : r));
     await runCheck();
     return true;
@@ -207,6 +217,9 @@ export function PlanSheetCard({
     start(sheet?.title ?? null, false);
     void runCheck();
   };
+
+  // Leaving the page with a check running stops it, as closing its dialog does.
+  useEffect(() => () => abortRef.current?.abort(), []);
 
   const busy = isPending || opening || checking;
 
@@ -314,17 +327,6 @@ export function PlanSheetCard({
                     ? `Last checked ${formatDateTime(sheet.lastCheckedAt, timeZone)}`
                     : "Not checked yet"}
               </Text>
-              {checking && !watching && (
-                <div>
-                  <button
-                    type="button"
-                    className="rounded-sm text-xs underline underline-offset-4 outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring/50"
-                    onClick={() => watch(true)}
-                  >
-                    Show progress
-                  </button>
-                </div>
-              )}
               {sheet.lastError && !checking && (
                 <Text variant="small" role="alert" className="text-destructive">
                   {sheet.lastError}
@@ -404,12 +406,12 @@ export function PlanSheetCard({
       </CardContent>
 
       {review && <SheetReviewDialog key={review.planId} review={review} onClose={closeReview} />}
-      {run && watching && (
+      {run && (
         <SheetCheckDialog
           run={run}
-          onClose={() => watch(false)}
+          onClose={() => (checking ? cancel() : setRun(null))}
           onReview={() => {
-            watch(false);
+            setRun(null);
             void openReview(planId);
           }}
         />

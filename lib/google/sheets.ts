@@ -21,11 +21,11 @@ export function spreadsheetUrl(id: string): string {
 /** A workbook with more tabs than this is not a personal budget; the rest is left unread. */
 const MAX_TABS = 12;
 
-async function sheetsGet(accessToken: string, path: string): Promise<unknown> {
+async function sheetsGet(accessToken: string, path: string, signal?: AbortSignal): Promise<unknown> {
   const response = await fetch(`https://sheets.googleapis.com/v4/spreadsheets/${path}`, {
     headers: { Authorization: `Bearer ${accessToken}` },
     cache: "no-store",
-    signal: AbortSignal.timeout(15_000),
+    signal: signal ? AbortSignal.any([signal, AbortSignal.timeout(15_000)]) : AbortSignal.timeout(15_000),
   });
   if (response.status === 404) throw new SheetReadError("That spreadsheet was not found");
   if (response.status === 403) {
@@ -36,10 +36,11 @@ async function sheetsGet(accessToken: string, path: string): Promise<unknown> {
 }
 
 /** Every visible tab's cells, formatted as the user sees them. */
-export async function readSpreadsheet(accessToken: string, id: string): Promise<Spreadsheet> {
+export async function readSpreadsheet(accessToken: string, id: string, signal?: AbortSignal): Promise<Spreadsheet> {
   const meta = (await sheetsGet(
     accessToken,
-    `${id}?fields=properties.title,sheets.properties(title,sheetType,hidden)`
+    `${id}?fields=properties.title,sheets.properties(title,sheetType,hidden)`,
+    signal
   )) as {
     properties?: { title?: string };
     sheets?: { properties?: { title?: string; sheetType?: string; hidden?: boolean } }[];
@@ -54,7 +55,8 @@ export async function readSpreadsheet(accessToken: string, id: string): Promise<
   const ranges = titles.map((t) => `ranges=${encodeURIComponent(`'${t.replace(/'/g, "''")}'`)}`).join("&");
   const values = (await sheetsGet(
     accessToken,
-    `${id}/values:batchGet?${ranges}&valueRenderOption=FORMATTED_VALUE&majorDimension=ROWS`
+    `${id}/values:batchGet?${ranges}&valueRenderOption=FORMATTED_VALUE&majorDimension=ROWS`,
+    signal
   )) as { valueRanges?: { values?: unknown[][] }[] };
 
   return {

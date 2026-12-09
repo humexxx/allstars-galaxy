@@ -76,10 +76,12 @@ describe("SheetCheckDialog", () => {
     expect(screen.getByRole("alert").textContent).toBe("Google no longer allows access.");
   });
 
-  it("can be left while the check goes on", () => {
+  it("cancels from its own button, and not from Escape", () => {
     const onClose = vi.fn();
     render(<SheetCheckDialog run={run({ step: "comparing" })} onClose={onClose} onReview={noop} />);
-    fireEvent.click(screen.getByRole("button", { name: "Keep working, tell me when it is done" }));
-    expect(onClose).toHaveBeenCalled();
+    fireEvent.keyDown(document.activeElement ?? document.body, { key: "Escape" });
+    expect(onClose).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
+    expect(onClose).toHaveBeenCalledTimes(1);
   });
 });

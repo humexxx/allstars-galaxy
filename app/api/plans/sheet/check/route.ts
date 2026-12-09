@@ -7,7 +7,7 @@ import { googleConfig } from "@/lib/google/oauth";
 import { planOperationContext } from "@/lib/services/finance-plan-operations";
 import { getEffectiveContext } from "@/lib/services/impersonation";
 import { isModuleEnabled } from "@/lib/services/module-access-service";
-import { checkPlanSheet } from "@/lib/services/plan-sheet-service";
+import { CheckCancelled, checkPlanSheet } from "@/lib/services/plan-sheet-service";
 import { idSchema } from "@/schemas/common";
 import type { PlanSheetCheckEvent } from "@/types/plan-sheet";
 
@@ -46,27 +46,44 @@ export async function POST(request: Request): Promise<Response> {
   const options = { manual: parsed.data.manual === true, spendUserId: ctx.realUser.id };
 
   if (parsed.data.progress) {
+    // The wizard's check is the user's to stop: closing it aborts the request,
+    // and that reaches Google and the model through this signal. A page's
+    // background check below is not tied to the page that started it.
+    const cancel = new AbortController();
+    request.signal.addEventListener("abort", () => cancel.abort(), { once: true });
     const encoder = new TextEncoder();
     const stream = new ReadableStream<Uint8Array>({
       async start(controller) {
         const send = (event: PlanSheetCheckEvent): void => {
+          if (cancel.signal.aborted) return;
           try {
             controller.enqueue(encoder.encode(`${JSON.stringify(event)}\n`));
           } catch {
-            // The browser left; the check still finishes and stores what it finds.
+            cancel.abort();
           }
         };
         try {
-          send({ result: await checkPlanSheet(context, parsed.data.planId, { ...options, onStage: send }) });
+          send({
+            result: await checkPlanSheet(context, parsed.data.planId, {
+              ...options,
+              onStage: send,
+              signal: cancel.signal,
+            }),
+          });
         } catch (err) {
-          if (!(err instanceof Refusal)) console.error("[plan-sheet] check route failed:", err);
-          send({ error: err instanceof Refusal ? err.message : "The spreadsheet could not be checked" });
+          if (!(err instanceof CheckCancelled)) {
+            if (!(err instanceof Refusal)) console.error("[plan-sheet] check route failed:", err);
+            send({ error: err instanceof Refusal ? err.message : "The spreadsheet could not be checked" });
+          }
         }
         try {
           controller.close();
         } catch {
           // Already closed by the browser leaving.
         }
+      },
+      cancel() {
+        cancel.abort();
       },
     });
     return new Response(stream, {

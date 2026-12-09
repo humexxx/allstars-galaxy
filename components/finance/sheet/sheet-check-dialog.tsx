@@ -115,7 +115,8 @@ function ending(run: SheetCheckRun): { title: string; text: string } {
  * A spreadsheet check, step by step: attaching it (the first time), reading
  * it, comparing it with the plan, and how it came out. The comparison is a
  * model call of most of a minute, and a bare spinner for that long reads as a
- * hang. Closing it does not stop the check: what it finds waits on the card.
+ * hang. It closes only by its own buttons, and closing it while it runs
+ * cancels the check (`onClose`).
  */
 export function SheetCheckDialog({
   run,
@@ -137,14 +138,20 @@ export function SheetCheckDialog({
         if (!next) onClose();
       }}
     >
-      <DialogContent className="sm:max-w-md">
+      {/* Only its own buttons close it: while it runs, closing is cancelling,
+          and that should never happen from a stray click beside it. */}
+      <DialogContent
+        className="sm:max-w-md"
+        onInteractOutside={(event) => event.preventDefault()}
+        onEscapeKeyDown={(event) => event.preventDefault()}
+      >
         <DialogHeader>
           <DialogTitle>{running ? "Checking your spreadsheet" : end.title}</DialogTitle>
           <DialogDescription>
             {running
               ? run.name
-                ? `“${run.name}” is being checked against your plan. Nothing changes until you review it.`
-                : "Nothing in your plan changes until you review it."
+                ? `“${run.name}” is being checked against your plan. Closing this cancels the check.`
+                : "Closing this cancels the check."
               : end.text}
           </DialogDescription>
         </DialogHeader>
@@ -190,7 +197,7 @@ export function SheetCheckDialog({
         <DialogFooter>
           {running ? (
             <Button type="button" variant="outline" onClick={onClose}>
-              Keep working, tell me when it is done
+              Cancel
             </Button>
           ) : run.outcome?.kind === "pending" ? (
             <>

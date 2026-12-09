@@ -226,6 +226,9 @@ export async function detachPlanSheet(userId: string, planId: string): Promise<v
 
 // ---------- the check ----------
 
+/** The check was stopped by its `signal`; nothing was stored. */
+export class CheckCancelled extends Error {}
+
 /**
  * Reads the plan's sheet and, when its content is not the one the user last
  * settled, has the model compare it with the plan. What it finds waits in
@@ -236,7 +239,8 @@ export async function detachPlanSheet(userId: string, planId: string): Promise<v
  * declined differences included.
  *
  * `spendUserId` is the account the model call is booked to. `onStage` hears
- * each step as it starts, for the wizard that shows a check in progress.
+ * each step as it starts, for the wizard that shows a check in progress, and
+ * `signal` stops it: the read, the model call, and anything it would store.
  */
 export async function checkPlanSheet(
   c: PlanOperationContext,
@@ -245,7 +249,13 @@ export async function checkPlanSheet(
     manual,
     spendUserId,
     onStage,
-  }: { manual: boolean; spendUserId: string; onStage?: (stage: PlanSheetStage) => void }
+    signal,
+  }: {
+    manual: boolean;
+    spendUserId: string;
+    onStage?: (stage: PlanSheetStage) => void;
+    signal?: AbortSignal;
+  }
 ): Promise<PlanSheetCheck> {
   const sheet = await sheetOf(c.userId, planId);
   if (!sheet) throw new Refusal("This plan has no spreadsheet attached");
@@ -295,7 +305,8 @@ export async function checkPlanSheet(
 
   try {
     onStage?.({ stage: "reading" });
-    const spreadsheet = await readSpreadsheet(await accessTokenFor(c.userId), row.spreadsheetId);
+    const spreadsheet = await readSpreadsheet(await accessTokenFor(c.userId), row.spreadsheetId, signal);
+    signal?.throwIfAborted();
     const hash = spreadsheetHash(spreadsheet);
 
     // The same content already compared: the proposal stands.
@@ -326,7 +337,9 @@ export async function checkPlanSheet(
       declined: manual ? [] : row.declined,
       record: (usage, answeredBy) =>
         recordAiUsage({ userId: spendUserId, feature: "plan-sheet", model: answeredBy, usage }),
+      signal,
     });
+    signal?.throwIfAborted();
 
     if (found.changes.length === 0) {
       return settled(
@@ -344,6 +357,12 @@ export async function checkPlanSheet(
       await save({ title: spreadsheet.title, pendingHash: hash, pendingProposal: proposal, lastError: null })
     );
   } catch (err) {
+    if (signal?.aborted) {
+      // Cancelled by the user: let go of the claim and leave the sheet exactly
+      // as it stood, with no check stamped and no error to explain.
+      await db.update(financePlanSheets).set({ checkingAt: null }).where(eq(financePlanSheets.id, row.id));
+      throw new CheckCancelled();
+    }
     const message =
       err instanceof GoogleAuthError || err instanceof SheetReadError
         ? err.message

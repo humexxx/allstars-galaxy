@@ -12,18 +12,20 @@ const FAILED = "The spreadsheet could not be checked";
 /**
  * Asks the server to check a plan's sheet; a model call, so it can take a
  * minute. With `onStage` the answer is streamed and each step is reported as
- * the server starts it.
+ * the server starts it; aborting `signal` stops the check on the server too.
  */
 export async function checkPlanSheet(
   planId: string,
   manual: boolean,
-  onStage?: (stage: PlanSheetStage) => void
+  onStage?: (stage: PlanSheetStage) => void,
+  signal?: AbortSignal
 ): Promise<PlanSheetCheck | { error: string }> {
   try {
     const response = await fetch("/api/plans/sheet/check", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ planId, manual, progress: onStage !== undefined }),
+      signal,
     });
     if (!onStage || !response.ok || !response.body) {
       const body = (await response.json()) as PlanSheetCheck | { error: string };

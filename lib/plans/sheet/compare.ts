@@ -99,6 +99,7 @@ export async function findSheetDifferences({
   truncated,
   declined,
   record,
+  signal,
 }: {
   client: Pick<Anthropic, "beta">;
   model: AiModel;
@@ -111,6 +112,8 @@ export async function findSheetDifferences({
   truncated: boolean;
   declined: readonly string[];
   record: (usage: AiTokenUsage, answeredBy: string) => Promise<void>;
+  /** The user cancelled the check: stop the model call. */
+  signal?: AbortSignal;
 }): Promise<SheetDifferences> {
   let found: SheetDifferences | null = null;
   // The report is the answer: once it is in, the model's closing words are
@@ -175,10 +178,10 @@ export async function findSheetDifferences({
       send: () => undefined,
       record,
       tag: "plan-sheet",
-      signal: done.signal,
+      signal: signal ? AbortSignal.any([done.signal, signal]) : done.signal,
     });
   } catch (err) {
-    if (!found) throw err;
+    if (!found || signal?.aborted) throw err;
   }
   if (!found) throw new Error("The model reported no comparison");
   return found;

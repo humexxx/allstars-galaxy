@@ -14,7 +14,7 @@ const MINE: InvestmentMethod = {
   name: "Safe Investment",
   description: "Steady monthly return",
   ownerUserId: "owner-1",
-  createdAt: null,
+  createdAt: new Date(0),
   riskLevel: "Low",
   monthlyRoi: "0.7000",
   enabled: true,

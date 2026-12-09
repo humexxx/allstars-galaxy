@@ -1,7 +1,7 @@
 # Auth
 
 > **Status:** Active
-> **Last reviewed:** 2026-12-06
+> **Last reviewed:** 2026-12-08
 
 ## Overview
 Supabase-backed authentication: email/password login, signup, password reset,
@@ -54,6 +54,7 @@ All four use `Alert` for form-level errors and `Field` + `FieldError` with
 
 ## DB tables
 - `auth.users` (Supabase managed) — referenced by `users` via FK
+- `users` — `role` and `updated_at` are NOT NULL and `created_at` exists since migration 0074 (rows from before it carry the migration's time). The `handle_new_user` trigger inserts no role: the column default (`user`) does
 
 ## Notes
 - **Three roles, and the role answers exactly one question**: may this account

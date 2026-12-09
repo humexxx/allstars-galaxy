@@ -519,6 +519,13 @@
       "when": 1796688608490,
       "tag": "0073_lyrical_franklin_richards",
       "breakpoints": true
+    },
+    {
+      "idx": 74,
+      "version": "7",
+      "when": 1796780851340,
+      "tag": "0074_pale_starjammers",
+      "breakpoints": true
     }
   ]
 }

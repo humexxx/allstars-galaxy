@@ -288,7 +288,7 @@ back to its fixture only when its feed has never answered.
   a link to one traveller, `show_prices` / `show_members` gate what it exposes,
   `expires_at` ends it (null: until revoked), `bundle_token` (nullable, indexed,
   migration 0071) ties the links made together for several trips
-- `trip_message_copies` (migration 0073) — the last itinerary message copied for each reader of a trip: `member_id` (null is the whole trip), `copied_at`, and `items` (jsonb: per item its title, category, days, the reader's own low/high figure and whether it had a booking link). One row a reader; cascades with the trip and with the traveller
+- `trip_message_copies` (migration 0073) — the last itinerary message copied for each reader of a trip: `member_id` (null is the whole trip), `copied_at`, and `items` (jsonb: per item its title, category, days, the reader's own low/high figure and whether it had a booking link). One row a reader; cascades with the trip and with the traveller One row a reader is a constraint since migration 0074 (`trip_message_copies_reader_uq`, nulls equal, so the whole trip is one reader too).
 - `trip_members` — who is going, with an optional fixed `share_percent`
 - `trip_visits` — places the user has been, logged for the map outside any trip:
   `place` as written (required), optional `started_on` / `ended_on`, `note`

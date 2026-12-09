@@ -1,7 +1,7 @@
 # Finance
 
 > **Status:** Active
-> **Last reviewed:** 2026-12-06
+> **Last reviewed:** 2026-12-08
 
 ## Overview
 Personal financial planning: users build *plans* (scenarios) with incomes,
@@ -206,6 +206,8 @@ gated on the `showContextAvatar` preference — see [Settings](./settings.md).
 - Cron job `/api/cron/daily` may write snapshots into this module — keep in sync with [Portfolio](./portfolio.md).
 - All actions wrap their handler in `safe()` from `@/lib/actions/safe` so service errors translate to `{ success: false, error: "Action failed" }` for the client. A service that turns the user down throws `Refusal` (`lib/errors/refusal.ts`), whose message `safe()` passes through ("Transaction is no longer pending", "Insufficient funds in source transaction"). `repriceContributionsAction` waits a minute between requests (`claimAppStateCooldown`).
 - `getPlanWithLines`, `listUserPlans`, `getMainPlan`, `getPortfolioValueForUser` and `getPortfolioWeightedMonthlyRoi` are wrapped in `React.cache()` so the dashboard cards, the plans layout and every projection on a plans page share one DB hit per request.
+- **A page's reads leave together.** Every query is a trip to the database, so the loaders are written to make as few in a row as they can (the dashboard made seven, now three): `getPlanWithLines` and `listUserPlansWithLines` read a plan's lines beside the plan (the lines are only handed back once the plan row proves the owner); `historyOwner` no longer looks the main plan up — the statement finds it (`finance-history.ts`); a projection's inputs (`projectionOptionsFor`) are read beside the latest confirmation, not after it; `getRecentMonthlySnapshots` takes the loaded plan, and `preloadRecentSnapshots` lets a caller still waiting on the plan start the history. Before adding an `await` in front of a read, check whether the read really needs its answer.
+- **Debt history is keyed.** Migration `0074_pale_starjammers` gave every debt, snapshot balance and confirmed balance its `debt_key` (the debt's own id where it had none — what `debtKeyOf` / `recordedDebtKey` already read), so a recorded balance still names its debt after the debt is deleted.
 - **The chart's today point IS the Today KPI.** `projectStateAt(baseline, …, today)` (computed on the server, passed as `today`) is the day-aware position; `alignTodayPoint` puts it on the chart's today point, and the sidebar's Total debt, the confirmation pre-fill and the dashboard tiles all read the same figure. The scenario ghost's today point is the base plan's own `projectStateAt`.
 - `saveConfirmation` checks that every `debtBalances[].debtId` belongs to the plan before writing; a foreign debt id would otherwise feed another plan's calibration.
 - `ProjectionChart` and `ComparePlansChart` are lazy-loaded via `next/dynamic({ ssr: false })` to keep recharts out of the initial bundle; `PlanCalendar` and `ProjectionTable` load the same way since neither is on screen until the reader switches view. `ComparePlansChart` memoises its derived series.

@@ -111,8 +111,8 @@ const TODO: BoardColumn = {
   name: "Todo",
   order: 0,
   isDone: false,
-  createdAt: null,
-  updatedAt: null,
+  createdAt: new Date(0),
+  updatedAt: new Date(0),
 };
 const WORKING: BoardColumn = { ...TODO, id: "c-working", name: "Working", order: 1 };
 const DONE: BoardColumn = { ...TODO, id: "c-done", name: "Done", order: 2, isDone: true };
@@ -131,8 +131,8 @@ function task(overrides: Partial<BoardTask> = {}): BoardTask & { column: BoardCo
     dueDate: null,
     completedAt: null,
     carryOverDeclinedAt: null,
-    createdAt: null,
-    updatedAt: null,
+    createdAt: new Date(0),
+    updatedAt: new Date(0),
     ...overrides,
   };
   const column = [TODO, WORKING, DONE].find((c) => c.id === base.columnId) ?? TODO;

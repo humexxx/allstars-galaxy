@@ -37,6 +37,13 @@ const FADE = 8;
 const TAPS = [11, 44.33, 77.67];
 
 const ARM_REST = -35;
+const FORE_REST = -40;
+/** Strides in one cycle: the walk keeps step with the road, so the arm can swing between ticks. */
+const STRIDES = 16;
+const HALF_STRIDE = 100 / (STRIDES * 2);
+/** How far the body tips into the walk, and into each tick. */
+const LEAN_WALK = 4;
+const LEAN_TAP = 7;
 
 const wrap = (x: number): number => ((((x + EDGE) % SPAN) + SPAN) % SPAN) - EDGE;
 /** Where something has to start for the road to bring it to `x` at moment `t`. */
@@ -75,21 +82,65 @@ function tickFrames(tap: number, out: number): Frame[] {
     : [[0, shown], [out, shown], [out + 0.1, hidden], ...pop, [100, shown]];
 }
 
-/** The arm's angle when the pencil touches the leaf. */
-const ARM_TAP = Math.round((Math.atan2(-(TAP_X - (HERO_X - 0.8)), POST_Y + LEAF_Y + 27) * 180) / Math.PI);
+/**
+ * The arm's angle when the pencil touches the leaf while the body leans `lean`
+ * degrees about its feet, which carries the shoulder along.
+ */
+function armTap(lean: number): number {
+  const r = (lean * Math.PI) / 180;
+  const shoulderX = HERO_X - 0.8 * Math.cos(r) + 27 * Math.sin(r);
+  const shoulderY = -0.8 * Math.sin(r) - 27 * Math.cos(r);
+  return Math.round((Math.atan2(-(TAP_X - shoulderX), POST_Y + LEAF_Y - shoulderY) * 180) / Math.PI - lean);
+}
+
+/** A joint swinging with the stride, forward as the near leg goes back, wherever no tick is under way. */
+function strideFrames(forward: number, back: number): Frame[] {
+  const clear = (p: number): boolean => TAPS.every((t) => p < t - 5 - HALF_STRIDE / 2 || p > t + 6 + HALF_STRIDE / 2);
+  return Array.from({ length: STRIDES * 2 + 1 }, (_, k): Frame => [k * HALF_STRIDE, rot(k % 2 === 0 ? forward : back)]).filter(([p]) => clear(p));
+}
 
 function armFrames(): Frame[] {
   return [
-    [0, rot(ARM_REST)],
+    ...strideFrames(ARM_REST - 10, ARM_REST + 10),
     ...TAPS.flatMap((t): Frame[] => [
       [t - 5, rot(ARM_REST)],
-      [t - 1.5, rot(ARM_TAP - 16)],
-      [t, rot(ARM_TAP)],
-      [t + 1, rot(ARM_TAP + 6)],
-      [t + 2, rot(ARM_TAP)],
+      [t - 1.5, rot(armTap(1) - 16)],
+      [t, rot(armTap(LEAN_TAP))],
+      [t + 1, rot(armTap(LEAN_TAP - 1) + 6)],
+      [t + 2, rot(armTap(LEAN_TAP - 2))],
       [t + 6, rot(ARM_REST)],
     ]),
-    [100, rot(ARM_REST)],
+  ];
+}
+
+/** The elbow: cocked as the pencil comes up, straight as it lands on the leaf. */
+function foreFrames(): Frame[] {
+  return [
+    ...strideFrames(FORE_REST - 8, FORE_REST + 8),
+    ...TAPS.flatMap((t): Frame[] => [
+      [t - 5, rot(FORE_REST)],
+      [t - 1.5, rot(-62)],
+      [t, rot(0)],
+      [t + 1, rot(0)],
+      [t + 2, rot(-4)],
+      [t + 6, rot(FORE_REST)],
+    ]),
+  ];
+}
+
+/** The body leans into the walk, rears a little before each tick and goes into it. */
+function bodyFrames(): Frame[] {
+  const walking = `transform: rotate(${LEAN_WALK}deg) scale(1, 1)`;
+  return [
+    [0, walking],
+    ...TAPS.flatMap((t): Frame[] => [
+      [t - 5, walking],
+      [t - 1.5, "transform: rotate(1deg) scale(0.99, 1.02)"],
+      [t, `transform: rotate(${LEAN_TAP}deg) scale(1.02, 0.98)`],
+      [t + 2, `transform: rotate(${LEAN_TAP - 2}deg) scale(1, 1)`],
+      [t + 6, walking],
+    ]),
+    [100, walking],
   ];
 }
 
@@ -140,15 +191,21 @@ const PEBBLES: Point[] = [
   [84, -3.5],
 ];
 
-/** The legs, the bob and the far arm keep their own short beat: a walk is not tied to the cycle. */
+const STRIDE = `calc(var(--ctxa-cycle) / ${STRIDES})`;
+
+/** The legs, the bob and the far arm repeat every stride, a whole number of them to the cycle. */
 const WALK = `
-  .rp-leg-near, .rp-leg-far { animation: rp-step 0.64s steps(1) infinite; }
-  .rp-leg-far { animation-delay: -0.32s; }
-  @keyframes rp-step { 0%, 100% { transform: rotate(24deg); } 25%, 75% { transform: rotate(0deg); } 50% { transform: rotate(-24deg); } }
-  .rp-bob { animation: rp-bob 0.32s ease-in-out infinite; }
+  .rp-leg-near, .rp-leg-far { animation: rp-step ${STRIDE} ease-in-out infinite; }
+  @keyframes rp-step { 0%, 100% { transform: rotate(24deg); } 50% { transform: rotate(-24deg); } }
+  .rp-shin-near, .rp-shin-far { animation: rp-knee ${STRIDE} ease-in-out infinite; }
+  @keyframes rp-knee { 0%, 100% { transform: rotate(18deg); } 22% { transform: rotate(50deg); } 48% { transform: rotate(4deg); } 85% { transform: rotate(2deg); } }
+  .rp-leg-far, .rp-shin-far { animation-delay: calc(var(--ctxa-cycle) / ${-STRIDES * 2}); }
+  .rp-bob { animation: rp-bob calc(var(--ctxa-cycle) / ${STRIDES * 2}) ease-in-out infinite; }
   @keyframes rp-bob { 0%, 100% { transform: translateY(0px); } 50% { transform: translateY(-1.6px); } }
-  .rp-far { animation: rp-swing 0.64s ease-in-out infinite; }
-  @keyframes rp-swing { 0%, 100% { transform: rotate(-24deg); } 50% { transform: rotate(24deg); } }
+  .rp-far { transform: rotate(-10deg); animation: rp-swing ${STRIDE} ease-in-out infinite; }
+  @keyframes rp-swing { 0%, 100% { transform: rotate(22deg); } 50% { transform: rotate(-26deg); } }
+  .rp-far-fore { transform: rotate(-25deg); animation: rp-far-fore ${STRIDE} ease-in-out infinite; }
+  @keyframes rp-far-fore { 0%, 100% { transform: rotate(-12deg); } 50% { transform: rotate(-48deg); } }
   .rp-flicker { animation: rp-flicker 0.44s steps(1) infinite; transform-box: fill-box; transform-origin: 50% 100%; }
   @keyframes rp-flicker { 0%, 100% { transform: scaleX(1); } 50% { transform: scaleX(-1); } }
 `;
@@ -157,6 +214,8 @@ const STYLES = [
   WALK,
   ROAD,
   loop("rp-arm", armFrames(), rot(ARM_REST)),
+  loop("rp-fore", foreFrames(), rot(FORE_REST)),
+  loop("rp-body", bodyFrames(), "transform-origin: 0px 0px;"),
   loop("rp-head", headFrames()),
   loop("rp-flare", flareFrames(), "transform-box: fill-box; transform-origin: 50% 100%;"),
   ...POSTS.map((x0, i) => scroll(`rp-post-${i}`, x0)),
@@ -254,19 +313,26 @@ export function RoadPathsScene({ character, className }: { character?: MascotCha
         <g transform={`translate(${HERO_X} 0)`}>
           <Shadow />
           <g className="rp-bob">
-            <Hero character={character}
-              face="happy"
-              arm="ctxa-loop rp-arm"
-              farArm="rp-far"
-              head="ctxa-loop rp-head"
-              nearLeg="rp-leg-near"
-              farLeg="rp-leg-far"
-              tool={<Pencil />}
-            />
-            <g transform="translate(1 -67)">
-              <g className="ctxa-loop rp-flare">
-                <g className="rp-flicker">
-                  <Flame />
+            <g className="ctxa-loop rp-body">
+              <Hero
+                character={character}
+                face="happy"
+                arm="ctxa-loop rp-arm"
+                farArm="rp-far"
+                head="ctxa-loop rp-head"
+                nearLeg="rp-leg-near"
+                farLeg="rp-leg-far"
+                forearm="ctxa-loop rp-fore"
+                farForearm="rp-far-fore"
+                nearShin="rp-shin-near"
+                farShin="rp-shin-far"
+                tool={<Pencil />}
+              />
+              <g transform="translate(1 -67)">
+                <g className="ctxa-loop rp-flare">
+                  <g className="rp-flicker">
+                    <Flame />
+                  </g>
                 </g>
               </g>
             </g>

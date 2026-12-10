@@ -200,8 +200,8 @@ const WALK = `
   .rp-shin-near, .rp-shin-far { animation: rp-knee ${STRIDE} ease-in-out infinite; }
   @keyframes rp-knee { 0%, 100% { transform: rotate(18deg); } 22% { transform: rotate(50deg); } 48% { transform: rotate(4deg); } 85% { transform: rotate(2deg); } }
   .rp-leg-far, .rp-shin-far { animation-delay: calc(var(--ctxa-cycle) / ${-STRIDES * 2}); }
-  .rp-bob { animation: rp-bob calc(var(--ctxa-cycle) / ${STRIDES * 2}) ease-in-out infinite; }
-  @keyframes rp-bob { 0%, 100% { transform: translateY(0px); } 50% { transform: translateY(-1.6px); } }
+  .rp-bob { animation: rp-bob calc(var(--ctxa-cycle) / ${STRIDES * 2}) ease-in-out infinite; transform-origin: 6px 0px; }
+  @keyframes rp-bob { 0%, 100% { transform: translateY(0px) scale(1.07, 0.93); } 50% { transform: translateY(-2.6px) scale(0.95, 1.06); } }
   .rp-far { transform: rotate(-10deg); animation: rp-swing ${STRIDE} ease-in-out infinite; }
   @keyframes rp-swing { 0%, 100% { transform: rotate(22deg); } 50% { transform: rotate(-26deg); } }
   .rp-far-fore { transform: rotate(-25deg); animation: rp-far-fore ${STRIDE} ease-in-out infinite; }
@@ -328,7 +328,7 @@ export function RoadPathsScene({ character, className }: { character?: MascotCha
                 farShin="rp-shin-far"
                 tool={<Pencil />}
               />
-              <g transform="translate(1 -67)">
+              <g transform="translate(10 -58)">
                 <g className="ctxa-loop rp-flare">
                   <g className="rp-flicker">
                     <Flame />

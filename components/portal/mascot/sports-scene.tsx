@@ -16,6 +16,7 @@ import {
   HeroHead,
   loop,
   rot,
+  SEAT,
   Shadow,
   SPARK,
   Stage,
@@ -911,13 +912,13 @@ function rallyStyles({ p, legs, hit, puffs }: Rally): string {
       `${p}-arm`,
       joint(-93, [
         [7, -158],
-        [26, -55],
-        [bounce + 8, -55],
+        [26, -32],
+        [bounce + 8, -32],
         [bounce + 24, 18],
       ]),
       rot(-90),
     ),
-    loop(`${p}-fore`, joint(0, [[7, -60], [26, -35], [bounce + 8, -35], [bounce + 24, -15]]), rot(0)),
+    loop(`${p}-fore`, joint(0, [[7, -60], [26, -22], [bounce + 8, -22], [bounce + 24, -15]]), rot(0)),
     loop(`${p}-far`, joint(45, [[7, 55], [26, 30], [bounce + 8, 30], [bounce + 24, -20]]), rot(35)),
     loop(
       `${p}-leg-near`,
@@ -1471,11 +1472,13 @@ function lol(character?: MascotCharacter): Scene {
             <g className="ctxa-upper">
               <g className="ctxa-head ctxa-loop lol-nod" strokeWidth="1.6" {...INK}>
                 <g className="ctxa-bob">
+                 <g transform={SEAT}>
                   <path d="M-12 -47 C-13 -68 15 -68 13.5 -52" fill="none" strokeWidth="4.4" />
                   <path d="M-12 -47 C-13 -68 15 -68 13.5 -52" fill="none" stroke="var(--ctxa-pants)" strokeWidth="2" />
                   <ellipse cx="-9.5" cy="-45" rx="4.2" ry="5.4" fill="var(--ctxa-shoe)" />
                   <path d="M-8 -40 Q-2 -32 8 -34" fill="none" strokeWidth="1.4" />
                   <circle cx="8.6" cy="-34" r="1.6" fill="var(--ctxa-pants)" strokeWidth="1" />
+                 </g>
                 </g>
               </g>
             </g>

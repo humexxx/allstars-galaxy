@@ -2,8 +2,7 @@
  * The hero: one rig, drawn as whichever character the reader picked.
  *
  * Every character keeps the joints the scenes animate — the near hand at
- * (-0.8, -15), the feet at (0, 0), the head's centre at (1, -46) — so a scene
- * never knows who is playing it.
+ * (-0.8, -15), the feet at (0, 0) — so a scene never knows who is playing it.
  */
 import type { ReactElement, ReactNode } from "react";
 
@@ -12,7 +11,9 @@ import { DEFAULT_MASCOT_CHARACTER, type MascotCharacter } from "@/types/preferen
 import { LOOKS } from "./looks";
 import { ToonHead, ToonHero, type HeroFace } from "./toon";
 
-/** The head alone, so a scene can seat it in a car. Centre (1, -46), facing right. */
+export { SEAT } from "./toon";
+
+/** The ball alone, in a look's own space, so a scene can seat it in a car. Centre (1, -39.7), facing right. */
 export function HeroHead({
   face = "calm",
   character = DEFAULT_MASCOT_CHARACTER,
@@ -95,7 +96,7 @@ export function Hero({
 /** The character standing still on nothing: what the settings picker shows. */
 export function HeroPortrait({ character, className }: { character: MascotCharacter; className?: string }): ReactElement {
   return (
-    <svg viewBox="-36 -82 68 86" className={className} aria-hidden="true" focusable="false">
+    <svg viewBox="-22 -62 60 65" className={className} aria-hidden="true" focusable="false">
       <Hero character={character} />
     </svg>
   );

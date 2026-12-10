@@ -1,11 +1,13 @@
 /**
- * The hero drawn as a cartoon: smooth shapes with volume (every surface runs
- * from a lit side to a shaded one, light from the upper left) on a rig with an
- * elbow and a knee.
+ * The hero drawn as a round cartoon creature: one soft bean that is head and
+ * body at once, a face high on the side it looks to (so what the hands hold
+ * sits under it, not over it), two stub arms and two large feet.
+ * Every surface runs from a lit side to a shaded one, light from the upper left.
  *
- * The joints the scenes animate are where they always were — the near hand at
- * (-0.8, -15), the feet at (0, 0), the head's centre at (1, -46) — so a scene
- * never knows how the hero is drawn.
+ * A look paints the ball in its own space, centre (1, -39.7); the rig sets it
+ * on the feet. The joints a scene animates are where they always were — the
+ * near hand at (-0.8, -15), the feet at (0, 0) — so a scene never knows how the
+ * hero is drawn.
  */
 import type { ReactElement, ReactNode } from "react";
 
@@ -20,25 +22,20 @@ export type Paint = {
   /** The role's plain colour, for details too small to shade. */
   flat: (role: string) => string;
   ink: string;
+  /** Keeps what is painted on the ball inside it. */
+  clip: string;
 };
 
 export type ToonLook = {
   /** Colour by role. `<role>2` is its shade and `<role>0` its light; both are derived when absent. */
   palette: Record<string, string>;
-  /** Everything above the neck, around the head's centre (1, -46). */
+  /** The ball and all that is on it, around its centre (1, -39.7). */
   head: (face: HeroFace, paint: Paint) => ReactNode;
-  /** Painted over the torso. */
-  torso?: (paint: Paint) => ReactNode;
-  /** What rides on the back. */
+  /** What rides behind the ball, in the hero's space: a pack, a tail. */
   back?: (paint: Paint) => ReactNode;
-  /** Painted over the forearm, in its space: a cuff, a glove's hem. */
-  cuff?: (paint: Paint) => ReactNode;
   /** The role of each part, when it is not the usual one. */
-  upperArm?: string;
-  forearm?: string;
+  arm?: string;
   hand?: string;
-  thigh?: string;
-  shin?: string;
 };
 
 const INK = "var(--ctxa-ink, #2A2840)";
@@ -55,12 +52,24 @@ function shades(palette: Record<string, string>, role: string): [string, string,
   ];
 }
 
+/** The ball, in a look's space. */
+const BALL = { cx: 1, cy: -39.7, rx: 16, ry: 20.5 };
+/** How much larger than a look draws it the ball stands. */
+const SCALE = 1;
+/** The ball stands ahead of the near arm, so an arm at rest never crosses the face. */
+const AHEAD = 9.5;
+/** The ball's centre once it stands on its feet, its foot a little above the ground they stand on. */
+const CENTRE = { x: AHEAD + 0.5, y: -3.2 - BALL.ry * SCALE };
+/** A look's space onto the feet. A scene that hangs something on the ball (a headset) draws it in this space too. */
+export const SEAT = `translate(${CENTRE.x - BALL.cx * SCALE} ${CENTRE.y - BALL.cy * SCALE}) scale(${SCALE})`;
+
 const isBase = (role: string): boolean => !/[02]$/.test(role);
 
 function painter(character: MascotCharacter, palette: Record<string, string>): Paint {
   const paint = ((role: string) => `url(#ctxa-${character}-${role})`) as Paint;
   paint.flat = (role) => lit(palette[role]);
   paint.ink = INK;
+  paint.clip = `url(#ctxa-clip-${character})`;
   return paint;
 }
 
@@ -80,6 +89,9 @@ function Gradients({ character, palette }: { character: MascotCharacter; palette
             </radialGradient>
           );
         })}
+      <clipPath id={`ctxa-clip-${character}`}>
+        <ellipse {...BALL} />
+      </clipPath>
     </defs>
   );
 }
@@ -96,91 +108,65 @@ function Segment({ x, top, bottom, width, fill, pass }: { x: number; top: number
   );
 }
 
-const SHOE = "M-7.6 -5.4 H-0.6 C3.4 -5.4 5.8 -3 5.8 -0.6 Q5.8 0 5.2 0 H-7.8 Q-8.8 0 -8.8 -1 V-4.2 Q-8.8 -5.4 -7.6 -5.4 Z";
-const SOLE = "M-8.8 -1.6 H5.6 Q5.8 0 5.2 0 H-7.8 Q-8.8 0 -8.8 -1 Z";
-/** A mitten: the palm round the hand's point, a thumb on the side the hero faces. */
-const MITT = "M-4.1 -0.4 C-4.1 -3 -2.2 -4.4 0 -4.4 C1.6 -4.4 2.8 -3.8 3.5 -2.8 C4.6 -3.6 6 -3 6 -1.8 C6 -0.8 5.2 -0.2 4.2 -0.1 C4.3 2.4 2.4 4.3 0 4.3 C-2.4 4.3 -4.1 2.4 -4.1 -0.4 Z";
+/** A foot round the ankle's point: a bean, toes to the side the hero faces. */
+const FOOT = "M-6.6 -3.4 C-6.6 -6.8 -3.4 -8.4 0.6 -8.4 C6.4 -8.4 11 -5.8 11 -2.6 C11 -0.9 10 0 8.6 0 H-4.6 C-5.8 0 -6.6 -1 -6.6 -3.4 Z";
+const SOLE = "M-6.5 -2 H10.9 C10.8 -0.8 10 0 8.6 0 H-4.6 C-5.8 0 -6.5 -0.8 -6.5 -2 Z";
 
 const ARM_X = -0.8;
-const LEG_X = -3.5;
-/** Hands and feet are a toy's: large against the hose of a limb that carries them. */
-const FOOT = 1.2;
+const LEG_X = 2.5;
+/** The far arm hangs from the ball's far side, or the ball would hide all of it. */
+const FAR_ARM = { dx: 23.8, dy: 6 };
 
-type ArmProps = { look: ToonLook; paint: Paint; dx: number; tool?: ReactNode; forearm: string; hand: string };
+type ArmProps = { look: ToonLook; paint: Paint; dx: number; dy: number; tool?: ReactNode; forearm: string; hand: string };
 
-function Arm({ look, paint, dx, tool, forearm, hand }: ArmProps): ReactElement {
-  const upper = paint(look.upperArm ?? "top");
-  const lower = paint(look.forearm ?? look.upperArm ?? "top");
-  const mitt = paint(look.hand ?? "skin");
+function Arm({ look, paint, dx, dy, tool, forearm, hand }: ArmProps): ReactElement {
+  const lower = paint(look.arm ?? "skin");
+  const mitt = paint(look.hand ?? look.arm ?? "skin");
   const x = ARM_X + dx;
-  const wrist = { transformOrigin: `${x}px -17px` };
+  const wrist = { transformOrigin: `${x}px ${-17 + dy}px` };
   const handClass = `ctxa-hand ${hand} ${tool || hand ? "" : "ctxa-hand-idle"}`;
   const fore = (pass: Pass): ReactElement => (
     <>
-      <Segment x={x} top={-21} bottom={-17} width={3.8} fill={lower} pass={pass} />
-      {pass === "fill" && look.cuff && (
-        <g transform={`translate(${x} 0) scale(0.68 1) translate(${-ARM_X} 0)`}>{look.cuff(paint)}</g>
-      )}
+      <Segment x={x} top={-20.4 + dy} bottom={-17 + dy} width={4.6} fill={lower} pass={pass} />
       <g className={handClass} style={wrist}>
         {pass === "ink" ? (
-          <path d={MITT} transform={`translate(${x} -15)`} fill={INK} stroke={INK} strokeWidth={LINE * 2} />
+          <circle cx={x} cy={-15 + dy} r={3.8} fill={INK} stroke={INK} strokeWidth={LINE * 2} />
         ) : (
           <>
             {tool}
-            <path d={MITT} transform={`translate(${x} -15)`} fill={mitt} stroke="none" />
+            <circle cx={x} cy={-15 + dy} r={3.8} fill={mitt} stroke="none" />
           </>
         )}
       </g>
     </>
   );
-  const elbow = { transformOrigin: `${x}px -21px` };
+  const elbow = { transformOrigin: `${x}px ${-21 + dy}px` };
+  /* A stub: the shoulder is somewhere inside the ball, and only what is below the elbow shows. */
   return (
-    <>
-      <g className={`ctxa-forearm ${forearm}`} style={elbow}>
-        {fore("ink")}
-      </g>
-      <Segment x={x} top={-27} bottom={-21} width={4} fill={upper} pass="ink" />
-      <Segment x={x} top={-27} bottom={-21} width={4} fill={upper} pass="fill" />
-      <g className={`ctxa-forearm ${forearm}`} style={elbow}>
-        {fore("fill")}
-      </g>
-    </>
+    <g className={`ctxa-forearm ${forearm}`} style={elbow}>
+      {fore("ink")}
+      {fore("fill")}
+    </g>
   );
 }
 
 type LegProps = { look: ToonLook; paint: Paint; dx: number; shin: string; foot: string };
 
+/** No leg to see: the foot hangs off the hip and the knee, and swings where they send it. */
 function Leg({ look, paint, dx, shin, foot }: LegProps): ReactElement {
-  const thigh = paint(look.thigh ?? "pants");
-  const lower = paint(look.shin ?? look.thigh ?? "pants");
   const x = LEG_X + dx;
-  const knee = { transformOrigin: `${x}px -7.5px` };
-  const ankle = { transformOrigin: `${x}px -3px` };
-  const shoe = `translate(${x} 0) scale(${FOOT}) translate(${-LEG_X} 0)`;
   return (
-    <>
-      <g className={`ctxa-shin ${shin}`} style={knee}>
-        <Segment x={x} top={-7.5} bottom={-3.5} width={4.2} fill={lower} pass="ink" />
-        <g className={`ctxa-foot ${foot}`} style={ankle}>
-          <path d={SHOE} transform={shoe} fill={INK} stroke={INK} strokeWidth={(LINE * 2) / FOOT} strokeLinejoin="round" />
+    <g className={`ctxa-shin ${shin}`} style={{ transformOrigin: `${x}px -7.5px` }}>
+      <g className={`ctxa-foot ${foot}`} style={{ transformOrigin: `${x}px -3px` }}>
+        <g transform={`translate(${x} 0)`}>
+          <path d={FOOT} fill={paint("shoe")} />
+          {"sole" in look.palette && <path d={SOLE} fill={paint.flat("sole")} stroke="none" />}
+          <path d={FOOT} fill="none" />
         </g>
       </g>
-      <Segment x={x} top={-12.5} bottom={-7.5} width={4.6} fill={thigh} pass="ink" />
-      <Segment x={x} top={-12.5} bottom={-7.5} width={4.6} fill={thigh} pass="fill" />
-      <g className={`ctxa-shin ${shin}`} style={knee}>
-        <Segment x={x} top={-7.5} bottom={-3.5} width={4.2} fill={lower} pass="fill" />
-        <g className={`ctxa-foot ${foot}`} style={ankle}>
-          <g transform={shoe} stroke="none">
-            <path d={SHOE} fill={paint("shoe")} />
-            <path d={SOLE} fill={paint.flat("sole" in look.palette ? "sole" : "white")} />
-          </g>
-        </g>
-      </g>
-    </>
+    </g>
   );
 }
-
-const TORSO = "M-9.6 -24 C-9.6 -30 -6 -32.2 0 -32.2 C5.6 -32.2 9 -30 9 -24 L8.6 -15 C8.6 -12.6 6.6 -11.4 4 -11.4 H-5 C-8 -11.4 -9.9 -12.6 -9.9 -15 Z";
 
 export type ToonHeroProps = {
   character: MascotCharacter;
@@ -220,7 +206,7 @@ export function ToonHero({ character, look, face, tool, load, arm, farArm, nearL
       <Gradients character={character} palette={look.palette} />
       <g className="ctxa-upper">
         <g className={`ctxa-arm-far ${farArm}`} style={{ filter: "brightness(0.86)" }}>
-          <Arm look={look} paint={paint} dx={5} forearm={farForearm} hand={farHand} />
+          <Arm look={look} paint={paint} {...FAR_ARM} forearm={farForearm} hand={farHand} />
         </g>
       </g>
       <g className={`ctxa-leg-far ${farLeg}`} style={{ filter: "brightness(0.86)" }}>
@@ -228,27 +214,25 @@ export function ToonHero({ character, look, face, tool, load, arm, farArm, nearL
       </g>
       <g className="ctxa-upper">
         <g className="ctxa-jiggle">
-          {look.back?.(paint)}
+          <g transform={`translate(${AHEAD} 0)`}>{look.back?.(paint)}</g>
           {load}
+        </g>
+        <g className="ctxa-chest">
+          <g className={`ctxa-head ${head}`}>
+            <g className="ctxa-bob">
+              <g transform={SEAT} strokeWidth={LINE / SCALE}>
+                {look.head(face, paint)}
+              </g>
+            </g>
+          </g>
         </g>
       </g>
       <g className={`ctxa-leg-near ${nearLeg}`}>
         <Leg look={look} paint={paint} dx={0} shin={nearShin} foot={nearFoot} />
       </g>
       <g className="ctxa-upper">
-        <g className="ctxa-chest">
-          <ellipse cx="-0.4" cy="-13" rx="6.6" ry="3.4" fill={paint(look.thigh ?? "pants")} />
-          <g transform="translate(-0.05 -0.84) scale(0.9 0.93)">
-            <path d={TORSO} fill={paint("top")} strokeWidth={LINE / 0.9} />
-            {look.torso?.(paint)}
-          </g>
-          <ellipse cx="1.5" cy="-31.6" rx="7.5" ry="2.4" fill={INK} opacity="0.22" stroke="none" />
-        </g>
-        <g className={`ctxa-head ${head}`}>
-          <g className="ctxa-bob">{look.head(face, paint)}</g>
-        </g>
         <g className={`ctxa-arm ${arm}`}>
-          <Arm look={look} paint={paint} dx={0} tool={tool} forearm={forearm} hand={hand} />
+          <Arm look={look} paint={paint} dx={0} dy={0} tool={tool} forearm={forearm} hand={hand} />
         </g>
       </g>
     </g>
@@ -263,12 +247,17 @@ type FaceOptions = {
   dots?: boolean;
   /** No mouth: the character draws its own, or hides it under a moustache. */
   mouth?: boolean;
+  /** No eyes or brows: the character draws its own. */
+  eyes?: boolean;
+  cheeks?: boolean;
+  /** Moves the eyes and brows up (negative) or down. */
+  eyeY?: number;
   /** Painted between the eyes and the mouth: a nose, a moustache. */
   children?: ReactNode;
 };
 
 /** Eyes, brows and a mouth on the side of the head the hero faces. */
-export function Face({ face, paint, iris, brow = INK, dots = false, mouth = true, children }: FaceOptions & { face: HeroFace; paint: Paint }): ReactElement {
+export function Face({ face, paint, iris, brow = INK, dots = false, mouth = true, eyes: hasEyes = true, cheeks = true, eyeY = 0, children }: FaceOptions & { face: HeroFace; paint: Paint }): ReactElement {
   const eyes: [number, number][] = [
     [4.8, 2.6],
     [11, 2],
@@ -276,7 +265,9 @@ export function Face({ face, paint, iris, brow = INK, dots = false, mouth = true
   const pupil = iris ? paint.flat(iris) : INK;
   return (
     <g>
-      <ellipse cx="1.4" cy="-39" rx="2.8" ry="1.6" fill="#FF7A90" opacity="0.32" stroke="none" />
+      {cheeks && <ellipse cx="1.4" cy="-38.6" rx="2.8" ry="1.6" fill="#FF7A90" opacity="0.36" stroke="none" />}
+      <g transform={`translate(0 ${eyeY})`} display={hasEyes ? undefined : "none"}>
+      <g className="ctxa-glance">
       <g className="ctxa-blink">
         {eyes.map(([cx, rx]) =>
           dots ? (
@@ -297,6 +288,7 @@ export function Face({ face, paint, iris, brow = INK, dots = false, mouth = true
           )
         )}
       </g>
+      </g>
       <g fill="none" stroke={brow} strokeWidth="1.3">
         {face === "tired" ? (
           <path d="M2 -47.8 L7.2 -47.2 M9.4 -47.2 L13.2 -47.8" />
@@ -305,6 +297,7 @@ export function Face({ face, paint, iris, brow = INK, dots = false, mouth = true
         ) : (
           <path d="M2.2 -48 L7.4 -48.6 M9.4 -48.6 L13 -48" />
         )}
+      </g>
       </g>
       {children}
       {!mouth ? null : face === "happy" ? (
@@ -318,13 +311,34 @@ export function Face({ face, paint, iris, brow = INK, dots = false, mouth = true
   );
 }
 
-/** A bare head with an ear, before hair and hats. */
-export function Skull({ paint }: { paint: Paint }): ReactElement {
+type BallProps = {
+  paint: Paint;
+  /** What the ball is made of: skin, fur, metal. */
+  role?: string;
+  ear?: boolean;
+  /** Painted on the ball and kept inside it: clothes, a belly, a muzzle. */
+  children?: ReactNode;
+};
+
+/** The creature itself, before hair, hats and a face. */
+export function Ball({ paint, role = "skin", ear = false, children }: BallProps): ReactElement {
   return (
     <>
-      <ellipse cx="-9.6" cy="-42.6" rx="3" ry="3.6" fill={paint("skin")} />
-      <ellipse cx="1" cy="-46" rx="14.4" ry="13.8" fill={paint("skin")} />
-      <path d="M-10.4 -43.4 Q-9 -42.6 -9.6 -41" fill="none" strokeWidth="0.8" opacity="0.6" />
+      {ear && <ellipse cx="-10.4" cy="-43" rx="3" ry="3.6" fill={paint(role)} />}
+      <ellipse {...BALL} fill={paint(role)} />
+      {children && <g clipPath={paint.clip}>{children}</g>}
+      <ellipse {...BALL} fill="none" />
+      {ear && <path d="M-11.2 -43.8 Q-9.8 -43 -10.4 -41.4" fill="none" strokeWidth="0.8" opacity="0.6" />}
+    </>
+  );
+}
+
+/** Clothes on the belly: a neckline that follows the body's curve. */
+export function Wear({ paint, role = "top", children }: { paint: Paint; role?: string; children?: ReactNode }): ReactElement {
+  return (
+    <>
+      <path d="M-17 -34.5 Q1 -29 19 -34.5 V-17 H-17 Z" fill={paint(role)} />
+      {children}
     </>
   );
 }

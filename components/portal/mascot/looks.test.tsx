@@ -28,19 +28,31 @@ describe("mascot looks", () => {
       expect(svg).not.toContain("undefined");
       const defined = new Set([...svg.matchAll(/id="ctxa-[a-z]+-([a-z0-9]+)"/g)].map((m) => m[1]));
       for (const [, role] of svg.matchAll(/url\(#ctxa-[a-z]+-([a-z0-9]+)\)/g)) expect(defined).toContain(role);
-      for (const role of ["skin", "top", "shoe"]) expect(roles).toContain(role);
+      expect(roles).toContain("shoe");
     }
   });
 
   it.each(MASCOT_CHARACTERS)("%s keeps the joints a scene animates", (id) => {
     const svg = renderToStaticMarkup(
       <svg>
-        <Hero character={id} arm="a" farArm="b" nearLeg="c" farLeg="d" head="e" forearm="f" farForearm="g" nearShin="h" farShin="i" />
+        <Hero character={id} arm="a" farArm="b" nearLeg="c" farLeg="d" head="e" forearm="f" farForearm="g" nearShin="h" farShin="i" hand="j" farHand="k" nearFoot="l" farFoot="m" />
       </svg>
     );
-    for (const cls of ["ctxa-arm a", "ctxa-arm-far b", "ctxa-leg-near c", "ctxa-leg-far d", "ctxa-head e", "ctxa-forearm f", "ctxa-forearm g", "ctxa-shin h", "ctxa-shin i"]) {
+    for (const cls of ["ctxa-arm a", "ctxa-arm-far b", "ctxa-leg-near c", "ctxa-leg-far d", "ctxa-head e", "ctxa-forearm f", "ctxa-forearm g", "ctxa-shin h", "ctxa-shin i", "ctxa-foot l", "ctxa-foot m"]) {
       expect(svg).toContain(`class="${cls}"`);
     }
+    expect(svg).toMatch(/class="ctxa-hand j ?"/);
+    expect(svg).toMatch(/class="ctxa-hand k ?"/);
+  });
+
+  it.each(MASCOT_CHARACTERS)("%s keeps what is painted on the body inside it", (id) => {
+    const svg = renderToStaticMarkup(
+      <svg>
+        <Hero character={id} />
+      </svg>
+    );
+    expect(svg).toContain(`<clipPath id="ctxa-clip-${id}">`);
+    expect(Object.keys(LOOKS[id].palette)).not.toContain("clip");
   });
 
   it.each(MASCOT_CHARACTERS)("%s has a head for every face", (id) => {

@@ -1,11 +1,11 @@
 /** Who the module mascot is drawn as. The first one is the app's own figure and the default. */
 export const MASCOT_CHARACTERS = [
   "explorer",
-  "link",
-  "pikachu",
-  "mario",
-  "goku",
-  "naruto",
+  "fox",
+  "frog",
+  "robot",
+  "cat",
+  "penguin",
   "messi",
   "einstein",
   "buffett",
@@ -17,11 +17,11 @@ export const DEFAULT_MASCOT_CHARACTER: MascotCharacter = "explorer";
 
 export const MASCOT_CHARACTER_LABELS: Record<MascotCharacter, string> = {
   explorer: "Explorer",
-  link: "Link",
-  pikachu: "Pikachu",
-  mario: "Mario",
-  goku: "Goku",
-  naruto: "Naruto",
+  fox: "Fox",
+  frog: "Frog",
+  robot: "Robot",
+  cat: "Cat",
+  penguin: "Penguin",
   messi: "Messi",
   einstein: "Einstein",
   buffett: "Buffett",

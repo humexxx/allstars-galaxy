@@ -98,6 +98,26 @@ export function kneeFrames(walks: [number, number][], direction: 1 | -1, stepsPe
   return frames;
 }
 
+/**
+ * The body's answer to those steps: a soft creature does not glide, it hops
+ * from foot to foot. It lands wide and low, then springs up tall and thin.
+ */
+export function bounceFrames(walks: [number, number][], stepsPerWalk = 4, lift = 2.6): Frame[] {
+  const still = "transform: translateY(0px) scale(1, 1)";
+  const frames: Frame[] = [[0, still]];
+  for (const [a, b] of walks) {
+    const step = (b - a) / stepsPerWalk;
+    frames.push([a, still]);
+    for (let k = 0; k < stepsPerWalk; k++) {
+      frames.push([a + (k + 0.5) * step, "transform: translateY(0px) scale(1.07, 0.93)"]);
+      if (k < stepsPerWalk - 1) frames.push([a + (k + 1) * step, `transform: translateY(${-lift}px) scale(0.95, 1.06)`]);
+    }
+    frames.push([b, still]);
+  }
+  frames.push([100, still]);
+  return frames;
+}
+
 export const BASE_STYLES = `
   .ctxa {
     --ctxa-ink:#2A2840;
@@ -169,30 +189,34 @@ export const BASE_STYLES = `
   }
   .ctxa-linear { animation-timing-function: linear; }
   .ctxa-arm { transform-origin: -0.8px -27px; }
-  .ctxa-arm-far { transform-origin: 4.2px -27px; }
-  .ctxa-leg-near { transform-origin: -3.5px -13px; }
-  .ctxa-leg-far { transform-origin: 2.5px -13px; }
-  .ctxa-head { transform-origin: 1px -33px; }
+  .ctxa-arm-far { transform-origin: 23px -21px; }
+  .ctxa-leg-near { transform-origin: 2.5px -13px; }
+  .ctxa-leg-far { transform-origin: 8.5px -13px; }
+  /* The ball is the head: a nod rocks it on its base. */
+  .ctxa-head { transform-origin: 10px -10px; }
 
   /* Nobody stands with a locked elbow. A scene that bends it says how. */
-  .ctxa-forearm { transform: rotate(-16deg); }
-  /* A hand with nothing in it hangs loose, and whatever dangles off a
-     character (a cap's tail, an ear, a cape) swings on its own. */
+  .ctxa-forearm { transform: rotate(-10deg); }
+  /* A hand with nothing in it hangs loose, and whatever sticks out of a
+     character (an ear, a tail, an antenna) swings on its own. */
   .ctxa-hand-idle { animation: ctxa-hand 2.6s ease-in-out -0.4s infinite; }
   @keyframes ctxa-hand { 0%, 100% { transform: rotate(-10deg); } 50% { transform: rotate(12deg); } }
-  .ctxa-flop { animation: ctxa-flop 2.8s ease-in-out infinite; }
-  @keyframes ctxa-flop { 0%, 100% { transform: rotate(-5deg); } 50% { transform: rotate(6deg); } }
-  /* What keeps a standing figure alive: it breathes, its weight shifts over
-     its hips, and the head and whatever it carries follow a beat late. */
-  .ctxa-upper { animation: ctxa-upper 4.8s ease-in-out infinite; transform-origin: 0px -12px; }
-  @keyframes ctxa-upper { 0%, 100% { transform: rotate(-1.6deg); } 50% { transform: rotate(1.8deg); } }
-  .ctxa-chest { animation: ctxa-chest 3.2s ease-in-out infinite; transform-origin: 0px -12px; }
-  @keyframes ctxa-chest { 0%, 100% { transform: scale(1, 1); } 50% { transform: scale(1.03, 1.035); } }
-  .ctxa-bob { animation: ctxa-bob 3.2s ease-in-out -0.5s infinite; transform-origin: 1px -33px; }
-  @keyframes ctxa-bob { 0%, 100% { transform: translateY(0) rotate(1.5deg); } 50% { transform: translateY(-0.8px) rotate(-2.5deg); } }
-  .ctxa-jiggle { animation: ctxa-jiggle 3.2s ease-in-out -0.9s infinite; transform-origin: -8px -30px; }
-  @keyframes ctxa-jiggle { 0%, 100% { transform: translateY(0) rotate(0deg); } 50% { transform: translateY(-0.7px) rotate(2.5deg); } }
+  .ctxa-flop { animation: ctxa-flop 2.2s ease-in-out infinite; }
+  @keyframes ctxa-flop { 0%, 100% { transform: rotate(-7deg); } 50% { transform: rotate(8deg); } }
+  /* What keeps a standing creature alive: it is soft, so breathing squashes
+     and stretches it; its weight rolls from foot to foot; and whatever it
+     carries follows a beat late. */
+  .ctxa-upper { animation: ctxa-upper 3.6s ease-in-out infinite; transform-origin: 5px -3px; }
+  @keyframes ctxa-upper { 0%, 100% { transform: rotate(-2deg); } 50% { transform: rotate(2.2deg); } }
+  .ctxa-chest { animation: ctxa-chest 1.8s ease-in-out infinite; transform-origin: 10px -3px; }
+  @keyframes ctxa-chest { 0%, 100% { transform: scale(1.035, 0.965); } 50% { transform: scale(0.975, 1.03); } }
+  .ctxa-bob { animation: ctxa-bob 3.6s ease-in-out -0.6s infinite; transform-origin: 10px -24px; }
+  @keyframes ctxa-bob { 0%, 100% { transform: rotate(2deg); } 50% { transform: rotate(-3deg); } }
+  .ctxa-jiggle { animation: ctxa-jiggle 1.8s ease-in-out -0.5s infinite; transform-origin: -14px -18px; }
+  @keyframes ctxa-jiggle { 0%, 100% { transform: translateY(0.6px) rotate(-1deg); } 50% { transform: translateY(-0.8px) rotate(3deg); } }
   .ctxa-blink { animation: ctxa-blink 4.6s ease-in-out infinite; transform-origin: 9px -43.4px; }
+  .ctxa-glance { animation: ctxa-glance 7.4s ease-in-out -2s infinite; }
+  @keyframes ctxa-glance { 0%, 58%, 82%, 100% { transform: translateX(0); } 63%, 76% { transform: translateX(-1.5px); } }
   @keyframes ctxa-blink { 0%, 93%, 100% { transform: scaleY(1); } 96.5% { transform: scaleY(0.08); } }
 
   /* Flowers and flags flick between two poses, the way overworld tiles do. */
@@ -379,12 +403,14 @@ export function Tree({ x, y, scale = 1 }: { x: number; y: number; scale?: number
 
 export const SPARK = "M0 -6 l1.8 4.2 4.2 1.8 -4.2 1.8 -1.8 4.2 -1.8 -4.2 -4.2 -1.8 4.2 -1.8 Z";
 
-export { Hero, HeroHead, HeroPortrait, type HeroProps } from "./characters";
+export { Hero, HeroHead, HeroPortrait, SEAT, type HeroProps } from "./characters";
 export type { HeroFace } from "./toon";
 
 /** The soft patch a figure throws on the ground under it. */
-export function Shadow({ rx = 14, x = 0, y = 0 }: { rx?: number; x?: number; y?: number }): ReactElement {
-  return <ellipse cx={x} cy={y} rx={rx} ry={rx * 0.28} fill="var(--ctxa-ink)" opacity="var(--ctxa-shadow-a)" />;
+/** A shadow on the ground. With no size it is the hero's own, under the ball and not under the hand. */
+export function Shadow({ rx, x, y = 0 }: { rx?: number; x?: number; y?: number }): ReactElement {
+  if (rx === undefined) return <Shadow rx={17} x={(x ?? 0) + 8} y={y} />;
+  return <ellipse cx={x ?? 0} cy={y} rx={rx} ry={rx * 0.28} fill="var(--ctxa-ink)" opacity="var(--ctxa-shadow-a)" />;
 }
 
 /**

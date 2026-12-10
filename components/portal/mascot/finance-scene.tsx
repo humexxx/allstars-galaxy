@@ -21,6 +21,7 @@ import type { MascotCharacter } from "@/types/preferences";
 import {
   arc,
   armSwingFrames,
+  bounceFrames,
   Cast,
   Flower,
   Hero,
@@ -327,6 +328,8 @@ const STYLES = `
   ${keyframes("fin-fore", foreFrames())}
   ${keyframes("fin-far-arm", armSwingFrames(WALKS, -1, -38, 34))}
   ${keyframes("fin-body", bodyFrames())}
+  .fin-bounce { animation-name: fin-bounce; transform-origin: 6px 0px; }
+  ${keyframes("fin-bounce", bounceFrames(WALKS))}
   ${keyframes("fin-rock", rockFrames())}
   ${keyframes("fin-spark", sparkFrames())}
   ${SLOTS.map((_, i) => keyframes(`fin-fly-${i}`, flightFrames(i))).join("\n  ")}
@@ -517,6 +520,7 @@ export function FinanceScene({
               <g className="ctxa-loop fin-hop">
                 <g className="fin-rest">
                  <g className="ctxa-loop fin-body">
+                 <g className="ctxa-loop fin-bounce">
                   <Hero character={character}
                     face={FACES[mood]}
                     tool={<Pickaxe />}
@@ -537,6 +541,7 @@ export function FinanceScene({
                       </g>
                     }
                   />
+                 </g>
                  </g>
                   {mood === "idle" && (
                     <g strokeWidth="1.4" {...INK}>

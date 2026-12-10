@@ -7,7 +7,7 @@ import type { ReactElement } from "react";
 
 import type { MascotCharacter } from "@/types/preferences";
 
-import { arc, armSwingFrames, Cast, Hero, kneeFrames, loop, rot, Shadow, Stage, stepFrames, tr, type Frame, type Point } from "./kit";
+import { arc, armSwingFrames, bounceFrames, Cast, Hero, kneeFrames, loop, rot, Shadow, Stage, stepFrames, tr, type Frame, type Point } from "./kit";
 
 const INK = { stroke: "var(--ctxa-ink)", strokeLinejoin: "round", strokeLinecap: "round" } as const;
 
@@ -372,6 +372,7 @@ const STYLES = [
   loop("brd-face", faceFrames()),
   loop("brd-hop", hopFrames()),
   loop("brd-body", bodyFrames(), "transform-origin: 0px 0px;"),
+  loop("brd-bounce", bounceFrames(WALKS), "transform-origin: 6px 0px;"),
   loop("brd-arm", armFrames(), rot(SHOULDER_CARRY)),
   loop("brd-fore", foreFrames(), rot(ELBOW_CARRY)),
   loop("brd-far", farFrames(), rot(ARM_REST)),
@@ -486,6 +487,7 @@ export function BoardScene({ character, className }: { character?: MascotCharact
               <Shadow />
               <g className="ctxa-loop brd-hop">
                 <g className="ctxa-loop brd-body">
+                 <g className="ctxa-loop brd-bounce">
                   <Hero character={character}
                     face="happy"
                     arm="ctxa-loop brd-arm"
@@ -505,6 +507,7 @@ export function BoardScene({ character, className }: { character?: MascotCharact
                       </g>
                     }
                   />
+                 </g>
                 </g>
               </g>
             </g>

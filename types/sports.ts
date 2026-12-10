@@ -1260,3 +1260,27 @@ export type GameHighlight = {
  * and the single plays ESPN cut from it, in the order they happened.
  */
 export type GameHighlights = { recap: GameHighlight | null; moments: GameHighlight[] };
+
+// ---------- Rosters ----------
+
+/** One player of a team's squad, as ESPN lists them. */
+export type RosterPlayer = {
+  id: string;
+  name: string;
+  jersey?: string;
+  /** "Goalkeeper", "Wide Receiver". */
+  position?: string;
+  /** "G", "WR". */
+  positionCode?: string;
+  age?: number;
+  /** As ESPN prints it: `6' 2"`. */
+  height?: string;
+  nationality?: string;
+  headshotUrl?: string;
+};
+
+/** A team's squad, grouped the way its sport lines up ("Offense", "Defenders"). */
+export type TeamRoster = {
+  coach?: string;
+  groups: Array<{ label: string; players: RosterPlayer[] }>;
+};

@@ -19,3 +19,28 @@ export function tournamentPath(sport: RacquetSport, tournamentId: string, tab?: 
 export function f1RacePath(round: number, tab?: string): string {
   return `${SPORTS_PATH}/f1/${round}${tab ? `?tab=${tab}` : ""}`;
 }
+
+/** The redesigned hub, beside the one it may replace. */
+export const ARENA_PATH = `${SPORTS_PATH}/v2`;
+
+/** A sport in the redesigned hub: its competition (`?league=`) and section (`?view=`). */
+export function arenaSportPath(sport: SportId, at: { league?: string; view?: string } = {}): string {
+  const query = new URLSearchParams();
+  if (at.league) query.set("league", at.league);
+  if (at.view) query.set("view", at.view);
+  const search = query.toString();
+  return `${ARENA_PATH}/${sport}${search ? `?${search}` : ""}`;
+}
+
+/** A team's own page: its games, its squad, its news. */
+export function arenaTeamPath(
+  sport: SportId,
+  teamId: string,
+  at: { league?: string; view?: string } = {}
+): string {
+  const query = new URLSearchParams();
+  if (at.league) query.set("league", at.league);
+  if (at.view) query.set("view", at.view);
+  const search = query.toString();
+  return `${ARENA_PATH}/${sport}/teams/${encodeURIComponent(teamId)}${search ? `?${search}` : ""}`;
+}

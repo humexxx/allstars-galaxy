@@ -117,36 +117,51 @@ const LEG_X = 2.5;
 /** The far arm hangs from the ball's far side, or the ball would hide all of it. */
 const FAR_ARM = { dx: 23.8, dy: 6 };
 
+/** A mitten round the hand's point: a palm, and a thumb on the side the hero faces. */
+const MITT = "M-4.4 -0.2 C-4.4 -3 -2.4 -4.6 0 -4.6 C1.6 -4.6 2.9 -4 3.7 -2.9 C4.9 -3.7 6.3 -3 6.3 -1.7 C6.3 -0.7 5.5 -0.1 4.5 0 C4.5 2.6 2.5 4.6 0 4.6 C-2.5 4.6 -4.4 2.6 -4.4 -0.2 Z";
+
 type ArmProps = { look: ToonLook; paint: Paint; dx: number; dy: number; tool?: ReactNode; forearm: string; hand: string };
 
+/**
+ * A short, plump arm sewn on at the shoulder: sleeve to the wrist, then a
+ * mitten larger than the arm that carries it. Ink first and colour after, so
+ * the elbow bends without a seam.
+ */
 function Arm({ look, paint, dx, dy, tool, forearm, hand }: ArmProps): ReactElement {
-  const lower = paint(look.arm ?? "skin");
+  const sleeve = paint(look.arm ?? "skin");
   const mitt = paint(look.hand ?? look.arm ?? "skin");
   const x = ARM_X + dx;
   const wrist = { transformOrigin: `${x}px ${-17 + dy}px` };
   const handClass = `ctxa-hand ${hand} ${tool || hand ? "" : "ctxa-hand-idle"}`;
+  const place = `translate(${x} ${-15 + dy})`;
   const fore = (pass: Pass): ReactElement => (
     <>
-      <Segment x={x} top={-20.4 + dy} bottom={-17 + dy} width={4.6} fill={lower} pass={pass} />
+      <Segment x={x} top={-21 + dy} bottom={-17.6 + dy} width={5.4} fill={sleeve} pass={pass} />
       <g className={handClass} style={wrist}>
         {pass === "ink" ? (
-          <circle cx={x} cy={-15 + dy} r={3.8} fill={INK} stroke={INK} strokeWidth={LINE * 2} />
+          <path d={MITT} transform={place} fill={INK} stroke={INK} strokeWidth={LINE * 2} />
         ) : (
           <>
             {tool}
-            <circle cx={x} cy={-15 + dy} r={3.8} fill={mitt} stroke="none" />
+            <path d={MITT} transform={place} fill={mitt} stroke="none" />
+            {look.hand && look.hand !== look.arm && <path d={`M${x - 3.4} ${-18 + dy} H${x + 3.4}`} fill="none" strokeWidth="0.9" opacity="0.55" />}
           </>
         )}
       </g>
     </>
   );
   const elbow = { transformOrigin: `${x}px ${-21 + dy}px` };
-  /* A stub: the shoulder is somewhere inside the ball, and only what is below the elbow shows. */
   return (
-    <g className={`ctxa-forearm ${forearm}`} style={elbow}>
-      {fore("ink")}
-      {fore("fill")}
-    </g>
+    <>
+      <g className={`ctxa-forearm ${forearm}`} style={elbow}>
+        {fore("ink")}
+      </g>
+      <Segment x={x} top={-26 + dy} bottom={-21 + dy} width={6} fill={sleeve} pass="ink" />
+      <Segment x={x} top={-26 + dy} bottom={-21 + dy} width={6} fill={sleeve} pass="fill" />
+      <g className={`ctxa-forearm ${forearm}`} style={elbow}>
+        {fore("fill")}
+      </g>
+    </>
   );
 }
 

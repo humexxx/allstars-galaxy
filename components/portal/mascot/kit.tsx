@@ -196,7 +196,7 @@ export const BASE_STYLES = `
   .ctxa-head { transform-origin: 10px -10px; }
 
   /* Nobody stands with a locked elbow. A scene that bends it says how. */
-  .ctxa-forearm { transform: rotate(-10deg); }
+  .ctxa-forearm { transform: rotate(-22deg); }
   /* A hand with nothing in it hangs loose, and whatever sticks out of a
      character (an ear, a tail, an antenna) swings on its own. */
   .ctxa-hand-idle { animation: ctxa-hand 2.6s ease-in-out -0.4s infinite; }

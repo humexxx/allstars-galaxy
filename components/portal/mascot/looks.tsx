@@ -69,82 +69,6 @@ const explorer: ToonLook = {
   hand: "skin",
 };
 
-const fox: ToonLook = {
-  palette: { fur: "#F28A3C", fur2: "#D2662A", cream: "#FFF3DF", dark: "#4A2E22", pink: "#F5A3B5", shoe: "#4A2E22" },
-  head: (face, paint) => (
-    <>
-      <g className="ctxa-flop" style={{ transformOrigin: "10px -57px", animationDelay: "-0.6s" }}>
-        <path d="M5 -56 Q9.6 -66 12.6 -71 Q15.6 -63 15.6 -54 Z" fill={paint("fur")} />
-        <path d="M10.6 -66.6 Q11.6 -69 12.6 -71 Q14 -67.4 14.8 -63.4 Z" fill={paint.flat("dark")} strokeWidth="0.8" />
-      </g>
-      <Ball paint={paint} role="fur">
-        <path d="M-6 -17 C-9 -30 -1 -42 8 -42 C13 -42 17 -39.6 19 -36.6 V-17 Z" fill={paint.flat("cream")} strokeWidth="0.9" />
-      </Ball>
-      <g className="ctxa-flop" style={{ transformOrigin: "-5px -57px" }}>
-        <path d="M-11.6 -53 Q-10.6 -64 -7.6 -71.6 Q-1.6 -66 2.4 -58.4 Z" fill={paint("fur")} />
-        <path d="M-8.6 -57.4 Q-8 -63 -6.6 -66.6 Q-3.4 -63 -1.4 -59.4 Z" fill={paint.flat("pink")} stroke="none" />
-        <path d="M-9.6 -65.2 Q-8.8 -68.6 -7.6 -71.6 Q-5.2 -69.4 -3.2 -66.6 Z" fill={paint.flat("dark")} strokeWidth="0.8" />
-      </g>
-      <Face face={face} paint={paint} dots brow="none">
-        <ellipse cx="14.9" cy="-40.6" rx="1.7" ry="1.3" fill={paint.ink} stroke="none" />
-      </Face>
-    </>
-  ),
-  back: (paint) => (
-    <g className="ctxa-flop" style={{ transformOrigin: "-14px -12px", animationDelay: "-1.1s" }}>
-      <path d="M-13 -8.6 C-27 -5.6 -35 -16 -31 -28 C-29 -34.4 -22 -35.4 -20 -30 C-23 -23.6 -21 -17.6 -13 -17.6 Z" fill={paint("fur")} />
-      <path d="M-31 -28 C-29 -34.4 -22 -35.4 -20 -30 C-22.4 -26.4 -27 -25.6 -31 -28 Z" fill={paint.flat("cream")} strokeWidth="0.9" />
-    </g>
-  ),
-  arm: "fur",
-  hand: "dark",
-};
-
-const frog: ToonLook = {
-  palette: { fur: "#74C84E", fur2: "#4E9E36", belly: "#EAF7BE", white: "#FFFFFF", shoe: "#58AE3C" },
-  head: (face, paint) => (
-    <>
-      <Ball paint={paint} role="fur">
-        <path d="M-8 -17 C-11 -29 -1 -35.4 8 -35.4 C13 -35.4 17 -34.6 19 -32.4 V-17 Z" fill={paint.flat("belly")} strokeWidth="0.9" />
-      </Ball>
-      {(
-        [
-          [12.2, -58, 4.6],
-          [3.6, -58.6, 5.6],
-        ] as const
-      ).map(([cx, cy, r]) => (
-        <g key={cx}>
-          <circle cx={cx} cy={cy} r={r} fill={paint("fur")} />
-          <g className="ctxa-blink" style={{ transformOrigin: `${cx}px ${cy}px` }}>
-            <circle cx={cx + 0.5} cy={cy + 0.2} r={r - 1.5} fill={paint.flat("white")} strokeWidth="0.9" />
-            {face === "happy" ? (
-              <path d={`M${cx - 1.6} ${cy + 0.9} Q${cx + 0.7} ${cy - 2.6} ${cx + 3} ${cy + 0.9}`} fill="none" strokeWidth="1.4" />
-            ) : (
-              <>
-                <ellipse cx={cx + 1.2} cy={cy + (face === "tired" ? 1.3 : 0.3)} rx={r - 3.2} ry={r - 2.8} fill={paint.ink} stroke="none" />
-                <circle cx={cx + 0.5} cy={cy - 0.7} r="0.7" fill="#fff" stroke="none" />
-                {face === "tired" && <path d={`M${cx - r + 1.2} ${cy - 1} H${cx + r - 0.4}`} fill="none" strokeWidth="1.5" stroke={paint.flat("fur2")} />}
-              </>
-            )}
-          </g>
-        </g>
-      ))}
-      <Face face={face} paint={paint} eyes={false} mouth={false}>
-        <path d="M12.2 -45.4 v0.4 M14.6 -45.4 v0.4" fill="none" strokeWidth="1.1" />
-        {face === "happy" ? (
-          <path d="M1.6 -41 Q9 -32.4 15.8 -41.4 Z" fill={MOUTH} strokeWidth="0.9" />
-        ) : face === "tired" ? (
-          <path d="M3.6 -38.6 Q9 -39.6 14.6 -38.6" fill="none" strokeWidth="1.1" />
-        ) : (
-          <path d="M1.6 -40.4 Q9 -35.2 15.8 -40.8" fill="none" strokeWidth="1.1" />
-        )}
-      </Face>
-    </>
-  ),
-  arm: "fur",
-  hand: "fur",
-};
-
 const robot: ToonLook = {
   palette: { steel: "#C3CCDC", steel2: "#8E99B3", dark: "#2F3650", glow: "#5EEAD4", red: "#F0554D", gold: "#FFC83D", shoe: "#7C88A6" },
   head: (face, paint) => (
@@ -214,32 +138,6 @@ const cat: ToonLook = {
   ),
   arm: "fur",
   hand: "cream",
-};
-
-const penguin: ToonLook = {
-  palette: { fur: "#3D4A72", fur2: "#262F4E", white: "#FFFFFF", beak: "#F7A53B", beak2: "#D97F1E", shoe: "#F7A53B" },
-  head: (face, paint) => (
-    <>
-      <g className="ctxa-flop" style={{ transformOrigin: "1px -60px" }}>
-        <path d="M-1 -59.6 C-3.4 -64 -1 -67.4 2 -66 C2.4 -68.6 6.4 -68 5.4 -64.4 C5 -62.4 4 -60.6 3 -59.6 Z" fill={paint("fur")} />
-      </g>
-      <Ball paint={paint} role="fur">
-        <path d="M19 -17 V-45 C18 -52 12.6 -54.6 8.8 -50.4 C5.4 -55 -2 -52.4 -3 -45.4 C-3.6 -36 -8 -27 -8 -17 Z" fill={paint.flat("white")} strokeWidth="0.9" />
-      </Ball>
-      <Face face={face} paint={paint} dots brow="none" mouth={false}>
-        {face === "happy" ? (
-          <>
-            <path d="M10.8 -39.4 Q15 -39.4 17.6 -37.6 Q14 -35 11 -35.6 Z" fill={paint.flat("beak2")} strokeWidth="0.9" />
-            <path d="M10.6 -42.2 Q16 -42.6 19.4 -40.2 Q15 -39 10.8 -39.4 Z" fill={paint.flat("beak")} strokeWidth="0.9" />
-          </>
-        ) : (
-          <path d={face === "tired" ? "M10.6 -40.4 Q16 -40.4 19 -38 Q15 -36.4 10.8 -36.8 Z" : "M10.6 -41.6 Q16 -42 19.4 -39.4 Q15 -37 10.8 -37.4 Z"} fill={paint.flat("beak")} strokeWidth="0.9" />
-        )}
-      </Face>
-    </>
-  ),
-  arm: "fur",
-  hand: "fur",
 };
 
 const beagle: ToonLook = {
@@ -320,72 +218,6 @@ const fighter: ToonLook = {
   ),
   arm: "top",
   hand: "skin",
-};
-
-const ranger: ToonLook = {
-  palette: { ...SKIN, hair: "#B5532A", hood: "#7A5C3E", top: "#2F8F83", feather: "#E5484D", quiver: "#8A5A33", gold: "#FFC83D", shoe: "#5A3A22", sole: "#3A2414" },
-  head: (face, paint) => (
-    <>
-      <g className="ctxa-flop" style={{ transformOrigin: "-12px -55px" }}>
-        <path d="M-11 -58.6 C-18 -61 -23 -56 -23.6 -49 C-20 -52.6 -16.6 -53 -13 -51 Z" fill={paint("hood")} />
-      </g>
-      <Ball paint={paint}>
-        <Wear paint={paint}>
-          <path d={SASH} fill={paint.flat("quiver")} strokeWidth="0.9" />
-          <rect x="7" y="-25.4" width="4" height="4.4" rx="1" fill={paint.flat("gold")} strokeWidth="0.7" />
-        </Wear>
-      </Ball>
-      <path
-        d="M-3 -51.6 C1 -54.4 9 -55 15.6 -51.6 C14 -49.4 12.4 -48.6 10.6 -49.4 C9.6 -47.8 8 -47.4 6.6 -48.6 C5 -47 3 -47.2 2 -49 C0.6 -47.8 -1.4 -48.6 -3 -51.6 Z"
-        fill={paint("hair")}
-      />
-      <path
-        d="M-14.8 -44 C-16.6 -56 -8 -62.8 1 -62.8 C10 -62.8 16.8 -57.6 17.2 -50.6 C11 -54.8 4 -55.2 -1 -52.2 C-4 -50.2 -5.4 -46 -6 -41 L-9.4 -35.6 C-12.4 -37.8 -14.2 -40.8 -14.8 -44 Z"
-        fill={paint("hood")}
-      />
-      <g className="ctxa-flop" style={{ transformOrigin: "6px -60px", animationDelay: "-0.8s" }}>
-        <path d="M5.6 -60 C7 -66.4 12.6 -69 15.4 -66.6 C14 -62.6 10 -60 5.6 -60 Z" fill={paint("feather")} />
-        <path d="M6.4 -60.4 L13.6 -66" fill="none" strokeWidth="0.7" opacity="0.6" />
-      </g>
-      <Face face={face} paint={paint} brow={paint.flat("hair")} />
-    </>
-  ),
-  back: (paint) => (
-    <g transform="rotate(-16 -18 -24)">
-      <path d="M-20.4 -36 V-44 M-17 -36 V-45.6" fill="none" strokeWidth="1.2" />
-      <path d="M-22 -43.6 L-20.4 -46.6 L-18.8 -43.6 Z M-18.6 -45.2 L-17 -48.2 L-15.4 -45.2 Z" fill={paint.flat("feather")} strokeWidth="0.7" />
-      <rect x="-23" y="-38" width="8.4" height="21" rx="2.4" fill={paint("quiver")} />
-      <path d="M-23 -33 H-14.6" fill="none" stroke={paint.flat("gold")} strokeWidth="1.2" />
-    </g>
-  ),
-  arm: "top",
-  hand: "skin",
-};
-
-const spark: ToonLook = {
-  palette: { fur: "#7FB8F2", fur2: "#4E86C9", belly: "#F2F8FF", bolt: "#FFD23D", pink: "#F5A3B5", shoe: "#4E86C9" },
-  head: (face, paint) => (
-    <>
-      <circle cx="11.6" cy="-57.6" r="4.2" fill={paint("fur")} />
-      <g className="ctxa-flop" style={{ transformOrigin: "2px -60px" }}>
-        <path d="M0 -59.6 L-2.4 -67.4 L0.8 -66.6 L-0.6 -74 L6.4 -64.4 L3.2 -65 L5 -59.6 Z" fill={paint("bolt")} />
-      </g>
-      <Ball paint={paint} role="fur">
-        <path d="M-7 -17 C-10 -30 -1 -36 8 -36 C13 -36 17 -35 19 -33 V-17 Z" fill={paint.flat("belly")} strokeWidth="0.9" />
-        <path d="M8.6 -31 L5.6 -26.4 H8.4 L6.8 -22.4 L11.6 -27.6 H8.8 L10.4 -31 Z" fill={paint.flat("bolt")} strokeWidth="0.7" />
-      </Ball>
-      <circle cx="-8" cy="-57" r="5" fill={paint("fur")} />
-      <circle cx="-7.6" cy="-56.8" r="2.4" fill={paint.flat("pink")} stroke="none" />
-      <Face face={face} paint={paint} dots brow="none" />
-    </>
-  ),
-  back: (paint) => (
-    <g className="ctxa-flop" style={{ transformOrigin: "-15px -12px", animationDelay: "-0.9s" }}>
-      <circle cx="-20.6" cy="-13" r="5.4" fill={paint("belly")} />
-    </g>
-  ),
-  arm: "fur",
-  hand: "fur",
 };
 
 const messi: ToonLook = {
@@ -506,16 +338,11 @@ const buffett: ToonLook = {
 
 export const LOOKS: Record<MascotCharacter, ToonLook> = {
   explorer,
-  fox,
-  frog,
   robot,
   cat,
-  penguin,
   beagle,
   ninja,
   fighter,
-  ranger,
-  spark,
   messi,
   einstein,
   buffett,

@@ -73,9 +73,11 @@ Rules, each for a reason:
   `z.string().uuid()` inline). Use `safeParse`, not `parse`.
 - **No `db` in actions.** Call a service in `/lib/services`; create it if it
   does not exist (see `lib/services/AGENTS.md`).
-- **Revalidate what changed** — the page, and the dashboard (`/portal`) when
-  its cards show this data. A client that calls a revalidating action does not
-  also need `router.refresh()`.
+- **Revalidate what changed** — the page. When the dashboard's cards show this
+  data, call `refresh()` from `next/cache`, never `revalidatePath("/portal")`:
+  the dashboard renders on every request, and revalidating its path also
+  expires every sports feed its cards read, for every user. A client that
+  calls a revalidating action does not also need `router.refresh()`.
 
 The only exceptions are actions whose job *is* to navigate
 (`signOutAction`, impersonation start/stop): they `redirect()` and may throw.

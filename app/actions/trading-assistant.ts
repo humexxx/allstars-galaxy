@@ -1,6 +1,6 @@
 "use server";
 
-import { revalidatePath } from "next/cache";
+import { refresh, revalidatePath } from "next/cache";
 
 import { canUseAssistant } from "@/lib/ai/assistant/access";
 import { safe, type ActionResult } from "@/lib/actions/safe";
@@ -35,7 +35,7 @@ export async function applyTradingChangesAction(
       });
       revalidatePath("/portal/finance/trading");
       revalidatePath("/portal/finance/plans", "layout");
-      revalidatePath("/portal");
+      refresh();
       return { success: true, data: applied.after };
     } catch (err) {
       if (err instanceof TradingChangeError) return { success: false, error: err.message };

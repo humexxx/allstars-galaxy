@@ -170,6 +170,20 @@ export const listUserPlansWithLines = cache(async function listUserPlansWithLine
 });
 
 /**
+ * One plan out of the user's whole set. A page that also draws the module
+ * mascot or a scenario's base plan has the set loaded already (the mascot's
+ * mood reads every plan), so asking for this plan and its base by id was the
+ * same five queries two and three times over.
+ */
+export async function findUserPlanWithLines(
+  planId: string,
+  userId: string
+): Promise<FinancePlanWithLines | null> {
+  const plans = await listUserPlansWithLines(userId);
+  return plans.find((plan) => plan.id === planId) ?? null;
+}
+
+/**
  * `today` is the reader's calendar day: the opening balances typed into the
  * form are as of it (`balances_as_of`).
  */

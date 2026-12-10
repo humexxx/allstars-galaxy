@@ -13,7 +13,7 @@ import { getDisabledModules, requireModulePage } from "@/lib/services/module-acc
 import { getUserPreferences } from "@/lib/services/user-preferences-service";
 import {
   compareDebtStrategies,
-  getPlanWithLines,
+  findUserPlanWithLines,
   projectPlan,
   projectionOptionsFor,
 } from "@/lib/services/finance-plan-service";
@@ -70,7 +70,7 @@ async function loadProjections(
 ): Promise<PlanProjections> {
   // A scenario opens on its base plan's as-of day, so an unchanged scenario
   // and its base project identically (see `compareScenario`).
-  const basePlan = plan.basedOnPlanId ? await getPlanWithLines(plan.basedOnPlanId, userId) : null;
+  const basePlan = plan.basedOnPlanId ? await findUserPlanWithLines(plan.basedOnPlanId, userId) : null;
   const baseRaw = basePlan ? calibratePlan(basePlan, null, { timeZone }) : null;
   const calibration = { timeZone, asOfFallback: baseRaw?.asOf ?? null };
   const rawPlan = calibratePlan(plan, null, calibration);
@@ -107,7 +107,7 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
   // A non-uuid would reach Postgres as a cast error and a 500.
   if (!idSchema.safeParse(id).success) return { title: "Plan" };
   const ctx = await requireModulePage("plans");
-  const plan = await getPlanWithLines(id, ctx.effectiveUserId);
+  const plan = await findUserPlanWithLines(id, ctx.effectiveUserId);
   return {
     title: plan ? plan.name : "Plan",
   };
@@ -122,7 +122,7 @@ export default async function PlanDetailPage({ params, searchParams }: PageProps
   const ctx = await requireModulePage("plans");
   const userId = ctx.effectiveUserId;
   const [plan, timeZone, off] = await Promise.all([
-    getPlanWithLines(id, userId),
+    findUserPlanWithLines(id, userId),
     getRequestTimeZone(),
     getDisabledModules(userId),
   ]);

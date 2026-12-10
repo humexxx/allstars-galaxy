@@ -1,6 +1,6 @@
 "use server";
 
-import { revalidatePath } from "next/cache";
+import { refresh, revalidatePath } from "next/cache";
 
 import { safe, type ActionResult } from "@/lib/actions/safe";
 import { Refusal } from "@/lib/errors/refusal";
@@ -25,7 +25,7 @@ import type { PlanSheetReview, PlanSheetState } from "@/types/plan-sheet";
 
 function revalidatePlans(): void {
   revalidatePath("/portal/finance/plans", "layout");
-  revalidatePath("/portal");
+  refresh();
 }
 
 /** A Google account and its sheets are their owner's to link, not an admin's on their behalf. */

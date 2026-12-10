@@ -966,11 +966,13 @@ body {
 }
 
 
-/* A page mascot the reader has scrolled away from stops moving: its loops are
-   many and short, and nobody is watching them. */
-[data-page-mascot][data-offscreen] *,
-[data-page-mascot][data-offscreen] *::before,
-[data-page-mascot][data-offscreen] *::after {
+/* A mascot the reader has scrolled away from stops moving: its loops are many
+   and short, and nobody is watching them. So does a portrait in a row of them
+   (the character picker), where only the chosen one moves. */
+[data-mascot-stage][data-offscreen] *,
+[data-mascot-stage][data-offscreen] *::before,
+[data-mascot-stage][data-offscreen] *::after,
+[data-mascot-still] * {
   animation-play-state: paused !important;
 }
 

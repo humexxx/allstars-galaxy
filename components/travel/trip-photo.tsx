@@ -4,6 +4,7 @@ import Image from "next/image";
 import { useState } from "react";
 import { ImageOff } from "lucide-react";
 
+import { isOptimizablePhoto } from "@/lib/travel/photo-host";
 import { cn } from "@/lib/utils";
 
 /**
@@ -16,9 +17,10 @@ import { cn } from "@/lib/utils";
  * bug rather than as a dead link. A muted tile with an icon reads as what it
  * is, and the alt text stays available to a screen reader.
  *
- * `unoptimized` because covers and banner photos may be external URLs (see
- * `tripPhotoSourceEnum`): it sidesteps `images.remotePatterns` so a link from
- * any host still renders.
+ * Covers and banner photos may be external URLs (see `tripPhotoSourceEnum`).
+ * An upload, or a link from a host the optimiser knows, is resized to the
+ * slot it fills; a link from anywhere else is `unoptimized`, which sidesteps
+ * `images.remotePatterns` so it still renders.
  */
 export function TripPhoto({
   src,
@@ -68,7 +70,7 @@ export function TripPhoto({
       sizes={sizes}
       priority={priority}
       className={cn("object-cover", className)}
-      unoptimized
+      unoptimized={!isOptimizablePhoto(src)}
       onError={() => setFailed(src)}
     />
   );

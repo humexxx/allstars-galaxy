@@ -1,6 +1,6 @@
 "use server";
 
-import { revalidatePath } from "next/cache";
+import { refresh, revalidatePath } from "next/cache";
 
 import { safe, type ActionResult } from "@/lib/actions/safe";
 import { logImpersonatedMutation } from "@/lib/services/impersonation";
@@ -60,10 +60,14 @@ const PLAN_PATH = "/portal/finance/plans";
  * Every plan surface shows projections: the list and compare view chart each
  * plan, the editor owns one, and the dashboard card follows the main plan. A
  * change to any line moves all of them, so the whole segment is revalidated.
+ *
+ * The dashboard is refreshed, not revalidated: it renders on every request, and
+ * `revalidatePath("/portal")` also expires every provider feed its cards read,
+ * for every user (see docs/modules/entertainment.md).
  */
 function revalidatePlans(): void {
   revalidatePath(PLAN_PATH, "layout");
-  revalidatePath("/portal");
+  refresh();
 }
 
 /**

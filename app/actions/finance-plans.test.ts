@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("next/cache", () => ({
+  refresh: vi.fn(),
   revalidatePath: vi.fn(),
 }));
 
@@ -38,7 +39,7 @@ vi.mock("@/lib/services/finance-plan-service", () => ({
   deleteLineOverride: vi.fn(),
 }));
 
-import { revalidatePath } from "next/cache";
+import { refresh, revalidatePath } from "next/cache";
 import {
   recordMovementSnapshot,
   restateOpeningBalances,
@@ -172,7 +173,7 @@ describe("updatePlanAction", () => {
     expect(updatePlan).toHaveBeenCalledWith(USER_ID, expect.objectContaining({ id: PLAN_ID }), null);
     expect(logImpersonatedMutation).toHaveBeenCalled();
     expect(revalidatePath).toHaveBeenCalledWith("/portal/finance/plans", "layout");
-    expect(revalidatePath).toHaveBeenCalledWith("/portal");
+    expect(refresh).toHaveBeenCalled();
   });
 
   it("restates the opening balances when the form changes them", async () => {
@@ -468,8 +469,8 @@ describe("addPlanIncomeAction", () => {
     expect(logImpersonatedMutation).toHaveBeenCalled();
     // Lines move every projection: the list, compare, editor and dashboard.
     expect(revalidatePath).toHaveBeenCalledWith("/portal/finance/plans", "layout");
-    expect(revalidatePath).toHaveBeenCalledWith("/portal");
-    expect(revalidatePath).toHaveBeenCalledTimes(2);
+    expect(refresh).toHaveBeenCalled();
+    expect(revalidatePath).toHaveBeenCalledTimes(1);
     // The dashboard draws the day the plan changed.
     // On the reader's calendar (the zone the request carries: UTC here).
     expect(recordMovementSnapshot).toHaveBeenCalledWith(PLAN_ID, USER_ID, expect.any(Date), "UTC");

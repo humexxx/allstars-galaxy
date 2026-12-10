@@ -1,7 +1,7 @@
 # Settings
 
 > **Status:** Active
-> **Last reviewed:** 2026-11-20
+> **Last reviewed:** 2026-12-09
 
 ## Overview
 Personal portal preferences. Appearance holds the decorative module mascot (a
@@ -70,3 +70,4 @@ Road Paths, playing the sport on screen on Sports, reading a map on Travel.
 
 - **A model and an effort per feature** (2026-12-09). The model picker's last entry, **Models by feature**, opens a dialog where one feature takes a model and an effort of its own (`AI_FEATURES` in `lib/ai/models.ts`: the four assistants and the spreadsheet check); Default hands either back to the app's, and the Model row's description names the features that differ. Both live in `ai_settings.feature_models`: a feature's id keys its model, `effort:<feature>` its effort. Saved one choice at a time (`updateAiSettingsAction({ featureModel: { feature, model | null } })` or `{ featureEffort: { feature, effort | null } }`), read through `featureModel(settings, feature)` and `featureEffort(settings, feature)` by every route that calls a model. Why it exists: measured on a real sheet, the spreadsheet check took about 50 s on Haiku and 13–28 s on Sonnet, while the chats are fine on Haiku.
 - **Effort and warm-up** (2026-12-09). Every assistant call runs at the effort an admin picks beside the model (`ai_settings.effort`, `AI_EFFORTS` in `lib/ai/models.ts`: low, medium or high; null reads as `DEFAULT_AI_EFFORT`, low). The spreadsheet comparison uses it too. `converse` marks the system prompt as a cache point of its own, and opening any chat window posts to `/api/assistant/warm` (`{ assistant }`), which writes that cache with a `max_tokens: 0` request (`warmAssistant`: no output, only the cache write is billed, booked under the assistant's own feature) so the first message does not pay for it. Tools and system are the same bytes for every user, so one warm-up per assistant, model and effort serves everybody for four minutes (`warm-claim.ts`, per server instance).
+- **Only the chosen portrait moves.** The character picker draws nine portraits of a dozen loops each; the eight not chosen carry `data-mascot-still` and stay paused. The scene under them sits in `MascotStage` (`components/portal/page-mascot.tsx`), which pauses a scene until about a third of it shows, as `PageMascot` does at the foot of a page. The threshold matters there: a page's mascot peeks a sliver under the fold by design, and with none every loop ran on a page nobody scrolled.

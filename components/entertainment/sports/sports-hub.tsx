@@ -1,5 +1,6 @@
 "use client";
 
+import dynamic from "next/dynamic";
 import { useCallback, useEffect, useMemo, useRef, useState, useTransition } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Info } from "lucide-react";
@@ -16,16 +17,20 @@ import { SavedTeamFilterProvider } from "./shared/team-filter-context";
 import { SportsTodayProvider } from "./shared/time-zone-context";
 import { favoritesFirst, SportPicker } from "./sport-picker";
 import { SportSkeleton, SportsNavigationContext } from "./sports-navigation";
-import { F1View } from "./sports/f1-view";
-import { FootballView } from "./sports/football-view";
-import { LolView } from "./sports/lol-view";
-import { MlbView } from "./sports/mlb-view";
-import { NbaView } from "./sports/nba-view";
-import { NflView } from "./sports/nfl-view";
-import { NhlView } from "./sports/nhl-view";
-import { PadelView } from "./sports/padel-view";
-import { SurfView } from "./sports/surf-view";
-import { TennisView } from "./sports/tennis-view";
+
+// One sport is on screen at a time, so each view is its own chunk: the one
+// the server rendered arrives with the page, the rest when they are opened.
+const viewLoading = (): React.ReactElement => <SportSkeleton />;
+const F1View = dynamic(() => import("./sports/f1-view").then((mod) => mod.F1View), { loading: viewLoading });
+const FootballView = dynamic(() => import("./sports/football-view").then((mod) => mod.FootballView), { loading: viewLoading });
+const LolView = dynamic(() => import("./sports/lol-view").then((mod) => mod.LolView), { loading: viewLoading });
+const MlbView = dynamic(() => import("./sports/mlb-view").then((mod) => mod.MlbView), { loading: viewLoading });
+const NbaView = dynamic(() => import("./sports/nba-view").then((mod) => mod.NbaView), { loading: viewLoading });
+const NflView = dynamic(() => import("./sports/nfl-view").then((mod) => mod.NflView), { loading: viewLoading });
+const NhlView = dynamic(() => import("./sports/nhl-view").then((mod) => mod.NhlView), { loading: viewLoading });
+const PadelView = dynamic(() => import("./sports/padel-view").then((mod) => mod.PadelView), { loading: viewLoading });
+const SurfView = dynamic(() => import("./sports/surf-view").then((mod) => mod.SurfView), { loading: viewLoading });
+const TennisView = dynamic(() => import("./sports/tennis-view").then((mod) => mod.TennisView), { loading: viewLoading });
 
 type SportsHubProps = {
   activeSport: SportId;

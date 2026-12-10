@@ -33,7 +33,7 @@ Road Paths, playing the sport on screen on Sports, reading a map on Travel.
 - `ai-settings.ts` — `updateAiSettingsSchema` / `UpdateAiSettingsData` (a model from `AI_MODEL_IDS`, an effort from `AI_EFFORT_IDS`, a date or null)
 
 ## Types — `/types/`
-- `preferences.ts` — `UserPreferences` (the service still owns the default values), `MASCOT_CHARACTERS` / `MascotCharacter` / `DEFAULT_MASCOT_CHARACTER` / `MASCOT_CHARACTER_LABELS` (the cast: Explorer, Fox, Frog, Robot, Cat, Penguin, Messi, Einstein, Buffett — all drawn for this app)
+- `preferences.ts` — `UserPreferences` (the service still owns the default values), `MASCOT_CHARACTERS` / `MascotCharacter` / `DEFAULT_MASCOT_CHARACTER` / `MASCOT_CHARACTER_LABELS` (the cast: Explorer, Fox, Frog, Robot, Cat, Penguin, Ninja, Fighter, Ranger, Spark, Messi, Einstein, Buffett — all drawn for this app)
 - `ai.ts` — `AiSettings`, `AiSpend`, `AiUsageSummary`
 
 ## Components

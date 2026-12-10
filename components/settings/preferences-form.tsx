@@ -91,7 +91,7 @@ export function AppearanceSettings({ preferences }: AppearanceSettingsProps) {
             onValueChange={(next) => handleCharacter(next as MascotCharacter)}
             aria-label="Mascot character"
             aria-busy={isSavingCharacter}
-            className="grid-cols-3 gap-2 sm:grid-cols-5 xl:grid-cols-9"
+            className="grid-cols-3 gap-2 sm:grid-cols-5 xl:grid-cols-7"
           >
             {MASCOT_CHARACTERS.map((id) => (
               <RadioGroupPrimitive.Item

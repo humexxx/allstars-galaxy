@@ -13,6 +13,8 @@ const ICONS = {
   news: Newspaper,
   videos: CirclePlay,
   squad: Shirt,
+  events: CalendarDays,
+  ranking: ListOrdered,
 } as const satisfies Record<string, LucideIcon>;
 
 export type SectionIcon = keyof typeof ICONS;

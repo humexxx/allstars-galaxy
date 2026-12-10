@@ -3,7 +3,6 @@ import type { SportPayload } from "@/lib/sports/payload";
 import {
   HIGHLIGHT_FOOTBALL_LEAGUES,
   type BracketRound,
-  type FootballLeagueId,
   type HighlightSource,
   type Match,
   type NewsStory,
@@ -12,8 +11,8 @@ import {
   type Team,
 } from "@/types/sports";
 
-/** The sports played by teams: the ones with a table, squads and a team's own page. */
-export const TEAM_SPORTS = ["football", "nba", "nfl", "mlb", "nhl"] as const satisfies readonly SportId[];
+/** The sports played by teams: the ones with a table and a team's own page. */
+export const TEAM_SPORTS = ["football", "nba", "nfl", "mlb", "nhl", "lol"] as const satisfies readonly SportId[];
 export type TeamSport = (typeof TEAM_SPORTS)[number];
 
 export function isTeamSport(sport: SportId): sport is TeamSport {
@@ -40,9 +39,9 @@ export type ArenaTable = { label: string | null; columns: ArenaColumn[]; rows: A
 /** A team sport's competition, in one shape whatever its feed's. */
 export type ArenaLeague = {
   sport: TeamSport;
-  /** Football's competition on screen. */
-  league?: FootballLeagueId;
-  competitions?: ReadonlyArray<{ id: FootballLeagueId; name: string }>;
+  /** The competition on screen, where the sport has several: a football league, a LoL region. */
+  league?: string;
+  competitions?: ReadonlyArray<{ id: string; name: string }>;
   title: string;
   subtitle: string;
   teams: Team[];
@@ -103,8 +102,12 @@ function grouped<T extends { teamId: string; position: number }>(
     .filter((table) => table.rows.length > 0);
 }
 
-/** The payload of a team sport as one competition; null for a sport played by individuals. */
-export function arenaLeague(payload: SportPayload): ArenaLeague | null {
+/**
+ * The payload of a team sport as one competition; null for a sport played by
+ * individuals. `leagueId` picks among the competitions a payload carries
+ * whole (LoL's regions); football's is already the one in the payload.
+ */
+export function arenaLeague(payload: SportPayload, leagueId?: string): ArenaLeague | null {
   const sample = payload.sample === true;
   switch (payload.sport) {
     case "football": {
@@ -215,6 +218,42 @@ export function arenaLeague(payload: SportPayload): ArenaLeague | null {
         bracket: data.playoffs,
         news: payload.news ?? [],
         highlights: { sport: "nhl" },
+        sample,
+      };
+    }
+    case "lol": {
+      const { splits } = payload.data;
+      const split = splits.find((s) => s.region === leagueId) ?? splits[0];
+      if (!split) return null;
+      const groups = [...new Set(split.standings.map((s) => s.group ?? ""))];
+      return {
+        sport: "lol",
+        league: split.region,
+        competitions: splits.map((s) => ({ id: s.region, name: s.name })),
+        title: split.name,
+        subtitle: `League of Legends · ${split.season}`,
+        teams: split.teams,
+        matches: split.matches.map((m) => ({
+          id: m.id,
+          homeTeamId: m.homeTeamId,
+          awayTeamId: m.awayTeamId,
+          homeScore: m.homeScore,
+          awayScore: m.awayScore,
+          kickoff: m.date,
+          status: m.status,
+          stageLabel: [m.stageLabel, `Best of ${m.bestOf}`].filter(Boolean).join(" · "),
+        })),
+        tables: grouped(
+          split.standings,
+          (s) => s.group ?? "",
+          groups,
+          (g) => g,
+          [col("W", "Won"), col("L", "Lost")],
+          (s) => [String(s.wins), String(s.losses)]
+        ).map((table) => ({ ...table, label: table.label || null })),
+        bracket: split.playoffs ?? [],
+        news: payload.news ?? [],
+        highlights: null,
         sample,
       };
     }

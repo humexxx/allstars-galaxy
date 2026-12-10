@@ -7,13 +7,13 @@ import { SPORTS } from "@/lib/data/sports/registry";
 import { requireModulePage } from "@/lib/services/module-access-service";
 import { listUserFavoriteSportIds } from "@/lib/services/sports-service";
 import { isTeamSport } from "@/lib/sports/arena";
-import { arenaSportPath, sportPath } from "@/lib/sports/paths";
+import { arenaSportPath } from "@/lib/sports/paths";
 
 export const metadata: Metadata = { title: "Sports", description: "Every sport you follow, one tap away." };
 
 const WHAT: Record<"team" | "solo", string> = {
-  team: "Matches · Table · Teams · Squads · Videos",
-  solo: "Calendar · Rankings · Draws · News",
+  team: "Matches · Table · Teams · News",
+  solo: "Calendar · Rankings · News",
 };
 
 /**
@@ -41,7 +41,7 @@ export default async function ArenaHomePage(): Promise<React.ReactElement> {
           return (
             <li key={sport.id}>
               <Link
-                href={team ? arenaSportPath(sport.id) : sportPath(sport.id)}
+                href={arenaSportPath(sport.id)}
                 className="group flex h-full flex-col gap-3 rounded-xl border bg-card p-4 outline-none transition-colors hover:bg-muted/40 hover:ring-1 hover:ring-foreground/25 focus-visible:ring-3 focus-visible:ring-ring/50"
               >
                 <div className="flex items-start justify-between">
@@ -57,7 +57,7 @@ export default async function ArenaHomePage(): Promise<React.ReactElement> {
                   <Text className="text-xs text-muted-foreground">{WHAT[team ? "team" : "solo"]}</Text>
                 </div>
                 <span className="mt-auto flex items-center gap-1 text-xs text-muted-foreground">
-                  {team ? "Open" : "Open (current design)"}
+                  Open
                   <ArrowRight aria-hidden className="size-3 transition-transform group-hover:translate-x-0.5" />
                 </span>
               </Link>

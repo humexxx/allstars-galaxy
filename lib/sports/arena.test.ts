@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import { getFootballLeague } from "@/lib/data/sports/football";
+import { LOL_DATA } from "@/lib/data/sports/lol";
 import { NFL_DATA } from "@/lib/data/sports/nfl";
 import { F1_DATA } from "@/lib/data/sports/f1";
 import type { NewsStory, Team } from "@/types/sports";
@@ -22,6 +23,15 @@ describe("arenaLeague", () => {
     const league = arenaLeague({ sport: "nfl", data: NFL_DATA });
     expect(league?.tables.map((t) => t.label)).toEqual(["AFC", "NFC"]);
     expect(league?.tables.every((t) => t.rows.every((r) => r.cells.length === t.columns.length))).toBe(true);
+  });
+
+  it("reads a LoL region as a competition, the one named or the first", () => {
+    const first = arenaLeague({ sport: "lol", data: LOL_DATA })!;
+    expect(first.league).toBe(LOL_DATA.splits[0].region);
+    expect(first.competitions).toHaveLength(LOL_DATA.splits.length);
+    const other = LOL_DATA.splits.at(-1)!;
+    expect(arenaLeague({ sport: "lol", data: LOL_DATA }, other.region)?.title).toBe(other.name);
+    expect(first.matches.every((m) => typeof m.kickoff === "string")).toBe(true);
   });
 
   it("has nothing to say about a sport played by individuals", () => {

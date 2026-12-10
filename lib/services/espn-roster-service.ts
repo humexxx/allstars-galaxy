@@ -2,7 +2,7 @@ import "server-only";
 
 import { espnImage } from "@/lib/sports/espn-images";
 import type { TeamSport } from "@/lib/sports/arena";
-import type { FootballLeagueId, RosterPlayer, Team, TeamRoster } from "@/types/sports";
+import { FOOTBALL_COMPETITION_IDS, type FootballLeagueId, type RosterPlayer, type Team, type TeamRoster } from "@/types/sports";
 
 import { fetchEspnJson } from "./espn-site";
 import { cachedFeed } from "./upstream";
@@ -14,7 +14,7 @@ const ROSTER_SECONDS = 6 * 3600;
 /** Which clubs a league has changes once a season. */
 const TEAMS_SECONDS = 24 * 3600;
 
-const US_LEAGUE: Record<Exclude<TeamSport, "football">, string> = {
+const US_LEAGUE: Record<Exclude<TeamSport, "football" | "lol">, string> = {
   nba: "basketball/nba",
   nfl: "football/nfl",
   mlb: "baseball/mlb",
@@ -184,14 +184,18 @@ const rosterOf = cachedFeed(
 export async function getTeamRoster(
   sport: TeamSport,
   team: Team,
-  league?: FootballLeagueId
+  league?: string
 ): Promise<TeamRoster | null> {
+  // ESPN follows no esports league.
+  if (sport === "lol") return null;
   if (sport !== "football") {
     const roster = await rosterOf(US_LEAGUE[sport], team.code.toLowerCase());
     return roster && roster.groups.length > 0 ? roster : null;
   }
-  if (!league) return null;
-  const path = FOOTBALL_LEAGUE[league];
+  const path = FOOTBALL_COMPETITION_IDS.includes(league as FootballLeagueId)
+    ? FOOTBALL_LEAGUE[league as FootballLeagueId]
+    : undefined;
+  if (!path) return null;
   const listed = listedTeamFor(team, await listedTeams(path));
   if (!listed) return null;
   const roster = await rosterOf(path, listed.id);

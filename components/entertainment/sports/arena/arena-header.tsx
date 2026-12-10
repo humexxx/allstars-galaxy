@@ -8,8 +8,7 @@ import { Button } from "@/components/ui/button";
 import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
 import { Heading, Text } from "@/components/ui/typography";
 import { SPORTS } from "@/lib/data/sports/registry";
-import { isTeamSport } from "@/lib/sports/arena";
-import { ARENA_PATH, arenaSportPath, sportPath } from "@/lib/sports/paths";
+import { ARENA_PATH, arenaSportPath } from "@/lib/sports/paths";
 import { cn } from "@/lib/utils";
 import type { SportId } from "@/types/sports";
 
@@ -99,7 +98,7 @@ export function ArenaHeader({
           current={sport}
           columns
           options={SPORTS.map((s) => ({ id: s.id, name: s.shortLabel, lead: s.emoji }))}
-          hrefOf={(id) => (isTeamSport(id as SportId) ? arenaSportPath(id as SportId) : sportPath(id as SportId))}
+          hrefOf={(id) => arenaSportPath(id as SportId)}
           trigger={
             <Button variant="outline" size="sm">
               <span aria-hidden>{meta?.emoji}</span>

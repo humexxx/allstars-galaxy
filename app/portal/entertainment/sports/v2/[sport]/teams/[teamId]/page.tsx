@@ -51,14 +51,18 @@ export default async function ArenaTeamPage({ params, searchParams }: Props): Pr
   const teamId = decodeURIComponent(rawTeamId);
 
   const payload = await loadSport(sport, { league: leagueParam });
-  const league = arenaLeague(payload);
+  const league = arenaLeague(payload, leagueParam);
   const team = league?.teams.find((t) => t.id === teamId);
   if (!league || !team) notFound();
 
   const stories = newsAbout(league.news, team);
   const standing = standingOf(league.tables, team.id);
   const views = TEAM_VIEWS.filter(
-    (v) => (v !== "table" || standing !== null) && (v !== "news" || stories.length > 0)
+    (v) =>
+      (v !== "table" || standing !== null) &&
+      (v !== "news" || stories.length > 0) &&
+      // Nobody we read publishes an esports team's players.
+      (v !== "squad" || sport !== "lol")
   );
   const view: TeamView = views.find((v) => v === viewParam) ?? "matches";
   const at = { league: league.league };

@@ -1,7 +1,18 @@
 "use client";
 
 import Link from "next/link";
-import { CalendarDays, CirclePlay, ListOrdered, Newspaper, Shirt, Trophy, Users, type LucideIcon } from "lucide-react";
+import {
+  CalendarDays,
+  CirclePlay,
+  Flag,
+  ListOrdered,
+  Newspaper,
+  Shirt,
+  Timer,
+  Trophy,
+  Users,
+  type LucideIcon,
+} from "lucide-react";
 
 import { cn } from "@/lib/utils";
 
@@ -15,6 +26,8 @@ const ICONS = {
   squad: Shirt,
   events: CalendarDays,
   ranking: ListOrdered,
+  overview: Flag,
+  sessions: Timer,
 } as const satisfies Record<string, LucideIcon>;
 
 export type SectionIcon = keyof typeof ICONS;

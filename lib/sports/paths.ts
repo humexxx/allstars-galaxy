@@ -44,3 +44,13 @@ export function arenaTeamPath(
   const search = query.toString();
   return `${ARENA_PATH}/${sport}/teams/${encodeURIComponent(teamId)}${search ? `?${search}` : ""}`;
 }
+
+/** A race's page in the redesigned hub, on a section (`?view=`) when given. */
+export function arenaRacePath(round: number, view?: string): string {
+  return `${ARENA_PATH}/f1/races/${round}${view ? `?view=${view}` : ""}`;
+}
+
+/** A padel or tennis tournament's page in the redesigned hub. */
+export function arenaTournamentPath(sport: RacquetSport, tournamentId: string, view?: string): string {
+  return `${ARENA_PATH}/${sport}/tournaments/${encodeURIComponent(tournamentId)}${view ? `?view=${view}` : ""}`;
+}

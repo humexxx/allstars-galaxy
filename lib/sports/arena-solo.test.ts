@@ -12,14 +12,14 @@ describe("soloSport", () => {
     const f1 = soloSport({ sport: "f1", data: F1_DATA, news: [] })!;
     expect(f1.eventsLabel).toBe("Races");
     expect(f1.events).toHaveLength(F1_DATA.races.length);
-    expect(f1.events.every((race) => race.href?.includes("/sports/f1/"))).toBe(true);
+    expect(f1.events.every((race) => race.href?.includes("/sports/v2/f1/races/"))).toBe(true);
     expect(f1.rankings.map((r) => r.id)).toEqual(["drivers", "constructors"]);
   });
 
   it("links a tournament to its own page", () => {
     const tennis = soloSport({ sport: "tennis", data: TENNIS_DATA })!;
     expect(tennis.events.length).toBeGreaterThan(0);
-    expect(tennis.events[0].href).toContain(`/sports/tennis/${encodeURIComponent(tennis.events[0].id)}`);
+    expect(tennis.events[0].href).toContain(`/sports/v2/tennis/tournaments/${encodeURIComponent(tennis.events[0].id)}`);
     expect(tennis.rankings[0].rows).toHaveLength(TENNIS_DATA.atp.rankings.length);
   });
 

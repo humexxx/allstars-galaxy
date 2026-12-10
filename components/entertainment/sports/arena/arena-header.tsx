@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useState } from "react";
-import { Check, ChevronDown, ChevronLeft } from "lucide-react";
+import { Check, ChevronDown, ChevronLeft, ChevronRight } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
@@ -76,21 +76,27 @@ export function ArenaHeader({
   subtitle,
   league,
   competitions,
+  back,
+  siblings,
 }: {
   sport: SportId;
   title: string;
   subtitle: string;
   league?: string;
   competitions?: ReadonlyArray<Option>;
+  /** On a page inside a sport (a race, a tournament): the way back up to it. */
+  back?: { label: string; href: string };
+  /** The pages either side of this one: the rounds before and after a race. */
+  siblings?: { previous?: { label: string; href: string }; next?: { label: string; href: string } };
 }): React.ReactElement {
   const meta = SPORTS.find((s) => s.id === sport);
   return (
     <header className="flex flex-col gap-3">
       <div className="flex flex-wrap items-center gap-2">
         <Button asChild variant="ghost" size="sm" className="-ml-2">
-          <Link href={ARENA_PATH}>
+          <Link href={back?.href ?? ARENA_PATH}>
             <ChevronLeft aria-hidden />
-            Sports
+            {back?.label ?? "Sports"}
           </Link>
         </Button>
         <Chooser
@@ -122,11 +128,32 @@ export function ArenaHeader({
           />
         )}
       </div>
-      <div className="flex flex-col gap-1">
-        <Heading level="title" as="h1">
-          {title}
-        </Heading>
-        <Text className="text-muted-foreground">{subtitle}</Text>
+      <div className="flex items-start justify-between gap-3">
+        <div className="flex min-w-0 flex-col gap-1">
+          <Heading level="title" as="h1">
+            {title}
+          </Heading>
+          <Text className="text-muted-foreground">{subtitle}</Text>
+        </div>
+        {siblings && (siblings.previous || siblings.next) && (
+          <div className="flex shrink-0 gap-1">
+            {(["previous", "next"] as const).map((side) => {
+              const to = siblings[side];
+              const Icon = side === "previous" ? ChevronLeft : ChevronRight;
+              return to ? (
+                <Button key={side} asChild variant="outline" size="icon">
+                  <Link href={to.href} aria-label={`${side === "previous" ? "Previous" : "Next"}: ${to.label}`}>
+                    <Icon aria-hidden />
+                  </Link>
+                </Button>
+              ) : (
+                <Button key={side} variant="outline" size="icon" disabled aria-hidden>
+                  <Icon />
+                </Button>
+              );
+            })}
+          </div>
+        )}
       </div>
     </header>
   );

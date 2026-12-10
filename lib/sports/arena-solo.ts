@@ -1,5 +1,5 @@
 import { fromF1Wire } from "@/lib/sports/news";
-import { f1RacePath, tournamentPath } from "@/lib/sports/paths";
+import { arenaRacePath, arenaTournamentPath } from "@/lib/sports/paths";
 import type { SportPayload } from "@/lib/sports/payload";
 import type { NewsStory, RacquetData, RacquetSport, SportId } from "@/types/sports";
 
@@ -70,7 +70,7 @@ function racquet(sport: RacquetSport, data: RacquetData, title: string): Pick<So
         status: entry.status,
         ...(entry.champion ? { result: `Champion: ${entry.champion}` } : {}),
         ...(t?.tier ? { lead: t.tier } : {}),
-        href: tournamentPath(sport, entry.id),
+        href: arenaTournamentPath(sport, entry.id),
       };
     }),
     rankings: [
@@ -112,7 +112,7 @@ export function soloSport(payload: SportPayload): SoloSport | null {
           status: race.status,
           ...(race.winner ? { result: `Winner: ${names.get(race.winner.code) ?? race.winner.code}` } : {}),
           lead: race.flagEmoji,
-          href: f1RacePath(race.round),
+          href: arenaRacePath(race.round),
         })),
         rankings: [
           {

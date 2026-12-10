@@ -306,7 +306,7 @@ const SESSION_NAME: Record<F1SessionKind, string> = {
  * One session's order at a time, the latest first: position, driver and
  * team, the best lap (a race's winner: the race time) and the gap.
  */
-function SessionResults({
+export function SessionResults({
   sessions,
   drivers,
 }: {
@@ -397,7 +397,7 @@ function SessionResults({
   );
 }
 
-function Mark({ label, code, detail }: { label: string; code: string; detail?: string }): React.ReactElement {
+export function Mark({ label, code, detail }: { label: string; code: string; detail?: string }): React.ReactElement {
   return (
     <div className="flex min-w-0 flex-col gap-0.5 rounded-lg border bg-card p-2">
       <Eyebrow size="sm" asChild>
@@ -411,7 +411,7 @@ function Mark({ label, code, detail }: { label: string; code: string; detail?: s
   );
 }
 
-function ClassificationTable({ rows: all }: { rows: F1ClassificationRow[] }): React.ReactElement {
+export function ClassificationTable({ rows: all }: { rows: F1ClassificationRow[] }): React.ReactElement {
   const rows = useShownRows(all);
   return (
     <div className="overflow-hidden rounded-lg border bg-card">

@@ -242,6 +242,33 @@ const penguin: ToonLook = {
   hand: "fur",
 };
 
+const beagle: ToonLook = {
+  palette: { fur: "#F8F1E6", fur2: "#D9CDBB", tan: "#CE8F4F", brown: "#7A4A2B", pink: "#F5A3B5", shoe: "#F8F1E6" },
+  head: (face, paint) => (
+    <>
+      <path d="M13 -57 C18 -56 20.4 -50 19.6 -43.6 C19 -40.4 16 -40.6 15 -44 Z" fill={paint("brown")} />
+      <Ball paint={paint} role="fur">
+        <path d="M-17 -62 H19 V-44 C14.6 -46.6 12 -51 9.4 -56.6 C7 -51 4 -46.6 -1 -45 C-6 -43.4 -12 -42 -17 -40 Z" fill={paint.flat("tan")} strokeWidth="0.9" />
+        <path d="M-17 -37 C-10 -38 -5.6 -32 -6.6 -25 C-7.4 -20.6 -12 -18.4 -17 -18.4 Z" fill={paint.flat("brown")} strokeWidth="0.9" />
+      </Ball>
+      <g className="ctxa-flop" style={{ transformOrigin: "-8px -55px" }}>
+        <path d="M-8 -57 C-16 -57 -19.4 -48 -18.4 -39.6 C-17.6 -35 -12.6 -34.6 -10.6 -38.6 C-9 -43 -7 -49 -5 -54.6 Z" fill={paint("brown")} />
+      </g>
+      <Face face={face} paint={paint} dots brow="none">
+        <ellipse cx="15.2" cy="-40.6" rx="2.1" ry="1.6" fill={paint.ink} stroke="none" />
+      </Face>
+    </>
+  ),
+  back: (paint) => (
+    <g className="ctxa-flop" style={{ transformOrigin: "-14px -15px", animationDuration: "0.7s" }}>
+      <path d="M-13 -13 C-20 -15 -24.6 -24 -22.6 -34 C-19.6 -35.4 -18.2 -33 -18.8 -29.6 C-19.4 -24.6 -17 -20.6 -12.6 -19.4 Z" fill={paint("tan")} />
+      <path d="M-22.6 -34 C-19.6 -35.4 -18.2 -33 -18.8 -29.6 C-20.4 -29 -22 -29.4 -23 -30.4 Z" fill={paint.flat("fur")} strokeWidth="0.9" />
+    </g>
+  ),
+  arm: "fur",
+  hand: "fur",
+};
+
 const SASH = "M-17 -26.4 Q1 -21.4 19 -26.4 V-23.4 Q1 -18.4 -17 -23.4 Z";
 
 const ninja: ToonLook = {
@@ -484,6 +511,7 @@ export const LOOKS: Record<MascotCharacter, ToonLook> = {
   robot,
   cat,
   penguin,
+  beagle,
   ninja,
   fighter,
   ranger,

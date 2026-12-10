@@ -79,3 +79,20 @@ export async function ensureHabitTasksForDay(
     return created;
   });
 }
+
+/**
+ * A day's reads, with its habit tasks on the board. The reads leave together
+ * with the check for tasks to write instead of behind it; only a day that
+ * just gained tasks is read again. Nothing is written while the reader's zone
+ * is unknown (`timeZone` null).
+ */
+export async function withHabitTasks<T>(
+  userId: string,
+  day: string,
+  timeZone: string | null,
+  read: () => Promise<T>
+): Promise<T> {
+  if (!timeZone) return read();
+  const [created, first] = await Promise.all([ensureHabitTasksForDay(userId, day, timeZone), read()]);
+  return created.length > 0 ? read() : first;
+}

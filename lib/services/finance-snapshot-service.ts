@@ -13,8 +13,8 @@ import type { FinanceSnapshotSource } from "@/schemas/finance-snapshot";
 
 import {
   getAutoInvestRates,
-  getMainPlan,
   getPlanWithLines,
+  listUserPlansWithLines,
   projectionOptionsFor,
   type PlanRestatement,
 } from "./finance-plan-service";
@@ -237,6 +237,33 @@ export async function buildCalibratedPlan(
   return calibratePlan(plan, latest, options);
 }
 
+/**
+ * The calibrated plan and what projecting it needs, read together: the
+ * projection's inputs depend on the plan's settings, which calibrating never
+ * changes, so they do not wait for the confirmation. Only the as-of day does,
+ * and it is the calibrated plan's.
+ */
+async function calibratedWithOptions(
+  plan: FinancePlanWithLines,
+  userId: string,
+  options: CalibrationOptions = {}
+): Promise<{
+  latest: Awaited<ReturnType<typeof getLatestConfirmation>>;
+  baseline: FinancePlanWithLines;
+  projectOptions: ProjectOptions;
+}> {
+  const [latest, inputs] = await Promise.all([
+    getLatestConfirmation(plan.userId),
+    projectionOptionsFor(plan, userId),
+  ]);
+  const baseline = calibratePlan(plan, latest, options);
+  return {
+    latest,
+    baseline,
+    projectOptions: { ...inputs, overrides: baseline.overrides, asOf: baseline.asOf ?? null },
+  };
+}
+
 /** A calibrated plan with everything the pages render from it. */
 export type CalibratedView = {
   baseline: FinancePlanWithLines;
@@ -253,8 +280,8 @@ export async function loadCalibratedView(
   today: Date,
   options: CalibrationOptions = {}
 ): Promise<CalibratedView> {
-  const baseline = await buildCalibratedPlan(plan, options);
-  return viewOf(baseline, await projectionOptionsFor(baseline, userId), today);
+  const { baseline, projectOptions } = await calibratedWithOptions(plan, userId, options);
+  return viewOf(baseline, projectOptions, today);
 }
 
 /** The projection and today's position of an already calibrated plan. */
@@ -315,8 +342,7 @@ async function computeStateAt(
   targetDate: Date,
   boundary: "open" | "close" = "close"
 ): Promise<{ state: ProjectionMonth | null; calibrated: FinancePlanWithLines }> {
-  const calibrated = await buildCalibratedPlan(plan);
-  const options = await projectionOptionsFor(calibrated, userId);
+  const { baseline: calibrated, projectOptions: options } = await calibratedWithOptions(plan, userId);
   const projection = projectPlan(
     calibrated,
     calibrated.incomes,
@@ -695,32 +721,76 @@ export async function createMovementSnapshots(now: Date = new Date()): Promise<{
  * is the common case for fresh plans before the cron has run a few times.
  */
 export async function getRecentMonthlySnapshots(
-  planId: string,
+  plan: FinancePlanWithLines,
   userId: string,
   monthsBack: number = 3,
   today: Date = new Date(),
   anchorDay: number = 1
 ): Promise<HistoryPoint[]> {
-  // Scoped to the user, so a foreign plan is as missing as an absent one.
-  const plan = await getPlanWithLines(planId, userId);
-  if (!plan) throw new Error("Plan not found");
+  // The row carries its owner: a plan that is not the caller's is refused
+  // without a round trip to ask, like `loadPlanOverviews` does.
+  if (plan.userId !== userId) throw new Error("Plan not found");
 
-  const rows = await db
+  const [rows, extras] = await Promise.all([
+    checkpointRows(userId, historyCutoff(today, monthsBack).getTime()),
+    historyExtras(plan, userId),
+  ]);
+
+  return withExtras(withReceivables(checkpointPerPeriod(rows, anchorDay), plan), extras);
+}
+
+/**
+ * The user's checkpoints since a day (epoch ms, so the request cache can key
+ * on it), newest first. Request-cached: a page that knows it will draw the
+ * history asks before it has the plan, and the read is already on its way.
+ */
+const checkpointRows = cache(async function checkpointRows(userId: string, sinceMs: number) {
+  return db
     .select(HISTORY_COLUMNS)
     .from(financePlanSnapshots)
     .where(
       and(
         snapshotsOf(await historyOwner(userId)),
         inArray(financePlanSnapshots.source, CHECKPOINT_SOURCES),
-        gte(financePlanSnapshots.date, historyCutoff(today, monthsBack))
+        gte(financePlanSnapshots.date, new Date(sinceMs))
       )
     )
     .orderBy(desc(financePlanSnapshots.date), desc(financePlanSnapshots.createdAt));
+});
 
-  return withTradingBalance(
-    await withManagedMargin(withReceivables(checkpointPerPeriod(rows, anchorDay), plan), plan, userId),
-    userId
-  );
+/**
+ * Starts the reads `getRecentMonthlySnapshots` will make that do not depend
+ * on the plan, for a caller still waiting on the plan itself.
+ */
+export function preloadRecentSnapshots(userId: string, monthsBack: number, today: Date): void {
+  checkpointRows(userId, historyCutoff(today, monthsBack).getTime()).catch(() => undefined);
+}
+
+type MarginHistory = Awaited<ReturnType<typeof getManagedMarginHistory>>;
+type TradingEquity = Awaited<ReturnType<typeof getTradingJournal>>["equity"];
+
+/** What the snapshots never stored and every point learns on read. */
+type HistoryExtras = { margin: MarginHistory; equity: TradingEquity };
+
+/**
+ * The managed money's history and the trading journal, for the modules the
+ * account has. Both are request-cached and the projection reads them too, so
+ * they leave with the snapshots instead of one after the other behind them.
+ */
+async function historyExtras(plan: FinancePlanWithLines, userId: string): Promise<HistoryExtras> {
+  const [portfolioOn, tradingOn] = await Promise.all([
+    isModuleEnabled(userId, "portfolio"),
+    isModuleEnabled(userId, "trading"),
+  ]);
+  const [margin, equity] = await Promise.all([
+    plan.includePortfolio && portfolioOn ? getManagedMarginHistory(userId) : [],
+    tradingOn ? getTradingJournal(userId, null).then((journal) => journal.equity) : [],
+  ]);
+  return { margin, equity };
+}
+
+function withExtras(points: HistoryPoint[], extras: HistoryExtras): HistoryPoint[] {
+  return withTradingBalance(withManagedMargin(points, extras.margin), extras.equity);
 }
 
 /**
@@ -728,10 +798,8 @@ export async function getRecentMonthlySnapshots(
  * snapshots never store it (the journal is where it lives), so a trade logged
  * late still lands in every point after it.
  */
-async function withTradingBalance(points: HistoryPoint[], userId: string): Promise<HistoryPoint[]> {
-  if (points.length === 0 || !(await isModuleEnabled(userId, "trading"))) return points;
-  const { equity } = await getTradingJournal(userId, null);
-  if (equity.length === 0) return points;
+function withTradingBalance(points: HistoryPoint[], equity: TradingEquity): HistoryPoint[] {
+  if (points.length === 0 || equity.length === 0) return points;
   return points.map((p) => {
     const day = p.date.toISOString().slice(0, 10);
     const balance = equity.findLast((e) => e.day <= day)?.balance ?? 0;
@@ -747,16 +815,8 @@ async function withTradingBalance(points: HistoryPoint[], userId: string): Promi
  * worth, so it goes in; one that recorded its portfolio already has it and
  * only learns the claim. Computed on read: the stored rows stay as written.
  */
-async function withManagedMargin(
-  points: HistoryPoint[],
-  plan: FinancePlanWithLines | null,
-  userId: string
-): Promise<HistoryPoint[]> {
-  if (!plan?.includePortfolio || points.length === 0 || !(await isModuleEnabled(userId, "portfolio"))) {
-    return points;
-  }
-  const history = await getManagedMarginHistory(userId);
-  if (history.length === 0) return points;
+function withManagedMargin(points: HistoryPoint[], history: MarginHistory): HistoryPoint[] {
+  if (points.length === 0 || history.length === 0) return points;
   return points.map((p) => {
     const month = p.date.toISOString().slice(0, 7);
     const at = history.findLast((h) => h.month <= month);
@@ -871,39 +931,20 @@ function checkpointPerPeriod(rows: readonly HistoryRow[], anchorDay: number): Hi
  */
 async function recentSnapshotsForPlans(
   plans: readonly FinancePlanWithLines[],
-  owner: HistoryOwner,
+  userId: string,
   monthsBack: number,
   today: Date
 ): Promise<Map<string, HistoryPoint[]>> {
-  const rows = await db
-    .select(HISTORY_COLUMNS)
-    .from(financePlanSnapshots)
-    .where(
-      and(
-        snapshotsOf(owner),
-        inArray(financePlanSnapshots.source, CHECKPOINT_SOURCES),
-        gte(financePlanSnapshots.date, historyCutoff(today, monthsBack))
-      )
-    )
-    .orderBy(desc(financePlanSnapshots.date), desc(financePlanSnapshots.createdAt));
+  const [rows, extras] = await Promise.all([
+    checkpointRows(userId, historyCutoff(today, monthsBack).getTime()),
+    Promise.all(plans.map((p) => historyExtras(p, userId))),
+  ]);
 
   return new Map(
-    await Promise.all(
-      plans.map(
-        async (p) =>
-          [
-            p.id,
-            await withTradingBalance(
-              await withManagedMargin(
-                withReceivables(checkpointPerPeriod(rows, p.confirmationDayOfMonth), p),
-                p,
-                owner.userId
-              ),
-              owner.userId
-            ),
-          ] as const
-      )
-    )
+    plans.map((p, i) => [
+      p.id,
+      withExtras(withReceivables(checkpointPerPeriod(rows, p.confirmationDayOfMonth), p), extras[i]),
+    ])
   );
 }
 
@@ -949,8 +990,7 @@ export async function getProjectedStateOnDay(
   userId: string,
   day: Date
 ): Promise<TodayState | null> {
-  const calibrated = await buildCalibratedPlan(plan);
-  const options = await projectionOptionsFor(calibrated, userId);
+  const { baseline: calibrated, projectOptions: options } = await calibratedWithOptions(plan, userId);
   return projectStateAt(
     calibrated,
     calibrated.incomes,
@@ -970,12 +1010,10 @@ export async function getProjectedStateOnDay(
 export const getFinanceMood = cache(async function getFinanceMood(
   userId: string
 ): Promise<FinanceMood> {
-  const main = await getMainPlan(userId);
-  if (!main) return "idle";
-  const full = await getPlanWithLines(main.id, userId);
+  // Every page that shows the mascot lists the user's plans too: one read.
+  const full = (await listUserPlansWithLines(userId)).find((p) => p.isMain);
   if (!full) return "idle";
-  const calibrated = await buildCalibratedPlan(full);
-  const options = await projectionOptionsFor(calibrated, userId);
+  const { baseline: calibrated, projectOptions: options } = await calibratedWithOptions(full, userId);
   return deriveFinanceMood(
     projectPlan(calibrated, calibrated.incomes, calibrated.expenses, calibrated.debts, options)
   );
@@ -1016,16 +1054,19 @@ export async function loadPlanOverviews(
   const methodIds = [
     ...new Set(plans.flatMap((p) => (p.autoInvestMethodId ? [p.autoInvestMethodId] : []))),
   ];
-  const owner = await historyOwner(userId);
-  const [latest, rateByMethod, historyByPlan] = await Promise.all([
+  const [latest, rateByMethod, historyByPlan, inputsByPlan] = await Promise.all([
     getLatestConfirmation(userId),
     getAutoInvestRates(methodIds),
-    recentSnapshotsForPlans(plans, owner, historyMonths, today),
+    recentSnapshotsForPlans(plans, userId, historyMonths, today),
+    // What a projection reads besides the plan depends on the plan's settings
+    // only, so it leaves with the rest; the rate and the as-of day are set
+    // below, once the batch and the calibration have them.
+    Promise.all(plans.map((p) => projectionOptionsFor(p, userId, { autoInvestRate: 0 }))),
   ]);
 
   const byId = new Map(plans.map((p) => [p.id, p]));
   return Promise.all(
-    plans.map(async (plan) => {
+    plans.map(async (plan, index) => {
       const base = plan.basedOnPlanId ? byId.get(plan.basedOnPlanId) : undefined;
       const asOfFallback = base ? calibratePlan(base, null, { timeZone }).asOf ?? null : null;
       const baseline = calibratePlan(plan, latest, {
@@ -1040,7 +1081,12 @@ export async function loadPlanOverviews(
             : 0;
       const view = viewOf(
         baseline,
-        await projectionOptionsFor(baseline, userId, { autoInvestRate }),
+        {
+          ...inputsByPlan[index],
+          autoInvestRate,
+          overrides: baseline.overrides,
+          asOf: baseline.asOf ?? null,
+        },
         today
       );
       const history = historyByPlan.get(plan.id) ?? [];
@@ -1105,9 +1151,9 @@ async function calibratedToday(
   today: Date,
   timeZone?: string | null
 ): Promise<{ latest: Awaited<ReturnType<typeof getLatestConfirmation>>; state: TodayState }> {
-  const latest = await getLatestConfirmation(plan.userId);
-  const baseline = calibratePlan(plan, latest, { timeZone });
-  const options = await projectionOptionsFor(baseline, userId);
+  const { latest, baseline, projectOptions: options } = await calibratedWithOptions(plan, userId, {
+    timeZone,
+  });
   const state: TodayState = projectStateAt(
     baseline,
     baseline.incomes,

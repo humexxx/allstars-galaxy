@@ -10,10 +10,10 @@ import { canUseAssistant } from "@/lib/ai/assistant/access";
 import { requireModuleContext } from "@/lib/services/module-access-service";
 import { previewTravelChanges, TravelChangeError } from "@/lib/services/travel-assistant-service";
 import { getTripWithRelations } from "@/lib/services/travel-service";
-import { emulatedChangeSet } from "@/lib/travel/assistant/emulate";
+import { emulatedChangeSet, emulatedNewTrip } from "@/lib/travel/assistant/emulate";
 import { getRequestTodayIso } from "@/lib/utils/request-today";
 import { idSchema } from "@/schemas/common";
-import { travelChangeSetSchema } from "@/schemas/travel-assistant";
+import { travelChangeSetSchema, type TravelChangeSetInput } from "@/schemas/travel-assistant";
 import type { TravelProposal } from "@/types/travel-assistant";
 
 type RunDailySnapshotsResult = {
@@ -70,29 +70,35 @@ export async function runDailySnapshotsAction(): Promise<
 
 /**
  * Dev/testing helper: a travel proposal as the assistant would make it, built
- * from the trip's own rows without a message to the model, so the way a
- * proposal lands on the page and settles can be watched on demand. It only
- * previews (the same rolled-back transaction the assistant's tool runs);
- * nothing is saved until the proposal is applied. Refused in production, and
- * to an account without the assistant.
+ * without a message to the model, so the way a proposal lands on the page and
+ * settles can be watched on demand. On a trip it changes that trip's own rows;
+ * with no trip (the list) it creates one from nothing. It only previews (the
+ * same rolled-back transaction the assistant's tool runs); nothing is saved
+ * until the proposal is applied. Refused in production, and to an account
+ * without the assistant.
  */
-export async function emulateTravelProposalAction(tripId: string): Promise<ActionResult<TravelProposal>> {
+export async function emulateTravelProposalAction(tripId: string | null): Promise<ActionResult<TravelProposal>> {
   return safe("dev-tools:emulate-travel-proposal", async () => {
     const ctx = await requireModuleContext("travel");
     if (process.env.NODE_ENV === "production" || !(await canUseAssistant(ctx))) {
       return { success: false, error: "Not available here" };
     }
-    const id = idSchema.safeParse(tripId);
-    if (!id.success) return { success: false, error: "Open a trip first" };
-    const trip = await getTripWithRelations(id.data, ctx.effectiveUserId);
-    if (!trip) return { success: false, error: "Trip not found" };
-
-    const set = emulatedChangeSet(trip);
+    const today = await getRequestTodayIso();
+    let set: TravelChangeSetInput;
+    if (tripId === null) {
+      set = emulatedNewTrip(today);
+    } else {
+      const id = idSchema.safeParse(tripId);
+      if (!id.success) return { success: false, error: "Open a trip first" };
+      const trip = await getTripWithRelations(id.data, ctx.effectiveUserId);
+      if (!trip) return { success: false, error: "Trip not found" };
+      set = emulatedChangeSet(trip);
+    }
     try {
       const { lines, previews } = await previewTravelChanges(
         ctx.effectiveUserId,
         travelChangeSetSchema.parse(set),
-        await getRequestTodayIso()
+        today
       );
       return { success: true, data: { id: `emulated-${crypto.randomUUID()}`, set, lines, previews } };
     } catch (err) {

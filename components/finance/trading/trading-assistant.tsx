@@ -92,7 +92,7 @@ export function TradingAssistant(): React.ReactElement {
     <>
       <AssistantButton label="Open the trading assistant" onClick={() => setOpen(true)} hidden={open} />
 
-      <ChatWindow open={open} onOpenChange={setOpen} phone={phone} slot="trading-assistant-window" focus={input}>
+      <ChatWindow open={open} onOpenChange={setOpen} phone={phone} slot="trading-assistant-window" focus={input} warm="trading">
         <ChatHeader
           title="Trading assistant"
           description="Log, close or correct trades and move money. Nothing is saved until you apply it."

@@ -16,17 +16,15 @@ export function Toaster(props: ToasterProps) {
       theme={(resolvedTheme as ToasterProps["theme"]) ?? "system"}
       className="toaster group"
       // At the top: the assistant's chat and its review bar own the bottom edge,
-      // and a toast there covered the Apply it was reporting on. To the right,
-      // where a notification is looked for; a phone is one toast wide anyway.
-      position="top-right"
+      // and a toast there covered the Apply it was reporting on. In the middle:
+      // the header's right corner holds the account menu and the theme switch,
+      // and a toast pushed below them floated over the page's own controls,
+      // in no corner at all. The header's centre is empty on every page.
+      position="top-center"
       richColors
       closeButton
-      // Sonner's own 24px / 16px margins, kept clear of the status bar and,
-      // with the phone on its side, of the notch.
       offset={{
-        // Under the header, not on it: at Sonner's 24px a toast in this corner
-        // sat on the account menu and the theme switch for as long as it showed.
-        top: "max(64px, env(safe-area-inset-top))",
+        top: "max(12px, env(safe-area-inset-top))",
         left: "max(24px, env(safe-area-inset-left))",
         right: "max(24px, env(safe-area-inset-right))",
       }}

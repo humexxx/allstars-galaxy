@@ -14,25 +14,35 @@ const frame = "pointer-events-none select-none";
 
 /** The plan chart: history as a solid line, the forecast dashed, debt falling under it. */
 export function NetWorthVignette({ className }: { className?: string }): React.ReactElement {
+  const layer = "absolute inset-0 size-full";
+  const at = (ms: number): React.CSSProperties => ({ "--chart-at": `${ms}ms` }) as React.CSSProperties;
   return (
-    <svg aria-hidden viewBox="0 0 320 120" preserveAspectRatio="none" className={cn(frame, "h-28 w-full", className)}>
-      <defs>
-        <linearGradient id="lv-worth" x1="0" x2="0" y1="0" y2="1">
-          <stop offset="0%" stopColor="var(--success)" stopOpacity="0.28" />
-          <stop offset="100%" stopColor="var(--success)" stopOpacity="0" />
-        </linearGradient>
-      </defs>
-      {[30, 60, 90].map((y) => (
-        <line key={y} x1="0" x2="320" y1={y} y2={y} stroke="var(--border)" strokeWidth="1" />
-      ))}
-      <path d="M0 100 C40 96 70 92 110 84 S170 66 200 56 L200 120 L0 120 Z" fill="url(#lv-worth)" />
-      <path d="M200 56 C240 42 280 26 320 8 L320 120 L200 120 Z" fill="url(#lv-worth)" opacity="0.55" />
-      <path d="M0 100 C40 96 70 92 110 84 S170 66 200 56" fill="none" stroke="var(--success)" strokeWidth="2.5" />
-      <path d="M200 56 C240 42 280 26 320 8" fill="none" stroke="var(--success)" strokeWidth="2.5" strokeDasharray="5 5" />
-      <path d="M0 78 C60 82 120 96 200 108 S280 116 320 118" fill="none" stroke="var(--destructive)" strokeWidth="1.5" strokeDasharray="4 4" />
-      <line x1="200" x2="200" y1="0" y2="120" stroke="var(--muted-foreground)" strokeWidth="1" strokeDasharray="2 4" />
-      <circle cx="200" cy="56" r="4.5" fill="var(--success)" stroke="var(--card)" strokeWidth="2" />
-    </svg>
+    // Three layers: the series sweep in from the left over a grid that is
+    // already there, and the mark at "today" pops as the line reaches it.
+    <div aria-hidden className={cn(frame, "relative h-28 w-full", className)}>
+      <svg viewBox="0 0 320 120" preserveAspectRatio="none" className={layer}>
+        {[30, 60, 90].map((y) => (
+          <line key={y} x1="0" x2="320" y1={y} y2={y} stroke="var(--border)" strokeWidth="1" />
+        ))}
+        <line x1="200" x2="200" y1="0" y2="120" stroke="var(--muted-foreground)" strokeWidth="1" strokeDasharray="2 4" className="chart-fade" style={at(380)} />
+      </svg>
+      <svg viewBox="0 0 320 120" preserveAspectRatio="none" className={cn(layer, "chart-sweep")}>
+        <defs>
+          <linearGradient id="lv-worth" x1="0" x2="0" y1="0" y2="1">
+            <stop offset="0%" stopColor="var(--success)" stopOpacity="0.28" />
+            <stop offset="100%" stopColor="var(--success)" stopOpacity="0" />
+          </linearGradient>
+        </defs>
+        <path d="M0 100 C40 96 70 92 110 84 S170 66 200 56 L200 120 L0 120 Z" fill="url(#lv-worth)" />
+        <path d="M200 56 C240 42 280 26 320 8 L320 120 L200 120 Z" fill="url(#lv-worth)" opacity="0.55" />
+        <path d="M0 100 C40 96 70 92 110 84 S170 66 200 56" fill="none" stroke="var(--success)" strokeWidth="2.5" />
+        <path d="M200 56 C240 42 280 26 320 8" fill="none" stroke="var(--success)" strokeWidth="2.5" strokeDasharray="5 5" />
+        <path d="M0 78 C60 82 120 96 200 108 S280 116 320 118" fill="none" stroke="var(--destructive)" strokeWidth="1.5" strokeDasharray="4 4" />
+      </svg>
+      <svg viewBox="0 0 320 120" preserveAspectRatio="none" className={layer}>
+        <circle cx="200" cy="56" r="4.5" fill="var(--success)" stroke="var(--card)" strokeWidth="2" className="chart-pop" style={at(380)} />
+      </svg>
+    </div>
   );
 }
 
@@ -49,7 +59,11 @@ export function TradingVignette({ className }: { className?: string }): React.Re
   return (
     <div aria-hidden className={cn(frame, "grid grid-cols-7 gap-1", className)}>
       {days.map((d, i) => (
-        <span key={i} className={cn("aspect-square rounded-sm", tone(d))} />
+        <span
+          key={i}
+          className={cn("aspect-square rounded-sm", tone(d), d !== 0 && "chart-pop")}
+          style={d !== 0 ? ({ "--chart-at": `${i * 16}ms` } as React.CSSProperties) : undefined}
+        />
       ))}
     </div>
   );
@@ -65,7 +79,7 @@ export function PortfolioVignette({ className }: { className?: string }): React.
   ];
   return (
     <div aria-hidden className={cn(frame, "flex flex-col gap-3", className)}>
-      <div className="flex h-2.5 overflow-hidden rounded-full">
+      <div className="chart-sweep flex h-2.5 overflow-hidden rounded-full">
         {methods.map((m) => (
           <span key={m.name} className={m.color} style={{ width: `${m.share}%` }} />
         ))}
@@ -205,7 +219,7 @@ export function CaloriesVignette({ className }: { className?: string }): React.R
         <Mono className="text-2xl font-semibold">1,946</Mono>
         <span className="text-xs text-muted-foreground">kcal a day</span>
       </div>
-      <div className="flex h-2 overflow-hidden rounded-full">
+      <div className="chart-sweep flex h-2 overflow-hidden rounded-full">
         {macros.map((m) => (
           <span key={m.name} className={m.color} style={{ width: `${m.share}%` }} />
         ))}

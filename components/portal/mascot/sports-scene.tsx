@@ -16,6 +16,7 @@ import {
   HeroHead,
   loop,
   rot,
+  SEAT,
   Shadow,
   SPARK,
   Stage,
@@ -106,20 +107,108 @@ function hopFrames(at: number, height = 7): Frame[] {
   ];
 }
 
+type Beat = [at: number, deg: number];
+/** A moment of the body: its lean, how far it is squashed (negative stretches) and how far it sinks on bent knees. */
+type Lean = [at: number, deg: number, squash?: number, sink?: number];
+
+/** A joint through the loop: it starts and ends on `rest` and passes through `beats`. */
+function joint(rest: number, beats: Beat[]): Frame[] {
+  return [[0, rot(rest)], ...beats.map(([at, deg]): Frame => [at, rot(deg)]), [100, rot(rest)]];
+}
+
+function lean(deg: number, squash = 0, sink = 0): string {
+  const wide = Number((1 + squash * 0.6).toFixed(3));
+  const tall = Number((1 - squash).toFixed(3));
+  return `transform: translate(0px, ${sink}px) rotate(${deg}deg) scale(${wide}, ${tall})`;
+}
+
+/** The whole figure rocking about its feet. */
+function bodyLoop(name: string, rest: number, beats: Lean[]): string {
+  const frames: Frame[] = [[0, lean(rest)], ...beats.map(([at, ...pose]): Frame => [at, lean(...pose)]), [100, lean(rest)]];
+  return loop(name, frames, "transform-origin: 0px 0px;");
+}
+
+/** The body through `hopFrames`: it sinks before each take-off, stretches in the air and squashes on landing. */
+function hopLean(at: number, rest = 0): Lean[] {
+  return [
+    [at - 3, rest],
+    [at, rest, 0.07, 0.7],
+    [at + 3, rest, -0.05],
+    [at + 6, rest, 0.07, 0.6],
+    [at + 9, rest, -0.04],
+    [at + 12, rest, 0.07, 0.6],
+    [at + 15, rest],
+  ];
+}
+
+function hopThigh(at: number, rest = 0): Beat[] {
+  return [
+    [at - 3, rest],
+    [at, rest - 24],
+    [at + 3, rest + 4],
+    [at + 6, rest - 20],
+    [at + 9, rest + 4],
+    [at + 12, rest - 22],
+    [at + 15, rest],
+  ];
+}
+
+function hopShin(at: number, rest = 0): Beat[] {
+  return [
+    [at - 3, rest],
+    [at, rest + 40],
+    [at + 3, rest + 8],
+    [at + 6, rest + 34],
+    [at + 9, rest + 8],
+    [at + 12, rest + 38],
+    [at + 15, rest],
+  ];
+}
+
+function Body({ name, children }: { name: string; children: ReactNode }): ReactElement {
+  return <g className={`ctxa-loop ${name}`}>{children}</g>;
+}
+
 // ---------- football and the NFL: a kick ----------
 
 /** The limbs of a place kick landing at `k`, then both arms up from `cheer`. */
 function kickStyles(p: string, k: number, cheer: number): string {
   return [
-    loop(`${p}-leg`, [
-      [0, rot(0)],
-      [k - 9, rot(0)],
-      [k - 3, rot(32)],
-      [k, rot(-58)],
-      [k + 4, rot(-58)],
-      [k + 9, rot(0)],
-      [100, rot(0)],
-    ]),
+    loop(`${p}-leg`, joint(0, [[k - 9, 0], [k - 3, 32], [k, -58], [k + 4, -58], [k + 9, 0], ...hopThigh(cheer)])),
+    loop(`${p}-shin`, joint(0, [[k - 9, 0], [k - 3, 64], [k, 2], [k + 4, 10], [k + 9, 0], ...hopShin(cheer)])),
+    loop(`${p}-far-leg`, joint(0, [[k - 9, 0], [k - 3, -10], [k, 4], [k + 9, 0], ...hopThigh(cheer)])),
+    loop(`${p}-far-shin`, joint(0, [[k - 9, 0], [k - 3, 20], [k, 0], [k + 9, 0], ...hopShin(cheer)])),
+    loop(
+      `${p}-fore`,
+      joint(-18, [
+        [k - 9, -18],
+        [k - 3, -55],
+        [k, -6],
+        [k + 9, -18],
+        [cheer, -18],
+        [cheer + 3, -8],
+        [cheer + 6, -24],
+        [cheer + 9, -8],
+        [cheer + 13, -8],
+        [cheer + 17, -18],
+      ]),
+      rot(-18),
+    ),
+    loop(
+      `${p}-far-fore`,
+      joint(-22, [
+        [k - 9, -22],
+        [k - 3, -12],
+        [k, -50],
+        [k + 9, -22],
+        [cheer, -22],
+        [cheer + 3, -6],
+        [cheer + 13, -6],
+        [cheer + 17, -22],
+      ]),
+      rot(-22),
+    ),
+    bodyLoop(`${p}-body`, 0, [[k - 9, 0], [k - 3, 5, 0.03], [k, -6, -0.03], [k + 4, -4], [k + 9, 0], ...hopLean(cheer)]),
     loop(
       `${p}-arm`,
       [
@@ -161,7 +250,20 @@ function kickStyles(p: string, k: number, cheer: number): string {
 function Kicker({ p, x, character }: { p: string; x: number; character?: MascotCharacter }): ReactElement {
   return (
     <Player x={x} hop={`${p}-hop`}>
-      <Hero character={character} face="happy" arm={`ctxa-loop ${p}-arm`} farArm={`ctxa-loop ${p}-far`} nearLeg={`ctxa-loop ${p}-leg`} />
+      <Body name={`${p}-body`}>
+        <Hero
+          character={character}
+          face="happy"
+          arm={`ctxa-loop ${p}-arm`}
+          farArm={`ctxa-loop ${p}-far`}
+          forearm={`ctxa-loop ${p}-fore`}
+          farForearm={`ctxa-loop ${p}-far-fore`}
+          nearLeg={`ctxa-loop ${p}-leg`}
+          farLeg={`ctxa-loop ${p}-far-leg`}
+          nearShin={`ctxa-loop ${p}-shin`}
+          farShin={`ctxa-loop ${p}-far-shin`}
+        />
+      </Body>
     </Player>
   );
 }
@@ -355,24 +457,85 @@ function nba(character?: MascotCharacter): Scene {
     ),
     loop(
       "nba-arm",
-      [
-        [0, rot(-75)],
-        [4.5, rot(-52)],
-        [9, rot(-75)],
-        [13.5, rot(-52)],
-        [18, rot(-75)],
-        [22.5, rot(-52)],
-        [27, rot(-75)],
-        [32, rot(-125)],
-        [36, rot(-155)],
-        [46, rot(-155)],
-        [54, rot(-40)],
-        [88, rot(-40)],
-        [93, rot(-52)],
-        [100, rot(-75)],
-      ],
-      rot(-75),
+      joint(-50, [
+        [4.5, -40],
+        [9, -50],
+        [13.5, -40],
+        [18, -50],
+        [22.5, -40],
+        [27, -50],
+        [32, -125],
+        [36, -140],
+        [46, -140],
+        [54, -40],
+        [93, -40],
+      ]),
+      rot(-50),
     ),
+    loop(
+      "nba-fore",
+      joint(-45, [
+        [4.5, -12],
+        [9, -45],
+        [13.5, -12],
+        [18, -45],
+        [22.5, -12],
+        [27, -45],
+        [32, -10],
+        [36, -8],
+        [46, -10],
+        [54, -25],
+        [88, -25],
+        [93, -12],
+      ]),
+      rot(-45),
+    ),
+    loop("nba-far-fore", joint(-25, [[27, -25], [32, -30], [36, -12], [46, -25]]), rot(-25)),
+    loop(
+      "nba-leg",
+      joint(0, [
+        [4.5, -8],
+        [9, 0],
+        [13.5, -8],
+        [18, 0],
+        [22.5, -8],
+        [27, 0],
+        [30, -26],
+        [32, -8],
+        [36, 4],
+        [41, -22],
+        [45, 0],
+      ]),
+    ),
+    loop(
+      "nba-shin",
+      joint(0, [
+        [4.5, 14],
+        [9, 0],
+        [13.5, 14],
+        [18, 0],
+        [22.5, 14],
+        [27, 0],
+        [30, 44],
+        [32, 14],
+        [36, 10],
+        [41, 36],
+        [45, 0],
+      ]),
+    ),
+    bodyLoop("nba-body", 0, [
+      [4.5, 2, 0.03, 0.2],
+      [9, 0],
+      [13.5, 2, 0.03, 0.2],
+      [18, 0],
+      [22.5, 2, 0.03, 0.2],
+      [27, 0],
+      [30, 3, 0.07, 0.8],
+      [32, 0, 0, 0.2],
+      [36, 0, -0.05],
+      [41, 0, 0.08, 0.7],
+      [45, 0],
+    ]),
     loop(
       "nba-far",
       [
@@ -431,7 +594,20 @@ function nba(character?: MascotCharacter): Scene {
           <rect x={HOOP_X + 9} y={RIM_Y - 20} width="4" height="26" rx="1" fill="var(--ctxa-white)" />
         </g>
         <Player x={X} hop="nba-hop">
-          <Hero character={character} face="happy" arm="ctxa-loop nba-arm" farArm="ctxa-loop nba-far" />
+          <Body name="nba-body">
+            <Hero
+              character={character}
+              face="happy"
+              arm="ctxa-loop nba-arm"
+              farArm="ctxa-loop nba-far"
+              forearm="ctxa-loop nba-fore"
+              farForearm="ctxa-loop nba-far-fore"
+              nearLeg="ctxa-loop nba-leg"
+              farLeg="ctxa-loop nba-leg"
+              nearShin="ctxa-loop nba-shin"
+              farShin="ctxa-loop nba-shin"
+            />
+          </Body>
         </Player>
         <g className="ctxa-loop ctxa-linear nba-ball" strokeWidth="1.3" {...INK}>
           <circle r="5.2" fill="var(--ctxa-pack)" />
@@ -487,7 +663,7 @@ function mlb(character?: MascotCharacter): Scene {
         [0, rot(-200)],
         [18, rot(-200)],
         [23, rot(-212)],
-        [26, rot(-90)],
+        [26, rot(-95)],
         [29, rot(-58)],
         [38, rot(-58)],
         [50, rot(-200)],
@@ -495,6 +671,13 @@ function mlb(character?: MascotCharacter): Scene {
       ],
       rot(-200),
     ),
+    loop("mlb-fore", joint(-30, [[18, -30], [23, -65], [26, 0], [29, -8], [38, -20], [50, -30]]), rot(-30)),
+    loop("mlb-far", joint(-70, [[18, -70], [23, -95], [26, -40], [29, -20], [38, -20], [50, -70]]), rot(-70)),
+    loop("mlb-leg-near", joint(8, [[18, 8], [23, 12], [26, 4], [29, 2], [35, 8], ...hopThigh(42, 8)]), rot(8)),
+    loop("mlb-shin-near", joint(6, [[18, 6], [23, 14], [26, 20], [29, 26], [35, 6], ...hopShin(42, 6)]), rot(6)),
+    loop("mlb-leg-far", joint(-10, [[18, -10], [23, -30], [26, -16], [35, -10], ...hopThigh(42, -10)]), rot(-10)),
+    loop("mlb-shin-far", joint(8, [[18, 8], [23, 46], [26, 6], [35, 8], ...hopShin(42, 8)]), rot(8)),
+    bodyLoop("mlb-body", 0, [[18, 0], [23, -7, 0.02], [26, 5], [29, 8, -0.03], [35, 3], ...hopLean(42)]),
     loop("mlb-hop", hopFrames(42)),
     loop("mlb-pop", popFrames(26, 7), POP_BASE),
     loop("mlb-kick", [
@@ -506,7 +689,7 @@ function mlb(character?: MascotCharacter): Scene {
     ]),
     `.mlb-wheel { animation: mlb-wheel 0.7s linear infinite; transform-box: fill-box; transform-origin: center; }
      @keyframes mlb-wheel { to { transform: rotate(360deg); } }`,
-    ".mlb-far { transform: rotate(-70deg); }",
+    ".mlb-far-fore { transform: rotate(-50deg); }",
   ].join("\n");
 
   return {
@@ -544,12 +727,21 @@ function mlb(character?: MascotCharacter): Scene {
           </g>
         </g>
         <Player x={X} hop="mlb-hop">
-          <Hero character={character}
-            face="happy"
-            arm="ctxa-loop mlb-arm"
-            farArm="mlb-far"
-            tool={<path d="M-2 -19 h2.4 l1.6 24 a2.8 2.8 0 0 1 -5.6 0 z" fill="var(--ctxa-wood)" strokeWidth="1.5" {...INK} />}
-          />
+          <Body name="mlb-body">
+            <Hero
+              character={character}
+              face="happy"
+              arm="ctxa-loop mlb-arm"
+              farArm="ctxa-loop mlb-far"
+              forearm="ctxa-loop mlb-fore"
+              farForearm="mlb-far-fore"
+              nearLeg="ctxa-loop mlb-leg-near"
+              farLeg="ctxa-loop mlb-leg-far"
+              nearShin="ctxa-loop mlb-shin-near"
+              farShin="ctxa-loop mlb-shin-far"
+              tool={<path d="M-2 -19 h2.4 l1.6 24 a2.8 2.8 0 0 1 -5.6 0 z" fill="var(--ctxa-wood)" strokeWidth="1.5" {...INK} />}
+            />
+          </Body>
         </Player>
         <g className="ctxa-loop ctxa-linear mlb-ball" strokeWidth="1.1" {...INK}>
           <circle r="3.1" fill="var(--ctxa-white)" />
@@ -601,14 +793,10 @@ function nhl(character?: MascotCharacter): Scene {
       ],
       rot(-35),
     ),
-    loop("nhl-lean", [
-      [0, rot(0)],
-      [S - 10, rot(0)],
-      [S - 2, rot(-6)],
-      [S + 1, rot(7)],
-      [S + 12, rot(0)],
-      [100, rot(0)],
-    ]),
+    loop("nhl-fore", joint(-14, [[S - 10, -14], [S - 2, -20], [S + 1, -8], [S + 8, -32], [S + 16, -14]]), rot(-14)),
+    loop("nhl-leg", joint(-8, [[S - 10, -8], [S - 2, -20], [S + 1, -4], ...hopThigh(S + 10, -8)]), rot(-8)),
+    loop("nhl-shin", joint(14, [[S - 10, 14], [S - 2, 34], [S + 1, 8], ...hopShin(S + 10, 14)]), rot(14)),
+    bodyLoop("nhl-lean", 0, [[S - 10, 0], [S - 2, -6, 0.04, 0.4], [S + 1, 7, -0.03], ...hopLean(S + 10)]),
     loop("nhl-hop", hopFrames(S + 10, 5)),
     loop(
       "nhl-lamp",
@@ -632,7 +820,7 @@ function nhl(character?: MascotCharacter): Scene {
       [S + 16, "transform: scaleX(1)"],
       [100, "transform: scaleX(1)"],
     ]),
-    ".nhl-far { transform: rotate(-40deg); }",
+    ".nhl-far { transform: rotate(-40deg); } .nhl-far-fore { transform: rotate(-45deg); }",
   ].join("\n");
 
   return {
@@ -670,13 +858,19 @@ function nhl(character?: MascotCharacter): Scene {
           <rect x="-3.4" y="-1.5" width="6.8" height="3" rx="1.2" fill="var(--ctxa-ink)" />
         </g>
         <Player x={X} y={-1.5} hop="nhl-hop">
-          <g className="ctxa-loop nhl-lean" style={{ transformOrigin: "0px 0px" }}>
+          <g className="ctxa-loop nhl-lean">
             <path d="M-9 1.2 h13 M-3 1.2 h13" fill="none" strokeWidth="2.6" {...INK} />
             <path d="M-9 1.2 h13 M-3 1.2 h13" fill="none" stroke="var(--ctxa-steel)" strokeWidth="1.1" strokeLinecap="round" />
             <Hero character={character}
               face="happy"
               arm="ctxa-loop nhl-arm"
               farArm="nhl-far"
+              forearm="ctxa-loop nhl-fore"
+              farForearm="nhl-far-fore"
+              nearLeg="ctxa-loop nhl-leg"
+              farLeg="ctxa-loop nhl-leg"
+              nearShin="ctxa-loop nhl-shin"
+              farShin="ctxa-loop nhl-shin"
               tool={
                 <>
                   <path d="M-0.8 -19 V-1 l6.5 4.2" fill="none" strokeWidth="4.4" {...INK} />
@@ -716,16 +910,45 @@ function rallyStyles({ p, legs, hit, puffs }: Rally): string {
     loop(`${p}-ball`, ball, tr(...hit)),
     loop(
       `${p}-arm`,
-      [
-        [0, rot(-90)],
-        [7, rot(-158)],
-        [26, rot(-55)],
-        [bounce + 8, rot(-55)],
-        [bounce + 24, rot(18)],
-        [100, rot(-90)],
-      ],
+      joint(-93, [
+        [7, -158],
+        [26, -32],
+        [bounce + 8, -32],
+        [bounce + 24, 18],
+      ]),
       rot(-90),
     ),
+    loop(`${p}-fore`, joint(0, [[7, -60], [26, -22], [bounce + 8, -22], [bounce + 24, -15]]), rot(0)),
+    loop(`${p}-far`, joint(45, [[7, 55], [26, 30], [bounce + 8, 30], [bounce + 24, -20]]), rot(35)),
+    loop(
+      `${p}-leg-near`,
+      joint(14, [[7, 20], [26, 14], [bounce - 6, 14], [bounce - 2, 10], [bounce + 2, 18], [bounce + 8, 14], [bounce + 24, 10]]),
+      rot(14),
+    ),
+    loop(
+      `${p}-shin-near`,
+      joint(12, [[7, 34], [26, 6], [bounce - 6, 6], [bounce - 2, 14], [bounce + 2, 22], [bounce + 8, 8], [bounce + 24, 16]]),
+      rot(6),
+    ),
+    loop(
+      `${p}-leg-far`,
+      joint(-20, [[7, -24], [26, -14], [bounce - 6, -14], [bounce - 2, -8], [bounce + 2, -24], [bounce + 8, -14], [bounce + 24, -10]]),
+      rot(-14),
+    ),
+    loop(
+      `${p}-shin-far`,
+      joint(22, [[7, 30], [26, 10], [bounce - 6, 10], [bounce - 2, 16], [bounce + 2, 34], [bounce + 8, 12], [bounce + 24, 6]]),
+      rot(10),
+    ),
+    bodyLoop(`${p}-body`, 3, [
+      [7, 7, -0.03],
+      [26, 0],
+      [bounce - 6, 0],
+      [bounce - 2, 0, -0.03],
+      [bounce + 2, 0, 0.05, 0.5],
+      [bounce + 8, 0],
+      [bounce + 24, -6],
+    ]),
     loop(`${p}-hop`, [
       [0, tr(0, 0)],
       [bounce - 6, tr(0, 0)],
@@ -746,9 +969,7 @@ function rallyStyles({ p, legs, hit, puffs }: Rally): string {
         POP_BASE,
       ),
     ),
-    `.${p}-far { transform: rotate(35deg); }
-     .${p}-leg-near { transform: rotate(14deg); }
-     .${p}-leg-far { transform: rotate(-14deg); }`,
+    `.${p}-far-fore { transform: rotate(-30deg); }`,
   ].join("\n");
 }
 
@@ -770,14 +991,21 @@ function RallyCast({
     <>
       {children}
       <Player x={x} hop={`${p}-hop`}>
-        <Hero character={character}
-          face="happy"
-          arm={`ctxa-loop ${p}-arm`}
-          farArm={`${p}-far`}
-          nearLeg={`${p}-leg-near`}
-          farLeg={`${p}-leg-far`}
-          tool={racket}
-        />
+        <Body name={`${p}-body`}>
+          <Hero
+            character={character}
+            face="happy"
+            arm={`ctxa-loop ${p}-arm`}
+            farArm={`ctxa-loop ${p}-far`}
+            forearm={`ctxa-loop ${p}-fore`}
+            farForearm={`${p}-far-fore`}
+            nearLeg={`ctxa-loop ${p}-leg-near`}
+            farLeg={`ctxa-loop ${p}-leg-far`}
+            nearShin={`ctxa-loop ${p}-shin-near`}
+            farShin={`ctxa-loop ${p}-shin-far`}
+            tool={racket}
+          />
+        </Body>
       </Player>
       {puffs.map(([, [px, py]], i) => (
         <g key={i} transform={`translate(${px} ${py})`}>
@@ -1079,10 +1307,27 @@ function surf(character?: MascotCharacter): Scene {
       0% { opacity: 0.95; transform: translate(0px, 0px) scale(0.6); }
       100% { opacity: 0; transform: translate(var(--dx), var(--dy)) scale(1.1); }
     }
-    .surf-arm { transform: rotate(-78deg); }
-    .surf-far { transform: rotate(70deg); }
-    .surf-leg-near { transform: rotate(18deg); }
-    .surf-leg-far { transform: rotate(-18deg); }
+    .surf-arm { transform: rotate(-84deg); animation: surf-arm 2.6s ease-in-out -0.3s infinite; }
+    @keyframes surf-arm { 0%, 100% { transform: rotate(-76deg); } 50% { transform: rotate(-94deg); } }
+    .surf-fore { transform: rotate(-20deg); animation: surf-fore 2.6s ease-in-out -0.5s infinite; }
+    @keyframes surf-fore { 0%, 100% { transform: rotate(-10deg); } 50% { transform: rotate(-32deg); } }
+    .surf-far { transform: rotate(74deg); animation: surf-far 2.6s ease-in-out -0.3s infinite; }
+    @keyframes surf-far { 0%, 100% { transform: rotate(66deg); } 50% { transform: rotate(84deg); } }
+    .surf-far-fore { transform: rotate(-14deg); animation: surf-far-fore 2.6s ease-in-out -0.5s infinite; }
+    @keyframes surf-far-fore { 0%, 100% { transform: rotate(-8deg); } 50% { transform: rotate(-22deg); } }
+    .surf-leg-near { transform: rotate(8deg); animation: surf-leg-near 2.6s ease-in-out infinite; }
+    @keyframes surf-leg-near { 0%, 100% { transform: rotate(2deg); } 50% { transform: rotate(14deg); } }
+    .surf-shin-near { transform: rotate(20deg); animation: surf-shin-near 2.6s ease-in-out infinite; }
+    @keyframes surf-shin-near { 0%, 100% { transform: rotate(34deg); } 50% { transform: rotate(8deg); } }
+    .surf-leg-far { transform: rotate(-26deg); animation: surf-leg-far 2.6s ease-in-out infinite; }
+    @keyframes surf-leg-far { 0%, 100% { transform: rotate(-34deg); } 50% { transform: rotate(-20deg); } }
+    .surf-shin-far { transform: rotate(28deg); animation: surf-shin-far 2.6s ease-in-out infinite; }
+    @keyframes surf-shin-far { 0%, 100% { transform: rotate(44deg); } 50% { transform: rotate(12deg); } }
+    .surf-body { transform: translate(0px, 0.8px); transform-origin: 0px 0px; animation: surf-body 2.6s ease-in-out infinite; }
+    @keyframes surf-body {
+      0%, 100% { transform: translate(0px, 1.2px) rotate(3deg) scale(1.03, 0.95); }
+      50% { transform: translate(0px, 0.5px) rotate(-2deg) scale(0.99, 1.03); }
+    }
   `;
   const crests = Array.from({ length: 9 }, (_, i) => i * 48 - 24);
 
@@ -1143,7 +1388,20 @@ function surf(character?: MascotCharacter): Scene {
             <path d="M-20 -3.6 Q4 -6.5 28 -3.6" fill="none" stroke="var(--ctxa-shoe)" strokeWidth="1.8" />
           </g>
           <g transform="translate(0 -5)">
-            <Hero character={character} face="happy" arm="surf-arm" farArm="surf-far" nearLeg="surf-leg-near" farLeg="surf-leg-far" />
+            <g className="surf-body">
+              <Hero
+                character={character}
+                face="happy"
+                arm="surf-arm"
+                farArm="surf-far"
+                forearm="surf-fore"
+                farForearm="surf-far-fore"
+                nearLeg="surf-leg-near"
+                farLeg="surf-leg-far"
+                nearShin="surf-shin-near"
+                farShin="surf-shin-far"
+              />
+            </g>
           </g>
         </g>
       </g>
@@ -1156,10 +1414,15 @@ function surf(character?: MascotCharacter): Scene {
 function lol(character?: MascotCharacter): Scene {
   const X = -12;
   const styles = `
-    .lol-arm { transform: rotate(-78deg); animation: lol-tap 0.26s steps(1) infinite; }
-    .lol-far { transform: rotate(-66deg); animation: lol-tap-far 0.34s steps(1) infinite; }
-    @keyframes lol-tap { 0%, 100% { transform: rotate(-78deg); } 50% { transform: rotate(-70deg); } }
-    @keyframes lol-tap-far { 0%, 100% { transform: rotate(-66deg); } 50% { transform: rotate(-74deg); } }
+    ${loop("lol-arm", joint(-70, [[62, -70], [65, -98], [74, -98], [78, -70]]), rot(-70))}
+    ${loop("lol-far", joint(-60, [[62, -60], [65, -90], [74, -90], [78, -60]]), rot(-60))}
+    .lol-fore { transform: rotate(-20deg); animation: lol-tap 0.26s ease-in-out infinite; }
+    .lol-far-fore { transform: rotate(-28deg); animation: lol-tap-far 0.34s ease-in-out infinite; }
+    @keyframes lol-tap { 0%, 100% { transform: rotate(-20deg); } 50% { transform: rotate(-31deg); } }
+    @keyframes lol-tap-far { 0%, 100% { transform: rotate(-28deg); } 50% { transform: rotate(-18deg); } }
+    ${loop("lol-leg", joint(0, hopThigh(62)))}
+    ${loop("lol-shin", joint(0, hopShin(62)))}
+    ${bodyLoop("lol-body", 3, hopLean(62, 3))}
     .lol-blip { animation: lol-blip 1.3s steps(1) infinite; }
     @keyframes lol-blip { 0%, 100% { opacity: 1; } 50% { opacity: 0.25; } }
     .lol-glow { animation: lol-glow 2.1s ease-in-out infinite; }
@@ -1192,14 +1455,34 @@ function lol(character?: MascotCharacter): Scene {
           <rect x="1" y="-24.5" width="62" height="5" rx="2" fill="var(--ctxa-wood)" />
         </g>
         <Player x={X} hop="lol-hop">
-          <Hero character={character} face="happy" arm="lol-arm" farArm="lol-far" head="ctxa-loop lol-nod" />
-          <g className="ctxa-head ctxa-loop lol-nod" strokeWidth="1.6" {...INK}>
-            <path d="M-12 -47 C-13 -68 15 -68 13.5 -52" fill="none" strokeWidth="4.4" />
-            <path d="M-12 -47 C-13 -68 15 -68 13.5 -52" fill="none" stroke="var(--ctxa-pants)" strokeWidth="2" />
-            <ellipse cx="-9.5" cy="-45" rx="4.2" ry="5.4" fill="var(--ctxa-shoe)" />
-            <path d="M-8 -40 Q-2 -32 8 -34" fill="none" strokeWidth="1.4" />
-            <circle cx="8.6" cy="-34" r="1.6" fill="var(--ctxa-pants)" strokeWidth="1" />
-          </g>
+          <Body name="lol-body">
+            <Hero
+              character={character}
+              face="happy"
+              arm="ctxa-loop lol-arm"
+              farArm="ctxa-loop lol-far"
+              forearm="lol-fore"
+              farForearm="lol-far-fore"
+              nearLeg="ctxa-loop lol-leg"
+              farLeg="ctxa-loop lol-leg"
+              nearShin="ctxa-loop lol-shin"
+              farShin="ctxa-loop lol-shin"
+              head="ctxa-loop lol-nod"
+            />
+            <g className="ctxa-upper">
+              <g className="ctxa-head ctxa-loop lol-nod" strokeWidth="1.6" {...INK}>
+                <g className="ctxa-bob">
+                 <g transform={SEAT}>
+                  <path d="M-12 -47 C-13 -68 15 -68 13.5 -52" fill="none" strokeWidth="4.4" />
+                  <path d="M-12 -47 C-13 -68 15 -68 13.5 -52" fill="none" stroke="var(--ctxa-pants)" strokeWidth="2" />
+                  <ellipse cx="-9.5" cy="-45" rx="4.2" ry="5.4" fill="var(--ctxa-shoe)" />
+                  <path d="M-8 -40 Q-2 -32 8 -34" fill="none" strokeWidth="1.4" />
+                  <circle cx="8.6" cy="-34" r="1.6" fill="var(--ctxa-pants)" strokeWidth="1" />
+                 </g>
+                </g>
+              </g>
+            </g>
+          </Body>
         </Player>
         <g strokeWidth="2" {...INK}>
           <rect x="6" y="-28" width="17" height="3.5" rx="1.2" fill="var(--ctxa-white)" strokeWidth="1.3" />

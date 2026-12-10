@@ -1,6 +1,6 @@
 "use server";
 
-import { revalidatePath } from "next/cache";
+import { refresh, revalidatePath } from "next/cache";
 
 import { safe, type ActionResult } from "@/lib/actions/safe";
 import { logImpersonatedMutation } from "@/lib/services/impersonation";
@@ -25,7 +25,7 @@ const UNAVAILABLE = "The travel assistant is not available";
 /** Every trip page and the dashboard card: one proposal can touch several trips. */
 function revalidateTravel(): void {
   revalidatePath(TRAVEL_PATH, "layout");
-  revalidatePath("/portal");
+  refresh();
 }
 
 /** Applies a proposal the user approved. Re-checked from scratch: the card is not trusted. */

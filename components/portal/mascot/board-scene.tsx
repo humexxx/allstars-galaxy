@@ -7,7 +7,7 @@ import type { ReactElement } from "react";
 
 import type { MascotCharacter } from "@/types/preferences";
 
-import { arc, Cast, Hero, loop, rot, Shadow, Stage, stepFrames, tr, type Frame, type Point } from "./kit";
+import { arc, armSwingFrames, bounceFrames, Cast, Hero, kneeFrames, loop, rot, Shadow, Stage, stepFrames, tr, type Frame, type Point } from "./kit";
 
 const INK = { stroke: "var(--ctxa-ink)", strokeLinejoin: "round", strokeLinecap: "round" } as const;
 
@@ -46,9 +46,70 @@ const CHEER = 63;
 const CLEAR: [number, number] = [92, 95];
 const NEXT: [number, number] = [94, 97];
 
+/** The walks home, hands empty. */
+const WALKS_BACK = WALKS.slice(2);
+/** Every time the feet leave the ground: [take-off, landing, height]. */
+const JUMPS: [number, number, number][] = [
+  [20.5, 23.3, 7],
+  [40.2, 43, 7],
+  [56.8, 59.6, 7],
+  [CHEER, CHEER + 3, 6],
+  [CHEER + 3, CHEER + 6, 6],
+];
+
+/** How far the carried card is turned from the hero: the shoulder's share plus the elbow's. */
 const ARM_CARRY = -80;
+const SHOULDER_CARRY = -55;
+const ELBOW_CARRY = ARM_CARRY - SHOULDER_CARRY;
 const ARM_UP = -150;
 const ARM_REST = -15;
+const ELBOW_REST = -18;
+
+const pose = (lean: number, sx = 1, sy = 1, drop = 0): string =>
+  `transform: translate(0px, ${drop}px) rotate(${lean}deg) scale(${sx}, ${sy})`;
+
+type Leap = { still: string; crouch: string; push: string; air: string; land: string };
+
+/** One part's share of every jump: it gathers, pushes off, hangs and takes the landing. */
+function leapFrames({ still, crouch, push, air, land }: Leap): Frame[] {
+  return JUMPS.flatMap(([start, end], i): Frame[] => {
+    const chained = i > 0 && JUMPS[i - 1][1] === start;
+    const chains = i < JUMPS.length - 1 && JUMPS[i + 1][0] === end;
+    const frames: Frame[] = chained
+      ? []
+      : [
+          [start - 0.5, still],
+          [start + 0.3, crouch],
+        ];
+    frames.push([start + 0.9, push], [(start + end) / 2, air], [end, land]);
+    if (!chains) frames.push([end + 0.9, still]);
+    return frames;
+  });
+}
+
+/** The elbow behind a swinging arm: it folds as the hand comes forward and opens behind. */
+function elbowSwingFrames(walks: [number, number][], direction: 1 | -1, rest: number): Frame[] {
+  return walks.flatMap(([a, b]): Frame[] => {
+    const step = (b - a) / 4;
+    return [
+      [a, rot(rest)],
+      ...Array.from({ length: 4 }, (_, k): Frame => [a + (k + 0.5) * step, rot((k % 2 === 0 ? 1 : -1) * direction > 0 ? -46 : -6)]),
+      [b, rot(rest)],
+    ];
+  });
+}
+
+/** The carried card bobs at the elbow on every step. */
+function carryFrames([a, b]: [number, number]): Frame[] {
+  const step = (b - a) / 4;
+  return [
+    [a, rot(ELBOW_CARRY)],
+    ...Array.from({ length: 4 }, (_, k): Frame[] => [
+      [a + (k + 0.5) * step, rot(ELBOW_CARRY - 9)],
+      [a + (k + 1) * step, rot(ELBOW_CARRY)],
+    ]).flat(),
+  ];
+}
 
 function busyFrames(first: number, second: number): Frame[] {
   return Array.from({ length: 6 }, (_, k): Frame[] => [
@@ -68,10 +129,23 @@ function cheerFrames(rest: number): Frame[] {
   ];
 }
 
+/** The elbow under a cheer: straight at the top of each wave, loose between them. */
+function cheerElbowFrames(rest: number): Frame[] {
+  return [
+    [CHEER - 1, rot(rest)],
+    [CHEER + 0.5, rot(-5)],
+    [CHEER + 2, rot(-40)],
+    [CHEER + 3.5, rot(-5)],
+    [CHEER + 5, rot(-40)],
+    [CHEER + 6.5, rot(rest)],
+  ];
+}
+
 function armFrames(): Frame[] {
   return [
-    [0, rot(ARM_CARRY)],
-    [20, rot(ARM_CARRY)],
+    [0, rot(SHOULDER_CARRY)],
+    [20, rot(SHOULDER_CARRY)],
+    [20.6, rot(-50)],
     [21.5, rot(ARM_UP)],
     [23.5, rot(ARM_UP)],
     [WORK[0], rot(-60)],
@@ -79,25 +153,110 @@ function armFrames(): Frame[] {
     [WORK[1], rot(-60)],
     [41, rot(ARM_UP)],
     [42.5, rot(ARM_UP)],
-    [44, rot(ARM_CARRY)],
-    [56.5, rot(ARM_CARRY)],
+    [44, rot(SHOULDER_CARRY)],
+    [56.5, rot(SHOULDER_CARRY)],
+    [56.9, rot(-50)],
     [57.5, rot(ARM_UP)],
     [60, rot(ARM_UP)],
     ...cheerFrames(ARM_REST),
+    ...armSwingFrames(WALKS_BACK, 1, ARM_REST).slice(1, -1),
     [NEXT[0] - 1, rot(ARM_REST)],
-    [NEXT[0] + 0.5, rot(ARM_CARRY)],
-    [100, rot(ARM_CARRY)],
+    [NEXT[0] + 0.5, rot(SHOULDER_CARRY)],
+    [100, rot(SHOULDER_CARRY)],
+  ];
+}
+
+/** The near elbow: tucked while carrying, cocked before a toss and straight as the card leaves or lands. */
+function foreFrames(): Frame[] {
+  return [
+    [0, rot(ELBOW_CARRY)],
+    ...carryFrames(WALKS[0]),
+    [20.6, rot(-55)],
+    [21.5, rot(0)],
+    [22.4, rot(-20)],
+    [23.5, rot(-12)],
+    [WORK[0], rot(-60)],
+    ...busyFrames(-12, -60),
+    [WORK[1], rot(-60)],
+    [41, rot(-20)],
+    [42.5, rot(0)],
+    [43.3, rot(-40)],
+    ...carryFrames(WALKS[1]),
+    [56.5, rot(ELBOW_CARRY)],
+    [56.9, rot(-55)],
+    [57.5, rot(0)],
+    [58.4, rot(-20)],
+    [60, rot(-12)],
+    ...cheerElbowFrames(ELBOW_REST),
+    ...elbowSwingFrames(WALKS_BACK, 1, ELBOW_REST),
+    [NEXT[0] - 1, rot(ELBOW_REST)],
+    [NEXT[0] + 0.5, rot(ELBOW_CARRY)],
+    [100, rot(ELBOW_CARRY)],
   ];
 }
 
 function farFrames(): Frame[] {
   return [
-    [0, rot(ARM_REST)],
+    ...armSwingFrames(WALKS, -1, ARM_REST),
     [WORK[0], rot(ARM_REST)],
     ...busyFrames(-60, -95),
     [WORK[1], rot(ARM_REST)],
     ...cheerFrames(ARM_REST),
-    [100, rot(ARM_REST)],
+  ];
+}
+
+function farForeFrames(): Frame[] {
+  return [
+    [0, rot(ELBOW_REST)],
+    ...elbowSwingFrames(WALKS, -1, ELBOW_REST),
+    [WORK[0], rot(ELBOW_REST)],
+    ...busyFrames(-60, -12),
+    [WORK[1], rot(ELBOW_REST)],
+    ...cheerElbowFrames(ELBOW_REST),
+    [100, rot(ELBOW_REST)],
+  ];
+}
+
+/**
+ * The body under all of it: it leans into each walk, gathers and stretches
+ * around every jump, and rocks with the busy hands. Upright whenever the card
+ * leaves or reaches the hand.
+ */
+function bodyFrames(): Frame[] {
+  const still = pose(0);
+  const frames: Frame[] = [[0, still]];
+  for (const [a, b] of [WALKS[0], WALKS[1], [WALKS[2][0], WALKS[3][1]]]) {
+    frames.push([a, still], [a + 1.2, pose(5)], [b - 1.2, pose(5)], [b, still]);
+  }
+  frames.push(
+    ...leapFrames({
+      still,
+      crouch: pose(-4, 1.03, 0.95, 1),
+      push: pose(0, 0.98, 1.03),
+      air: pose(1, 0.99, 1.02),
+      land: pose(0, 1.03, 0.96, 0.6),
+    }),
+  );
+  frames.push([WORK[0], still]);
+  for (let k = 0; k < 6; k++) {
+    frames.push([WORK[0] + 1 + k * 2, pose(2.5)], [WORK[0] + 2 + k * 2, pose(-1, 1.01, 0.985)]);
+  }
+  frames.push([WORK[1], still], [100, still]);
+  return frames;
+}
+
+function legFrames(direction: 1 | -1): Frame[] {
+  const near = direction === 1;
+  return [
+    ...stepFrames(WALKS, direction),
+    ...leapFrames({ still: rot(0), crouch: rot(near ? -20 : -16), push: rot(0), air: rot(near ? -6 : 5), land: rot(near ? -14 : -11) }),
+  ];
+}
+
+function shinFrames(direction: 1 | -1): Frame[] {
+  return [
+    ...kneeFrames(WALKS, direction),
+    ...leapFrames({ still: rot(0), crouch: rot(40), push: rot(0), air: rot(direction === 1 ? 16 : 8), land: rot(28) }),
   ];
 }
 
@@ -137,11 +296,8 @@ function hopFrames(): Frame[] {
     }
     frames.push([b, tr(0, 0)]);
   }
-  for (const start of [20.5, 40.2, 56.8]) {
-    frames.push([start, tr(0, 0)], [start + 1.4, tr(0, -7)], [start + 2.8, tr(0, 0)]);
-  }
-  for (const start of [CHEER, CHEER + 3]) {
-    frames.push([start, tr(0, 0)], [start + 1.5, tr(0, -6)], [start + 3, tr(0, 0)]);
+  for (const [start, end, height] of JUMPS) {
+    frames.push([start, tr(0, 0)], [(start + end) / 2, tr(0, -height)], [end, tr(0, 0)]);
   }
   frames.push([100, tr(0, 0)]);
   return frames;
@@ -215,11 +371,17 @@ const STYLES = [
   loop("brd-walk", walkFrames()),
   loop("brd-face", faceFrames()),
   loop("brd-hop", hopFrames()),
-  loop("brd-arm", armFrames(), rot(ARM_CARRY)),
+  loop("brd-body", bodyFrames(), "transform-origin: 0px 0px;"),
+  loop("brd-bounce", bounceFrames(WALKS), "transform-origin: 6px 0px;"),
+  loop("brd-arm", armFrames(), rot(SHOULDER_CARRY)),
+  loop("brd-fore", foreFrames(), rot(ELBOW_CARRY)),
   loop("brd-far", farFrames(), rot(ARM_REST)),
+  loop("brd-far-fore", farForeFrames(), rot(ELBOW_REST)),
   loop("brd-head", headFrames()),
-  loop("brd-leg-near", stepFrames(WALKS, 1), "animation-timing-function: steps(1, end);"),
-  loop("brd-leg-far", stepFrames(WALKS, -1), "animation-timing-function: steps(1, end);"),
+  loop("brd-leg-near", legFrames(1)),
+  loop("brd-leg-far", legFrames(-1)),
+  loop("brd-shin-near", shinFrames(1)),
+  loop("brd-shin-far", shinFrames(-1)),
   loop("brd-held", heldFrames()),
   loop("brd-fly", flyFrames(), "opacity: 0;"),
   loop("brd-wip", stuckFrames(TOSSES[0].span[1], [TOSSES[1].span[0], TOSSES[1].span[0] + 0.1]), `${POP} opacity: 0;`),
@@ -324,21 +486,29 @@ export function BoardScene({ character, className }: { character?: MascotCharact
             <g className="ctxa-loop brd-face">
               <Shadow />
               <g className="ctxa-loop brd-hop">
-                <Hero character={character}
-                  face="happy"
-                  arm="ctxa-loop brd-arm"
-                  farArm="ctxa-loop brd-far"
-                  head="ctxa-loop brd-head"
-                  nearLeg="ctxa-loop brd-leg-near"
-                  farLeg="ctxa-loop brd-leg-far"
-                  tool={
-                    <g transform={`translate(-0.8 -15) rotate(${-ARM_CARRY}) translate(5 -6)`}>
-                      <g className="ctxa-loop brd-held">
-                        <Card kind="active" />
+                <g className="ctxa-loop brd-body">
+                 <g className="ctxa-loop brd-bounce">
+                  <Hero character={character}
+                    face="happy"
+                    arm="ctxa-loop brd-arm"
+                    farArm="ctxa-loop brd-far"
+                    head="ctxa-loop brd-head"
+                    nearLeg="ctxa-loop brd-leg-near"
+                    farLeg="ctxa-loop brd-leg-far"
+                    forearm="ctxa-loop brd-fore"
+                    farForearm="ctxa-loop brd-far-fore"
+                    nearShin="ctxa-loop brd-shin-near"
+                    farShin="ctxa-loop brd-shin-far"
+                    tool={
+                      <g transform={`translate(-0.8 -15) rotate(${-ARM_CARRY}) translate(5 -6)`}>
+                        <g className="ctxa-loop brd-held">
+                          <Card kind="active" />
+                        </g>
                       </g>
-                    </g>
-                  }
-                />
+                    }
+                  />
+                 </g>
+                </g>
               </g>
             </g>
           </g>

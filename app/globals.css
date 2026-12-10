@@ -414,6 +414,117 @@ body {
   --assistant-to: var(--chart-4);
 }
 
+/* Charts drawn by hand (the landing's vignettes, a row's bar) arriving as
+   the recharts ones do: lines and stacked bars sweep in from the left, a bar
+   grows from its start, a mark pops once the line has reached it. `--chart-at`
+   is a part's own beat, `--chart-delay` its chart's. Under `data-draw="wait"`
+   (a chart still below the fold) the parts hold back, and start when the
+   attribute goes. */
+@keyframes chart-sweep {
+  from {
+    clip-path: inset(0 100% 0 0);
+  }
+  to {
+    clip-path: inset(0);
+  }
+}
+@keyframes chart-grow {
+  from {
+    transform: scaleX(0);
+  }
+}
+@keyframes chart-pop {
+  from {
+    opacity: 0;
+    transform: scale(0.4);
+  }
+}
+@keyframes chart-fade {
+  from {
+    opacity: 0;
+  }
+}
+@utility chart-sweep {
+  @media (prefers-reduced-motion: no-preference) {
+    animation: chart-sweep 1100ms calc(var(--chart-delay, 0ms) + var(--chart-at, 0ms)) var(--ease-emphasized) both;
+  }
+}
+@utility chart-grow {
+  transform-origin: left;
+  @media (prefers-reduced-motion: no-preference) {
+    animation: chart-grow 700ms calc(var(--chart-delay, 0ms) + var(--chart-at, 0ms)) var(--ease-emphasized) both;
+  }
+}
+@utility chart-pop {
+  transform-box: fill-box;
+  transform-origin: center;
+  @media (prefers-reduced-motion: no-preference) {
+    animation: chart-pop 360ms calc(var(--chart-delay, 0ms) + var(--chart-at, 0ms)) var(--ease-emphasized) both;
+  }
+}
+@utility chart-fade {
+  @media (prefers-reduced-motion: no-preference) {
+    animation: chart-fade 400ms calc(var(--chart-delay, 0ms) + var(--chart-at, 0ms)) ease-out both;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  [data-draw="wait"] :is(.chart-sweep, .chart-grow, .chart-pop, .chart-fade) {
+    animation: none;
+    opacity: 0;
+  }
+}
+/* Skeletons under [data-skeleton-wave] share one band of light that crosses
+   the page, instead of each bar pulsing on its own: the gradient is fixed to
+   the viewport, so it lines up from bar to bar and card to card. Where a
+   browser will not fix a background (iOS), each bar sweeps by itself. */
+@keyframes skeleton-wave {
+  from {
+    background-position: -130vw 0;
+  }
+  to {
+    background-position: 30vw 0;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  [data-skeleton-wave] [data-slot="skeleton"] {
+    animation: skeleton-wave 1.8s linear infinite;
+    background-image: linear-gradient(
+      100deg,
+      transparent 42%,
+      color-mix(in oklab, var(--foreground) 8%, transparent) 50%,
+      transparent 58%
+    );
+    background-size: 200vw 100%;
+    background-repeat: no-repeat;
+    background-attachment: fixed;
+  }
+}
+/* The dashboard's greeting changing with the hour: the old line lifts away
+   as the new one rises into its place. */
+@keyframes greeting-in {
+  from {
+    opacity: 0;
+    transform: translateY(0.6em);
+    filter: blur(4px);
+  }
+}
+@keyframes greeting-out {
+  to {
+    opacity: 0;
+    transform: translateY(-0.6em);
+    filter: blur(4px);
+  }
+}
+@utility greeting-in {
+  @media (prefers-reduced-motion: no-preference) {
+    animation: greeting-in 520ms 120ms var(--ease-emphasized) both;
+  }
+}
+@utility greeting-out {
+  @media (prefers-reduced-motion: no-preference) {
+    animation: greeting-out 320ms var(--ease-emphasized) both;
+  }
+}
 @keyframes assistant-rise {
   from {
     opacity: 0;
@@ -456,14 +567,6 @@ body {
     transform: rotate(180deg);
   }
 }
-@keyframes assistant-sheen {
-  from {
-    background-position: 150% 0;
-  }
-  to {
-    background-position: -50% 0;
-  }
-}
 @keyframes assistant-pan {
   to {
     background-position:
@@ -495,14 +598,6 @@ body {
       0 0 #0000;
     background-color: transparent;
     margin-block: 0;
-  }
-}
-@keyframes assistant-settle-sheen {
-  from {
-    background-position: 150% 0;
-  }
-  to {
-    background-position: -50% 0;
   }
 }
 @keyframes assistant-settled {
@@ -798,31 +893,70 @@ body {
     animation: none;
   }
 }
-/* A pending row arriving on the page: it rises, and light crosses it once. */
+/* A pending row arriving on the page: it rises, and its outline is drawn round
+   it once, from the left edge, glowing while it is drawn. No light crossing
+   the row: that read as a reflection on glass, louder than the change. The
+   outline is the pseudo-element, a conic gradient cut down to a 1px ring. */
+@property --assistant-trace {
+  syntax: "<percentage>";
+  inherits: false;
+  initial-value: 100%;
+}
+@keyframes assistant-trace {
+  from {
+    --assistant-trace: 0%;
+  }
+}
+@keyframes assistant-trace-glow {
+  from,
+  55% {
+    filter: drop-shadow(0 0 3px color-mix(in oklch, var(--sheen, var(--primary)) 70%, transparent));
+  }
+}
+@keyframes assistant-trace-out {
+  to {
+    opacity: 0;
+  }
+}
 @utility assistant-pending-in {
-  background-image: linear-gradient(
-    100deg,
-    transparent 30%,
-    color-mix(in oklch, var(--sheen, var(--primary)) 22%, transparent) 50%,
-    transparent 70%
-  );
-  background-size: 250% 100%;
-  background-repeat: no-repeat;
-  background-position: -50% 0;
+  position: relative;
   animation:
     assistant-rise 500ms var(--ease-emphasized) both,
-    assistant-sheen 1100ms ease-out both,
     assistant-pending-air 360ms var(--ease-emphasized) both;
+  &::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    padding: 1px;
+    border-radius: inherit;
+    pointer-events: none;
+    background: conic-gradient(
+      from 270deg,
+      color-mix(in oklch, var(--sheen, var(--primary)) 38%, transparent) var(--assistant-trace),
+      transparent var(--assistant-trace)
+    );
+    mask:
+      linear-gradient(#000 0 0) content-box exclude,
+      linear-gradient(#000 0 0);
+    /* The row's own delay: each outline starts as its row rises. */
+    animation:
+      assistant-trace 800ms var(--ease-emphasized) both,
+      assistant-trace-glow 1200ms ease-out both;
+    animation-delay: inherit;
+  }
   @media (prefers-reduced-motion: reduce) {
     animation: none;
-    background-image: none;
+    &::after {
+      animation: none;
+    }
   }
   @media (prefers-reduced-motion: no-preference) {
     :root[data-assistant-settling] &:not([data-pending-row="remove"]) {
-      --sheen: var(--success);
-      animation:
-        assistant-settle 950ms ease-in-out both,
-        assistant-settle-sheen 700ms ease-out both;
+      animation: assistant-settle 950ms ease-in-out both;
+    }
+    /* Applied: the blue outline hands over to the green one the row settles with. */
+    :root[data-assistant-settling] &:not([data-pending-row="remove"])::after {
+      animation: assistant-trace-out 160ms ease-out both;
     }
     :root[data-assistant-settling] &:not([data-pending-row="remove"]):not(:first-child)::before {
       display: block;
@@ -832,11 +966,13 @@ body {
 }
 
 
-/* A page mascot the reader has scrolled away from stops moving: its loops are
-   many and short, and nobody is watching them. */
-[data-page-mascot][data-offscreen] *,
-[data-page-mascot][data-offscreen] *::before,
-[data-page-mascot][data-offscreen] *::after {
+/* A mascot the reader has scrolled away from stops moving: its loops are many
+   and short, and nobody is watching them. So does a portrait in a row of them
+   (the character picker), where only the chosen one moves. */
+[data-mascot-stage][data-offscreen] *,
+[data-mascot-stage][data-offscreen] *::before,
+[data-mascot-stage][data-offscreen] *::after,
+[data-mascot-still] * {
   animation-play-state: paused !important;
 }
 

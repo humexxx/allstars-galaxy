@@ -1,6 +1,13 @@
 import Link from "next/link";
 
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import {
+  Card,
+  CardAction,
+  CardContent,
+  CardDescription,
+  CardHeader,
+  CardTitle,
+} from "@/components/ui/card";
 import { StatCard } from "@/components/ui/stat-card";
 import { Mono } from "@/components/ui/typography";
 import {
@@ -13,6 +20,7 @@ import {
 import { formatWeekdayDay } from "@/lib/utils/date";
 import type { RoadPathDetail as RoadPathDetailData } from "@/types";
 
+import { HabitCheckIn } from "./habit-check-in";
 import { HabitCalendar } from "./habit-days";
 
 type RoadPathDetailProps = {
@@ -86,6 +94,16 @@ export function RoadPathDetail({ detail, today, timeZone }: RoadPathDetailProps)
               "No days picked yet: edit it to choose them."
             )}
           </CardDescription>
+          {scheduled && roadPath.completedAt === null && (doneToday || next === today) ? (
+            <CardAction>
+              <HabitCheckIn
+                roadPathId={roadPath.id}
+                title={roadPath.title}
+                status={doneToday ? "done" : "due"}
+                next={null}
+              />
+            </CardAction>
+          ) : null}
         </CardHeader>
         <CardContent>
           <HabitCalendar habit={habit} checkIns={roadPath.checkIns.map((c) => c.day)} today={today} />

@@ -40,7 +40,7 @@ const COVERAGE: Record<SportId, string> = {
   mlb: "Scores, standings and the postseason",
   nhl: "Scores, standings and the playoffs",
   surf: "The Championship Tour: its events, heats and rankings",
-  lol: "LEC, LCS, LCK and LPL",
+  lol: "LEC, LCS, LCK, LPL, LCP and CBLOL",
 };
 
 type ManageFavoritesSheetProps = {

@@ -12,6 +12,8 @@ import {
   CardHeader,
   CardTitle,
 } from "@/components/ui/card";
+import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
+import { GoogleSheetsMark } from "@/components/finance/sheet/google-sheets-mark";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -26,7 +28,7 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { statToneClass } from "@/components/ui/stat-card";
-import { Eyebrow, Mono } from "@/components/ui/typography";
+import { Eyebrow, Mono, Text } from "@/components/ui/typography";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -54,13 +56,14 @@ import { DeltaChip } from "./delta-chip";
 import { PlanColorPicker } from "./plan-color-picker";
 import { runAction } from "@/lib/actions/run";
 import { cn } from "@/lib/utils";
-import { formatCurrency, moneySign } from "@/lib/utils/format";
+import { formatCurrency, formatSignedCurrency, moneySign } from "@/lib/utils/format";
 import {
   formatDebtFree,
   summaryDebtFree,
   type PlanTimeline,
 } from "@/lib/finance/chart-series";
 import { changeBaseline, checkpointLabels } from "@/lib/finance/dashboard";
+import type { PlanSheetState } from "@/types/plan-sheet";
 import type { FinancePlan, PlanSummary } from "@/types/finance";
 
 const END_LABEL = new Intl.DateTimeFormat("en-US", {
@@ -112,6 +115,8 @@ export function PlansWorkspace({
   timelines,
   today,
   lastConfirmedDay = null,
+  sheets = {},
+  canAttachSheet = false,
 }: {
   plans: FinancePlan[];
   summaries: Record<string, PlanSummary>;
@@ -121,6 +126,10 @@ export function PlansWorkspace({
   today: Date;
   /** The user's last own confirmation (YYYY-MM-DD): net worth's change is from there. */
   lastConfirmedDay?: string | null;
+  /** The Google Sheet attached to a plan, keyed by plan id. */
+  sheets?: Record<string, PlanSheetState>;
+  /** Spreadsheet checks can run for whoever is looking: the row's menu offers attaching one. */
+  canAttachSheet?: boolean;
 }) {
   const [isPending, startTransition] = useTransition();
   // Deleting a row unmounts the menu that opened the dialog, so focus would
@@ -170,8 +179,8 @@ export function PlansWorkspace({
     if (!main || !timeline || !now) return null;
     const baseline = changeBaseline(
       timeline.points.slice(0, timeline.todayIndex).filter((p) => !p.skipped),
-      (p) => checkpointLabels(p.date).time,
-      (p) => checkpointLabels(p.date),
+      (p) => checkpointLabels(p).time,
+      (p) => checkpointLabels(p),
       lastConfirmedDay,
       today,
       main.confirmationDayOfMonth
@@ -194,6 +203,11 @@ export function PlansWorkspace({
     }
     return byPlan;
   }, [plans, timelines, range]);
+
+  const mainPlan = plans.find((p) => p.isMain);
+  const mainEnd = mainPlan
+    ? (atHorizon.get(mainPlan.id)?.netWorth ?? summaries[mainPlan.id]?.endingNetWorth ?? null)
+    : null;
 
   const filtered = useMemo(
     () =>
@@ -356,14 +370,17 @@ export function PlansWorkspace({
                 Your plans
               </h2>
             </Eyebrow>
-            <CardDescription>
-              {plans.length > 1
-                ? "Tick plans to chart them; a plan’s dot sets its line colour."
-                : "Open your plan to work on it. A second one lets you compare what a change would do."}
-            </CardDescription>
+            {/* With several plans the rows explain themselves: a tick box, a
+                colour, a name. The sentence that said so was the loudest thing
+                in the card. */}
+            {plans.length === 1 && (
+              <CardDescription>
+                Open your plan to work on it. A second one lets you compare what a change would do.
+              </CardDescription>
+            )}
           </CardHeader>
           <CardContent className="xl:min-h-0 xl:overflow-y-auto">
-            <ul className="flex flex-col gap-2">
+            <ul className="flex flex-col gap-1">
               {plans.length === 0 && (
                 <li>
                   <Link
@@ -379,6 +396,15 @@ export function PlansWorkspace({
                 const s = summaries[plan.id];
                 const end = atHorizon.get(plan.id) ?? null;
                 const inChart = selected.has(plan.id);
+                const endNetWorth = end?.netWorth ?? s?.endingNetWorth ?? null;
+                const endDate = end?.date ?? s?.endDate ?? null;
+                // What choosing this plan over the main one is worth by then:
+                // the reason two plans sit side by side.
+                const gap =
+                  !plan.isMain && mainEnd !== null && endNetWorth !== null
+                    ? endNetWorth - mainEnd
+                    : null;
+                const debt = s ? summaryDebtFree(s) : null;
                 return (
                   <li
                     key={plan.id}
@@ -387,27 +413,34 @@ export function PlansWorkspace({
                       setHoveredId((cur) => (cur === plan.id ? null : cur))
                     }
                     className={cn(
-                      "flex items-center gap-2.5 rounded-lg border p-2.5 transition-colors hover:bg-muted/40",
-                      focusedId === plan.id && "border-foreground/30 bg-muted/50"
+                      // The negative margin lets the hover surface reach past
+                      // the text while the text stays on the card's gutter.
+                      "relative -mx-2 flex items-start gap-3 rounded-lg px-2 py-3 transition-colors hover:bg-muted/40 has-[a:focus-visible]:ring-2 has-[a:focus-visible]:ring-ring/50",
+                      focusedId === plan.id && "bg-muted/50"
                     )}
                   >
                     <Checkbox
                       checked={inChart}
                       onCheckedChange={() => toggle(plan.id)}
                       aria-label={`Toggle ${plan.name} in chart`}
+                      // Above the row's stretched link, like the dot and the menu.
+                      className="relative z-10 mt-0.5"
                     />
-                    <PlanColorPicker plan={plan} pinned={pinnedId === plan.id} />
-                    <Link
-                      href={`/portal/finance/plans/${plan.id}`}
-                      className="min-w-0 flex-1"
-                    >
-                      <div className="flex items-center gap-1.5">
-                        <span
-                          className="truncate text-sm font-medium"
+                    <div className="flex min-w-0 flex-1 flex-col gap-1">
+                      <div className="flex min-w-0 items-center gap-2">
+                        <span className="relative z-10 flex shrink-0">
+                          <PlanColorPicker plan={plan} pinned={pinnedId === plan.id} />
+                        </span>
+                        {/* A stretched link: the whole row opens the plan, and
+                            the controls on it sit above the link. */}
+                        <Link
+                          href={`/portal/finance/plans/${plan.id}`}
+                          className="truncate text-sm font-medium outline-none after:absolute after:inset-0 after:rounded-lg"
                           title={plan.name}
                         >
                           {plan.name}
-                        </span>
+                        </Link>
+                        {sheets[plan.id] && <LinkedSheetMark sheet={sheets[plan.id]} />}
                         {plan.isMain && (
                           <>
                             <Star
@@ -418,51 +451,53 @@ export function PlansWorkspace({
                           </>
                         )}
                       </div>
-                      {s && (
-                        // Two lines, not one wrapping row: wrapped, the "·"
-                        // separator was left dangling at the end of line one.
-                        <div className="mt-0.5 flex flex-col gap-0.5 text-xs text-muted-foreground">
-                          <span className="flex flex-wrap items-baseline gap-x-1">
-                            Net worth
-                            {/* Plain figures: the rail lists plans, and colour is
-                                kept for what needs a look — a negative end, debt
-                                past the horizon. */}
+                      {endNetWorth !== null && (
+                        <>
+                          {/* The figure the plans are compared on leads the
+                              row; colour is kept for what needs a look. */}
+                          <div className="flex flex-wrap items-baseline gap-x-2">
                             <Mono
                               className={cn(
-                                "text-foreground",
-                                moneySign(end?.netWorth ?? s.endingNetWorth) < 0 && NEGATIVE
+                                "text-base font-semibold",
+                                moneySign(endNetWorth) < 0 && NEGATIVE
                               )}
                             >
-                              {formatCurrency(end?.netWorth ?? s.endingNetWorth)}
+                              {formatCurrency(endNetWorth)}
                             </Mono>
+                            {gap !== null && moneySign(gap) !== 0 && (
+                              <Mono
+                                className={cn(
+                                  "text-xs",
+                                  statToneClass(gap > 0 ? "positive" : "negative")
+                                )}
+                              >
+                                {formatSignedCurrency(gap)} vs main
+                              </Mono>
+                            )}
+                          </div>
+                          {/* Two lines, not one wrapping row: wrapped, the "·"
+                              separator was left dangling at the end of line one. */}
+                          <Text variant="small" as="div" className="flex flex-col gap-0.5">
                             {/* Dated: the horizon's last month, or the plan's
                                 own end when it stops sooner. */}
-                            {(end?.date ?? s.endDate) && (
-                              <span>at {END_LABEL.format(end?.date ?? s.endDate!)}</span>
-                            )}
-                          </span>
-                          {(() => {
-                            const status = summaryDebtFree(s);
-                            return (
-                              <span
-                                className={
-                                  status.kind === "beyond-horizon" ? NEGATIVE : undefined
-                                }
-                              >
-                                {status.kind === "beyond-horizon"
+                            {endDate && <span>Net worth by {END_LABEL.format(endDate)}</span>}
+                            {debt && (
+                              <span className={debt.kind === "beyond-horizon" ? NEGATIVE : undefined}>
+                                {debt.kind === "beyond-horizon"
                                   ? "Debt beyond horizon"
-                                  : formatDebtFree(status)}
+                                  : formatDebtFree(debt)}
                               </span>
-                            );
-                          })()}
-                        </div>
+                            )}
+                          </Text>
+                        </>
                       )}
-                    </Link>
+                    </div>
                     <DropdownMenu>
                       <DropdownMenuTrigger asChild>
                         <Button
                           variant="ghost"
                           size="icon-sm"
+                          className="relative z-10 -my-1 text-muted-foreground"
                           aria-label={`Actions for ${plan.name}`}
                         >
                           <MoreHorizontal />
@@ -491,6 +526,14 @@ export function PlansWorkspace({
                           <Star />
                           {plan.isMain ? "Main plan" : "Set as main"}
                         </DropdownMenuItem>
+                        {(canAttachSheet || sheets[plan.id]) && (
+                          <DropdownMenuItem asChild>
+                            <Link href={`/portal/finance/plans/${plan.id}?tab=settings`}>
+                              <GoogleSheetsMark muted />
+                              {sheets[plan.id] ? "Google Sheet settings" : "Attach a Google Sheet"}
+                            </Link>
+                          </DropdownMenuItem>
+                        )}
                         <DropdownMenuItem onSelect={() => handleClone(plan)}>
                           <Copy />
                           Clone
@@ -554,5 +597,43 @@ export function PlansWorkspace({
         </AlertDialogContent>
       </AlertDialog>
     </>
+  );
+}
+
+/**
+ * Says a plan follows a Google Sheet, and opens that sheet. Sits above the
+ * row's stretched link; greyed with a warning when Google is not connected.
+ */
+function LinkedSheetMark({ sheet }: { sheet: PlanSheetState }): React.ReactElement {
+  const name = sheet.title ? `“${sheet.title}”` : "a Google Sheet";
+  const label = sheet.needsGoogle
+    ? `Linked to ${name}, but Google is not connected. Reconnect it in the plan's settings.`
+    : sheet.pendingCount > 0
+      ? `Linked to ${name}: ${sheet.pendingCount} change${sheet.pendingCount === 1 ? "" : "s"} to review`
+      : `Linked to ${name}. Open the spreadsheet`;
+  return (
+    <Tooltip>
+      <TooltipTrigger asChild>
+        <a
+          href={sheet.url}
+          target="_blank"
+          rel="noreferrer"
+          aria-label={label}
+          className="relative z-10 flex shrink-0 rounded-sm outline-none focus-visible:ring-2 focus-visible:ring-ring/50"
+        >
+          <GoogleSheetsMark className="size-3.5" muted={sheet.needsGoogle} />
+          {(sheet.needsGoogle || sheet.pendingCount > 0) && (
+            <span
+              aria-hidden="true"
+              className={cn(
+                "absolute -top-0.5 -right-0.5 size-1.5 rounded-full ring-1 ring-background",
+                sheet.needsGoogle ? "bg-warning" : "bg-primary-fill"
+              )}
+            />
+          )}
+        </a>
+      </TooltipTrigger>
+      <TooltipContent>{label}</TooltipContent>
+    </Tooltip>
   );
 }

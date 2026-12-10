@@ -985,13 +985,13 @@ export type SurfData = {
 
 // ---------- League of Legends ----------
 
-/** The four regional leagues: each has splits of its own, read on demand. */
-export const LOL_LEAGUE_REGIONS = ["lec", "lcs", "lck", "lpl"] as const;
+/** The regional leagues: each has splits of its own, read on demand. */
+export const LOL_LEAGUE_REGIONS = ["lec", "lcs", "lck", "lpl", "lcp", "cblol"] as const;
 
 export type LolLeagueRegion = (typeof LOL_LEAGUE_REGIONS)[number];
 
-/** The four regional leagues, plus the international events while they run. */
-export const LOL_REGIONS = [...LOL_LEAGUE_REGIONS, "worlds", "msi", "first-stand"] as const;
+/** The regional leagues, plus the international events while they run. */
+export const LOL_REGIONS = [...LOL_LEAGUE_REGIONS, "worlds", "msi", "first-stand", "ewc"] as const;
 
 export type LolRegion = (typeof LOL_REGIONS)[number];
 

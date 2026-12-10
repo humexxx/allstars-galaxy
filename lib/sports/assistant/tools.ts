@@ -106,10 +106,13 @@ const LOL_COMPETITIONS: { id: LolRegion; name: string }[] = [
   { id: "worlds", name: "Worlds (while it runs)" },
   { id: "msi", name: "MSI (while it runs)" },
   { id: "first-stand", name: "First Stand (while it runs)" },
+  { id: "ewc", name: "Esports World Cup (while it runs)" },
   { id: "lec", name: "LEC" },
   { id: "lcs", name: "LCS" },
   { id: "lck", name: "LCK" },
   { id: "lpl", name: "LPL" },
+  { id: "lcp", name: "LCP" },
+  { id: "cblol", name: "CBLOL" },
 ];
 
 function competitionsOf(sport: SportId): { id: string; name: string }[] | undefined {

@@ -73,9 +73,11 @@ Rules, each for a reason:
   `z.string().uuid()` inline). Use `safeParse`, not `parse`.
 - **No `db` in actions.** Call a service in `/lib/services`; create it if it
   does not exist (see `lib/services/AGENTS.md`).
-- **Revalidate what changed** — the page, and the dashboard (`/portal`) when
-  its cards show this data. A client that calls a revalidating action does not
-  also need `router.refresh()`.
+- **Revalidate what changed** — the page. When the dashboard's cards show this
+  data, call `refresh()` from `next/cache`, never `revalidatePath("/portal")`:
+  the dashboard renders on every request, and revalidating its path also
+  expires every sports feed its cards read, for every user. A client that
+  calls a revalidating action does not also need `router.refresh()`.
 
 The only exceptions are actions whose job *is* to navigate
 (`signOutAction`, impersonation start/stop): they `redirect()` and may throw.
@@ -96,6 +98,32 @@ if (result.ok) onCreated(result.data);
 Toast copy: terse past tense on success ("Plan deleted"), "Failed to …" on
 error, no "successfully".
 
+### A change that shows at once
+
+A tick, a toggle, a reorder: something whose result the user is looking at
+while the request is still out. Four rules, each learnt from a screen that
+flickered:
+
+1. **Guess everywhere the result shows, in the same frame.** A habit's task
+   ticked in the dashboard checklist marked the checklist at once and the
+   habit's own row a round trip later. Views of one fact share their
+   unconfirmed state (`components/productivity/dashboard-ticks.tsx`), and a
+   figure derived from it (a streak) is recomputed with the same pure function
+   the server uses.
+2. **Key the guess on what the server last sent**, and drop it when that
+   changes — never on a timer, never by copying props into state in an effect.
+   The server's answer then replaces the guess without a frame of the old
+   value in between.
+3. **The confirmed state must look like the guess.** If the server's list
+   comes back in another order (done rows sorted under due ones), the row
+   jumps a second after the click. Either the guess moves it too, or the
+   order does not depend on what was just changed.
+4. **Roll back only what failed**, with the action's own message in the toast.
+
+A page the action does not `revalidatePath` (the dashboard, for the board's
+actions) calls `router.refresh()` after a success; it re-renders in place, with
+no skeleton.
+
 ## Naming
 
 - `get*Action` read, `create*Action`, `update*Action`, `delete*Action`, and
@@ -112,3 +140,5 @@ error, no "successfully".
 - [ ] Expected failures returned with a user-facing message
 - [ ] `revalidatePath()` for every page that shows the changed data
 - [ ] A test in the co-located `*.test.ts` for the success and failure paths
+- [ ] A change shown at once is guessed in every view of it, and the confirmed
+      state looks like the guess (see *A change that shows at once*)

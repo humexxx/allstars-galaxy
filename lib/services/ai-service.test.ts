@@ -36,12 +36,31 @@ afterEach(() => {
 describe("getAiSettings", () => {
   it("is the defaults until somebody saves", async () => {
     selects.push([]);
-    expect(await getAiSettings()).toEqual({ model: "claude-opus-5-5", apiKeyExpiresOn: null });
+    expect(await getAiSettings()).toEqual({
+      model: "claude-haiku-5-5",
+      effort: "low",
+      featureModels: {},
+      featureEfforts: {},
+      apiKeyExpiresOn: null,
+    });
   });
 
   it("falls back to the default when the saved model is no longer offered", async () => {
-    selects.push([{ model: "claude-retired", apiKeyExpiresOn: "2027-10-19" }]);
-    expect(await getAiSettings()).toEqual({ model: "claude-opus-5-5", apiKeyExpiresOn: "2027-10-19" });
+    selects.push([
+      {
+        model: "claude-retired",
+        effort: "medium",
+        featureModels: { "plan-sheet": "claude-sonnet-5-5", "travel-assistant": "claude-retired", gone: "x", "effort:plan-sheet": "high", "effort:gone": "high", "effort:plans-assistant": "maximum" },
+        apiKeyExpiresOn: "2027-10-19",
+      },
+    ]);
+    expect(await getAiSettings()).toEqual({
+      model: "claude-haiku-5-5",
+      effort: "medium",
+      featureModels: { "plan-sheet": "claude-sonnet-5-5" },
+      featureEfforts: { "plan-sheet": "high" },
+      apiKeyExpiresOn: "2027-10-19",
+    });
   });
 });
 
@@ -51,6 +70,39 @@ describe("updateAiSettings", () => {
     await updateAiSettings("admin-1", { model: "claude-sonnet-5-5" });
     expect(calls.insert[0]).toMatchObject({ id: 1, model: "claude-sonnet-5-5", updatedBy: "admin-1" });
     expect(calls.conflict[0]).toMatchObject({ set: { model: "claude-sonnet-5-5", updatedBy: "admin-1" } });
+  });
+});
+
+describe("a feature's own model", () => {
+  it("is added to the ones already picked, and null hands the feature back", async () => {
+    selects.push([{ model: "claude-haiku-5-5", featureModels: { "plan-sheet": "claude-sonnet-5-5" } }], []);
+    await updateAiSettings("admin-1", { featureModel: { feature: "plans-assistant", model: "claude-opus-5-5" } });
+    expect(calls.conflict[0]).toMatchObject({
+      set: { featureModels: { "plan-sheet": "claude-sonnet-5-5", "plans-assistant": "claude-opus-5-5" } },
+    });
+
+    selects.push([{ model: "claude-haiku-5-5", featureModels: { "plan-sheet": "claude-sonnet-5-5" } }], []);
+    await updateAiSettings("admin-1", { featureModel: { feature: "plan-sheet", model: null } });
+    expect(calls.conflict[1]).toMatchObject({ set: { featureModels: {} } });
+  });
+});
+
+describe("a feature's own effort", () => {
+  it("is kept beside the feature's model, and null hands it back", async () => {
+    selects.push([{ model: "claude-haiku-5-5", featureModels: { "plan-sheet": "claude-sonnet-5-5" } }], []);
+    await updateAiSettings("admin-1", { featureEffort: { feature: "plan-sheet", effort: "medium" } });
+    expect(calls.conflict[0]).toMatchObject({
+      set: { featureModels: { "plan-sheet": "claude-sonnet-5-5", "effort:plan-sheet": "medium" } },
+    });
+
+    selects.push(
+      [{ model: "claude-haiku-5-5", featureModels: { "plan-sheet": "claude-sonnet-5-5", "effort:plan-sheet": "medium" } }],
+      []
+    );
+    await updateAiSettings("admin-1", { featureEffort: { feature: "plan-sheet", effort: null } });
+    expect(calls.conflict[1]).toEqual(
+      expect.objectContaining({ set: expect.objectContaining({ featureModels: { "plan-sheet": "claude-sonnet-5-5" } }) })
+    );
   });
 });
 
@@ -77,7 +129,7 @@ describe("recordAiUsage", () => {
       model: "claude-opus-4-8",
       usage: { input_tokens: 0, output_tokens: 1000 },
     });
-    // Priced at the default's rates ($20 out per million).
+    // Priced at the dearest listed rates ($20 out per million).
     expect(calls.insert[0]).toMatchObject({ model: "claude-opus-4-8", costUsd: "0.020000" });
   });
 });

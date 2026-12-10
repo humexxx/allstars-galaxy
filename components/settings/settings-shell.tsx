@@ -69,14 +69,13 @@ export function SettingsShell({
   ai?: AiPaneData | null;
 }) {
   const [activeId, setActiveId] = useState(CATEGORIES[0].id);
-  const isBelowLg = useIsBelowLg();
   const categories: Category[] = ai
     ? [
         ...CATEGORIES,
         {
           id: "ai",
           label: "AI",
-          blurb: "The travel assistant's model, its spend and its API key. Admins only.",
+          blurb: "The assistants' model and effort, their spend and the API key. Admins only.",
           icon: Sparkles,
           tint: "bg-warning/10 text-warning",
           render: () => <AiSettingsPane {...ai} />,
@@ -85,6 +84,43 @@ export function SettingsShell({
     : CATEGORIES;
 
   return (
+    <SettingsFrame
+      categories={categories}
+      activeId={activeId}
+      onSelect={setActiveId}
+      pane={(c) => c.render(preferences)}
+    />
+  );
+}
+
+/**
+ * The page while it loads: the rail and the first pane's heading are the same
+ * for everyone, so they are drawn for real and only the pane's content waits.
+ * The AI category joins the rail for an admin once the page knows who reads.
+ */
+export function SettingsLoadingShell({ children }: { children: ReactNode }): ReactElement {
+  return (
+    <SettingsFrame
+      categories={CATEGORIES}
+      activeId={CATEGORIES[0].id}
+      pane={(c) => (c.id === CATEGORIES[0].id ? children : null)}
+    />
+  );
+}
+
+function SettingsFrame({
+  categories,
+  activeId,
+  onSelect,
+  pane,
+}: {
+  categories: Category[];
+  activeId: string;
+  onSelect?: (id: string) => void;
+  pane: (category: Category) => ReactNode;
+}): ReactElement {
+  const isBelowLg = useIsBelowLg();
+  return (
     // Real tabs: the rail switches a panel in place, it does not navigate, so
     // `aria-current="page"` was the wrong thing to say. A vertical rail from
     // lg up (System Settings); a horizontal scroll rail below that. From `md`
@@ -92,7 +128,7 @@ export function SettingsShell({
     // left the pane a narrow column with its descriptions six lines deep.
     <Tabs
       value={activeId}
-      onValueChange={setActiveId}
+      onValueChange={onSelect}
       orientation={isBelowLg ? "horizontal" : "vertical"}
       className="flex-col gap-4 lg:flex-row lg:items-start lg:gap-6"
     >
@@ -131,7 +167,7 @@ export function SettingsShell({
               <CardTitle as="h2">{c.label}</CardTitle>
               <CardDescription>{c.blurb}</CardDescription>
             </CardHeader>
-            <CardContent className="flex flex-col gap-4">{c.render(preferences)}</CardContent>
+            <CardContent className="flex flex-col gap-4">{pane(c)}</CardContent>
           </Card>
         </TabsContent>
       ))}

@@ -18,6 +18,7 @@ import type {
 } from "@/types/sports";
 import { HIGHLIGHT_FOOTBALL_LEAGUES } from "@/types/sports";
 
+import { CompetitionRail } from "../shared/competition-rail";
 import { KnockoutBracket } from "../shared/knockout-bracket";
 import { useTeamsMap } from "../shared/league-view";
 import { HighlightsSport } from "../shared/game-highlights";
@@ -53,11 +54,21 @@ type TabKey = "overview" | "knockout" | "news";
  * fixtures and group tables rather than a season's single table.
  */
 export function FootballView({ league, options, news = [], clubs, initialTab }: FootballViewProps): React.ReactElement {
+  const navigate = useSportsNavigation();
   const leagues = <LeagueMenu leagueId={league.league.id} options={options} />;
+  const groups = useMemo(() => [{ items: options }], [options]);
+  const rail = (
+    <CompetitionRail
+      label="Competitions"
+      groups={groups}
+      value={league.league.id}
+      onPick={(id) => navigate(`?sport=football&league=${id}`)}
+    />
+  );
   return league.league.id === "world-cup" ? (
-    <WorldCupView data={league} leagues={leagues} news={news} initialTab={initialTab} />
+    <WorldCupView data={league} leagues={leagues} rail={rail} news={news} initialTab={initialTab} />
   ) : (
-    <LeagueView league={league} leagues={leagues} news={news} clubs={clubs ?? null} initialTab={initialTab} />
+    <LeagueView league={league} leagues={leagues} rail={rail} news={news} clubs={clubs ?? null} initialTab={initialTab} />
   );
 }
 
@@ -87,12 +98,14 @@ function LeagueMenu({
 function LeagueView({
   league,
   leagues,
+  rail,
   news,
   clubs,
   initialTab,
 }: {
   league: FootballLeagueData;
   leagues: React.ReactNode;
+  rail: React.ReactNode;
   news: NewsStory[];
   clubs: FootballClubMatches | null;
   initialTab?: string;
@@ -131,6 +144,7 @@ function LeagueView({
         title={league.league.name}
         subtitle={`${league.league.region} · Season ${league.league.season}`}
         titleMenu={leagues}
+        rail={rail}
         tabs={
           <TabsList variant="line">
             <TabsTrigger value="overview">Overview</TabsTrigger>

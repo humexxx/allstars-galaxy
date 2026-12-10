@@ -43,13 +43,37 @@ const WIPE: [number, number] = [88, 92];
 
 const ARM_REST = -75;
 const ARM_CHEER = -170;
+const FORE_REST = -25;
+const FAR_REST = -20;
+const FAR_FORE_REST = -28;
+/** How far the body tips back before a call, and forward into it. */
+const LEAN_BACK = -4;
+const LEAN_CALL = 5;
+/** How long the knees and the body take to settle around a hop. */
+const SETTLE = 1.5;
 
-/** The arm's angle when the pointer aims at the top of candle `i`. */
-function aim(i: number): number {
+type Hop = { at: number; peak: number; land: number; height: number; lean: number };
+
+/** A small hop for every green candle, three big ones for the close. */
+const HOPS: Hop[] = [
+  ...TAPS.slice(0, -1).flatMap((t, i): Hop[] => (rises(CANDLES[i]) ? [{ at: t + 4, peak: t + 5.5, land: t + 7, height: 4, lean: 0 }] : [])),
+  ...[1, 5, 9].map((d): Hop => ({ at: WIN[0] + d, peak: WIN[0] + d + 1.5, land: WIN[0] + d + 3, height: 7, lean: -3 })),
+];
+
+const pose = (deg: number, sx = 1, sy = 1): string => `transform: rotate(${deg}deg) scale(${sx}, ${sy})`;
+
+/**
+ * The arm's angle when the pointer aims at the top of candle `i` while the
+ * body leans `lean` degrees about its feet, which carries the shoulder along.
+ */
+function aim(i: number, lean = 0): number {
   const candle = CANDLES[i];
-  const dx = BOARD_X + candle.x - (HERO_X - 0.8);
-  const dy = Math.min(candle.open, candle.close) + BOARD_Y + 27;
-  return Math.round((Math.atan2(-dx, dy) * 180) / Math.PI);
+  const r = (lean * Math.PI) / 180;
+  const shoulderX = HERO_X - 0.8 * Math.cos(r) + 27 * Math.sin(r);
+  const shoulderY = -0.8 * Math.sin(r) - 27 * Math.cos(r);
+  const dx = BOARD_X + candle.x - shoulderX;
+  const dy = Math.min(candle.open, candle.close) + BOARD_Y - shoulderY;
+  return Math.round((Math.atan2(-dx, dy) * 180) / Math.PI - lean);
 }
 
 function armFrames(): Frame[] {
@@ -57,10 +81,10 @@ function armFrames(): Frame[] {
     [0, rot(ARM_REST)],
     ...TAPS.flatMap((t, i): Frame[] => [
       [t - 4, rot(ARM_REST)],
-      [t - 1.5, rot(aim(i) - 14)],
-      [t, rot(aim(i))],
-      [t + 1, rot(aim(i) + 5)],
-      [t + 2, rot(aim(i))],
+      [t - 1.5, rot(aim(i, LEAN_BACK) - 14)],
+      [t, rot(aim(i, LEAN_CALL))],
+      [t + 1, rot(aim(i, LEAN_CALL - 1) + 5)],
+      [t + 2, rot(aim(i, LEAN_CALL - 2))],
       [t + 5, rot(ARM_REST)],
     ]),
     [WIN[0] + 2, rot(ARM_CHEER)],
@@ -71,6 +95,104 @@ function armFrames(): Frame[] {
     [WIN[1], rot(ARM_REST)],
     [100, rot(ARM_REST)],
   ];
+}
+
+/** The elbow: cocked before a call, straight as the pointer lands, pumping through the cheer. */
+function foreFrames(): Frame[] {
+  return [
+    [0, rot(FORE_REST)],
+    ...TAPS.flatMap((t): Frame[] => [
+      [t - 4, rot(FORE_REST)],
+      [t - 1.5, rot(-50)],
+      [t, rot(0)],
+      [t + 2, rot(0)],
+      [t + 5, rot(FORE_REST)],
+    ]),
+    [WIN[0] + 2, rot(-10)],
+    [WIN[0] + 5, rot(-45)],
+    [WIN[0] + 8, rot(-10)],
+    [WIN[0] + 11, rot(-45)],
+    [WIN[0] + 14, rot(-10)],
+    [WIN[1], rot(FORE_REST)],
+    [100, rot(FORE_REST)],
+  ];
+}
+
+/** The other arm answers each call, then joins the cheer. */
+function farFrames(): Frame[] {
+  return [
+    [0, rot(FAR_REST)],
+    ...TAPS.flatMap((t): Frame[] => [
+      [t - 4, rot(FAR_REST)],
+      [t - 1.5, rot(FAR_REST - 14)],
+      [t, rot(FAR_REST + 16)],
+      [t + 5, rot(FAR_REST)],
+    ]),
+    [WIN[0] + 2, rot(-160)],
+    [WIN[0] + 5, rot(-140)],
+    [WIN[0] + 8, rot(-160)],
+    [WIN[0] + 11, rot(-140)],
+    [WIN[0] + 14, rot(-160)],
+    [WIN[1], rot(FAR_REST)],
+    [100, rot(FAR_REST)],
+  ];
+}
+
+function farForeFrames(): Frame[] {
+  return [
+    [0, rot(FAR_FORE_REST)],
+    ...TAPS.flatMap((t): Frame[] => [
+      [t - 4, rot(FAR_FORE_REST)],
+      [t - 1.5, rot(-45)],
+      [t, rot(-15)],
+      [t + 5, rot(FAR_FORE_REST)],
+    ]),
+    [WIN[0] + 2, rot(-15)],
+    [WIN[0] + 5, rot(-50)],
+    [WIN[0] + 8, rot(-15)],
+    [WIN[0] + 11, rot(-50)],
+    [WIN[0] + 14, rot(-15)],
+    [WIN[1], rot(FAR_FORE_REST)],
+    [100, rot(FAR_FORE_REST)],
+  ];
+}
+
+/**
+ * The body behind the pointer: back before a call and forward into it, a
+ * slump after a red candle, and a squash either side of every hop.
+ */
+function bodyFrames(): Frame[] {
+  const still = pose(0);
+  const frames: Frame[] = [[0, still]];
+  TAPS.forEach((t, i) => {
+    frames.push([t - 4, still], [t - 1.5, pose(LEAN_BACK, 0.99, 1.02)], [t, pose(LEAN_CALL, 1.02, 0.98)], [t + 2, pose(LEAN_CALL - 2)]);
+    if (!rises(CANDLES[i])) {
+      frames.push([t + 4.5, pose(1)], [t + 6.5, pose(4, 1.02, 0.97)], [t + 8, pose(4, 1.02, 0.97)], [t + 8.5, still]);
+    } else if (i === TAPS.length - 1) {
+      frames.push([t + 5, still]);
+    }
+  });
+  HOPS.forEach((hop, k) => {
+    const next = HOPS[k + 1];
+    frames.push([hop.at, pose(hop.lean / 2, 1.04, 0.94)], [hop.peak, pose(hop.lean, 0.97, 1.04)], [hop.land, pose(hop.lean / 2, 1.05, 0.93)]);
+    if (!next || next.at > hop.land + SETTLE) frames.push([hop.land + SETTLE, still]);
+  });
+  frames.push([100, still]);
+  return frames;
+}
+
+/** A hip or a knee through every hop: bent to push off, tucked in the air, bent again to land. */
+function hopJointFrames(crouch: number, tuck: number): Frame[] {
+  const frames: Frame[] = [[0, rot(0)]];
+  HOPS.forEach((hop, k) => {
+    const prev = HOPS[k - 1];
+    const next = HOPS[k + 1];
+    if (!prev || prev.land < hop.at - SETTLE) frames.push([hop.at - SETTLE, rot(0)]);
+    frames.push([hop.at, rot(crouch)], [hop.peak, rot(tuck)], [hop.land, rot(crouch)]);
+    if (!next || next.at > hop.land + SETTLE) frames.push([hop.land + SETTLE, rot(0)]);
+  });
+  frames.push([100, rot(0)]);
+  return frames;
 }
 
 function headFrames(): Frame[] {
@@ -97,19 +219,10 @@ function headFrames(): Frame[] {
 function hopFrames(): Frame[] {
   return [
     [0, tr(0, 0)],
-    ...TAPS.slice(0, -1).flatMap((t, i): Frame[] =>
-      rises(CANDLES[i])
-        ? [
-            [t + 4, tr(0, 0)],
-            [t + 5.5, tr(0, -4)],
-            [t + 7, tr(0, 0)],
-          ]
-        : [],
-    ),
-    ...[1, 5, 9].flatMap((d): Frame[] => [
-      [WIN[0] + d, tr(0, 0)],
-      [WIN[0] + d + 1.5, tr(0, -7)],
-      [WIN[0] + d + 3, tr(0, 0)],
+    ...HOPS.flatMap((hop): Frame[] => [
+      [hop.at, tr(0, 0)],
+      [hop.peak, tr(0, -hop.height)],
+      [hop.land, tr(0, 0)],
     ]),
     [100, tr(0, 0)],
   ];
@@ -152,21 +265,14 @@ const SPARKS: Point[] = [
 
 const STYLES = [
   loop("trd-arm", armFrames(), rot(ARM_REST)),
-  loop(
-    "trd-far",
-    [
-      [0, rot(-20)],
-      [WIN[0], rot(-20)],
-      [WIN[0] + 2, rot(-160)],
-      [WIN[0] + 5, rot(-140)],
-      [WIN[0] + 8, rot(-160)],
-      [WIN[0] + 11, rot(-140)],
-      [WIN[0] + 14, rot(-160)],
-      [WIN[1], rot(-20)],
-      [100, rot(-20)],
-    ],
-    rot(-20),
-  ),
+  loop("trd-far", farFrames(), rot(FAR_REST)),
+  loop("trd-fore", foreFrames(), rot(FORE_REST)),
+  loop("trd-far-fore", farForeFrames(), rot(FAR_FORE_REST)),
+  loop("trd-body", bodyFrames(), "transform-origin: 0px 0px;"),
+  loop("trd-leg-near", hopJointFrames(-8, -14)),
+  loop("trd-leg-far", hopJointFrames(-8, 6)),
+  loop("trd-shin-near", hopJointFrames(18, 32)),
+  loop("trd-shin-far", hopJointFrames(18, 26)),
   loop("trd-head", headFrames()),
   loop("trd-hop", hopFrames()),
   ...CANDLES.map((candle, i) =>
@@ -270,7 +376,22 @@ export function TradingScene({ character, className }: { character?: MascotChara
         <g transform={`translate(${HERO_X} 0)`}>
           <Shadow />
           <g className="ctxa-loop trd-hop">
-            <Hero character={character} face="happy" arm="ctxa-loop trd-arm" farArm="ctxa-loop trd-far" head="ctxa-loop trd-head" tool={<Pointer />} />
+            <g className="ctxa-loop trd-body">
+              <Hero
+                character={character}
+                face="happy"
+                arm="ctxa-loop trd-arm"
+                farArm="ctxa-loop trd-far"
+                head="ctxa-loop trd-head"
+                nearLeg="ctxa-loop trd-leg-near"
+                farLeg="ctxa-loop trd-leg-far"
+                forearm="ctxa-loop trd-fore"
+                farForearm="ctxa-loop trd-far-fore"
+                nearShin="ctxa-loop trd-shin-near"
+                farShin="ctxa-loop trd-shin-far"
+                tool={<Pointer />}
+              />
+            </g>
           </g>
         </g>
       </Cast>

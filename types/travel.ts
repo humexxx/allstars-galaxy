@@ -225,7 +225,9 @@ export type DashboardTravelTripState = "in_progress" | "upcoming" | "past";
 export type DashboardTravelFeaturedTrip = Trip & {
   state: DashboardTravelTripState;
   itemCount: number;
-  totalEstimate: number;
+  travellers: number;
+  /** The next dated entry of the itinerary; null with none, or once the trip is over. */
+  next: { title: string; category: TripItemCategory; on: string } | null;
 };
 
 export type DashboardTravelSummary = {

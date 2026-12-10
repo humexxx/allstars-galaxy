@@ -71,7 +71,11 @@ describe("converse", () => {
       runTool
     );
 
-    expect(params[0]).toMatchObject({ system: "You echo.", tools: TOOLS });
+    expect(params[0]).toMatchObject({
+      system: [{ type: "text", text: "You echo.", cache_control: { type: "ephemeral" } }],
+      output_config: { effort: "low" },
+      tools: TOOLS,
+    });
     expect(runTool).toHaveBeenCalledTimes(2);
     expect(added[1]).toEqual({
       role: "user",

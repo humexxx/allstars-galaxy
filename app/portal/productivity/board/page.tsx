@@ -9,7 +9,7 @@ import {
   getCarryOverCandidates,
   initializeDefaultColumns,
 } from "@/lib/services/board-service";
-import { ensureHabitTasksForDay } from "@/lib/services/task-automation-service";
+import { ensureHabitTasksForDay, withHabitTasks } from "@/lib/services/task-automation-service";
 
 export const metadata: Metadata = {
   title: "Task Board",
@@ -36,22 +36,32 @@ export default async function BoardPage({
   const userId = ctx.effectiveUserId;
   const { day: requested } = await searchParams;
 
-  const [existingColumns, knownZone, today] = await Promise.all([
-    getBoardColumns(userId),
-    readRequestTimeZone(),
-    getRequestTodayIso(),
-  ]);
+  const [knownZone, today] = await Promise.all([readRequestTimeZone(), getRequestTodayIso()]);
   const timeZone = knownZone ?? "UTC";
-  const columns =
-    existingColumns.length > 0 ? existingColumns : await initializeDefaultColumns(userId);
   const day = isCalendarDay(requested) ? requested : today;
   const settlesToday = day === today && knownZone !== null;
 
-  if (settlesToday) await ensureHabitTasksForDay(userId, today, timeZone);
-  const [tasks, carryOver] = await Promise.all([
-    getBoardTasksForDay(userId, day),
-    settlesToday ? getCarryOverCandidates(userId, today) : Promise.resolve([]),
-  ]);
+  const [existingColumns, listed, carryOver] = await withHabitTasks(
+    userId,
+    today,
+    settlesToday ? timeZone : null,
+    () =>
+      Promise.all([
+        getBoardColumns(userId),
+        getBoardTasksForDay(userId, day),
+        settlesToday ? getCarryOverCandidates(userId, today) : Promise.resolve([]),
+      ])
+  );
+  let columns = existingColumns;
+  let tasks = listed;
+  // A board opened for the first time had no column for the day's habit
+  // tasks to land in: they are written once it has its columns.
+  if (columns.length === 0) {
+    columns = await initializeDefaultColumns(userId);
+    if (settlesToday && (await ensureHabitTasksForDay(userId, today, timeZone)).length > 0) {
+      tasks = await getBoardTasksForDay(userId, day);
+    }
+  }
 
   return (
     <BoardView

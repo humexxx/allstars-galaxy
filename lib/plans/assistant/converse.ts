@@ -5,7 +5,7 @@ import { z } from "zod";
 
 import { converse as converseWith } from "@/lib/ai/assistant/converse";
 import { defineTool, ToolError, toolbox } from "@/lib/ai/assistant/tools";
-import type { AiModel, AiTokenUsage } from "@/lib/ai/models";
+import type { AiEffort, AiModel, AiTokenUsage } from "@/lib/ai/models";
 import type { PlanOperationContext } from "@/lib/services/finance-plan-operations";
 import {
   compareAssistantStrategies,
@@ -107,6 +107,7 @@ export const runPlansTool = plansTools.run;
 export async function converse({
   client,
   model,
+  effort,
   context,
   history,
   added,
@@ -116,6 +117,7 @@ export async function converse({
 }: {
   client: Pick<Anthropic, "beta">;
   model: AiModel;
+  effort?: AiEffort;
   context: PlanOperationContext;
   history: PlansAssistantMessage[];
   added: PlansAssistantMessage[];
@@ -126,6 +128,7 @@ export async function converse({
   await converseWith({
     client,
     model,
+    effort,
     system: PLANS_ASSISTANT_SYSTEM,
     tools: PLANS_ASSISTANT_TOOLS,
     runTool: (tool) => runPlansTool(tool, context, send),

@@ -1,14 +1,17 @@
 import { Card, CardContent, CardHeader } from "@/components/ui/card"
 import { Skeleton } from "@/components/ui/skeleton"
+import { TripHandOver } from "@/components/travel/assistant/trip-hand-over"
 
 /**
  * A trip opens on a photo hero, not a `PageHeader`: the back link and view
  * switch above it (36 and 40px on a phone), the banner (full bleed on a
  * phone and as tall as its column of four actions makes it, 21/9 from `sm`),
- * then the itinerary beside the payments.
+ * then the itinerary beside the payments. A trip the assistant has just
+ * created is already on screen as its preview: `TripHandOver` keeps it there.
  */
 export default function TripDetailLoading() {
   return (
+    <TripHandOver>
     <div className="flex flex-col gap-6" aria-hidden="true">
       <div className="flex items-center justify-between gap-2">
         <Skeleton className="h-9 w-24 sm:h-8" />
@@ -39,5 +42,6 @@ export default function TripDetailLoading() {
         </div>
       </div>
     </div>
+    </TripHandOver>
   )
 }

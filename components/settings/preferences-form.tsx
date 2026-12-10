@@ -10,6 +10,7 @@ import { Switch } from "@/components/ui/switch";
 import { SettingRow } from "@/components/settings/settings-shell";
 import { HeroPortrait } from "@/components/portal/mascot/characters";
 import { FinanceScene } from "@/components/portal/mascot/finance-scene";
+import { MascotStage } from "@/components/portal/page-mascot";
 import {
   MASCOT_CHARACTERS,
   MASCOT_CHARACTER_LABELS,
@@ -99,12 +100,16 @@ export function AppearanceSettings({ preferences }: AppearanceSettingsProps) {
                 value={id}
                 className="flex min-w-0 flex-col items-center gap-1 rounded-lg border px-1 py-2 outline-none transition-colors hover:bg-muted focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 aria-checked:border-primary aria-checked:bg-primary/10"
               >
-                <HeroPortrait character={id} className="ctxa h-14 w-auto" />
+                <span data-mascot-still={id === character ? undefined : ""}>
+                  <HeroPortrait character={id} className="ctxa h-14 w-auto" />
+                </span>
                 <span className="w-full truncate text-xs text-muted-foreground">{MASCOT_CHARACTER_LABELS[id]}</span>
               </RadioGroupPrimitive.Item>
             ))}
           </RadioGroup>
-          <FinanceScene mood="steady" character={character} />
+          <MascotStage>
+            <FinanceScene mood="steady" character={character} />
+          </MascotStage>
         </SettingRow>
       )}
     </>

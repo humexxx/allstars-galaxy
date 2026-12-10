@@ -104,14 +104,15 @@ function BundleTripCard({ trip, set }: { trip: PublicBundleTrip; set: string }):
       href={`/trips/${trip.token}?set=${set}`}
       className="group block h-full rounded-xl outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background"
     >
-      <Card className="h-full overflow-hidden pt-0 transition-shadow group-hover:shadow-md group-hover:ring-foreground/15">
-        <div className="relative aspect-video w-full bg-muted" style={{ backgroundColor: trip.color }}>
+      <Card className="h-full overflow-hidden pt-0 transition-shadow group-hover:ring-foreground/25">
+        <div className="relative aspect-video w-full overflow-hidden bg-muted" style={{ backgroundColor: trip.color }}>
           {trip.coverPhotoUrl ? (
             <TripPhoto
               src={trip.coverPhotoUrl}
               alt=""
               sizes="(max-width: 640px) 100vw, 480px"
               fallback="none"
+              className="transition-transform duration-300 ease-out group-hover:scale-105 motion-reduce:transition-none motion-reduce:group-hover:scale-100"
             />
           ) : (
             <div className="absolute inset-0 flex items-center justify-center text-white/70">

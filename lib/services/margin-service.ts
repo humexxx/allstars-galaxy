@@ -1,7 +1,7 @@
 import "server-only";
 
 import { cache } from "react";
-import { and, eq, inArray } from "drizzle-orm";
+import { and, desc, eq, inArray, sql } from "drizzle-orm";
 
 import { db } from "@/db";
 import {
@@ -350,7 +350,12 @@ export function buildHistoryInput(input: {
   };
 }
 
-/** Latest and month-end prices from ONE pass over the quote rows. */
+/**
+ * Latest and month-end prices: the last quote of each asset's each month, and
+ * nothing else. The table gains a row per asset on every refresh, and reading
+ * all of them to keep one a month was the cost of every page that shows
+ * managed money.
+ */
 async function loadQuotes(
   assetIds: string[]
 ): Promise<{ latest: Map<string, number>; monthly: Map<string, number> }> {
@@ -358,18 +363,22 @@ async function loadQuotes(
   const monthly = new Map<string, number>();
   if (assetIds.length === 0) return { latest, monthly };
 
-  const quotes = await db
-    .select()
+  const month = sql<string>`to_char(${priceQuotes.fetchedAt} at time zone 'UTC', 'YYYY-MM')`;
+  const closes = await db
+    .selectDistinctOn([priceQuotes.assetId, month], {
+      assetId: priceQuotes.assetId,
+      month,
+      price: priceQuotes.price,
+    })
     .from(priceQuotes)
     .where(inArray(priceQuotes.assetId, assetIds))
-    .orderBy(priceQuotes.fetchedAt);
+    .orderBy(priceQuotes.assetId, month, desc(priceQuotes.fetchedAt));
 
-  // Ascending: the last row per asset is the newest, and the last row per
-  // month is that month's close.
-  for (const q of quotes) {
+  // Months ascend within an asset: its last row is its newest price.
+  for (const q of closes) {
     const price = parseFloat(q.price);
     latest.set(q.assetId, price);
-    monthly.set(`${q.assetId}|${q.fetchedAt.toISOString().slice(0, 7)}`, price);
+    monthly.set(`${q.assetId}|${q.month}`, price);
   }
   return { latest, monthly };
 }

@@ -5,6 +5,7 @@ import { Area, AreaChart, Bar, BarChart, CartesianGrid, Cell, ReferenceLine, XAx
 
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
 import { ChartContainer, ChartTooltip } from "@/components/ui/chart";
+import { useChartDraw } from "@/components/ui/chart-motion";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { Eyebrow, Mono, Text } from "@/components/ui/typography";
 import { cn } from "@/lib/utils";
@@ -157,6 +158,7 @@ const equityConfig = {
 
 function EquityChart({ journal }: { journal: TradingJournal }): React.ReactElement {
   const fill = useId().replace(/:/g, "");
+  const draw = useChartDraw(2);
   const data =
     journal.equity.length > 0
       ? journal.equity
@@ -239,6 +241,7 @@ function EquityChart({ journal }: { journal: TradingJournal }): React.ReactEleme
             fill={`url(#${fill})`}
             dot={false}
             activeDot={{ r: 4 }}
+            {...draw(0)}
           />
           <Area
             type="monotone"
@@ -249,6 +252,7 @@ function EquityChart({ journal }: { journal: TradingJournal }): React.ReactEleme
             fill="none"
             dot={false}
             activeDot={{ r: 3 }}
+            {...draw(1)}
           />
         </AreaChart>
       </ChartContainer>
@@ -258,6 +262,7 @@ function EquityChart({ journal }: { journal: TradingJournal }): React.ReactEleme
 
 function BarsChart({ title, rows }: { title: string; rows: JournalBreakdownRow[] }): React.ReactElement {
   const ticks = niceTicks(rows.map((r) => r.pnl));
+  const draw = useChartDraw();
   return (
     <section className="flex flex-col gap-3">
       <Eyebrow size="sm" asChild>
@@ -299,7 +304,7 @@ function BarsChart({ title, rows }: { title: string; rows: JournalBreakdownRow[]
               );
             }}
           />
-          <Bar dataKey="pnl" radius={4}>
+          <Bar dataKey="pnl" radius={4} {...draw()}>
             {rows.map((r) => (
               <Cell key={r.key} fill={r.pnl >= 0 ? GAIN : LOSS} fillOpacity={0.8} />
             ))}
@@ -315,7 +320,7 @@ function Breakdown({ rows }: { rows: JournalBreakdownRow[] }): React.ReactElemen
   return (
     <div className="flex flex-col gap-2">
         {rows.length === 0 && <Text variant="small">No closed trades yet.</Text>}
-        {rows.map((r) => (
+        {rows.map((r, i) => (
           <div key={r.key} className="flex flex-col gap-1">
             <div className="flex items-baseline justify-between gap-3">
               <span className="truncate text-sm font-medium">{r.key}</span>
@@ -328,8 +333,8 @@ function Breakdown({ rows }: { rows: JournalBreakdownRow[] }): React.ReactElemen
             </div>
             <div className="h-1.5 overflow-hidden rounded-full bg-muted">
               <div
-                className={cn("h-full rounded-full", r.pnl >= 0 ? "bg-success/70" : "bg-destructive/70")}
-                style={{ width: `${top > 0 ? (Math.abs(r.pnl) / top) * 100 : 0}%` }}
+                className={cn("chart-grow h-full rounded-full", r.pnl >= 0 ? "bg-success/70" : "bg-destructive/70")}
+                style={{ width: `${top > 0 ? (Math.abs(r.pnl) / top) * 100 : 0}%`, "--chart-at": `${Math.min(i, 8) * 60}ms` } as React.CSSProperties}
               />
             </div>
           </div>

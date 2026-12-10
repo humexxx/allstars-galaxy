@@ -82,7 +82,8 @@ const iso = (d: Date): string => d.toISOString().slice(0, 10);
 
 describe("buildChartSeries", () => {
   it("dates every point at the day it shows: checkpoints, today, the closes ahead", () => {
-    // Anchor day 5, today Nov 8. October was confirmed (late, on Oct 18); the
+    // Anchor day 5, today Nov 8. October was confirmed late, on Oct 18, and
+    // sits on that day; the
     // cron's Nov 5 row is the opening of today's period. The dot under "Oct"
     // used to be the latest November row, and today stood in for Dec 5.
     const history = [
@@ -102,7 +103,7 @@ describe("buildChartSeries", () => {
 
     expect(pastCount).toBe(2);
     expect(points.map((p) => iso(p.date))).toEqual([
-      "2026-10-05",
+      "2026-10-18",
       "2026-11-05",
       "2026-11-08",
       "2026-12-05",
@@ -400,7 +401,17 @@ describe("historyToCheckpoints", () => {
       ],
       5
     );
-    expect(pts.map((p) => [iso(p.date), p.netWorth])).toEqual([["2026-10-05", 14587]]);
+    expect(pts.map((p) => [iso(p.date), p.netWorth])).toEqual([["2026-10-18", 14587]]);
+    expect(iso(pts[0].period!)).toBe("2026-10-05");
+  });
+
+  it("a confirmation made on the cut day itself is a plain checkpoint", () => {
+    const [pt] = historyToCheckpoints(
+      [{ ...snap(new Date(Date.UTC(2026, 9, 5, 16, 40)), 9), confirmed: true }],
+      5
+    );
+    expect(iso(pt.date)).toBe("2026-10-05");
+    expect(pt.period).toBeUndefined();
   });
 
   it("keeps what was still owed to the user, which the dashboard draws apart", () => {
@@ -410,6 +421,53 @@ describe("historyToCheckpoints", () => {
 });
 
 describe("buildPlanTimeline", () => {
+  const monthly = projectionOf(
+    [8, 9, 10, 11, 12, 13].map((m, i) => ({ date: utc(2026, m, 5), netWorth: 100 + i }))
+  );
+  const confirmed = (date: Date, netWorth: number): PlanHistoryPoint => ({
+    ...snap(date, netWorth),
+    confirmed: true,
+  });
+
+  it("draws a late confirmation on its own day, with no skipped point beside it", () => {
+    const t = buildPlanTimeline(
+      [confirmed(utc(2026, 10, 10), 500), confirmed(utc(2026, 11, 7), 600)],
+      monthly,
+      utc(2026, 11, 9),
+      5
+    );
+    expect(t.points.slice(0, t.todayIndex + 1).map((p) => [iso(p.date), !!p.skipped])).toEqual([
+      ["2026-11-10", false],
+      ["2026-12-07", false],
+      ["2026-12-09", false],
+    ]);
+    expect(t.points[t.todayIndex].period).toBeUndefined();
+  });
+
+  it("a period confirmed today is not also drawn as skipped", () => {
+    const t = buildPlanTimeline(
+      [confirmed(utc(2026, 10, 10), 500), confirmed(utc(2026, 11, 9), 600)],
+      monthly,
+      utc(2026, 11, 9),
+      5
+    );
+    expect(t.points.slice(0, t.todayIndex + 1).map((p) => iso(p.date))).toEqual([
+      "2026-11-10",
+      "2026-12-09",
+    ]);
+    expect(t.points[t.todayIndex].netWorth).toBe(600);
+  });
+
+  it("still marks a period nobody confirmed, after a late confirmation", () => {
+    const t = buildPlanTimeline([confirmed(utc(2026, 9, 18), 500)], monthly, utc(2026, 11, 9), 5);
+    expect(t.points.slice(0, t.todayIndex + 1).map((p) => [iso(p.date), !!p.skipped])).toEqual([
+      ["2026-10-18", false],
+      ["2026-11-05", true],
+      ["2026-12-05", true],
+      ["2026-12-09", false],
+    ]);
+  });
+
   it("a plan that starts in the future has no past and today on its first period (F27)", () => {
     const proj = projectionOf([
       { date: utc(2026, 10, 1), netWorth: 1 },

@@ -30,8 +30,10 @@ import { PageHeader } from "@/components/portal/page-header";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/empty-state";
+import { Progress } from "@/components/ui/progress";
 import { Spinner } from "@/components/ui/spinner";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
+import { Mono, Text } from "@/components/ui/typography";
 import { cn } from "@/lib/utils";
 import {
   createBoardColumnAction,
@@ -173,6 +175,11 @@ export function BoardView({
     return { byId, byColumnId };
   }, [tasks]);
 
+  const doneCount = useMemo(() => {
+    const doneIds = new Set(columns.filter((c) => c.isDone).map((c) => c.id));
+    return tasks.filter((t) => doneIds.has(t.columnId)).length;
+  }, [columns, tasks]);
+
   const handleDragStart = (event: DragStartEvent): void => {
     const task = taskIndex.byId.get(event.active.id as string);
     if (task) setActiveTask(task);
@@ -209,6 +216,19 @@ export function BoardView({
     // Released on the column itself rather than on a card: the end of the list.
     const end = sameColumn ? Math.max(0, column.length - 1) : column.length;
     const newOrder = at === -1 ? end : at;
+
+    moveTask(task, destinationColumnId, newOrder);
+  };
+
+  /**
+   * Put a task at `newOrder` of a column — the index against that column as
+   * it stands, the task still in it — at once on screen, then on the server.
+   */
+  const moveTask = (task: BoardTask, destinationColumnId: string, newOrder: number): void => {
+    const taskId = task.id;
+    const sourceColumnId = task.columnId;
+    const sameColumn = sourceColumnId === destinationColumnId;
+    const column = taskIndex.byColumnId[destinationColumnId] ?? [];
 
     if (sameColumn && task.order === newOrder) return;
 
@@ -272,6 +292,19 @@ export function BoardView({
           setPendingMutations((n) => n - 1);
         }
       });
+  };
+
+  /** The card's check: into Done's end, or back to the end of the first open column. */
+  const handleToggleDone = (taskId: string): void => {
+    const task = taskIndex.byId.get(taskId);
+    if (!task) return;
+    const wasDone = columns.find((c) => c.id === task.columnId)?.isDone === true;
+    const destination = columns.find((c) => c.isDone !== wasDone);
+    if (!destination) {
+      toast.error(wasDone ? "No open column to move it back to" : "Choose a Done column first");
+      return;
+    }
+    moveTask(task, destination.id, (taskIndex.byColumnId[destination.id] ?? []).length);
   };
 
   const handleCreateTask = async (data: CreateBoardTaskData): Promise<void> => {
@@ -535,8 +568,14 @@ export function BoardView({
         }
       />
 
-      <div className={cn(isExpanded && "px-4 sm:px-8 lg:px-12")}>
+      <div
+        className={cn(
+          "flex flex-wrap items-center justify-between gap-x-6 gap-y-3",
+          isExpanded && "px-4 sm:px-8 lg:px-12"
+        )}
+      >
         <BoardDayNav day={day} today={today} />
+        {tasks.length > 0 ? <DayProgress done={doneCount} total={tasks.length} /> : null}
       </div>
 
       {day === today ? (
@@ -605,6 +644,7 @@ export function BoardView({
                   onDeleteColumn={handleDeleteColumn}
                   onDeleteTask={handleDeleteTask}
                   onUpdateTask={handleUpdateTask}
+                  onToggleDone={handleToggleDone}
                   onSetDoneColumn={handleSetDoneColumn}
                   onMoveToToday={isPast ? handleMoveToToday : undefined}
                   isDimmed={isDraggingTask && activeTask?.columnId !== column.id}
@@ -629,6 +669,29 @@ export function BoardView({
           </DragOverlay>
         </DndContext>
       )}
+    </div>
+  );
+}
+
+/** How much of the day's board is finished, beside the day it is. */
+function DayProgress({ done, total }: { done: number; total: number }): React.ReactElement {
+  const all = done === total;
+  return (
+    <div className="flex items-center gap-3">
+      <Progress
+        value={(done / total) * 100}
+        aria-label={`${done} of ${total} tasks done`}
+        className={cn("w-28 sm:w-40", all && "*:data-[slot=progress-indicator]:bg-success")}
+      />
+      <Text as="span" variant="small" className={cn("shrink-0", all && "font-medium text-success")}>
+        {all ? (
+          "All done"
+        ) : (
+          <>
+            <Mono>{done}</Mono> of <Mono>{total}</Mono> done
+          </>
+        )}
+      </Text>
     </div>
   );
 }

@@ -519,6 +519,34 @@
       "when": 1796688608490,
       "tag": "0073_lyrical_franklin_richards",
       "breakpoints": true
+    },
+    {
+      "idx": 74,
+      "version": "7",
+      "when": 1796780851340,
+      "tag": "0074_pale_starjammers",
+      "breakpoints": true
+    },
+    {
+      "idx": 75,
+      "version": "7",
+      "when": 1796830117944,
+      "tag": "0075_panoramic_ultimo",
+      "breakpoints": true
+    },
+    {
+      "idx": 76,
+      "version": "7",
+      "when": 1796846110549,
+      "tag": "0076_aberrant_shard",
+      "breakpoints": true
+    },
+    {
+      "idx": 77,
+      "version": "7",
+      "when": 1796850621813,
+      "tag": "0077_complete_boom_boom",
+      "breakpoints": true
     }
   ]
 }

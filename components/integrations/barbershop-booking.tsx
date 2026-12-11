@@ -21,6 +21,7 @@ import { Field, FieldGroup, FieldLabel, FieldLegend, FieldSet } from "@/componen
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Skeleton } from "@/components/ui/skeleton";
+import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { Mono, Text } from "@/components/ui/typography";
 import {
   bookAppointmentAction,
@@ -245,13 +246,30 @@ export function BarbershopBooking({ integrationKey, services, bookingWindow, con
           />
         </Field>
       </CardContent>
-      <CardFooter className="flex-wrap gap-3">
-        <Button disabled={!connected || !hour || !service || booking} onClick={() => setConfirmOpen(true)}>
-          <Clock data-icon="inline-start" />
-          {hour ? `Book ${formatSlotHour(hour)}` : "Pick a time"}
-        </Button>
-        {!connected && <Text variant="small">Connect your account to book.</Text>}
-        {connected && hour && service && <Mono className="text-sm text-muted-foreground">{formatColones(price)}</Mono>}
+      <CardFooter className="flex-wrap justify-end gap-3">
+        {connected && hour && service && (
+          <Mono className="mr-auto text-sm text-muted-foreground">{formatColones(price)}</Mono>
+        )}
+        {connected ? (
+          <Button disabled={!hour || !service || booking} onClick={() => setConfirmOpen(true)}>
+            <Clock data-icon="inline-start" />
+            {hour ? `Book ${formatSlotHour(hour)}` : "Pick a time"}
+          </Button>
+        ) : (
+          // A disabled button gets no pointer or focus events, so the
+          // explanation hangs off a focusable wrapper.
+          <Tooltip>
+            <TooltipTrigger asChild>
+              <span tabIndex={0} className="inline-flex rounded-md">
+                <Button disabled>
+                  <Clock data-icon="inline-start" />
+                  Pick a time
+                </Button>
+              </span>
+            </TooltipTrigger>
+            <TooltipContent>Connect your barbershop account first</TooltipContent>
+          </Tooltip>
+        )}
       </CardFooter>
 
       <AlertDialog open={confirmOpen} onOpenChange={(open) => !booking && setConfirmOpen(open)}>

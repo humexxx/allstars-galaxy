@@ -172,7 +172,7 @@ function IntegrationCard({
             <Text variant="small">{food ? "Last ordered" : "Last booked"} {formatDay(integration.lastBookedAt, timeZone)}</Text>
           )}
         </CardContent>
-        <CardFooter className="mt-auto">
+        <CardFooter className="mt-auto justify-end">
           {integration ? (
             <Button asChild size="sm" variant={integration.connected ? "default" : "outline"}>
               <Link href={href}>

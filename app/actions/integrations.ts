@@ -15,18 +15,32 @@ import {
   removeIntegration,
 } from "@/lib/services/integrations-service";
 import {
+  getFoodOrderSetup,
+  placeFoodOrder,
+  quoteFoodOrder,
+  saveFoodOrderSettings,
+} from "@/lib/services/food-order-service";
+import {
   bookAppointmentSchema,
   bookingHoursSchema,
   connectIntegrationSchema,
+  foodOrderSettingsSchema,
   integrationKeySchema,
+  placeFoodOrderSchema,
   type BookAppointmentData,
   type BookingHoursData,
   type ConnectIntegrationData,
+  type FoodOrderSettingsData,
+  type PlaceFoodOrderData,
 } from "@/schemas/integrations";
 import type {
   BookingConfirmation,
   BookingEmployeeOption,
   BookingSlot,
+  FoodOrderConfirmation,
+  FoodOrderQuote,
+  FoodOrderSettings,
+  FoodOrderSetup,
   UserIntegration,
 } from "@/types/integrations";
 
@@ -126,6 +140,53 @@ export async function bookAppointmentAction(input: BookAppointmentData): Promise
     const parsed = bookAppointmentSchema.safeParse(input);
     if (!parsed.success) return { success: false, error: parsed.error.issues[0].message };
     const confirmation = await bookAppointment(ctx.effectiveUserId, parsed.data);
+    revalidate(parsed.data.key);
+    return { success: true, data: confirmation };
+  });
+}
+
+/** Reads with the owner's own Papa John's account, so it is owner-only like every call that signs in. */
+export async function getFoodOrderSetupAction(key: string): Promise<ActionResult<FoodOrderSetup>> {
+  return safe(LABEL, async () => {
+    const ctx = await requireModuleContext("integrations");
+    if (ctx.isImpersonating) return { success: false, error: OWNER_ONLY };
+    const parsed = integrationKeySchema.safeParse(key);
+    if (!parsed.success) return { success: false, error: "That integration does not exist" };
+    return { success: true, data: await getFoodOrderSetup(ctx.effectiveUserId, parsed.data) };
+  });
+}
+
+export async function saveFoodOrderSettingsAction(
+  input: FoodOrderSettingsData
+): Promise<ActionResult<FoodOrderSettings>> {
+  return safe(LABEL, async () => {
+    const ctx = await requireModuleContext("integrations");
+    if (ctx.isImpersonating) return { success: false, error: OWNER_ONLY };
+    const parsed = foodOrderSettingsSchema.safeParse(input);
+    if (!parsed.success) return { success: false, error: parsed.error.issues[0].message };
+    const settings = await saveFoodOrderSettings(ctx.effectiveUserId, parsed.data);
+    revalidate(parsed.data.key);
+    return { success: true, data: settings };
+  });
+}
+
+export async function quoteFoodOrderAction(key: string): Promise<ActionResult<FoodOrderQuote>> {
+  return safe(LABEL, async () => {
+    const ctx = await requireModuleContext("integrations");
+    if (ctx.isImpersonating) return { success: false, error: OWNER_ONLY };
+    const parsed = integrationKeySchema.safeParse(key);
+    if (!parsed.success) return { success: false, error: "That integration does not exist" };
+    return { success: true, data: await quoteFoodOrder(ctx.effectiveUserId, parsed.data) };
+  });
+}
+
+export async function placeFoodOrderAction(input: PlaceFoodOrderData): Promise<ActionResult<FoodOrderConfirmation>> {
+  return safe(LABEL, async () => {
+    const ctx = await requireModuleContext("integrations");
+    if (ctx.isImpersonating) return { success: false, error: OWNER_ONLY };
+    const parsed = placeFoodOrderSchema.safeParse(input);
+    if (!parsed.success) return { success: false, error: parsed.error.issues[0].message };
+    const confirmation = await placeFoodOrder(ctx.effectiveUserId, parsed.data);
     revalidate(parsed.data.key);
     return { success: true, data: confirmation };
   });

@@ -24,7 +24,8 @@ describe("IntegrationsCatalog", () => {
     render(<IntegrationsCatalog added={[]} />);
     expect(screen.getByRole("radio", { name: "All" })).toHaveAttribute("aria-checked", "true");
     expect(screen.getByText("Men's Barber Shop")).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Add" })).toBeInTheDocument();
+    expect(screen.getByText("Papa John's")).toBeInTheDocument();
+    expect(screen.getAllByRole("button", { name: "Add" })).toHaveLength(2);
   });
 
   it("opens on the account's own, once each, with where it stands and what to do next", () => {

@@ -8,29 +8,33 @@ Per-account integrations with outside services the owner uses on a routine,
 so the portal can do the chore for them. Each account searches a catalog,
 adds an integration and connects its own account there. The first one books
 a haircut at Men's Barber Shop, San Joaquín de Flores: pick the service,
-barber and day, see the open times, confirm.
+barber and day, see the open times, confirm. The second orders the owner's
+usual Papa John's (Costa Rica): set the pizzas, address and payment at the
+door once, then "Order now" prices it live and places it after a confirmation
+that shows the total.
 
 ## Routes
 - `/portal/integrations` — your integrations and the searchable catalog (gated by `requireModulePage("integrations")`)
-- `/portal/integrations/[key]` — one integration: connect the account, book an appointment
+- `/portal/integrations/[key]` — one integration: connect the account, then book an appointment or set up and place the usual food order
 
 ## Server actions — `/app/actions/`
-- `integrations.ts` — add / remove, connect / disconnect an account, barbers and open times for a service, `bookAppointmentAction`
+- `integrations.ts` — add / remove, connect / disconnect an account, barbers and open times for a service, `bookAppointmentAction`; `getFoodOrderSetupAction`, `saveFoodOrderSettingsAction`, `quoteFoodOrderAction`, `placeFoodOrderAction` (all owner-only)
 
 ## Services — `/lib/services/`
-- `integrations-service.ts` — the account's rows, connecting (checks the login, then seals the password), the booking window, slots and booking
+- `integrations-service.ts` — the account's rows, connecting (checks the login, then seals the password), the booking window, slots and booking; `openCredentials` (the row with its password opened)
+- `food-order-service.ts` — the Papa John's order: setup (addresses, delivering store, menu), saving the usual order, quoting and placing it
 
 ## Schemas — `/schemas/`
-- `integrations.ts` — `integrationKeySchema`, `connectIntegrationSchema`, `bookingHoursSchema`, `bookAppointmentSchema`
+- `integrations.ts` — `integrationKeySchema`, `connectIntegrationSchema`, `bookingHoursSchema`, `bookAppointmentSchema`, `foodOrderSettingsSchema`, `placeFoodOrderSchema`
 
 ## Types — `/types/`
-- `integrations.ts` — `UserIntegration` (never the sealed credential), booking options, slots and the confirmation
+- `integrations.ts` — `UserIntegration` (never the sealed credential), booking options, slots and the confirmation; `FoodOrderSettings`, `FoodOrderSetup`, `FoodOrderQuote`, `FoodOrderConfirmation`
 
 ## Components
-`components/integrations/` — the catalog (one searchable grid of cards, filtered All / Yours), the account connection card and the barbershop booking card (client components).
+`components/integrations/` — the catalog (one searchable grid of cards, filtered All / Yours), the account connection card, the barbershop booking card and the food order card (client components).
 
 ## DB tables — `db/schema.ts`
-- `user_integrations` — one row per account and integration; the provider email and the AES-256-GCM-sealed password
+- `user_integrations` — one row per account and integration; the provider email and the AES-256-GCM-sealed password, `settings` (jsonb, per provider: the usual food order)
 
 ## Notes
 - Conventional Commits scope: `integrations`
@@ -39,3 +43,5 @@ barber and day, see the open times, confirm.
 - Passwords are sealed with `INTEGRATIONS_ENCRYPTION_KEY` (`lib/integrations/secret-box.ts`), opened only on the server at booking time, and never sent to the browser. Connect checks them against BEWE first.
 - Connecting, booking and removing refuse while an admin impersonates: a credential and a booking are the owner's own.
 - "Today" for a booking is the shop's (`America/Costa_Rica`), not the reader's; bookings open 60 days ahead.
+- Papa John's Costa Rica has no public API either: `lib/integrations/papajohns-client.ts` makes the calls papajohns.cr makes (read from its bundle, December 2026). Sign-in is AWS Cognito's `USER_PASSWORD_AUTH` with the site's app client, so only an email-and-password account connects, not Google or Facebook sign-in. The store is the one that delivers to the saved address; its menu and the cart are priced by `api.papajohns.cr`.
+- Placing an order is fail-closed behind `PAPAJOHNS_ORDERS_ENABLED=true`; without it the card prices and confirms but sends nothing. Placing re-prices and refuses if the total moved from the one the owner confirmed. Payment is only ever at the door (cash, or a card machine where the store has one); nothing pays online. `PAPAJOHNS_API_BASE_URL` / `PAPAJOHNS_COGNITO_URL` point it at a stand-in.

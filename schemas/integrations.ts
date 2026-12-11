@@ -29,3 +29,24 @@ export const bookAppointmentSchema = bookingHoursSchema.extend({
   comment: z.string().trim().max(300).optional(),
 });
 export type BookAppointmentData = z.infer<typeof bookAppointmentSchema>;
+
+const foodOrderLineSchema = z.object({
+  type: z.enum(["PizzaVariant", "ComplementVariant", "Complement"]),
+  id: z.number().int().positive(),
+  quantity: z.number().int().min(1).max(10),
+});
+
+export const foodOrderSettingsSchema = z.object({
+  key: integrationKeySchema,
+  addressId: z.number().int().positive().nullable(),
+  lines: z.array(foodOrderLineSchema).max(10, "Ten different items at most"),
+  payment: z.enum(["cash", "card"]),
+});
+export type FoodOrderSettingsData = z.infer<typeof foodOrderSettingsSchema>;
+
+export const placeFoodOrderSchema = z.object({
+  key: integrationKeySchema,
+  /** The total the owner confirmed; the order is refused if the store's price moved. */
+  expectedTotal: z.number().nonnegative(),
+});
+export type PlaceFoodOrderData = z.infer<typeof placeFoodOrderSchema>;

@@ -1,0 +1,290 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+
+import { Refusal } from "@/lib/errors/refusal";
+
+import {
+  getAddresses,
+  getDeliveryStore,
+  getMenu,
+  login,
+  PapaJohnsError,
+  placeOrder,
+  priceCart,
+  type OrderRequest,
+} from "./papajohns-client";
+
+const API = "https://api.papajohns.cr";
+const fetchMock = vi.fn();
+
+function answer(status: number, body?: unknown): Response {
+  return new Response(body === undefined ? null : JSON.stringify(body), { status });
+}
+
+const lastUrl = (): URL => new URL(fetchMock.mock.calls.at(-1)![0] as string);
+const lastInit = (): RequestInit => fetchMock.mock.calls.at(-1)![1] as RequestInit;
+const lastBody = (): Record<string, unknown> => JSON.parse(lastInit().body as string);
+
+beforeEach(() => {
+  vi.stubGlobal("fetch", fetchMock);
+});
+
+afterEach(() => {
+  fetchMock.mockReset();
+  vi.unstubAllGlobals();
+  vi.unstubAllEnvs();
+  vi.useRealTimers();
+});
+
+const SESSION = { idToken: "id-token", email: "j@example.com" };
+
+describe("login", () => {
+  it("signs in with Cognito's password flow and keeps the id token", async () => {
+    fetchMock.mockResolvedValueOnce(answer(200, { AuthenticationResult: { IdToken: "abc", AccessToken: "x" } }));
+    const session = await login("client-1", " J@Example.com ", "pw");
+    expect(session).toEqual({ idToken: "abc", email: "j@example.com" });
+    expect(lastBody()).toEqual({
+      AuthFlow: "USER_PASSWORD_AUTH",
+      ClientId: "client-1",
+      AuthParameters: { USERNAME: "j@example.com", PASSWORD: "pw" },
+    });
+    expect((lastInit().headers as Record<string, string>)["X-Amz-Target"]).toBe(
+      "AWSCognitoIdentityProviderService.InitiateAuth"
+    );
+  });
+
+  it("turns a wrong password into a refusal the owner reads", async () => {
+    fetchMock.mockResolvedValueOnce(
+      answer(400, { __type: "NotAuthorizedException", message: "Incorrect username or password." })
+    );
+    await expect(login("c", "j@example.com", "bad")).rejects.toThrow(Refusal);
+  });
+
+  it("refuses an account that Cognito wants an extra step from", async () => {
+    fetchMock.mockResolvedValueOnce(answer(200, { ChallengeName: "NEW_PASSWORD_REQUIRED", Session: "s" }));
+    await expect(login("c", "j@example.com", "pw")).rejects.toThrow(/extra step/);
+  });
+
+  it("treats anything else as the provider breaking", async () => {
+    fetchMock.mockResolvedValueOnce(answer(400, { __type: "InvalidParameterException" }));
+    await expect(login("c", "j@example.com", "pw")).rejects.toThrow(PapaJohnsError);
+  });
+});
+
+describe("getAddresses", () => {
+  it("reads the saved addresses with the account's token, skipping one without coordinates", async () => {
+    fetchMock.mockResolvedValueOnce(
+      answer(200, [
+        {
+          id: 7,
+          name: "Casa",
+          text_address: "Calle 1, Heredia",
+          latitude: "9.99",
+          longitude: "-84.11",
+          commune: "Heredia",
+          region: "Costa Rica",
+          apartment_details: "Casa 4",
+          dispatch_note: "Portón negro",
+        },
+        { id: 8, text_address: "Somewhere" },
+      ])
+    );
+    const addresses = await getAddresses(API, SESSION);
+    expect(lastUrl().pathname).toBe("/v1/addresses");
+    expect((lastInit().headers as Record<string, string>).Authorization).toBe("Bearer id-token");
+    expect(addresses).toEqual([
+      {
+        id: 7,
+        label: "Casa",
+        textAddress: "Calle 1, Heredia",
+        latitude: 9.99,
+        longitude: -84.11,
+        commune: "Heredia",
+        region: "Costa Rica",
+        apartmentDetails: "Casa 4",
+        dispatchNote: "Portón negro",
+      },
+    ]);
+  });
+});
+
+describe("getDeliveryStore", () => {
+  const ADDRESS = {
+    id: 7,
+    label: "Casa",
+    textAddress: "Calle 1, Heredia",
+    latitude: 9.99,
+    longitude: -84.11,
+    commune: "Heredia",
+    region: "Costa Rica",
+    apartmentDetails: "",
+    dispatchNote: "",
+  };
+
+  it("asks for the store that covers the address and reads how it takes payment", async () => {
+    fetchMock.mockResolvedValueOnce(
+      answer(200, {
+        id: 14,
+        name: "Papa Johns Heredia",
+        delivery_wait_time: 30,
+        delivery_open: true,
+        payment_methods: { cash: true, credit: false, web_online: true, sinpe_movil: true },
+      })
+    );
+    const store = await getDeliveryStore(API, ADDRESS);
+    expect(lastUrl().pathname).toBe("/v1/stores/delivery");
+    expect(lastUrl().searchParams.get("latitude")).toBe("9.99");
+    expect(lastUrl().searchParams.get("text_address")).toBe("Calle 1, Heredia");
+    expect(store).toEqual({
+      id: 14,
+      name: "Papa Johns Heredia",
+      deliveryOpen: true,
+      deliveryWaitMinutes: 30,
+      acceptsCash: true,
+      acceptsCardOnDelivery: false,
+    });
+  });
+
+  it("answers null when no store delivers there", async () => {
+    fetchMock.mockResolvedValueOnce(answer(404, { code: 1002, description: "NOT_FOUND" }));
+    expect(await getDeliveryStore(API, ADDRESS)).toBeNull();
+  });
+});
+
+describe("getMenu", () => {
+  it("lists each pizza with its sizes and crusts, and a side sold as itself", async () => {
+    fetchMock.mockResolvedValueOnce(
+      answer(200, [
+        {
+          menuable_id: 57,
+          menuable_type: "Pizza",
+          menuable: { id: 57, name: "Classic Pepperoni", category: "pizza", product_hide: false },
+          variants: [
+            { menuable_id: 185, menuable_type: "PizzaVariant", price: 4490, menuable: { size: "medium", crust: "traditional" } },
+            { menuable_id: 258, menuable_type: "PizzaVariant", price: 7290, menuable: { size: "family", crust: "stuffed" } },
+            { menuable_id: 999, menuable_type: "PizzaVariant", price: 1, menuable: { size: "medium", hidden: true } },
+          ],
+        },
+        { menuable_id: 12, menuable_type: "Complement", price: 2500, menuable: { name: "GARLIC KNOTS", category: "sides" }, variants: [] },
+        { menuable_id: 13, menuable_type: "Pizza", menuable: { name: "Hidden", product_hide: true }, variants: [] },
+      ])
+    );
+    const menu = await getMenu(API, 14);
+    expect(lastUrl().searchParams.get("store_id")).toBe("14");
+    expect(lastUrl().searchParams.get("dispatch_method")).toBe("delivery");
+    expect(menu).toEqual([
+      {
+        productId: 57,
+        name: "Classic Pepperoni",
+        category: "pizza",
+        options: [
+          { type: "PizzaVariant", id: 185, label: "Medium · Traditional", price: 4490 },
+          { type: "PizzaVariant", id: 258, label: "Large · Stuffed crust", price: 7290 },
+        ],
+      },
+      { productId: 12, name: "Garlic Knots", category: "sides", options: [{ type: "Complement", id: 12, label: "Garlic Knots", price: 2500 }] },
+    ]);
+  });
+});
+
+describe("priceCart", () => {
+  it("prices the lines for delivery as the site's cart does", async () => {
+    fetchMock.mockResolvedValueOnce(
+      answer(200, {
+        currency: "CRC",
+        subtotal: 8980,
+        delivery: 1900,
+        discount: 0,
+        total: 10880,
+        items: [
+          { menuable_type: "PizzaVariant", menuable_id: 185, name: "Classic Pepperoni", quantity: 2, total: 8980, size: "medium", crust: "traditional" },
+        ],
+      })
+    );
+    const cart = await priceCart(API, 14, [{ type: "PizzaVariant", id: 185, quantity: 2 }]);
+    expect(lastBody()).toEqual({
+      shopping_cart: {
+        store_id: 14,
+        dispatch_method: "pj_delivery",
+        items: [{ menuable_type: "PizzaVariant", menuable_id: 185, quantity: 2 }],
+      },
+    });
+    expect(cart).toEqual({
+      lines: [{ type: "PizzaVariant", id: 185, quantity: 2, name: "Classic Pepperoni", detail: "Medium · Traditional", total: 8980 }],
+      subtotal: 8980,
+      delivery: 1900,
+      discount: 0,
+      total: 10880,
+      currency: "CRC",
+    });
+  });
+
+  it("refuses a cart the store will not price", async () => {
+    fetchMock.mockResolvedValueOnce(answer(400, { code: 1007, message: "Provided parameters doesn't validate" }));
+    await expect(priceCart(API, 14, [{ type: "PizzaVariant", id: 1, quantity: 1 }])).rejects.toThrow(Refusal);
+  });
+});
+
+describe("placeOrder", () => {
+  const REQUEST: OrderRequest = {
+    session: SESSION,
+    user: { name: "Jason", email: "j@example.com", phone: "88888888" },
+    store: { id: 14, name: "Heredia", deliveryOpen: true, deliveryWaitMinutes: 30, acceptsCash: true, acceptsCardOnDelivery: false },
+    address: {
+      id: 7,
+      label: "Casa",
+      textAddress: "Calle 1, Heredia",
+      latitude: 9.99,
+      longitude: -84.11,
+      commune: "Heredia",
+      region: "Costa Rica",
+      apartmentDetails: "Casa 4",
+      dispatchNote: "Portón negro",
+    },
+    cart: {
+      lines: [{ type: "PizzaVariant", id: 185, quantity: 2, name: "Classic Pepperoni", detail: "Medium · Traditional", total: 8980 }],
+      subtotal: 8980,
+      delivery: 1900,
+      discount: 0,
+      total: 10880,
+      currency: "CRC",
+    },
+    paymentMethod: "cash",
+  };
+
+  it("posts a cash-at-the-door order and follows its job until the order exists", async () => {
+    vi.useFakeTimers();
+    fetchMock
+      .mockResolvedValueOnce(answer(200, { token: "job-1" }))
+      .mockResolvedValueOnce(answer(204))
+      .mockResolvedValueOnce(answer(200, { id: 991, total: 10880 }));
+    const pending = placeOrder(API, REQUEST);
+    await vi.runAllTimersAsync();
+    expect(await pending).toEqual({ orderId: "991", total: 10880 });
+
+    const [postUrl, postInit] = fetchMock.mock.calls[0] as [string, RequestInit];
+    expect(new URL(postUrl).pathname).toBe("/v1/orders");
+    const body = JSON.parse(postInit.body as string);
+    expect(body.online_payment).toBe(false);
+    expect(body.order).toMatchObject({
+      store_id: 14,
+      dispatch_method: "pj_delivery",
+      payment_method: "cash",
+      user_address: "Calle 1, Heredia",
+      user_phone: "88888888",
+      items_attributes: [{ menuable_type: "PizzaVariant", menuable_id: 185, quantity: 2 }],
+    });
+    const [jobUrl, jobInit] = fetchMock.mock.calls[2] as [string, RequestInit];
+    expect(new URL(jobUrl).pathname).toBe("/v1/orders_job");
+    expect((jobInit.headers as Record<string, string>)["X-JOB-AUTHORIZATION"]).toBe("job-1");
+  });
+
+  it("refuses when the store rejects the order", async () => {
+    fetchMock.mockResolvedValueOnce(answer(422, { message: "Store closed" }));
+    await expect(placeOrder(API, REQUEST)).rejects.toThrow(/Store closed/);
+  });
+
+  it("reports a job that fails", async () => {
+    fetchMock.mockResolvedValueOnce(answer(200, { token: "job-1" })).mockResolvedValueOnce(answer(400, { message: "No stock" }));
+    await expect(placeOrder(API, REQUEST)).rejects.toThrow(/No stock/);
+  });
+});

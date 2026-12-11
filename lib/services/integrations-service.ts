@@ -6,6 +6,7 @@ import { db } from "@/db";
 import { userIntegrations } from "@/db/schema";
 import { Refusal } from "@/lib/errors/refusal";
 import * as bewe from "@/lib/integrations/bewe-client";
+import * as papajohns from "@/lib/integrations/papajohns-client";
 import {
   getIntegrationDefinition,
   type IntegrationDefinition,
@@ -26,10 +27,40 @@ import type {
 /** How far ahead a booking may be asked for. */
 export const BOOKING_HORIZON_DAYS = 60;
 
-function definition(key: IntegrationKey): IntegrationDefinition {
+export function definition(key: IntegrationKey): IntegrationDefinition {
   const def = getIntegrationDefinition(key);
   if (!def) throw new Refusal("That integration does not exist");
   return def;
+}
+
+type BeweProvider = Extract<IntegrationDefinition["provider"], { kind: "bewe-booking" }>;
+
+/** The booking calls only make sense for an integration that books through BEWE. */
+function beweProvider(key: IntegrationKey): BeweProvider {
+  const { provider } = definition(key);
+  if (provider.kind !== "bewe-booking") throw new Refusal("This integration does not take bookings");
+  return provider;
+}
+
+/**
+ * The owner's row with its sealed password opened, for a call made with
+ * their own account. Refuses when the integration is not added or connected.
+ */
+export async function openCredentials(
+  userId: string,
+  key: IntegrationKey
+): Promise<{ row: UserIntegrationRow; email: string; password: string }> {
+  const [row] = await db
+    .select()
+    .from(userIntegrations)
+    .where(and(eq(userIntegrations.userId, userId), eq(userIntegrations.integrationKey, key)));
+  if (!row) throw new Refusal("Add this integration first");
+  if (!row.credentialsSealed || !row.accountEmail) throw new Refusal("Connect your account first");
+  try {
+    return { row, email: row.accountEmail, password: openSecret(row.credentialsSealed) };
+  } catch {
+    throw new Refusal("Your saved sign-in can no longer be read. Connect your account again");
+  }
 }
 
 export function toUserIntegration(row: UserIntegrationRow): UserIntegration {
@@ -86,7 +117,8 @@ export async function connectIntegration(userId: string, data: ConnectIntegratio
   if (!isEncryptionConfigured()) {
     throw new Refusal("Credential storage is not set up on this server (INTEGRATIONS_ENCRYPTION_KEY)");
   }
-  await bewe.login(def.provider.centerId, data.email, data.password);
+  if (def.provider.kind === "bewe-booking") await bewe.login(def.provider.centerId, data.email, data.password);
+  else await papajohns.login(def.provider.cognitoClientId, data.email, data.password);
   const sealed = sealSecret(data.password);
   await db
     .insert(userIntegrations)
@@ -109,19 +141,18 @@ export async function disconnectIntegration(userId: string, key: IntegrationKey)
 }
 
 export async function getBookingServices(key: IntegrationKey): Promise<BookingServiceOption[]> {
-  const def = definition(key);
-  const services = await bewe.getServices(def.provider.centerId);
+  const services = await bewe.getServices(beweProvider(key).centerId);
   return services.map(({ id, name, category, minutes, price }) => ({ id, name, category, minutes, price }));
 }
 
 export async function getBookingEmployees(key: IntegrationKey, serviceId: string): Promise<BookingEmployeeOption[]> {
-  definition(key);
+  beweProvider(key);
   return bewe.getEmployees(serviceId);
 }
 
 /** The shop's today, and the last day a booking may be asked for. */
 export function bookingWindow(key: IntegrationKey, now: Date = new Date()): { first: string; last: string } {
-  const today = todayInTimeZone(definition(key).provider.timeZone, now);
+  const today = todayInTimeZone(beweProvider(key).timeZone, now);
   const last = new Date(today);
   last.setUTCDate(last.getUTCDate() + BOOKING_HORIZON_DAYS);
   return { first: today.toISOString().slice(0, 10), last: last.toISOString().slice(0, 10) };
@@ -134,13 +165,13 @@ function assertInWindow(key: IntegrationKey, day: string, now: Date): void {
 }
 
 export async function getBookingSlots(data: BookingHoursData, now: Date = new Date()): Promise<BookingSlot[]> {
-  const def = definition(data.key);
+  const provider = beweProvider(data.key);
   assertInWindow(data.key, data.day, now);
   const hours = await bewe.getHours({
     serviceId: data.serviceId,
     employeeId: data.employeeId,
     day: data.day,
-    timezoneOffset: def.provider.timezoneOffset,
+    timezoneOffset: provider.timezoneOffset,
   });
   return hours.slots.map(({ hour, price }) => ({ hour, price }));
 }
@@ -154,33 +185,20 @@ export async function bookAppointment(
   data: BookAppointmentData,
   now: Date = new Date()
 ): Promise<BookingConfirmation> {
-  const def = definition(data.key);
+  const provider = beweProvider(data.key);
   assertInWindow(data.key, data.day, now);
-
-  const [row] = await db
-    .select()
-    .from(userIntegrations)
-    .where(and(eq(userIntegrations.userId, userId), eq(userIntegrations.integrationKey, data.key)));
-  if (!row) throw new Refusal("Add this integration first");
-  if (!row.credentialsSealed || !row.accountEmail) throw new Refusal("Connect your account before booking");
-
-  let password: string;
-  try {
-    password = openSecret(row.credentialsSealed);
-  } catch {
-    throw new Refusal("Your saved sign-in can no longer be read. Connect your account again");
-  }
+  const { row, email, password } = await openCredentials(userId, data.key);
 
   const [services, employees, hours, session] = await Promise.all([
-    bewe.getServices(def.provider.centerId),
+    bewe.getServices(provider.centerId),
     data.employeeId ? bewe.getEmployees(data.serviceId) : Promise.resolve([]),
     bewe.getHours({
       serviceId: data.serviceId,
       employeeId: data.employeeId,
       day: data.day,
-      timezoneOffset: def.provider.timezoneOffset,
+      timezoneOffset: provider.timezoneOffset,
     }),
-    bewe.login(def.provider.centerId, row.accountEmail, password),
+    bewe.login(provider.centerId, email, password),
   ]);
 
   const service = services.find((s) => s.id === data.serviceId);
@@ -191,7 +209,7 @@ export async function bookAppointment(
   if (!slot) throw new Refusal("That time was just taken. Pick another one");
 
   const { bookingId } = await bewe.book({
-    centerId: def.provider.centerId,
+    centerId: provider.centerId,
     session,
     serviceId: service.id,
     employeeId: data.employeeId,

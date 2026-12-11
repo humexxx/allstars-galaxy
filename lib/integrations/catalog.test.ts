@@ -15,7 +15,8 @@ describe("integrations catalog", () => {
   });
 
   it("knows a key and nothing else", () => {
-    expect(getIntegrationDefinition("mens-barbershop-san-joaquin")?.provider.centerId).toBe("5ab56f0266b0d65bcd57d652");
+    expect(getIntegrationDefinition("mens-barbershop-san-joaquin")?.provider).toMatchObject({ centerId: "5ab56f0266b0d65bcd57d652" });
+    expect(getIntegrationDefinition("papa-johns-cr")?.provider.kind).toBe("papajohns-order");
     expect(getIntegrationDefinition("nope")).toBeNull();
   });
 });

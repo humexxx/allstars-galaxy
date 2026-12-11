@@ -3,7 +3,7 @@
  * how; the service and the booking client read the provider-specific fields.
  * Client-safe: no secrets, only public identifiers.
  */
-export type IntegrationCategory = "Grooming";
+export type IntegrationCategory = "Grooming" | "Food";
 
 type BeweBooking = {
   kind: "bewe-booking";
@@ -15,6 +15,17 @@ type BeweBooking = {
   timezoneOffset: number;
 };
 
+type PapaJohnsOrder = {
+  kind: "papajohns-order";
+  /** The country site's API, `https://api.<host>/`: Papa John's runs one per country. */
+  apiBase: string;
+  /** Its AWS Cognito app client, which signs the account in (us-east-1). */
+  cognitoClientId: string;
+  timeZone: string;
+};
+
+export type IntegrationProvider = BeweBooking | PapaJohnsOrder;
+
 export type IntegrationDefinition = {
   key: string;
   name: string;
@@ -24,7 +35,7 @@ export type IntegrationDefinition = {
   website: string;
   /** What the account signs in with on the provider's side. */
   accountLabel: string;
-  provider: BeweBooking;
+  provider: IntegrationProvider;
 };
 
 export const INTEGRATIONS = [
@@ -41,6 +52,21 @@ export const INTEGRATIONS = [
       centerId: "5ab56f0266b0d65bcd57d652",
       timeZone: "America/Costa_Rica",
       timezoneOffset: 360,
+    },
+  },
+  {
+    key: "papa-johns-cr",
+    name: "Papa John's",
+    location: "Costa Rica",
+    description: "Order your usual pizzas in one click, delivered to your saved address, paid in cash at the door.",
+    category: "Food",
+    website: "https://www.papajohns.cr",
+    accountLabel: "Papa John's account",
+    provider: {
+      kind: "papajohns-order",
+      apiBase: "https://api.papajohns.cr",
+      cognitoClientId: "6qhatnjrkft514c5kl21mldt0s",
+      timeZone: "America/Costa_Rica",
     },
   },
 ] as const satisfies readonly IntegrationDefinition[];

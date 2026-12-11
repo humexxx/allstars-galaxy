@@ -3,7 +3,7 @@
 import { useMemo, useState, useTransition } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { ArrowRight, Plus, Scissors, Search, X } from "lucide-react";
+import { ArrowRight, Pizza, Plus, Scissors, Search, X } from "lucide-react";
 
 import { useReaderTimeZone } from "@/components/reader-time-zone";
 import { Badge } from "@/components/ui/badge";
@@ -117,6 +117,7 @@ function IntegrationCard({
   const timeZone = useReaderTimeZone();
   const [pending, startTransition] = useTransition();
   const href = `/portal/integrations/${definition.key}`;
+  const food = definition.provider.kind === "papajohns-order";
 
   const add = (): void => {
     startTransition(async () => {
@@ -134,7 +135,11 @@ function IntegrationCard({
         <CardHeader>
           <div className="flex items-center gap-3">
             <div className="flex size-10 shrink-0 items-center justify-center rounded-lg bg-muted" aria-hidden="true">
-              <Scissors className="size-5 text-muted-foreground" />
+              {food ? (
+                <Pizza className="size-5 text-muted-foreground" />
+              ) : (
+                <Scissors className="size-5 text-muted-foreground" />
+              )}
             </div>
             <div className="flex min-w-0 flex-col gap-0.5">
               <CardTitle className="truncate">
@@ -164,14 +169,14 @@ function IntegrationCard({
         <CardContent className="flex flex-col gap-2">
           <Text variant="muted">{definition.description}</Text>
           {integration?.lastBookedAt && (
-            <Text variant="small">Last booked {formatDay(integration.lastBookedAt, timeZone)}</Text>
+            <Text variant="small">{food ? "Last ordered" : "Last booked"} {formatDay(integration.lastBookedAt, timeZone)}</Text>
           )}
         </CardContent>
         <CardFooter className="mt-auto">
           {integration ? (
             <Button asChild size="sm" variant={integration.connected ? "default" : "outline"}>
               <Link href={href}>
-                {integration.connected ? "Book" : "Connect"}
+                {integration.connected ? (food ? "Order" : "Book") : "Connect"}
                 <ArrowRight data-icon="inline-end" />
               </Link>
             </Button>

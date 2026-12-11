@@ -1,0 +1,394 @@
+import "server-only";
+
+import { Refusal } from "@/lib/errors/refusal";
+
+/**
+ * Papa John's Costa Rica (papajohns.cr). There is no published API: these
+ * are the calls its own web app makes (read from its bundle, December 2026),
+ * so a change on their side shows up here as a `PapaJohnsError`.
+ *
+ *   Cognito InitiateAuth USER_PASSWORD_AUTH          email + password → IdToken
+ *   GET  /v1/users/me                                 name, email, phone   (Bearer IdToken)
+ *   GET  /v1/addresses                                the account's saved addresses
+ *   GET  /v1/stores/delivery?latitude&longitude&…     the store that delivers there
+ *   GET  /v1/prices?store_id&dispatch_method          the store's menu, with prices
+ *   POST /v1/shopping_carts/prices                    a cart priced: subtotal, delivery, total
+ *   POST /v1/orders                                   the order → a job token
+ *   GET  /v1/orders_job                               polled (204 while pending) → the order
+ *
+ * The site's own dispatch method names differ between calls: the cart says
+ * `pj_delivery`, the menu says `delivery`.
+ */
+const COGNITO = "https://cognito-idp.us-east-1.amazonaws.com/";
+const TIMEOUT_MS = 15_000;
+const POLL_INTERVAL_MS = 1_000;
+const POLL_TIMEOUT_MS = 60_000;
+
+export class PapaJohnsError extends Error {}
+
+export type PapaJohnsSession = { idToken: string; email: string };
+
+export type PapaJohnsAddress = {
+  id: number;
+  label: string;
+  textAddress: string;
+  latitude: number;
+  longitude: number;
+  commune: string;
+  region: string;
+  apartmentDetails: string;
+  dispatchNote: string;
+};
+
+export type PapaJohnsStore = {
+  id: number;
+  name: string;
+  deliveryOpen: boolean;
+  deliveryWaitMinutes: number | null;
+  /** Whether the store takes cash at the door (`cash`) and a card machine at the door (`credit`). */
+  acceptsCash: boolean;
+  acceptsCardOnDelivery: boolean;
+};
+
+export type MenuItemType = "PizzaVariant" | "ComplementVariant" | "Complement";
+
+export type PapaJohnsMenuOption = {
+  type: MenuItemType;
+  id: number;
+  /** "Medium · Traditional" for a pizza, the variant's own name otherwise. */
+  label: string;
+  price: number;
+};
+
+export type PapaJohnsMenuProduct = {
+  productId: number;
+  name: string;
+  category: string;
+  options: PapaJohnsMenuOption[];
+};
+
+export type CartLine = { type: MenuItemType; id: number; quantity: number };
+
+export type PricedLine = CartLine & { name: string; detail: string; total: number };
+
+export type PricedCart = {
+  lines: PricedLine[];
+  subtotal: number;
+  delivery: number;
+  discount: number;
+  total: number;
+  currency: string;
+};
+
+export type PlacedOrder = { orderId: string | null; total: number | null };
+
+type Raw = Record<string, unknown>;
+
+const str = (v: unknown): string => (typeof v === "string" ? v : typeof v === "number" ? String(v) : "");
+const num = (v: unknown): number => {
+  const n = typeof v === "string" ? Number(v) : v;
+  return typeof n === "number" && Number.isFinite(n) ? n : 0;
+};
+const obj = (v: unknown): Raw | null => (v && typeof v === "object" && !Array.isArray(v) ? (v as Raw) : null);
+const list = (v: unknown): Raw[] => (Array.isArray(v) ? v.flatMap((x) => (obj(x) ? [x as Raw] : [])) : []);
+
+/** `PAPAJOHNS_API_BASE_URL` points it at a stand-in (local testing); production leaves it unset. */
+function base(apiBase: string): string {
+  return (process.env.PAPAJOHNS_API_BASE_URL || apiBase).replace(/\/$/, "");
+}
+
+async function call(input: string, init: RequestInit = {}): Promise<{ status: number; body: unknown }> {
+  let res: Response;
+  try {
+    res = await fetch(input, {
+      ...init,
+      headers: { Accept: "application/json", ...(init.body ? { "Content-Type": "application/json" } : {}), ...init.headers },
+      signal: AbortSignal.timeout(TIMEOUT_MS),
+      cache: "no-store",
+    });
+  } catch (err) {
+    throw new PapaJohnsError(`Papa John's did not answer: ${err instanceof Error ? err.message : String(err)}`);
+  }
+  const text = await res.text();
+  let body: unknown = null;
+  try {
+    body = text ? JSON.parse(text) : null;
+  } catch {
+    body = null;
+  }
+  return { status: res.status, body };
+}
+
+function ok(r: { status: number; body: unknown }, what: string): unknown {
+  if (r.status < 200 || r.status >= 300 || r.body === null) {
+    const message = str(obj(r.body)?.message);
+    throw new PapaJohnsError(`Papa John's ${what} answered ${r.status}${message ? `: ${message}` : ""}`);
+  }
+  return r.body;
+}
+
+function authed(session: PapaJohnsSession): HeadersInit {
+  return { Authorization: `Bearer ${session.idToken}`, "X-USER-EMAIL": session.email };
+}
+
+/** Signs the account in. A wrong email or password is a `Refusal` the user reads. */
+export async function login(clientId: string, email: string, password: string): Promise<PapaJohnsSession> {
+  const username = email.trim().toLowerCase();
+  const r = await call(process.env.PAPAJOHNS_COGNITO_URL || COGNITO, {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/x-amz-json-1.1",
+      "X-Amz-Target": "AWSCognitoIdentityProviderService.InitiateAuth",
+    },
+    body: JSON.stringify({
+      AuthFlow: "USER_PASSWORD_AUTH",
+      ClientId: clientId,
+      AuthParameters: { USERNAME: username, PASSWORD: password },
+    }),
+  });
+  const body = obj(r.body);
+  const type = str(body?.__type);
+  if (/NotAuthorized|UserNotFound|PasswordResetRequired|UserNotConfirmed/.test(type)) {
+    throw new Refusal("Papa John's did not accept that email and password");
+  }
+  if (r.status !== 200 || !body) throw new PapaJohnsError(`Papa John's sign-in answered ${r.status} ${type}`.trim());
+  if (body.ChallengeName) {
+    throw new Refusal(`Papa John's asks this account for an extra step (${str(body.ChallengeName)}). Sign in once on papajohns.cr, then connect again`);
+  }
+  const idToken = str(obj(body.AuthenticationResult)?.IdToken);
+  if (!idToken) throw new PapaJohnsError("Papa John's sign-in answered without a token");
+  return { idToken, email: username };
+}
+
+export type PapaJohnsUser = { name: string; email: string; phone: string };
+
+export async function getMe(apiBase: string, session: PapaJohnsSession): Promise<PapaJohnsUser> {
+  const raw = ok(await call(`${base(apiBase)}/v1/users/me`, { headers: authed(session) }), "account");
+  const u = obj(obj(raw)?.user) ?? obj(raw) ?? {};
+  return { name: str(u.name).trim(), email: str(u.email) || session.email, phone: str(u.phone) };
+}
+
+function toAddress(a: Raw): PapaJohnsAddress | null {
+  const nested = obj(a.address) ?? {};
+  const pick = (k: string): unknown => a[k] ?? nested[k];
+  const id = num(a.id);
+  const textAddress = str(pick("text_address")) || str(pick("formatted_address"));
+  const latitude = num(pick("latitude"));
+  const longitude = num(pick("longitude"));
+  if (!id || !textAddress || !latitude || !longitude) return null;
+  return {
+    id,
+    label: str(pick("name")) || str(pick("alias")) || textAddress,
+    textAddress,
+    latitude,
+    longitude,
+    commune: str(pick("commune")),
+    region: str(pick("region")),
+    apartmentDetails: str(a.apartment_details) || str(nested.apartment_details),
+    dispatchNote: str(a.dispatch_note) || str(nested.dispatch_note),
+  };
+}
+
+export async function getAddresses(apiBase: string, session: PapaJohnsSession): Promise<PapaJohnsAddress[]> {
+  const raw = ok(await call(`${base(apiBase)}/v1/addresses`, { headers: authed(session) }), "addresses");
+  const rows = Array.isArray(raw) ? list(raw) : list(obj(raw)?.addresses ?? obj(raw)?.page ?? obj(raw)?.data);
+  return rows.flatMap((a) => toAddress(a) ?? []);
+}
+
+function toStore(s: Raw): PapaJohnsStore {
+  const methods = obj(s.payment_methods) ?? {};
+  const wait = num(s.delivery_wait_time);
+  return {
+    id: num(s.id),
+    name: str(s.name),
+    deliveryOpen: s.delivery_open !== false,
+    deliveryWaitMinutes: wait || null,
+    acceptsCash: methods.cash === true,
+    acceptsCardOnDelivery: methods.credit === true,
+  };
+}
+
+/** The store that delivers to this address, or `null` when none does. */
+export async function getDeliveryStore(apiBase: string, address: PapaJohnsAddress): Promise<PapaJohnsStore | null> {
+  const query = new URLSearchParams({
+    latitude: String(address.latitude),
+    longitude: String(address.longitude),
+    formatted_address: address.textAddress,
+    text_address: address.textAddress,
+    commune: address.commune,
+    region: address.region,
+  });
+  const r = await call(`${base(apiBase)}/v1/stores/delivery?${query}`);
+  if (r.status === 404) return null;
+  const raw = obj(ok(r, "delivery store"));
+  const store = obj(raw?.store) ?? raw;
+  if (!store || !num(store.id)) return null;
+  return toStore(store);
+}
+
+const SIZE: Record<string, string> = {
+  personal: "Personal",
+  individual: "Individual",
+  medium: "Medium",
+  family: "Large",
+  extra_large: "Extra large",
+};
+const CRUST: Record<string, string> = {
+  traditional: "Traditional",
+  parmesan: "Parmesan crust",
+  stuffed: "Stuffed crust",
+  thin: "Thin",
+  original: "Thin artisan",
+};
+
+const titleCase = (s: string): string =>
+  s
+    .toLocaleLowerCase("es")
+    .replace(/(^|[\s-])(\p{L})/gu, (_, sep: string, c: string) => sep + c.toLocaleUpperCase("es"));
+
+function pizzaLabel(size: string, crust: string): string {
+  return [SIZE[size] ?? titleCase(size.replace(/_/g, " ")), CRUST[crust] ?? titleCase(crust.replace(/_/g, " "))]
+    .filter(Boolean)
+    .join(" · ");
+}
+
+/** The store's delivery menu: pizzas and sides, each with the sizes it is sold in. */
+export async function getMenu(apiBase: string, storeId: number): Promise<PapaJohnsMenuProduct[]> {
+  const query = new URLSearchParams({ store_id: String(storeId), dispatch_method: "delivery" });
+  const rows = list(ok(await call(`${base(apiBase)}/v1/prices?${query}`), "menu"));
+  return rows.flatMap((row) => {
+    const product = obj(row.menuable) ?? {};
+    if (product.product_hide === true) return [];
+    const name = titleCase(str(product.name).trim());
+    const variants = list(row.variants);
+    const options: PapaJohnsMenuOption[] = variants.length
+      ? variants.flatMap((v) => {
+          const m = obj(v.menuable) ?? {};
+          const type = str(v.menuable_type);
+          const id = num(v.menuable_id);
+          if (!id || m.hidden === true || (type !== "PizzaVariant" && type !== "ComplementVariant")) return [];
+          const label = type === "PizzaVariant" ? pizzaLabel(str(m.size), str(m.crust)) : titleCase(str(m.name) || str(m.size) || name);
+          return [{ type, id, label, price: num(v.price) }];
+        })
+      : str(row.menuable_type) === "Complement" && num(row.menuable_id)
+        ? [{ type: "Complement" as const, id: num(row.menuable_id), label: name, price: num(row.price) }]
+        : [];
+    if (!options.length) return [];
+    return [{ productId: num(row.menuable_id), name, category: str(product.category), options }];
+  });
+}
+
+/** Prices the cart at the store, delivery included, the way the site's cart does. */
+export async function priceCart(apiBase: string, storeId: number, lines: CartLine[]): Promise<PricedCart> {
+  const r = await call(`${base(apiBase)}/v1/shopping_carts/prices`, {
+    method: "POST",
+    headers: { "X-PLATFORM": "web" },
+    body: JSON.stringify({
+      shopping_cart: {
+        store_id: storeId,
+        dispatch_method: "pj_delivery",
+        items: lines.map((l) => ({ menuable_type: l.type, menuable_id: l.id, quantity: l.quantity })),
+      },
+    }),
+  });
+  if (r.status === 400 || r.status === 422) {
+    throw new Refusal(`Papa John's would not price this order: ${str(obj(r.body)?.message) || "an item is no longer sold"}`);
+  }
+  const body = obj(ok(r, "cart"));
+  if (!body) throw new PapaJohnsError("Papa John's priced the cart without a body");
+  const priced = list(body.items);
+  return {
+    lines: lines.map((l) => {
+      const p = priced.find((x) => str(x.menuable_type) === l.type && num(x.menuable_id) === l.id) ?? {};
+      const size = str(p.size);
+      return {
+        ...l,
+        name: titleCase(str(p.name)) || `Item ${l.id}`,
+        detail: size ? pizzaLabel(size, str(p.crust)) : "",
+        total: num(p.total),
+      };
+    }),
+    subtotal: num(body.subtotal),
+    delivery: num(body.delivery),
+    discount: num(body.discount),
+    total: num(body.total),
+    currency: str(body.currency) || "CRC",
+  };
+}
+
+export type OrderRequest = {
+  session: PapaJohnsSession;
+  user: PapaJohnsUser;
+  store: PapaJohnsStore;
+  address: PapaJohnsAddress;
+  cart: PricedCart;
+  paymentMethod: "cash" | "card";
+  notes?: string;
+};
+
+/**
+ * Places the order, paid at the door, and waits for Papa John's to accept
+ * it: the post answers a job token, and the job answers 204 until the order
+ * exists. Nothing here pays online.
+ */
+export async function placeOrder(apiBase: string, req: OrderRequest): Promise<PlacedOrder> {
+  const r = await call(`${base(apiBase)}/v1/orders`, {
+    method: "POST",
+    headers: authed(req.session),
+    body: JSON.stringify({
+      order: {
+        user_email: req.user.email,
+        user_name: req.user.name,
+        user_phone: req.user.phone,
+        store_id: req.store.id,
+        dispatch_method: "pj_delivery",
+        user_address: req.address.textAddress,
+        apartment_details: req.address.apartmentDetails,
+        dispatch_note: req.address.dispatchNote,
+        delivery_latitude: req.address.latitude,
+        delivery_longitude: req.address.longitude,
+        payment_method: req.paymentMethod,
+        notes: req.notes ?? "",
+        accept_poll: false,
+        privacy_policies: true,
+        items_attributes: req.cart.lines.map((l) => ({
+          menuable_type: l.type,
+          menuable_id: l.id,
+          quantity: l.quantity,
+          name: l.name,
+          variant_name: l.detail,
+          with_loyalty: false,
+        })),
+      },
+      online_payment: false,
+    }),
+  });
+  if (r.status === 400 || r.status === 409 || r.status === 422) {
+    throw new Refusal(`Papa John's refused the order: ${str(obj(r.body)?.message) || `status ${r.status}`}`);
+  }
+  const token = str(obj(ok(r, "order"))?.token);
+  if (!token) throw new PapaJohnsError("Papa John's took the order without a job token, so it cannot be followed");
+  return pollOrder(apiBase, req.session, token);
+}
+
+async function pollOrder(apiBase: string, session: PapaJohnsSession, token: string): Promise<PlacedOrder> {
+  const deadline = Date.now() + POLL_TIMEOUT_MS;
+  for (;;) {
+    const r = await call(`${base(apiBase)}/v1/orders_job`, {
+      headers: { "X-JOB-AUTHORIZATION": token, "X-USER-EMAIL": session.email },
+    });
+    if (r.status !== 204) {
+      if (r.status >= 400) {
+        const message = str(obj(r.body)?.message);
+        throw new Refusal(`Papa John's did not accept the order${message ? `: ${message}` : ""}`);
+      }
+      const raw = obj(r.body) ?? {};
+      const order = obj(raw.order) ?? raw;
+      return { orderId: str(order.id) || str(order.external_id) || null, total: num(order.total) || null };
+    }
+    if (Date.now() >= deadline) {
+      throw new PapaJohnsError("Papa John's is still processing the order. Check papajohns.cr before ordering again");
+    }
+    await new Promise((resolve) => setTimeout(resolve, POLL_INTERVAL_MS));
+  }
+}

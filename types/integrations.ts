@@ -36,3 +36,47 @@ export type BookingConfirmation = {
   hour: string;
   price: number;
 };
+
+/** A line of a Papa John's order: a pizza size and crust, or a side, by its menu id. */
+export type FoodOrderLine = {
+  type: "PizzaVariant" | "ComplementVariant" | "Complement";
+  id: number;
+  quantity: number;
+};
+
+/** What the Papa John's integration remembers: the usual order and where it goes. */
+export type FoodOrderSettings = {
+  addressId: number | null;
+  lines: FoodOrderLine[];
+  payment: "cash" | "card";
+};
+
+export type FoodOrderAddress = { id: number; label: string; textAddress: string };
+
+export type FoodMenuOption = { type: FoodOrderLine["type"]; id: number; label: string; price: number };
+
+export type FoodMenuProduct = { productId: number; name: string; category: string; options: FoodMenuOption[] };
+
+/** Everything the order card needs, read with the owner's account. */
+export type FoodOrderSetup = {
+  addresses: FoodOrderAddress[];
+  settings: FoodOrderSettings;
+  /** The store that delivers to the chosen address, or null when none does. */
+  store: { name: string; open: boolean; waitMinutes: number | null; cash: boolean; card: boolean } | null;
+  menu: FoodMenuProduct[];
+};
+
+/** The order priced at the store, as the confirmation shows it. */
+export type FoodOrderQuote = {
+  lines: (FoodOrderLine & { name: string; detail: string; total: number })[];
+  subtotal: number;
+  delivery: number;
+  discount: number;
+  total: number;
+  storeName: string;
+  address: string;
+  payment: FoodOrderSettings["payment"];
+  waitMinutes: number | null;
+};
+
+export type FoodOrderConfirmation = { orderId: string | null; total: number; address: string };

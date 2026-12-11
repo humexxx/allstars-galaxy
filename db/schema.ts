@@ -1752,6 +1752,9 @@ export const userIntegrations = pgTable(
     accountEmail: text("account_email"),
     credentialsSealed: text("credentials_sealed"),
     lastBookedAt: timestamp("last_booked_at", { withTimezone: true }),
+    // What the integration remembers between visits, shaped by its provider
+    // (Papa John's: the usual order and where it goes). Never a secret.
+    settings: jsonb("settings"),
     createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
     updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow().notNull(),
   },

@@ -16,6 +16,13 @@ vi.mock("@/lib/services/integrations-service", () => ({
   bookAppointment: vi.fn(),
 }));
 
+vi.mock("@/lib/services/food-order-service", () => ({
+  getFoodOrderSetup: vi.fn(),
+  saveFoodOrderSettings: vi.fn(),
+  quoteFoodOrder: vi.fn(),
+  placeFoodOrder: vi.fn(),
+}));
+
 import { revalidatePath } from "next/cache";
 import { Refusal } from "@/lib/errors/refusal";
 import { requireModuleContext } from "@/lib/services/module-access-service";
@@ -27,7 +34,11 @@ import {
   removeIntegration,
 } from "@/lib/services/integrations-service";
 
+import { placeFoodOrder, saveFoodOrderSettings } from "@/lib/services/food-order-service";
+
 import {
+  placeFoodOrderAction,
+  saveFoodOrderSettingsAction,
   addIntegrationAction,
   bookAppointmentAction,
   connectIntegrationAction,
@@ -138,5 +149,34 @@ describe("removeIntegrationAction", () => {
   it("removes it for the effective user", async () => {
     expect((await removeIntegrationAction(KEY)).success).toBe(true);
     expect(removeIntegration).toHaveBeenCalledWith(USER, KEY);
+  });
+});
+
+describe("food order actions", () => {
+  const FOOD = "papa-johns-cr";
+
+  it("places the order for the effective user at the total they confirmed", async () => {
+    vi.mocked(placeFoodOrder).mockResolvedValueOnce({ orderId: "1", total: 10880, address: "Casa" });
+    const result = await placeFoodOrderAction({ key: FOOD, expectedTotal: 10880 });
+    expect(result.success).toBe(true);
+    expect(placeFoodOrder).toHaveBeenCalledWith(USER, { key: FOOD, expectedTotal: 10880 });
+  });
+
+  it("never orders as somebody being impersonated", async () => {
+    signedIn(true);
+    const result = await placeFoodOrderAction({ key: FOOD, expectedTotal: 10880 });
+    expect(result.success).toBe(false);
+    expect(placeFoodOrder).not.toHaveBeenCalled();
+  });
+
+  it("validates the saved order", async () => {
+    const result = await saveFoodOrderSettingsAction({
+      key: FOOD,
+      addressId: 7,
+      lines: [{ type: "PizzaVariant", id: 185, quantity: 0 }],
+      payment: "cash",
+    });
+    expect(result.success).toBe(false);
+    expect(saveFoodOrderSettings).not.toHaveBeenCalled();
   });
 });

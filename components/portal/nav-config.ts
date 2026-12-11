@@ -17,6 +17,7 @@ import {
   Kanban,
   LayoutDashboard,
   PieChart,
+  Plug,
   Plane,
   Route,
   Trophy,
@@ -74,6 +75,10 @@ export const PORTAL_NAV: NavSection[] = [
   {
     label: "Wellness",
     items: [{ title: "Calories", url: "/portal/wellness/calories", icon: Flame }],
+  },
+  {
+    label: "Automation",
+    items: [{ title: "Integrations", url: "/portal/integrations", icon: Plug }],
   },
   {
     label: "Admin",

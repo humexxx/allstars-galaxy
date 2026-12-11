@@ -4,13 +4,14 @@ import {
   HeartPulse,
   Kanban,
   Plane,
+  Plug,
   Target,
   TrendingUp,
   Trophy,
   Wallet,
 } from "lucide-react";
 
-export type LandingArea = "Finance" | "Productivity" | "Entertainment" | "Wellness";
+export type LandingArea = "Finance" | "Productivity" | "Entertainment" | "Wellness" | "Automation";
 
 export type LandingModule = {
   /** The portal nav section it lives under. */
@@ -154,6 +155,21 @@ export const LANDING_MODULES: LandingModule[] = [
     icon: HeartPulse,
     status: "live",
     href: "/portal/wellness/calories",
+  },
+  {
+    area: "Automation",
+    name: "Integrations",
+    title: "Integrations",
+    description:
+      "Connect the places you book with and do the routine from the portal. First up: a haircut at Men's Barber Shop — pick the day, see the open times, confirm.",
+    highlights: [
+      "Search and add integrations to your account",
+      "Your sign-in is stored encrypted, never shown again",
+      "Book a barbershop appointment in a few taps",
+    ],
+    icon: Plug,
+    status: "live",
+    href: "/portal/integrations",
   },
 ];
 

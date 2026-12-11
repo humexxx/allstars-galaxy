@@ -11,6 +11,7 @@ restructuring.
 | Productivity (board, road paths) | [productivity.md](./productivity.md) | `productivity`¹ |
 | Entertainment / Travel | [entertainment.md](./entertainment.md) | `travel`, `entertainment` |
 | Wellness (calorie calculator) | [wellness.md](./wellness.md) | `wellness` |
+| Integrations (per-account integrations, barbershop booking) | [integrations.md](./integrations.md) | `integrations` |
 | Admin (users, transactions, impersonation) | [admin.md](./admin.md) | `admin`¹ / `auth` |
 | Auth | [auth.md](./auth.md) | `auth` |
 | Settings (user preferences, module mascot) | [settings.md](./settings.md) | `portal` |

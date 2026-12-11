@@ -1735,3 +1735,28 @@ export const tradingBalanceAdjustments = pgTable(
     check("trading_balance_adjustments_amount_chk", sql`${t.amount} <> 0`),
   ]
 ).enableRLS();
+
+// An integration an account added from /portal/integrations (`lib/integrations/
+// catalog.ts` names them). `credentials_sealed` is the provider password,
+// AES-256-GCM-sealed with INTEGRATIONS_ENCRYPTION_KEY (`lib/integrations/
+// secret-box.ts`): never plain text, never sent to the browser. Null until the
+// owner connects their account.
+export const userIntegrations = pgTable(
+  "user_integrations",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    userId: uuid("user_id")
+      .references(() => users.id, { onDelete: "cascade" })
+      .notNull(),
+    integrationKey: text("integration_key").notNull(),
+    accountEmail: text("account_email"),
+    credentialsSealed: text("credentials_sealed"),
+    lastBookedAt: timestamp("last_booked_at", { withTimezone: true }),
+    // What the integration remembers between visits, shaped by its provider
+    // (Papa John's: the usual order and where it goes). Never a secret.
+    settings: jsonb("settings"),
+    createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow().notNull(),
+  },
+  (t) => [uniqueIndex("user_integrations_user_key_idx").on(t.userId, t.integrationKey)]
+).enableRLS();

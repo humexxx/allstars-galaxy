@@ -18,7 +18,7 @@ that shows the total.
 - `/portal/integrations/[key]` — one integration: connect the account, then book an appointment or set up and place the usual food order
 
 ## Server actions — `/app/actions/`
-- `integrations.ts` — add / remove, connect / disconnect an account, barbers and open times for a service, `bookAppointmentAction`; `getFoodOrderSetupAction`, `saveFoodOrderSettingsAction`, `quoteFoodOrderAction`, `placeFoodOrderAction` (all owner-only)
+- `integrations.ts` — add / remove, connect / disconnect an account, barbers and open times for a service, `bookAppointmentAction`; `getFoodOrderSetupAction`, `saveFoodOrderSettingsAction`, `quoteFoodOrderAction`, `placeFoodOrderAction` (all owner-only; quote and place take an optional one-off `order` that is never saved)
 
 ## Services — `/lib/services/`
 - `integrations-service.ts` — the account's rows, connecting (checks the login, then seals the password), the booking window, slots and booking; `openCredentials` (the row with its password opened)
@@ -31,7 +31,7 @@ that shows the total.
 - `integrations.ts` — `UserIntegration` (never the sealed credential), booking options, slots and the confirmation; `FoodOrderSettings`, `FoodOrderSetup`, `FoodOrderQuote`, `FoodOrderConfirmation`
 
 ## Components
-`components/integrations/` — the catalog (one searchable grid of cards, filtered All / Yours), the account connection card, the barbershop booking card and the food order card (client components).
+`components/integrations/` — the catalog (one searchable grid of cards, filtered All / Yours), the account connection card, the barbershop booking card and the food order card (client components). The integration page streams the provider's card behind a Suspense fallback shaped like it (`integration-skeletons.tsx`); `loading.tsx` cannot know the provider and shows the booking shape.
 
 ## DB tables — `db/schema.ts`
 - `user_integrations` — one row per account and integration; the provider email and the AES-256-GCM-sealed password, `settings` (jsonb, per provider: the usual food order)

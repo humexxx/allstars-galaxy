@@ -36,16 +36,27 @@ const foodOrderLineSchema = z.object({
   quantity: z.number().int().min(1).max(10),
 });
 
-export const foodOrderSettingsSchema = z.object({
-  key: integrationKeySchema,
+const foodOrderShape = {
   addressId: z.number().int().positive().nullable(),
   lines: z.array(foodOrderLineSchema).max(10, "Ten different items at most"),
   payment: z.enum(["cash", "card"]),
-});
+};
+
+export const foodOrderSettingsSchema = z.object({ key: integrationKeySchema, ...foodOrderShape });
 export type FoodOrderSettingsData = z.infer<typeof foodOrderSettingsSchema>;
 
-export const placeFoodOrderSchema = z.object({
+/** A one-off order: the usual one changed for this time only, never saved. */
+const oneOffOrderSchema = z.object(foodOrderShape).extend({
+  lines: foodOrderShape.lines.min(1, "Add at least one item"),
+});
+
+export const quoteFoodOrderSchema = z.object({
   key: integrationKeySchema,
+  order: oneOffOrderSchema.optional(),
+});
+export type QuoteFoodOrderData = z.infer<typeof quoteFoodOrderSchema>;
+
+export const placeFoodOrderSchema = quoteFoodOrderSchema.extend({
   /** The total the owner confirmed; the order is refused if the store's price moved. */
   expectedTotal: z.number().nonnegative(),
 });

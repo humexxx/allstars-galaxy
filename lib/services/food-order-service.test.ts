@@ -138,24 +138,24 @@ describe("saveFoodOrderSettings", () => {
 describe("quoteFoodOrder", () => {
   it("prices the saved order at the delivering store and sends nothing", async () => {
     selects.push([row()]);
-    const quote = await quoteFoodOrder(USER, KEY);
+    const quote = await quoteFoodOrder(USER, { key: KEY });
     expect(quote).toMatchObject({ total: 10880, delivery: 1900, storeName: "Heredia", address: "Calle 1, Heredia", payment: "cash" });
     expect(pj.placeOrder).not.toHaveBeenCalled();
   });
 
   it("refuses an empty order, a vanished address, a closed store and a payment the store does not take", async () => {
     selects.push([row({ addressId: 7, lines: [], payment: "cash" })]);
-    await expect(quoteFoodOrder(USER, KEY)).rejects.toThrow(/usual order first/);
+    await expect(quoteFoodOrder(USER, { key: KEY })).rejects.toThrow(/usual order first/);
 
     selects.push([row({ addressId: 99, lines: LINES, payment: "cash" })]);
-    await expect(quoteFoodOrder(USER, KEY)).rejects.toThrow(/no longer on your/);
+    await expect(quoteFoodOrder(USER, { key: KEY })).rejects.toThrow(/no longer on your/);
 
     selects.push([row()]);
     vi.mocked(pj.getDeliveryStore).mockResolvedValueOnce({ ...STORE, deliveryOpen: false });
-    await expect(quoteFoodOrder(USER, KEY)).rejects.toThrow(/not delivering/);
+    await expect(quoteFoodOrder(USER, { key: KEY })).rejects.toThrow(/not delivering/);
 
     selects.push([row({ addressId: 7, lines: LINES, payment: "card" })]);
-    await expect(quoteFoodOrder(USER, KEY)).rejects.toThrow(/card machine/);
+    await expect(quoteFoodOrder(USER, { key: KEY })).rejects.toThrow(/card machine/);
   });
 });
 
@@ -175,6 +175,16 @@ describe("placeFoodOrder", () => {
     expect(placed).toEqual({ orderId: "991", total: 10880, address: "Calle 1, Heredia" });
     expect(vi.mocked(pj.placeOrder).mock.calls[0][1]).toMatchObject({ paymentMethod: "cash", cart: CART, store: STORE });
     expect(updates[0]).toMatchObject({ lastBookedAt: NOW });
+  });
+
+  it("places a one-off order without touching the saved one", async () => {
+    vi.stubEnv("PAPAJOHNS_ORDERS_ENABLED", "true");
+    selects.push([row()]);
+    const once = { addressId: 7, lines: [{ type: "Complement" as const, id: 12, quantity: 1 }], payment: "cash" as const };
+    await placeFoodOrder(USER, { key: KEY, expectedTotal: 10880, order: once }, NOW);
+    expect(pj.priceCart).toHaveBeenCalledWith("https://api.papajohns.cr", 14, once.lines);
+    expect(updates).toHaveLength(1);
+    expect(updates[0]).not.toHaveProperty("settings");
   });
 
   it("refuses when the price moved since the owner confirmed", async () => {

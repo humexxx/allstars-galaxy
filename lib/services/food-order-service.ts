@@ -8,7 +8,7 @@ import { Refusal } from "@/lib/errors/refusal";
 import * as papajohns from "@/lib/integrations/papajohns-client";
 import type { IntegrationKey } from "@/lib/integrations/catalog";
 import { definition, openCredentials } from "@/lib/services/integrations-service";
-import type { FoodOrderSettingsData, PlaceFoodOrderData } from "@/schemas/integrations";
+import type { FoodOrderSettingsData, PlaceFoodOrderData, QuoteFoodOrderData } from "@/schemas/integrations";
 import type {
   FoodOrderConfirmation,
   FoodOrderQuote,
@@ -119,8 +119,11 @@ type Prepared = {
   cart: papajohns.PricedCart;
 };
 
-async function prepare(userId: string, key: IntegrationKey): Promise<Prepared> {
-  const { p, rowId, settings, session } = await signIn(userId, key);
+/** Prices the saved order, or `order` in its place when it is changed for this time only. */
+async function prepare(userId: string, key: IntegrationKey, order?: FoodOrderSettings): Promise<Prepared> {
+  const signedIn = await signIn(userId, key);
+  const { p, rowId, session } = signedIn;
+  const settings = order ?? signedIn.settings;
   if (!settings.lines.length) throw new Refusal("Set up your usual order first");
   const addresses = await papajohns.getAddresses(p.apiBase, session);
   const address = addresses.find((a) => a.id === settings.addressId);
@@ -154,9 +157,9 @@ async function prepare(userId: string, key: IntegrationKey): Promise<Prepared> {
   };
 }
 
-/** The saved order priced right now, for the owner to confirm. Sends nothing. */
-export async function quoteFoodOrder(userId: string, key: IntegrationKey): Promise<FoodOrderQuote> {
-  return (await prepare(userId, key)).quote;
+/** The order priced right now, for the owner to confirm. Sends nothing. */
+export async function quoteFoodOrder(userId: string, data: QuoteFoodOrderData): Promise<FoodOrderQuote> {
+  return (await prepare(userId, data.key, data.order)).quote;
 }
 
 /**
@@ -171,7 +174,7 @@ export async function placeFoodOrder(
   if (!ordersEnabled()) {
     throw new Refusal("Ordering is switched off on this server (PAPAJOHNS_ORDERS_ENABLED). Nothing was sent");
   }
-  const prepared = await prepare(userId, data.key);
+  const prepared = await prepare(userId, data.key, data.order);
   if (prepared.cart.total !== data.expectedTotal) {
     throw new Refusal("The price changed since you confirmed it. Check the new total and confirm again");
   }

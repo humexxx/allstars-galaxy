@@ -2,7 +2,7 @@
 
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
-import { Minus, PackageCheck, Pencil, Pizza, Plus, Trash2 } from "lucide-react";
+import { Minus, PackageCheck, Pencil, Pizza, Plus, Shuffle, Trash2 } from "lucide-react";
 
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import {
@@ -62,17 +62,20 @@ const PAYMENT_LABEL: Record<FoodOrderSettings["payment"], string> = {
 export function FoodOrder({ integrationKey, setup, ordersEnabled }: Props): React.ReactElement {
   const router = useRouter();
   const { menu, store, addresses } = setup;
-  const [editing, setEditing] = useState(setup.settings.lines.length === 0);
+  // "edit" changes the saved order; "once" changes it for the next order only.
+  const [mode, setMode] = useState<"view" | "edit" | "once">(setup.settings.lines.length === 0 ? "edit" : "view");
+  const editing = mode !== "view";
+  // Kept locally so the card shows the saved order before the refresh lands.
+  const [saved, setSaved] = useState<FoodOrderSettings>(setup.settings);
   const [draft, setDraft] = useState<FoodOrderSettings>(setup.settings);
   const [productId, setProductId] = useState<string>("");
   const [optionKey, setOptionKey] = useState<string>("");
-  const [quote, setQuote] = useState<FoodOrderQuote | null>(null);
+  const [quote, setQuote] = useState<{ quote: FoodOrderQuote; once: FoodOrderSettings | null } | null>(null);
   const [placed, setPlaced] = useState<FoodOrderConfirmation | null>(null);
   const [saving, startSaving] = useTransition();
   const [quoting, startQuoting] = useTransition();
   const [placing, startPlacing] = useTransition();
 
-  const saved = setup.settings;
   const product = menu.find((p) => String(p.productId) === productId) ?? null;
   const option = product?.options.find((o) => lineKey(o) === optionKey) ?? null;
   const pizzas = menu.filter((p) => p.category === "pizza");
@@ -102,30 +105,48 @@ export function FoodOrder({ integrationKey, setup, ordersEnabled }: Props): Reac
         success: "Usual order saved",
         failure: "Failed to save the order",
       });
-      if (!result.ok) return;
-      setEditing(false);
+      if (!result.ok || !result.data) return;
+      setSaved(result.data);
+      setMode("view");
       // A different address can mean a different store, and so a different menu.
       router.refresh();
     });
   };
 
-  const askQuote = (): void => {
+  const askQuote = (once: FoodOrderSettings | null): void => {
     setPlaced(null);
     startQuoting(async () => {
-      const result = await runAction(quoteFoodOrderAction(integrationKey), { failure: "Could not price the order" });
-      if (result.ok && result.data) setQuote(result.data);
+      const result = await runAction(quoteFoodOrderAction({ key: integrationKey, order: once ?? undefined }), {
+        failure: "Could not price the order",
+      });
+      if (result.ok && result.data) setQuote({ quote: result.data, once });
     });
+  };
+
+  const changeOnce = (): void => {
+    setDraft(saved);
+    setMode("once");
+  };
+
+  const cancelEdit = (): void => {
+    setDraft(saved);
+    setMode("view");
   };
 
   const place = (): void => {
     if (!quote) return;
     startPlacing(async () => {
-      const result = await runAction(placeFoodOrderAction({ key: integrationKey, expectedTotal: quote.total }), {
-        success: "Order placed",
-        failure: "The order was not placed",
-      });
+      const result = await runAction(
+        placeFoodOrderAction({ key: integrationKey, expectedTotal: quote.quote.total, order: quote.once ?? undefined }),
+        {
+          success: "Order placed",
+          failure: "The order was not placed",
+        }
+      );
       setQuote(null);
-      if (result.ok && result.data) setPlaced(result.data);
+      if (!result.ok || !result.data) return;
+      setPlaced(result.data);
+      if (mode === "once") cancelEdit();
     });
   };
 
@@ -141,13 +162,17 @@ export function FoodOrder({ integrationKey, setup, ordersEnabled }: Props): Reac
   }
 
   const shownLines = editing ? draft.lines : saved.lines;
+  const q = quote?.quote ?? null;
   const address = addresses.find((a) => a.id === (editing ? draft.addressId : saved.addressId)) ?? addresses[0];
 
   return (
     <Card>
       <CardHeader>
-        <CardTitle>{editing ? "Set up your usual order" : "Your usual order"}</CardTitle>
+        <CardTitle>
+          {mode === "once" ? "Change it for this order" : mode === "edit" ? "Set up your usual order" : "Your usual order"}
+        </CardTitle>
         <CardDescription>
+          {mode === "once" ? "Only this order changes. Your usual order stays as it is. " : ""}
           {store
             ? `Delivered by ${store.name}${store.waitMinutes ? `, about ${store.waitMinutes} min` : ""}. Prices are the store's, delivery included at checkout.`
             : "No Papa John's delivers to this address right now."}
@@ -331,17 +356,10 @@ export function FoodOrder({ integrationKey, setup, ordersEnabled }: Props): Reac
         )}
       </CardContent>
       <CardFooter className="flex-wrap justify-end gap-3">
-        {editing ? (
+        {mode === "edit" && (
           <>
             {saved.lines.length > 0 && (
-              <Button
-                variant="ghost"
-                disabled={saving}
-                onClick={() => {
-                  setDraft(saved);
-                  setEditing(false);
-                }}
-              >
+              <Button variant="ghost" disabled={saving} onClick={cancelEdit}>
                 Cancel
               </Button>
             )}
@@ -349,13 +367,32 @@ export function FoodOrder({ integrationKey, setup, ordersEnabled }: Props): Reac
               {saving ? "Saving…" : "Save order"}
             </Button>
           </>
-        ) : (
+        )}
+        {mode === "once" && (
           <>
-            <Button variant="ghost" className="mr-auto" onClick={() => setEditing(true)}>
+            <Button variant="ghost" disabled={quoting} onClick={cancelEdit}>
+              Cancel
+            </Button>
+            <Button
+              disabled={quoting || draft.lines.length === 0 || !draft.addressId || !store || !store.open}
+              onClick={() => askQuote(draft)}
+            >
+              <Pizza data-icon="inline-start" />
+              {quoting ? "Pricing…" : "Order this"}
+            </Button>
+          </>
+        )}
+        {mode === "view" && (
+          <>
+            <Button variant="ghost" onClick={() => setMode("edit")}>
               <Pencil data-icon="inline-start" />
               Edit
             </Button>
-            <Button disabled={quoting || !store || !store.open} onClick={askQuote}>
+            <Button variant="outline" className="mr-auto" onClick={changeOnce}>
+              <Shuffle data-icon="inline-start" />
+              Change this time
+            </Button>
+            <Button disabled={quoting || !store || !store.open} onClick={() => askQuote(null)}>
               <Pizza data-icon="inline-start" />
               {quoting ? "Pricing…" : "Order now"}
             </Button>
@@ -368,12 +405,13 @@ export function FoodOrder({ integrationKey, setup, ordersEnabled }: Props): Reac
           <AlertDialogHeader>
             <AlertDialogTitle>Place this order?</AlertDialogTitle>
             <AlertDialogDescription>
-              {quote ? `${quote.storeName} delivers to ${quote.address}. ${PAYMENT_LABEL[quote.payment]}.` : ""}
+              {q ? `${q.storeName} delivers to ${q.address}. ${PAYMENT_LABEL[q.payment]}.` : ""}
+              {quote?.once ? " A one-off change: your usual order stays as it is." : ""}
             </AlertDialogDescription>
           </AlertDialogHeader>
-          {quote && (
+          {q && (
             <div className="flex flex-col gap-2 text-sm">
-              {quote.lines.map((l) => (
+              {q.lines.map((l) => (
                 <div key={lineKey(l)} className="flex justify-between gap-3">
                   <span className="min-w-0 truncate">
                     {l.quantity} × {l.name}
@@ -385,17 +423,17 @@ export function FoodOrder({ integrationKey, setup, ordersEnabled }: Props): Reac
               <Separator />
               <div className="flex justify-between text-muted-foreground">
                 <span>Delivery</span>
-                <Mono className="tabular-nums">{formatColones(quote.delivery)}</Mono>
+                <Mono className="tabular-nums">{formatColones(q.delivery)}</Mono>
               </div>
-              {quote.discount > 0 && (
+              {q.discount > 0 && (
                 <div className="flex justify-between text-muted-foreground">
                   <span>Discount</span>
-                  <Mono className="tabular-nums">−{formatColones(quote.discount)}</Mono>
+                  <Mono className="tabular-nums">−{formatColones(q.discount)}</Mono>
                 </div>
               )}
               <div className="flex justify-between font-medium">
                 <span>Total</span>
-                <Mono className="tabular-nums">{formatColones(quote.total)}</Mono>
+                <Mono className="tabular-nums">{formatColones(q.total)}</Mono>
               </div>
               {!ordersEnabled && (
                 <Text className="text-xs text-muted-foreground">
@@ -413,7 +451,7 @@ export function FoodOrder({ integrationKey, setup, ordersEnabled }: Props): Reac
                 place();
               }}
             >
-              {placing ? "Placing…" : quote ? `Order for ${formatColones(quote.total)}` : "Order"}
+              {placing ? "Placing…" : q ? `Order for ${formatColones(q.total)}` : "Order"}
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>

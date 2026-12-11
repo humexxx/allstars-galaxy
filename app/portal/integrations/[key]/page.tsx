@@ -1,3 +1,4 @@
+import { Suspense } from "react";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 
@@ -5,6 +6,7 @@ import { AccountConnection } from "@/components/integrations/account-connection"
 import { AddIntegrationButton } from "@/components/integrations/add-integration-button";
 import { BarbershopBooking } from "@/components/integrations/barbershop-booking";
 import { FoodOrder } from "@/components/integrations/food-order";
+import { BookingCardSkeleton, FoodOrderCardSkeleton } from "@/components/integrations/integration-skeletons";
 import { PageHeader } from "@/components/portal/page-header";
 import { PortalPageContainer } from "@/components/portal/page-container";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
@@ -55,87 +57,105 @@ export default async function IntegrationPage({ params }: Params): Promise<React
     );
   }
 
-  const side = (
-    <div>
-      <AccountConnection definition={def} integration={integration} />
-    </div>
-  );
-
-  if (def.provider.kind === "papajohns-order") {
-    let main: React.ReactElement;
-    if (!integration.connected) {
-      main = (
-        <Alert>
-          <AlertTitle>Connect your Papa John&apos;s account</AlertTitle>
-          <AlertDescription>
-            Your addresses and the store that delivers to you come from your account. Connect it to set up your order.
-          </AlertDescription>
-        </Alert>
-      );
-    } else if (ctx.isImpersonating) {
-      main = (
-        <Alert>
-          <AlertTitle>Only the account owner can order</AlertTitle>
-          <AlertDescription>The order is read and placed with their own Papa John&apos;s account.</AlertDescription>
-        </Alert>
-      );
-    } else {
-      let setup: FoodOrderSetup | null = null;
-      let problem = "Papa John's is unreachable right now. Try again in a few minutes.";
-      try {
-        setup = await getFoodOrderSetup(ctx.effectiveUserId, key);
-      } catch (err) {
-        if (err instanceof Refusal) problem = err.message;
-        else console.error("[integrations] papa john's unavailable:", err);
-      }
-      main = setup ? (
-        <FoodOrder integrationKey={key} setup={setup} ordersEnabled={ordersEnabled()} />
-      ) : (
-        <Alert variant="destructive">
-          <AlertTitle>Papa John&apos;s did not answer</AlertTitle>
-          <AlertDescription>{problem}</AlertDescription>
-        </Alert>
-      );
-    }
-    return (
-      <PortalPageContainer>
-        {header}
-        <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
-          <div className="lg:col-span-2">{main}</div>
-          {side}
-        </div>
-      </PortalPageContainer>
-    );
-  }
-
-  let services: BookingServiceOption[] | null = null;
-  try {
-    services = await getBookingServices(key);
-  } catch (err) {
-    console.error("[integrations] services unavailable:", err);
-  }
-
+  const food = def.provider.kind === "papajohns-order";
   return (
     <PortalPageContainer>
       {header}
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
         <div className="lg:col-span-2">
-          {services ? (
-            <BarbershopBooking
-              integrationKey={key}
-              services={services}
-              bookingWindow={bookingWindow(key)}
-              connected={integration.connected}
-            />
-          ) : (
-            <Alert variant="destructive">
-              <AlertTitle>The barbershop did not answer</AlertTitle>
-              <AlertDescription>Its booking system is unreachable right now. Try again in a few minutes.</AlertDescription>
-            </Alert>
-          )}
+          {/* The provider answers slowly; the header and the account card do not wait for it. */}
+          <Suspense fallback={food ? <FoodOrderCardSkeleton /> : <BookingCardSkeleton />}>
+            {food ? (
+              <FoodOrderPanel
+                userId={ctx.effectiveUserId}
+                integrationKey={key}
+                connected={integration.connected}
+                impersonating={ctx.isImpersonating}
+              />
+            ) : (
+              <BookingPanel integrationKey={key} connected={integration.connected} />
+            )}
+          </Suspense>
         </div>
-        {side}
+        <div>
+          <AccountConnection definition={def} integration={integration} />
+        </div>
       </div>
     </PortalPageContainer>
+  );
+}
+
+async function FoodOrderPanel({
+  userId,
+  integrationKey,
+  connected,
+  impersonating,
+}: {
+  userId: string;
+  integrationKey: IntegrationKey;
+  connected: boolean;
+  impersonating: boolean;
+}): Promise<React.ReactElement> {
+  if (!connected) {
+    return (
+      <Alert>
+        <AlertTitle>Connect your Papa John&apos;s account</AlertTitle>
+        <AlertDescription>
+          Your addresses and the store that delivers to you come from your account. Connect it to set up your order.
+        </AlertDescription>
+      </Alert>
+    );
+  }
+  if (impersonating) {
+    return (
+      <Alert>
+        <AlertTitle>Only the account owner can order</AlertTitle>
+        <AlertDescription>The order is read and placed with their own Papa John&apos;s account.</AlertDescription>
+      </Alert>
+    );
+  }
+  let setup: FoodOrderSetup | null = null;
+  let problem = "Papa John's is unreachable right now. Try again in a few minutes.";
+  try {
+    setup = await getFoodOrderSetup(userId, integrationKey);
+  } catch (err) {
+    if (err instanceof Refusal) problem = err.message;
+    else console.error("[integrations] papa john's unavailable:", err);
+  }
+  return setup ? (
+    <FoodOrder integrationKey={integrationKey} setup={setup} ordersEnabled={ordersEnabled()} />
+  ) : (
+    <Alert variant="destructive">
+      <AlertTitle>Papa John&apos;s did not answer</AlertTitle>
+      <AlertDescription>{problem}</AlertDescription>
+    </Alert>
+  );
+}
+
+async function BookingPanel({
+  integrationKey,
+  connected,
+}: {
+  integrationKey: IntegrationKey;
+  connected: boolean;
+}): Promise<React.ReactElement> {
+  let services: BookingServiceOption[] | null = null;
+  try {
+    services = await getBookingServices(integrationKey);
+  } catch (err) {
+    console.error("[integrations] services unavailable:", err);
+  }
+  return services ? (
+    <BarbershopBooking
+      integrationKey={integrationKey}
+      services={services}
+      bookingWindow={bookingWindow(integrationKey)}
+      connected={connected}
+    />
+  ) : (
+    <Alert variant="destructive">
+      <AlertTitle>The barbershop did not answer</AlertTitle>
+      <AlertDescription>Its booking system is unreachable right now. Try again in a few minutes.</AlertDescription>
+    </Alert>
   );
 }

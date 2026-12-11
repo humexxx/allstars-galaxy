@@ -27,11 +27,13 @@ import {
   foodOrderSettingsSchema,
   integrationKeySchema,
   placeFoodOrderSchema,
+  quoteFoodOrderSchema,
   type BookAppointmentData,
   type BookingHoursData,
   type ConnectIntegrationData,
   type FoodOrderSettingsData,
   type PlaceFoodOrderData,
+  type QuoteFoodOrderData,
 } from "@/schemas/integrations";
 import type {
   BookingConfirmation,
@@ -170,12 +172,12 @@ export async function saveFoodOrderSettingsAction(
   });
 }
 
-export async function quoteFoodOrderAction(key: string): Promise<ActionResult<FoodOrderQuote>> {
+export async function quoteFoodOrderAction(input: QuoteFoodOrderData): Promise<ActionResult<FoodOrderQuote>> {
   return safe(LABEL, async () => {
     const ctx = await requireModuleContext("integrations");
     if (ctx.isImpersonating) return { success: false, error: OWNER_ONLY };
-    const parsed = integrationKeySchema.safeParse(key);
-    if (!parsed.success) return { success: false, error: "That integration does not exist" };
+    const parsed = quoteFoodOrderSchema.safeParse(input);
+    if (!parsed.success) return { success: false, error: parsed.error.issues[0].message };
     return { success: true, data: await quoteFoodOrder(ctx.effectiveUserId, parsed.data) };
   });
 }

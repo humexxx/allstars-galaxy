@@ -50,7 +50,7 @@ type Props = {
 
 /** Service → barber → day → a free time → confirm. Times are the shop's own clock. */
 export function BarbershopBooking({ integrationKey, services, bookingWindow, connected }: Props): React.ReactElement {
-  const defaultService = services.find((s) => /^corte de cabello$/i.test(s.name)) ?? services[0];
+  const defaultService = services.find((s) => /^corte y barba$/i.test(s.name.trim())) ?? services[0];
   const [serviceId, setServiceId] = useState(defaultService?.id ?? "");
   const [employeeId, setEmployeeId] = useState<string>(ANY);
   const [employeesFor, setEmployeesFor] = useState<{ serviceId: string; list: BookingEmployeeOption[] } | null>(null);

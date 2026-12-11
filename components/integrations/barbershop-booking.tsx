@@ -47,7 +47,7 @@ type Props = {
   connected: boolean;
 };
 
-/** Service → day → a barber free that day → a free time → confirm. Times are the shop's own clock. */
+/** Service → day → a free time and a barber free that day → confirm. Times are the shop's own clock. */
 export function BarbershopBooking({ integrationKey, services, bookingWindow, connected }: Props): React.ReactElement {
   const defaultService = services.find((s) => /^corte y barba$/i.test(s.name.trim())) ?? services[0];
   const [serviceId, setServiceId] = useState(defaultService?.id ?? "");
@@ -69,9 +69,10 @@ export function BarbershopBooking({ integrationKey, services, bookingWindow, con
   // A barber picked for another day stays picked only while free on this one.
   const employee = barbers.find((b) => b.id === pickedEmployeeId) ?? null;
   const employeeId = employee?.id ?? ANY;
-  const query = `${dayQuery}|${employeeId}`;
   const slots = answer ? (employee?.slots ?? answer.data?.slots ?? []) : null;
-  const hour = picked?.query === query ? picked.hour : null;
+  // A picked time survives a change of barber while that barber is free at it.
+  const hour =
+    picked?.query === dayQuery && slots?.some((slot) => slot.hour === picked.hour) ? picked.hour : null;
   const dayProblem = answer?.error ?? (slots?.length === 0 ? "No open times on this day. Pick another day." : null);
 
   useEffect(() => {
@@ -90,7 +91,7 @@ export function BarbershopBooking({ integrationKey, services, bookingWindow, con
     };
   }, [integrationKey, serviceId, day, asked]);
 
-  const setHour = (value: string | null): void => setPicked(value ? { query, hour: value } : null);
+  const setHour = (value: string | null): void => setPicked(value ? { query: dayQuery, hour: value } : null);
   const changeService = (id: string): void => {
     setServiceId(id);
     setEmployeeId(ANY);
@@ -149,8 +150,8 @@ export function BarbershopBooking({ integrationKey, services, bookingWindow, con
           </Alert>
         )}
 
-        <FieldGroup className="grid grid-cols-1 gap-4 md:grid-cols-3">
-          <Field className="md:col-span-3">
+        <FieldGroup className="grid grid-cols-1 gap-4 md:grid-cols-2">
+          <Field className="md:col-span-2">
             <FieldLabel htmlFor="booking-service">Service</FieldLabel>
             <Select value={serviceId} onValueChange={changeService}>
               <SelectTrigger id="booking-service" className="w-full">
@@ -178,24 +179,16 @@ export function BarbershopBooking({ integrationKey, services, bookingWindow, con
             {dayProblem && <FieldError id="booking-day-error">{dayProblem}</FieldError>}
           </Field>
           <Field>
-            <FieldLabel htmlFor="booking-employee">Barber</FieldLabel>
-            <Select value={employeeId} onValueChange={setEmployeeId} disabled={barbers.length === 0}>
-              <SelectTrigger id="booking-employee" className="w-full">
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value={ANY}>Any barber</SelectItem>
-                {barbers.map((e) => (
-                  <SelectItem key={e.id} value={e.id}>
-                    {prettyBarberName(e.name)}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-          </Field>
-          <Field>
-            <FieldLabel htmlFor="booking-time">Time</FieldLabel>
-            <SlotTimeField id="booking-time" slots={slots} value={hour} onChange={setHour} />
+            <FieldLabel htmlFor="booking-time">Time and barber</FieldLabel>
+            <SlotTimeField
+              id="booking-time"
+              slots={slots}
+              barbers={barbers}
+              barberId={employee?.id ?? null}
+              onBarberChange={(id) => setEmployeeId(id ?? ANY)}
+              value={hour}
+              onChange={setHour}
+            />
           </Field>
         </FieldGroup>
 

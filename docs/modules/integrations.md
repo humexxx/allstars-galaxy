@@ -8,7 +8,7 @@ Per-account integrations with outside services the owner uses on a routine,
 so the portal can do the chore for them. Each account searches a catalog,
 adds an integration and connects its own account there. The first one books
 a haircut at Men's Barber Shop, San Joaquín de Flores: pick the service
-and day, then a barber who is free that day and a time, confirm.
+and day, then a time and a barber who is free that day, confirm.
 
 ## Routes
 - `/portal/integrations` — your integrations and the searchable catalog (gated by `requireModulePage("integrations")`)
@@ -27,7 +27,7 @@ and day, then a barber who is free that day and a time, confirm.
 - `integrations.ts` — `UserIntegration` (never the sealed credential), booking options, slots and the confirmation
 
 ## Components
-`components/integrations/` — the catalog (one searchable grid of cards, filtered All / Yours), the account connection card and the barbershop booking card (client components). The time is chosen in `slot-time-field.tsx`: a popover with the hours that have openings, then the start times inside the chosen hour, so a day with seventy slots never lists them all at once.
+`components/integrations/` — the catalog (one searchable grid of cards, filtered All / Yours), the account connection card and the barbershop booking card (client components). Time and barber are chosen together in `slot-time-field.tsx`: a popover with the barbers free that day as filter chips, the hours that have openings, then the start times inside the chosen hour (each naming who is free at it while no barber is chosen), so a day with seventy slots never lists them all at once.
 
 ## DB tables — `db/schema.ts`
 - `user_integrations` — one row per account and integration; the provider email and the AES-256-GCM-sealed password

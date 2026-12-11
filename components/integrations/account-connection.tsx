@@ -115,46 +115,48 @@ export function AccountConnection({
         )}
       </CardContent>
       <CardFooter className="flex-wrap gap-2">
-        {editing ? (
-          <>
-            <Button type="submit" form="connect-account" disabled={pending}>
-              {pending ? "Checking…" : "Connect"}
-            </Button>
-            {integration.connected && (
-              <Button variant="ghost" onClick={() => setEditing(false)} disabled={pending}>
-                Cancel
-              </Button>
-            )}
-          </>
-        ) : (
-          <>
-            <Button variant="outline" size="sm" onClick={() => setEditing(true)}>
-              Change account
-            </Button>
-            <ConfirmAction
-              title="Disconnect this account?"
-              description="The saved password is deleted. You can connect again any time."
-              confirmLabel="Disconnect"
-              onConfirm={disconnect}
-            >
-              <Button variant="ghost" size="sm">
-                <Unplug data-icon="inline-start" />
-                Disconnect
-              </Button>
-            </ConfirmAction>
-          </>
-        )}
         <ConfirmAction
           title={`Remove ${definition.name}?`}
           description="The integration and its saved sign-in are deleted. Appointments already booked stay booked."
           confirmLabel="Remove"
           onConfirm={remove}
         >
-          <Button variant="ghost" size="sm" className="ml-auto text-muted-foreground">
+          <Button variant="ghost" size="sm" className="text-muted-foreground">
             <Trash2 data-icon="inline-start" />
             Remove
           </Button>
         </ConfirmAction>
+        <div className="ml-auto flex flex-wrap items-center justify-end gap-2">
+          {editing ? (
+            <>
+              {integration.connected && (
+                <Button variant="ghost" onClick={() => setEditing(false)} disabled={pending}>
+                  Cancel
+                </Button>
+              )}
+              <Button type="submit" form="connect-account" disabled={pending}>
+                {pending ? "Checking…" : "Connect"}
+              </Button>
+            </>
+          ) : (
+            <>
+              <ConfirmAction
+                title="Disconnect this account?"
+                description="The saved password is deleted. You can connect again any time."
+                confirmLabel="Disconnect"
+                onConfirm={disconnect}
+              >
+                <Button variant="ghost" size="sm">
+                  <Unplug data-icon="inline-start" />
+                  Disconnect
+                </Button>
+              </ConfirmAction>
+              <Button variant="outline" size="sm" onClick={() => setEditing(true)}>
+                Change account
+              </Button>
+            </>
+          )}
+        </div>
       </CardFooter>
     </Card>
   );

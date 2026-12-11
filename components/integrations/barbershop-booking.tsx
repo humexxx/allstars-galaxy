@@ -17,12 +17,12 @@ import {
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from "@/components/ui/card";
 import { DateField } from "@/components/ui/date-field";
-import { Field, FieldGroup, FieldLabel, FieldLegend, FieldSet } from "@/components/ui/field";
+import { Field, FieldError, FieldGroup, FieldLabel, FieldLegend, FieldSet } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
-import { Mono, Text } from "@/components/ui/typography";
+import { Mono } from "@/components/ui/typography";
 import {
   bookAppointmentAction,
   getBookingEmployeesAction,
@@ -71,6 +71,13 @@ export function BarbershopBooking({ integrationKey, services, bookingWindow, con
   const slots = slotsFor?.query === query ? slotsFor.slots : null;
   const slotsError = slotsFor?.query === query ? slotsFor.error : null;
   const hour = picked?.query === query ? picked.hour : null;
+  const dayProblem =
+    slotsError ??
+    (slots?.length === 0
+      ? employeeId === ANY
+        ? "No open times on this day. Pick another day."
+        : "No open times with this barber on this day. Pick another day or any barber."
+      : null);
 
   useEffect(() => {
     if (!serviceId) return;
@@ -197,43 +204,49 @@ export function BarbershopBooking({ integrationKey, services, bookingWindow, con
               </SelectContent>
             </Select>
           </Field>
-          <Field className="md:col-span-2">
+          <Field className="md:col-span-2" data-invalid={dayProblem ? true : undefined}>
             <FieldLabel htmlFor="booking-day">Day</FieldLabel>
-            <DateField id="booking-day" value={day} onChange={setDay} min={bookingWindow.first} />
+            <DateField
+              id="booking-day"
+              value={day}
+              onChange={setDay}
+              min={bookingWindow.first}
+              aria-invalid={dayProblem ? true : undefined}
+              aria-describedby={dayProblem ? "booking-day-error" : undefined}
+            />
+            {dayProblem && <FieldError id="booking-day-error">{dayProblem}</FieldError>}
           </Field>
         </FieldGroup>
 
-        <FieldSet>
-          <FieldLegend variant="label">Open times</FieldLegend>
-          {slots === null ? (
-            <div className="grid grid-cols-3 gap-2 sm:grid-cols-5 lg:grid-cols-6" aria-busy="true">
-              {Array.from({ length: 12 }).map((_, i) => (
-                <Skeleton key={i} className="h-9 w-full" />
-              ))}
-            </div>
-          ) : slotsError ? (
-            <Text variant="muted">{slotsError}</Text>
-          ) : slots.length === 0 ? (
-            <Text variant="muted">No open times that day. Try another day or any barber.</Text>
-          ) : (
-            <div role="radiogroup" aria-label="Open times" className="grid grid-cols-3 gap-2 sm:grid-cols-5 lg:grid-cols-6">
-              {slots.map((s) => (
-                <Button
-                  key={s.hour}
-                  type="button"
-                  role="radio"
-                  aria-checked={hour === s.hour}
-                  variant={hour === s.hour ? "default" : "outline"}
-                  size="sm"
-                  className="font-mono tabular-nums"
-                  onClick={() => setHour(s.hour)}
-                >
-                  {formatSlotHour(s.hour)}
-                </Button>
-              ))}
-            </div>
-          )}
-        </FieldSet>
+        {!dayProblem && (
+          <FieldSet>
+            <FieldLegend variant="label">Open times</FieldLegend>
+            {slots === null ? (
+              <div className="grid grid-cols-3 gap-2 sm:grid-cols-5 lg:grid-cols-6" aria-busy="true">
+                {Array.from({ length: 12 }).map((_, i) => (
+                  <Skeleton key={i} className="h-9 w-full" />
+                ))}
+              </div>
+            ) : (
+              <div role="radiogroup" aria-label="Open times" className="grid grid-cols-3 gap-2 sm:grid-cols-5 lg:grid-cols-6">
+                {slots.map((s) => (
+                  <Button
+                    key={s.hour}
+                    type="button"
+                    role="radio"
+                    aria-checked={hour === s.hour}
+                    variant={hour === s.hour ? "default" : "outline"}
+                    size="sm"
+                    className="font-mono tabular-nums"
+                    onClick={() => setHour(s.hour)}
+                  >
+                    {formatSlotHour(s.hour)}
+                  </Button>
+                ))}
+              </div>
+            )}
+          </FieldSet>
+        )}
 
         <Field>
           <FieldLabel htmlFor="booking-comment">Note for the shop (optional)</FieldLabel>

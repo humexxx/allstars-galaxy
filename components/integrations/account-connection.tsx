@@ -36,6 +36,7 @@ export function AccountConnection({
   const [password, setPassword] = useState("");
   const [editing, setEditing] = useState(!integration.connected);
   const [pending, startTransition] = useTransition();
+  const food = definition.provider.kind === "papajohns-order";
 
   const connect = (e: React.FormEvent): void => {
     e.preventDefault();
@@ -70,9 +71,13 @@ export function AccountConnection({
       <CardHeader>
         <CardTitle>{definition.accountLabel}</CardTitle>
         <CardDescription>
-          {integration.connected
-            ? "Bookings are made with this account, as if you booked on the shop's site."
-            : "Sign in with the email and password you use on the shop's “Agenda ahora” page."}
+          {food
+            ? integration.connected
+              ? "Orders are placed with this account, as if you ordered on papajohns.cr."
+              : "Sign in with the email and password you use on papajohns.cr (not Google or Facebook sign-in)."
+            : integration.connected
+              ? "Bookings are made with this account, as if you booked on the shop's site."
+              : "Sign in with the email and password you use on the shop's “Agenda ahora” page."}
         </CardDescription>
       </CardHeader>
       <CardContent>
@@ -102,7 +107,7 @@ export function AccountConnection({
                 />
                 <FieldDescription className="flex items-start gap-1.5">
                   <LockKeyhole className="mt-0.5 size-3.5 shrink-0" aria-hidden="true" />
-                  Checked with the shop, then stored encrypted. Never shown again.
+                  Checked with {food ? "Papa John's" : "the shop"}, then stored encrypted. Never shown again.
                 </FieldDescription>
               </Field>
             </FieldGroup>
@@ -117,7 +122,7 @@ export function AccountConnection({
       <CardFooter className="flex-wrap gap-2">
         <ConfirmAction
           title={`Remove ${definition.name}?`}
-          description="The integration and its saved sign-in are deleted. Appointments already booked stay booked."
+          description={`The integration and its saved sign-in are deleted. ${food ? "Orders already placed are not cancelled." : "Appointments already booked stay booked."}`}
           confirmLabel="Remove"
           onConfirm={remove}
         >

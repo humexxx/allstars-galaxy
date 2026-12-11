@@ -393,6 +393,9 @@ INTEGRATIONS_ENCRYPTION_KEY  # 32 bytes, base64 (`openssl rand -base64 32`).
                         # before they are stored. Unset = no account can connect;
                         # rotating it = every owner connects again. Read per
                         # call, never at import.
+PAPAJOHNS_ORDERS_ENABLED     # "true" lets the Papa John's integration send an
+                        # order (paid at the door). Anything else, incl. unset,
+                        # prices and confirms but never sends. Fail-closed.
 
 # DORMANT — kept for reference, not used by any service today:
 API_SPORTS_KEY          # Free tier hard-locked to seasons 2022-2024, unusable

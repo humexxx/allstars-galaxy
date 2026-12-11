@@ -8,7 +8,7 @@ import { ArrowRight, Plus, Scissors, Search, X } from "lucide-react";
 import { useReaderTimeZone } from "@/components/reader-time-zone";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Card } from "@/components/ui/card";
+import { Card, CardAction, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from "@/components/ui/card";
 import { EmptyState } from "@/components/ui/empty-state";
 import { InputGroup, InputGroupAddon, InputGroupButton, InputGroupInput } from "@/components/ui/input-group";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
@@ -22,7 +22,7 @@ import type { UserIntegration } from "@/types/integrations";
 type Filter = "all" | "added";
 
 /**
- * One list, searched from the top: every integration appears once, with
+ * One grid, searched from the top: every integration appears once, with
  * where it stands for this account (not added, added, connected) and the one
  * thing to do next. "Yours" narrows it to what the account added.
  */
@@ -79,13 +79,11 @@ export function IntegrationsCatalog({ added }: { added: UserIntegration[] }): Re
       </div>
 
       {results.length > 0 ? (
-        <Card className="gap-0 py-0">
-          <ul className="divide-y">
-            {results.map((def) => (
-              <IntegrationRow key={def.key} definition={def} integration={byKey.get(def.key) ?? null} />
-            ))}
-          </ul>
-        </Card>
+        <ul className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3">
+          {results.map((def) => (
+            <IntegrationCard key={def.key} definition={def} integration={byKey.get(def.key) ?? null} />
+          ))}
+        </ul>
       ) : filter === "added" && !query ? (
         <EmptyState
           icon={Plus}
@@ -108,7 +106,7 @@ export function IntegrationsCatalog({ added }: { added: UserIntegration[] }): Re
   );
 }
 
-function IntegrationRow({
+function IntegrationCard({
   definition,
   integration,
 }: {
@@ -131,48 +129,60 @@ function IntegrationRow({
   };
 
   return (
-    <li className="flex flex-col gap-3 p-4 sm:flex-row sm:items-center sm:gap-4 sm:px-6">
-      <div className="flex min-w-0 flex-1 items-start gap-3">
-        <div className="flex size-10 shrink-0 items-center justify-center rounded-lg bg-muted" aria-hidden="true">
-          <Scissors className="size-5 text-muted-foreground" />
-        </div>
-        <div className="flex min-w-0 flex-col gap-1">
-          <div className="flex flex-wrap items-center gap-2">
-            {integration ? (
-              <Link href={href} className="font-medium hover:underline">
-                {definition.name}
-              </Link>
-            ) : (
-              <span className="font-medium">{definition.name}</span>
-            )}
-            {integration?.connected ? (
-              <Badge variant="success">Connected</Badge>
-            ) : integration ? (
-              <Badge variant="warning">Not connected</Badge>
-            ) : null}
+    <li className="flex">
+      <Card className="w-full">
+        <CardHeader>
+          <div className="flex items-center gap-3">
+            <div className="flex size-10 shrink-0 items-center justify-center rounded-lg bg-muted" aria-hidden="true">
+              <Scissors className="size-5 text-muted-foreground" />
+            </div>
+            <div className="flex min-w-0 flex-col gap-0.5">
+              <CardTitle className="truncate">
+                {integration ? (
+                  <Link href={href} className="hover:underline">
+                    {definition.name}
+                  </Link>
+                ) : (
+                  definition.name
+                )}
+              </CardTitle>
+              <CardDescription>
+                {definition.location} · {definition.category}
+              </CardDescription>
+            </div>
           </div>
-          <Text variant="small">
-            {definition.location} · {definition.category}
-            {integration?.lastBookedAt ? ` · Last booked ${formatDay(integration.lastBookedAt, timeZone)}` : ""}
-          </Text>
+          {integration && (
+            <CardAction>
+              {integration.connected ? (
+                <Badge variant="success">Connected</Badge>
+              ) : (
+                <Badge variant="warning">Not connected</Badge>
+              )}
+            </CardAction>
+          )}
+        </CardHeader>
+        <CardContent className="flex flex-col gap-2">
           <Text variant="muted">{definition.description}</Text>
-        </div>
-      </div>
-      <div className="flex shrink-0 pl-13 sm:justify-end sm:pl-0">
-        {integration ? (
-          <Button asChild size="sm" variant={integration.connected ? "default" : "outline"}>
-            <Link href={href}>
-              {integration.connected ? "Book" : "Connect"}
-              <ArrowRight data-icon="inline-end" />
-            </Link>
-          </Button>
-        ) : (
-          <Button size="sm" variant="outline" onClick={add} disabled={pending}>
-            <Plus data-icon="inline-start" />
-            {pending ? "Adding…" : "Add"}
-          </Button>
-        )}
-      </div>
+          {integration?.lastBookedAt && (
+            <Text variant="small">Last booked {formatDay(integration.lastBookedAt, timeZone)}</Text>
+          )}
+        </CardContent>
+        <CardFooter className="mt-auto">
+          {integration ? (
+            <Button asChild size="sm" variant={integration.connected ? "default" : "outline"}>
+              <Link href={href}>
+                {integration.connected ? "Book" : "Connect"}
+                <ArrowRight data-icon="inline-end" />
+              </Link>
+            </Button>
+          ) : (
+            <Button size="sm" variant="outline" onClick={add} disabled={pending}>
+              <Plus data-icon="inline-start" />
+              {pending ? "Adding…" : "Add"}
+            </Button>
+          )}
+        </CardFooter>
+      </Card>
     </li>
   );
 }

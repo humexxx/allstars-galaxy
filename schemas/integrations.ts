@@ -24,6 +24,9 @@ export const bookingHoursSchema = z.object({
 });
 export type BookingHoursData = z.infer<typeof bookingHoursSchema>;
 
+export const bookingDaySchema = bookingHoursSchema.omit({ employeeId: true });
+export type BookingDayData = z.infer<typeof bookingDaySchema>;
+
 export const bookAppointmentSchema = bookingHoursSchema.extend({
   hour: z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/, "Pick a time"),
   comment: z.string().trim().max(300).optional(),

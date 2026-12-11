@@ -25,18 +25,16 @@ import { Mono } from "@/components/ui/typography";
 import { SlotTimeField } from "@/components/integrations/slot-time-field";
 import {
   bookAppointmentAction,
-  getBookingEmployeesAction,
-  getBookingSlotsAction,
+  getBookingDayAction,
 } from "@/app/actions/integrations";
 import { runAction } from "@/lib/actions/run";
-import { formatColones, formatSlotHour, prettyServiceName } from "@/lib/integrations/format";
+import { formatColones, formatSlotHour, prettyBarberName, prettyServiceName } from "@/lib/integrations/format";
 import type { IntegrationKey } from "@/lib/integrations/catalog";
 import { formatWeekdayDayYear } from "@/lib/utils/date";
 import type {
   BookingConfirmation,
-  BookingEmployeeOption,
+  BookingDay,
   BookingServiceOption,
-  BookingSlot,
 } from "@/types/integrations";
 
 const ANY = "any";
@@ -49,67 +47,48 @@ type Props = {
   connected: boolean;
 };
 
-/** Service → barber → day → a free time → confirm. Times are the shop's own clock. */
+/** Service → day → a barber free that day → a free time → confirm. Times are the shop's own clock. */
 export function BarbershopBooking({ integrationKey, services, bookingWindow, connected }: Props): React.ReactElement {
   const defaultService = services.find((s) => /^corte y barba$/i.test(s.name.trim())) ?? services[0];
   const [serviceId, setServiceId] = useState(defaultService?.id ?? "");
-  const [employeeId, setEmployeeId] = useState<string>(ANY);
-  const [employeesFor, setEmployeesFor] = useState<{ serviceId: string; list: BookingEmployeeOption[] } | null>(null);
+  const [pickedEmployeeId, setEmployeeId] = useState<string>(ANY);
   const [day, setDay] = useState(bookingWindow.first);
   // Each answer carries the question it answers, so a stale one is never shown.
-  const [slotsFor, setSlotsFor] = useState<{ query: string; slots: BookingSlot[]; error: string | null } | null>(null);
+  const [dayFor, setDayFor] = useState<{ query: string; data: BookingDay | null; error: string | null } | null>(null);
   const [picked, setPicked] = useState<{ query: string; hour: string } | null>(null);
   const [comment, setComment] = useState("");
   const [confirmOpen, setConfirmOpen] = useState(false);
   const [booked, setBooked] = useState<BookingConfirmation | null>(null);
   const [booking, startBooking] = useTransition();
+  const [asked, setAsked] = useState(0);
 
   const service = services.find((s) => s.id === serviceId) ?? null;
-  const employees = employeesFor?.serviceId === serviceId ? employeesFor.list : [];
-  const employee = employees.find((e) => e.id === employeeId) ?? null;
-  const query = `${serviceId}|${employeeId}|${day}`;
-  const slots = slotsFor?.query === query ? slotsFor.slots : null;
-  const slotsError = slotsFor?.query === query ? slotsFor.error : null;
+  const dayQuery = `${serviceId}|${day}`;
+  const answer = dayFor?.query === dayQuery ? dayFor : null;
+  const barbers = answer?.data?.barbers.filter((b) => b.slots.length > 0) ?? [];
+  // A barber picked for another day stays picked only while free on this one.
+  const employee = barbers.find((b) => b.id === pickedEmployeeId) ?? null;
+  const employeeId = employee?.id ?? ANY;
+  const query = `${dayQuery}|${employeeId}`;
+  const slots = answer ? (employee?.slots ?? answer.data?.slots ?? []) : null;
   const hour = picked?.query === query ? picked.hour : null;
-  const dayProblem =
-    slotsError ??
-    (slots?.length === 0
-      ? employeeId === ANY
-        ? "No open times on this day. Pick another day."
-        : "No open times with this barber on this day. Pick another day or any barber."
-      : null);
-
-  useEffect(() => {
-    if (!serviceId) return;
-    let live = true;
-    void getBookingEmployeesAction(integrationKey, serviceId).then((r) => {
-      if (live && r.success) setEmployeesFor({ serviceId, list: r.data });
-    });
-    return () => {
-      live = false;
-    };
-  }, [integrationKey, serviceId]);
+  const dayProblem = answer?.error ?? (slots?.length === 0 ? "No open times on this day. Pick another day." : null);
 
   useEffect(() => {
     if (!serviceId || !day) return;
     let live = true;
-    const asked = `${serviceId}|${employeeId}|${day}`;
-    getBookingSlotsAction({
-      key: integrationKey,
-      serviceId,
-      employeeId: employeeId === ANY ? null : employeeId,
-      day,
-    })
+    const question = `${serviceId}|${day}`;
+    getBookingDayAction({ key: integrationKey, serviceId, day })
       .then((r) => {
-        if (live) setSlotsFor(r.success ? { query: asked, slots: r.data, error: null } : { query: asked, slots: [], error: r.error });
+        if (live) setDayFor(r.success ? { query: question, data: r.data, error: null } : { query: question, data: null, error: r.error });
       })
       .catch(() => {
-        if (live) setSlotsFor({ query: asked, slots: [], error: "Could not reach the barbershop" });
+        if (live) setDayFor({ query: question, data: null, error: "Could not reach the barbershop" });
       });
     return () => {
       live = false;
     };
-  }, [integrationKey, serviceId, employeeId, day]);
+  }, [integrationKey, serviceId, day, asked]);
 
   const setHour = (value: string | null): void => setPicked(value ? { query, hour: value } : null);
   const changeService = (id: string): void => {
@@ -136,9 +115,7 @@ export function BarbershopBooking({ integrationKey, services, bookingWindow, con
       setConfirmOpen(false);
       if (result.ok && result.data) {
         setBooked(result.data);
-        setSlotsFor((current) =>
-          current ? { ...current, slots: current.slots.filter((slot) => slot.hour !== hour) } : current
-        );
+        setAsked((n) => n + 1);
         setHour(null);
       }
     });
@@ -166,7 +143,7 @@ export function BarbershopBooking({ integrationKey, services, bookingWindow, con
             <AlertTitle>Booked: {prettyServiceName(booked.serviceName)}</AlertTitle>
             <AlertDescription>
               {formatWeekdayDayYear(booked.day)} at {formatSlotHour(booked.hour)}
-              {booked.employeeName ? ` with ${booked.employeeName}` : ""} · {formatColones(booked.price)}. The shop
+              {booked.employeeName ? ` with ${prettyBarberName(booked.employeeName)}` : ""} · {formatColones(booked.price)}. The shop
               emails you the confirmation.
             </AlertDescription>
           </Alert>
@@ -188,22 +165,6 @@ export function BarbershopBooking({ integrationKey, services, bookingWindow, con
               </SelectContent>
             </Select>
           </Field>
-          <Field>
-            <FieldLabel htmlFor="booking-employee">Barber</FieldLabel>
-            <Select value={employeeId} onValueChange={setEmployeeId}>
-              <SelectTrigger id="booking-employee" className="w-full">
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value={ANY}>Any barber</SelectItem>
-                {employees.map((e) => (
-                  <SelectItem key={e.id} value={e.id}>
-                    {e.name}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-          </Field>
           <Field data-invalid={dayProblem ? true : undefined}>
             <FieldLabel htmlFor="booking-day">Day</FieldLabel>
             <DateField
@@ -215,6 +176,22 @@ export function BarbershopBooking({ integrationKey, services, bookingWindow, con
               aria-describedby={dayProblem ? "booking-day-error" : undefined}
             />
             {dayProblem && <FieldError id="booking-day-error">{dayProblem}</FieldError>}
+          </Field>
+          <Field>
+            <FieldLabel htmlFor="booking-employee">Barber</FieldLabel>
+            <Select value={employeeId} onValueChange={setEmployeeId} disabled={barbers.length === 0}>
+              <SelectTrigger id="booking-employee" className="w-full">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value={ANY}>Any barber</SelectItem>
+                {barbers.map((e) => (
+                  <SelectItem key={e.id} value={e.id}>
+                    {prettyBarberName(e.name)}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
           </Field>
           <Field>
             <FieldLabel htmlFor="booking-time">Time</FieldLabel>
@@ -266,7 +243,7 @@ export function BarbershopBooking({ integrationKey, services, bookingWindow, con
             <AlertDialogDescription>
               {service ? prettyServiceName(service.name) : ""} on {formatWeekdayDayYear(day)} at{" "}
               {hour ? formatSlotHour(hour) : ""}
-              {employee ? ` with ${employee.name}` : " with any barber"}, {formatColones(price)} paid at the shop. It is
+              {employee ? ` with ${prettyBarberName(employee.name)}` : " with any barber"}, {formatColones(price)} paid at the shop. It is
               booked on your account at the barbershop.
             </AlertDialogDescription>
           </AlertDialogHeader>

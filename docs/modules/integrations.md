@@ -7,21 +7,21 @@
 Per-account integrations with outside services the owner uses on a routine,
 so the portal can do the chore for them. Each account searches a catalog,
 adds an integration and connects its own account there. The first one books
-a haircut at Men's Barber Shop, San Joaquín de Flores: pick the service,
-barber and day, see the open times, confirm.
+a haircut at Men's Barber Shop, San Joaquín de Flores: pick the service
+and day, then a barber who is free that day and a time, confirm.
 
 ## Routes
 - `/portal/integrations` — your integrations and the searchable catalog (gated by `requireModulePage("integrations")`)
 - `/portal/integrations/[key]` — one integration: connect the account, book an appointment
 
 ## Server actions — `/app/actions/`
-- `integrations.ts` — add / remove, connect / disconnect an account, barbers and open times for a service, `bookAppointmentAction`
+- `integrations.ts` — add / remove, connect / disconnect an account, `getBookingDayAction` (a day's open times and which barbers are free on it), `bookAppointmentAction`
 
 ## Services — `/lib/services/`
-- `integrations-service.ts` — the account's rows, connecting (checks the login, then seals the password), the booking window, slots and booking
+- `integrations-service.ts` — the account's rows, connecting (checks the login, then seals the password), the booking window, a day's slots for the shop and for each barber (`getBookingDay`: one question per barber, the shop has no other way to say who is free) and booking
 
 ## Schemas — `/schemas/`
-- `integrations.ts` — `integrationKeySchema`, `connectIntegrationSchema`, `bookingHoursSchema`, `bookAppointmentSchema`
+- `integrations.ts` — `integrationKeySchema`, `connectIntegrationSchema`, `bookingHoursSchema`, `bookingDaySchema`, `bookAppointmentSchema`
 
 ## Types — `/types/`
 - `integrations.ts` — `UserIntegration` (never the sealed credential), booking options, slots and the confirmation

@@ -51,7 +51,7 @@ import {
   bookAppointment,
   bookingWindow,
   connectIntegration,
-  getBookingSlots,
+  getBookingDay,
   listUserIntegrations,
 } from "./integrations-service";
 
@@ -155,17 +155,56 @@ describe("booking window", () => {
   });
 
   it("refuses a past day without asking the shop", async () => {
-    await expect(
-      getBookingSlots({ key: KEY, serviceId: SERVICE, employeeId: null, day: "2026-12-10" }, NOW)
-    ).rejects.toThrow("already passed");
+    await expect(getBookingDay({ key: KEY, serviceId: SERVICE, day: "2026-12-10" }, NOW)).rejects.toThrow(
+      "already passed"
+    );
     expect(bewe.getHours).not.toHaveBeenCalled();
   });
+});
 
-  it("asks the shop in its own offset", async () => {
-    vi.mocked(bewe.getHours).mockResolvedValueOnce({ day: "2026-12-14", slots: [{ hour: "09:00", price: 7700, discountReasons: [] }], applySubsOrPack: null });
-    const slots = await getBookingSlots({ key: KEY, serviceId: SERVICE, employeeId: BARBER, day: "2026-12-14" }, NOW);
-    expect(bewe.getHours).toHaveBeenCalledWith({ serviceId: SERVICE, employeeId: BARBER, day: "2026-12-14", timezoneOffset: 360 });
-    expect(slots).toEqual([{ hour: "09:00", price: 7700 }]);
+describe("getBookingDay", () => {
+  const hours = (...list: string[]) => ({
+    day: "2026-12-14",
+    slots: list.map((hour) => ({ hour, price: 7700, discountReasons: [] })),
+    applySubsOrPack: null,
+  });
+  const OTHER = "62952fa32fab359edd62175f";
+
+  it("asks the shop in its own offset, once for the day and once per barber", async () => {
+    vi.mocked(bewe.getEmployees).mockResolvedValueOnce([
+      { id: BARBER, name: "1-CARLOS" },
+      { id: OTHER, name: "2-LUIS" },
+    ]);
+    vi.mocked(bewe.getHours).mockImplementation(async ({ employeeId }) =>
+      employeeId === BARBER ? hours("09:00") : employeeId === OTHER ? hours() : hours("09:00", "09:15")
+    );
+    const day = await getBookingDay({ key: KEY, serviceId: SERVICE, day: "2026-12-14" }, NOW);
+    expect(bewe.getHours).toHaveBeenCalledWith({ serviceId: SERVICE, employeeId: null, day: "2026-12-14", timezoneOffset: 360 });
+    expect(bewe.getHours).toHaveBeenCalledTimes(3);
+    expect(day.slots.map((s) => s.hour)).toEqual(["09:00", "09:15"]);
+    expect(day.barbers).toEqual([
+      { id: BARBER, name: "1-CARLOS", slots: [{ hour: "09:00", price: 7700 }] },
+      { id: OTHER, name: "2-LUIS", slots: [] },
+    ]);
+  });
+
+  it("does not ask about each barber on a day with nothing open", async () => {
+    vi.mocked(bewe.getEmployees).mockResolvedValueOnce([{ id: BARBER, name: "1-CARLOS" }]);
+    vi.mocked(bewe.getHours).mockResolvedValueOnce(hours());
+    const day = await getBookingDay({ key: KEY, serviceId: SERVICE, day: "2026-12-14" }, NOW);
+    expect(bewe.getHours).toHaveBeenCalledTimes(1);
+    expect(day).toEqual({ slots: [], barbers: [{ id: BARBER, name: "1-CARLOS", slots: [] }] });
+  });
+
+  it("reads a barber whose answer failed as not free", async () => {
+    vi.mocked(bewe.getEmployees).mockResolvedValueOnce([{ id: BARBER, name: "1-CARLOS" }]);
+    vi.mocked(bewe.getHours).mockImplementation(async ({ employeeId }) => {
+      if (employeeId) throw new Error("timeout");
+      return hours("09:00");
+    });
+    const day = await getBookingDay({ key: KEY, serviceId: SERVICE, day: "2026-12-14" }, NOW);
+    expect(day.barbers[0].slots).toEqual([]);
+    expect(day.slots).toHaveLength(1);
   });
 });
 

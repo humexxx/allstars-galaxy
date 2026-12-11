@@ -28,6 +28,12 @@ export type BookingEmployeeOption = { id: string; name: string };
 
 export type BookingSlot = { hour: string; price: number };
 
+/** One day at the shop: every open time, and each barber's own. A barber with none is off or full. */
+export type BookingDay = {
+  slots: BookingSlot[];
+  barbers: (BookingEmployeeOption & { slots: BookingSlot[] })[];
+};
+
 export type BookingConfirmation = {
   bookingId: string | null;
   serviceName: string;

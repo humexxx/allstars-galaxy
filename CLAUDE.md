@@ -301,7 +301,7 @@ enforced by `commitlint` via a `husky` `commit-msg` hook. Format:
   `test`, `build`, `ci`, `chore`, `revert`
 - **scope** (optional, but constrained): `auth`, `db`, `finance`, `portfolio`, `travel`,
   `entertainment`, `landing`, `portal`, `ui`, `deps`, `release`, `ci`, `docs`,
-  `config`, `types`, `schemas`, `wellness` — extend the list in [`commitlint.config.mjs`](commitlint.config.mjs) if needed.
+  `config`, `types`, `schemas`, `wellness`, `integrations` — extend the list in [`commitlint.config.mjs`](commitlint.config.mjs) if needed.
 - **subject**: imperative, lower-case start, no trailing period, ≤100 chars total header.
 - **Breaking change**: append `!` after type/scope (e.g. `feat(db)!: drop legacy column`)
   or include a `BREAKING CHANGE:` footer.
@@ -386,6 +386,13 @@ ANTHROPIC_API_KEY       # Claude API key for the assistants' chats.
                         # every message spends API credit. A Max plan's
                         # monthly API credit covers it (claim it by linking a
                         # Console organization from claude.ai Billing).
+
+# integrations (/portal/integrations)
+INTEGRATIONS_ENCRYPTION_KEY  # 32 bytes, base64 (`openssl rand -base64 32`).
+                        # Seals each account's third-party passwords (AES-256-GCM)
+                        # before they are stored. Unset = no account can connect;
+                        # rotating it = every owner connects again. Read per
+                        # call, never at import.
 
 # DORMANT — kept for reference, not used by any service today:
 API_SPORTS_KEY          # Free tier hard-locked to seasons 2022-2024, unusable

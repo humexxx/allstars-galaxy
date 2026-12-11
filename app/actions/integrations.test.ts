@@ -1,0 +1,142 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+
+vi.mock("next/cache", () => ({ revalidatePath: vi.fn() }));
+
+vi.mock("@/lib/services/impersonation", () => ({ logImpersonatedMutation: vi.fn() }));
+
+vi.mock("@/lib/services/module-access-service", () => ({ requireModuleContext: vi.fn() }));
+
+vi.mock("@/lib/services/integrations-service", () => ({
+  addIntegration: vi.fn(),
+  removeIntegration: vi.fn(),
+  connectIntegration: vi.fn(),
+  disconnectIntegration: vi.fn(),
+  getBookingEmployees: vi.fn(),
+  getBookingSlots: vi.fn(),
+  bookAppointment: vi.fn(),
+}));
+
+import { revalidatePath } from "next/cache";
+import { Refusal } from "@/lib/errors/refusal";
+import { requireModuleContext } from "@/lib/services/module-access-service";
+import {
+  addIntegration,
+  bookAppointment,
+  connectIntegration,
+  getBookingSlots,
+  removeIntegration,
+} from "@/lib/services/integrations-service";
+
+import {
+  addIntegrationAction,
+  bookAppointmentAction,
+  connectIntegrationAction,
+  getBookingSlotsAction,
+  removeIntegrationAction,
+} from "./integrations";
+
+const USER = "00000000-0000-4000-8000-000000000001";
+const KEY = "mens-barbershop-san-joaquin";
+const SERVICE = "5fea1401aa1ee36a799f99bb";
+
+function signedIn(isImpersonating = false): void {
+  vi.mocked(requireModuleContext).mockResolvedValue({
+    realUser: { id: "admin" } as never,
+    realRole: isImpersonating ? "admin" : "user",
+    impersonatedUser: isImpersonating ? { id: USER, email: null, fullName: null } : null,
+    effectiveUserId: USER,
+    isImpersonating,
+  });
+}
+
+beforeEach(() => signedIn());
+afterEach(() => vi.clearAllMocks());
+
+describe("addIntegrationAction", () => {
+  it("adds it for the effective user behind the module gate", async () => {
+    vi.mocked(addIntegration).mockResolvedValueOnce({ id: "r1" } as never);
+    const result = await addIntegrationAction(KEY);
+    expect(result.success).toBe(true);
+    expect(requireModuleContext).toHaveBeenCalledWith("integrations");
+    expect(addIntegration).toHaveBeenCalledWith(USER, KEY);
+    expect(revalidatePath).toHaveBeenCalledWith("/portal/integrations");
+  });
+
+  it("refuses a key the catalog does not have", async () => {
+    expect(await addIntegrationAction("nope")).toEqual({ success: false, error: "That integration does not exist" });
+    expect(addIntegration).not.toHaveBeenCalled();
+  });
+});
+
+describe("connectIntegrationAction", () => {
+  it("validates, then connects for the effective user", async () => {
+    vi.mocked(connectIntegration).mockResolvedValueOnce({ id: "r1" } as never);
+    const result = await connectIntegrationAction({ key: KEY, email: "j@example.com", password: "pw" });
+    expect(result.success).toBe(true);
+    expect(connectIntegration).toHaveBeenCalledWith(USER, { key: KEY, email: "j@example.com", password: "pw" });
+  });
+
+  it("returns the field's message for a bad email", async () => {
+    const result = await connectIntegrationAction({ key: KEY, email: "nope", password: "pw" } as never);
+    expect(result).toEqual({ success: false, error: "Enter the email you book with" });
+  });
+
+  it("passes the shop's refusal through to the user", async () => {
+    vi.mocked(connectIntegration).mockRejectedValueOnce(new Refusal("did not accept"));
+    expect(await connectIntegrationAction({ key: KEY, email: "j@example.com", password: "x" })).toEqual({
+      success: false,
+      error: "did not accept",
+    });
+  });
+
+  it("will not take somebody's password while an admin impersonates them", async () => {
+    signedIn(true);
+    const result = await connectIntegrationAction({ key: KEY, email: "j@example.com", password: "pw" });
+    expect(result.success).toBe(false);
+    expect(connectIntegration).not.toHaveBeenCalled();
+  });
+});
+
+describe("bookAppointmentAction", () => {
+  const input = { key: KEY, serviceId: SERVICE, employeeId: null, day: "2026-12-14", hour: "10:00" } as const;
+
+  it("books for the effective user", async () => {
+    vi.mocked(bookAppointment).mockResolvedValueOnce({ bookingId: "b1" } as never);
+    const result = await bookAppointmentAction({ ...input });
+    expect(result).toEqual({ success: true, data: { bookingId: "b1" } });
+    expect(bookAppointment).toHaveBeenCalledWith(USER, { ...input });
+  });
+
+  it("refuses a malformed time", async () => {
+    const result = await bookAppointmentAction({ ...input, hour: "25:00" });
+    expect(result.success).toBe(false);
+    expect(bookAppointment).not.toHaveBeenCalled();
+  });
+
+  it("never books as somebody being impersonated", async () => {
+    signedIn(true);
+    expect((await bookAppointmentAction({ ...input })).success).toBe(false);
+    expect(bookAppointment).not.toHaveBeenCalled();
+  });
+
+  it("hides an unexpected failure behind the generic message", async () => {
+    vi.mocked(bookAppointment).mockRejectedValueOnce(new Error("socket hang up"));
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    expect(await bookAppointmentAction({ ...input })).toEqual({ success: false, error: "Action failed" });
+  });
+});
+
+describe("getBookingSlotsAction", () => {
+  it("refuses an id that is not the shop's", async () => {
+    const result = await getBookingSlotsAction({ key: KEY, serviceId: "x", employeeId: null, day: "2026-12-14" } as never);
+    expect(result.success).toBe(false);
+    expect(getBookingSlots).not.toHaveBeenCalled();
+  });
+});
+
+describe("removeIntegrationAction", () => {
+  it("removes it for the effective user", async () => {
+    expect((await removeIntegrationAction(KEY)).success).toBe(true);
+    expect(removeIntegration).toHaveBeenCalledWith(USER, KEY);
+  });
+});

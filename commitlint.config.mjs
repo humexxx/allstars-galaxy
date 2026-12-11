@@ -15,6 +15,7 @@ const config = {
         "entertainment",
         "productivity",
         "wellness",
+        "integrations",
         "landing",
         "portal",
         "ui",

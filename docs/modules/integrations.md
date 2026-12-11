@@ -27,7 +27,7 @@ barber and day, see the open times, confirm.
 - `integrations.ts` — `UserIntegration` (never the sealed credential), booking options, slots and the confirmation
 
 ## Components
-`components/integrations/` — the catalog (one searchable grid of cards, filtered All / Yours), the account connection card and the barbershop booking card (client components).
+`components/integrations/` — the catalog (one searchable grid of cards, filtered All / Yours), the account connection card and the barbershop booking card (client components). The time is chosen in `slot-time-field.tsx`: a popover with the hours that have openings, then the start times inside the chosen hour, so a day with seventy slots never lists them all at once.
 
 ## DB tables — `db/schema.ts`
 - `user_integrations` — one row per account and integration; the provider email and the AES-256-GCM-sealed password

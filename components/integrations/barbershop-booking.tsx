@@ -17,12 +17,12 @@ import {
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from "@/components/ui/card";
 import { DateField } from "@/components/ui/date-field";
-import { Field, FieldError, FieldGroup, FieldLabel, FieldLegend, FieldSet } from "@/components/ui/field";
+import { Field, FieldError, FieldGroup, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { Skeleton } from "@/components/ui/skeleton";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { Mono } from "@/components/ui/typography";
+import { SlotTimeField } from "@/components/integrations/slot-time-field";
 import {
   bookAppointmentAction,
   getBookingEmployeesAction,
@@ -204,7 +204,7 @@ export function BarbershopBooking({ integrationKey, services, bookingWindow, con
               </SelectContent>
             </Select>
           </Field>
-          <Field className="md:col-span-2" data-invalid={dayProblem ? true : undefined}>
+          <Field data-invalid={dayProblem ? true : undefined}>
             <FieldLabel htmlFor="booking-day">Day</FieldLabel>
             <DateField
               id="booking-day"
@@ -216,37 +216,11 @@ export function BarbershopBooking({ integrationKey, services, bookingWindow, con
             />
             {dayProblem && <FieldError id="booking-day-error">{dayProblem}</FieldError>}
           </Field>
+          <Field>
+            <FieldLabel htmlFor="booking-time">Time</FieldLabel>
+            <SlotTimeField id="booking-time" slots={slots} value={hour} onChange={setHour} />
+          </Field>
         </FieldGroup>
-
-        {!dayProblem && (
-          <FieldSet>
-            <FieldLegend variant="label">Open times</FieldLegend>
-            {slots === null ? (
-              <div className="grid grid-cols-3 gap-2 sm:grid-cols-5 lg:grid-cols-6" aria-busy="true">
-                {Array.from({ length: 12 }).map((_, i) => (
-                  <Skeleton key={i} className="h-9 w-full" />
-                ))}
-              </div>
-            ) : (
-              <div role="radiogroup" aria-label="Open times" className="grid grid-cols-3 gap-2 sm:grid-cols-5 lg:grid-cols-6">
-                {slots.map((s) => (
-                  <Button
-                    key={s.hour}
-                    type="button"
-                    role="radio"
-                    aria-checked={hour === s.hour}
-                    variant={hour === s.hour ? "default" : "outline"}
-                    size="sm"
-                    className="font-mono tabular-nums"
-                    onClick={() => setHour(s.hour)}
-                  >
-                    {formatSlotHour(s.hour)}
-                  </Button>
-                ))}
-              </div>
-            )}
-          </FieldSet>
-        )}
 
         <Field>
           <FieldLabel htmlFor="booking-comment">Note for the shop (optional)</FieldLabel>

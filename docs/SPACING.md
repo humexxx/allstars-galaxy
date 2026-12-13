@@ -269,6 +269,17 @@ to another offset.
   under a container whose children already pad. `DialogContent`'s phone sheet,
   `SheetContent` and `Toaster` already do; a new floating button or bar does
   the same instead of `bottom-4`.
+- **One hand on a phone.** Below `md` the portal is driven from the bottom
+  edge: `MobileDock` (`components/portal/mobile-dock.tsx`) is the navigation
+  (Home, the pages of the current area, Menu; the menu is a bottom sheet with
+  every page, theme, search, settings and log out), and the header keeps only
+  the title. `bottom-safe-N` already adds the dock's height
+  (`--dock-clearance`, 0 where there is no dock), so anything pinned with it
+  rides above the dock, and the page ends with `pb-dock`. A page's main
+  action goes in `ThumbBar` (`components/portal/thumb-bar.tsx`): in place
+  from `md` up, floating above the dock's corner on a phone, one copy either
+  way. One action per page; secondary actions stay in the header. A sheet's
+  submit row that can scroll away is `max-sm:sticky max-sm:bottom-0`.
 - **A popover fits the screen.** `PopoverContent` caps itself at the room
   Radix measures on its side and scrolls past it; a `Command` inside gives
   way in its list. A month calendar is taller than a phone held sideways.

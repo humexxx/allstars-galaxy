@@ -394,7 +394,7 @@ export function TripDetail({
               {/* Labelled and in a row from `md`: a tablet's banner is as wide
                   as a laptop's beside the sidebar. On a phone the pill plus
                   three labelled buttons ran the delete button off its edge. */}
-              <div className="flex shrink-0 flex-col gap-2 md:flex-row">
+              <div className="flex shrink-0 flex-col gap-2 max-md:flex-col-reverse md:flex-row">
                 {/* Sharing sits with the trip, not in a card down the page:
                     it is something you do to the whole thing, and which
                     traveller is selected changes what the link will show. */}

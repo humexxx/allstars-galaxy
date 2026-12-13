@@ -108,7 +108,8 @@ export function AppHeader({
           from `lg` only once the reader has folded it. The brand rides with
           it, since the sidebar that carries it is gone. */}
       <div className={cn("flex shrink-0 items-center gap-2", !sidebarAway && "lg:hidden")}>
-        <SidebarTrigger className="size-9 shrink-0" />
+        {/* A phone gets around from the dock at its bottom edge. */}
+        <SidebarTrigger className="size-9 shrink-0 max-md:hidden" />
         <Link
           href="/portal"
           aria-label="Allstars Galaxy"
@@ -162,7 +163,9 @@ export function AppHeader({
         )}
       </div>
 
-      <div className="flex shrink-0 items-center gap-1">
+      {/* On a phone these three live in the dock's menu, within the thumb's
+          reach; the command menu stays mounted here so the menu can open it. */}
+      <div className="flex shrink-0 items-center gap-1 max-md:hidden">
         {/* The sidebar has the Search row while it is there. */}
         <div className={cn(!sidebarAway && "lg:hidden")}>
           <CommandMenu role={role} isImpersonating={isImpersonating} disabledModules={disabledModules} />

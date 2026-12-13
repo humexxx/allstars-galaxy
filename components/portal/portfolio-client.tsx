@@ -98,6 +98,7 @@ import type {
   PriceFreshnessData,
   TransactionTableRow,
 } from "@/types/portfolio";
+import { ThumbBar } from "@/components/portal/thumb-bar";
 
 type User = {
   id: string;
@@ -471,9 +472,11 @@ export default function PortfolioClientPage({ data }: { data: PortfolioData }) {
                   <TooltipContent>No transactions to export yet</TooltipContent>
                 </Tooltip>
               )}
-              <Button onClick={() => setIsDialogOpen(true)}>
-                <Plus /> Add transaction
-              </Button>
+              <ThumbBar>
+                <Button onClick={() => setIsDialogOpen(true)}>
+                  <Plus /> Add transaction
+                </Button>
+              </ThumbBar>
             </>
           }
         />

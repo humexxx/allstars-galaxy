@@ -36,7 +36,23 @@
   padding-right: max(calc(var(--spacing) * --value(integer)), env(safe-area-inset-right));
 }
 @utility bottom-safe-* {
-  bottom: max(calc(var(--spacing) * --value(integer)), env(safe-area-inset-bottom));
+  bottom: calc(max(calc(var(--spacing) * --value(integer)), env(safe-area-inset-bottom)) + var(--dock-clearance, 0px));
+}
+/* The room the phone's tab dock takes above the bottom edge, 0 wherever there
+   is none. Whatever is pinned to the bottom (`bottom-safe-*`) rides above the
+   dock, and the page's last line clears it (`pb-dock`). */
+@utility pb-dock {
+  padding-bottom: calc(var(--dock-clearance, 0px) + var(--thumb-clearance, 0px) + env(safe-area-inset-bottom) + var(--spacing) * 4);
+}
+@media (width < 48rem) {
+  :root:has([data-mobile-dock]) {
+    --dock-clearance: calc(var(--spacing) * 17);
+  }
+  /* A page with a floating main action ends a row lower, so its last line
+     is never under the button. */
+  :root:has([data-thumb-bar]) {
+    --thumb-clearance: calc(var(--spacing) * 14);
+  }
 }
 
 @theme inline {

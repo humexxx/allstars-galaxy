@@ -424,7 +424,7 @@ export function PlansWorkspace({
                       onCheckedChange={() => toggle(plan.id)}
                       aria-label={`Toggle ${plan.name} in chart`}
                       // Above the row's stretched link, like the dot and the menu.
-                      className="relative z-10 mt-0.5"
+                      className="relative z-10 mt-0.5 pointer-coarse:after:absolute pointer-coarse:after:-inset-2.5"
                     />
                     <div className="flex min-w-0 flex-1 flex-col gap-1">
                       <div className="flex min-w-0 items-center gap-2">

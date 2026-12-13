@@ -48,6 +48,7 @@ import { PendingBadge, reviveTrip, usePendingProposal } from "./assistant/pendin
 import { LogVisitDialog } from "./map/log-visit-dialog";
 import { TravelMapView } from "./map/map-view";
 import { useTravelMap } from "./map/use-travel-map";
+import { ThumbBar } from "@/components/portal/thumb-bar";
 
 type TripsOverviewProps = {
   trips: Trip[];
@@ -181,7 +182,7 @@ function SelectionActions({
     <div
       role="group"
       aria-label="Trips to share"
-      className="ml-auto flex w-full min-w-0 animate-in items-center sm:w-auto h-10 gap-1 rounded-full border bg-card pr-1 pl-3 shadow-xs fade-in zoom-in-95 duration-200"
+      className="ml-auto flex w-full min-w-0 animate-in items-center sm:w-auto h-10 gap-1 rounded-full border bg-card pr-1 pl-3 shadow-xs fade-in zoom-in-95 duration-200 max-md:h-12 max-md:shadow-lg"
     >
       <Text as="p" role="status" className="mr-1 flex min-w-0 flex-1 items-center gap-1.5 truncate text-sm">
         {count > 0 && (
@@ -343,7 +344,9 @@ export function TripsOverview({ trips, visitCount = 0, today }: TripsOverviewPro
             {/* Pushed to the far end on a phone, where the actions get a row
                 of their own under the title. */}
             {selecting ? (
-              <SelectionActions count={pickedIds.length} onShare={() => setSharing(true)} onCancel={() => setPicked(null)} />
+              <ThumbBar>
+                <SelectionActions count={pickedIds.length} onShare={() => setSharing(true)} onCancel={() => setPicked(null)} />
+              </ThumbBar>
             ) : (
               <div
                 className={cn(
@@ -365,7 +368,7 @@ export function TripsOverview({ trips, visitCount = 0, today }: TripsOverviewPro
                     }}
                   />
                 )}
-                {view === "map" ? <LogVisitButton onClick={() => setLogging(true)} /> : <NewTripButton />}
+                <ThumbBar>{view === "map" ? <LogVisitButton onClick={() => setLogging(true)} /> : <NewTripButton />}</ThumbBar>
               </div>
             )}
           </>

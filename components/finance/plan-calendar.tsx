@@ -1312,7 +1312,7 @@ const CalendarCell = memo(function CalendarCell({
               aria-label={`Add entry on ${dayLabel}${isCurrent ? " (today)" : ""}`}
               aria-current={isCurrent ? "date" : undefined}
               className={cn(
-                "cursor-pointer rounded-full outline-none focus-visible:ring-2 focus-visible:ring-ring @2xl/cal:hidden",
+                "relative cursor-pointer rounded-full outline-none focus-visible:ring-2 focus-visible:ring-ring pointer-coarse:after:absolute pointer-coarse:after:-inset-2 @2xl/cal:hidden",
                 dayNumberClass(isCurrent)
               )}
             >
@@ -1492,7 +1492,7 @@ function EntryChip({
           <button
             type="button"
             aria-label={`${entry.name}, ${formatCurrency(entry.amount)}`}
-            className="flex w-full min-w-0 cursor-pointer flex-col rounded px-0.5 py-0.5 text-left outline-none focus-visible:ring-2 focus-visible:ring-current @lg/cal:px-1 @2xl/cal:hidden"
+            className="flex w-full min-w-0 cursor-pointer flex-col rounded px-0.5 py-0.5 text-left outline-none focus-visible:ring-2 focus-visible:ring-current pointer-coarse:min-h-9 pointer-coarse:justify-center @lg/cal:px-1 @2xl/cal:hidden"
           >
             <span className="hidden truncate font-medium leading-tight @lg/cal:block">
               {entry.name}

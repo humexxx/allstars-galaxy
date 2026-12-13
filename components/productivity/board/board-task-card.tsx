@@ -49,6 +49,8 @@ type BoardTaskCardProps = {
   onToggleDone?: (taskId: string) => void;
   /** On an earlier day's board: put this open task on today's. */
   onMoveToToday?: (taskId: string) => Promise<void>;
+  /** Puts the task at the end of another column: the way to move it without dragging. */
+  onMoveToColumn?: (taskId: string, columnId: string) => void;
 };
 
 const PRIORITY_STYLES: Record<TaskPriority, { bar: string; label: string; tone: string }> = {
@@ -76,6 +78,7 @@ export function BoardTaskCard({
   onUpdate,
   onToggleDone,
   onMoveToToday,
+  onMoveToColumn,
 }: BoardTaskCardProps): React.ReactElement {
   const [editing, setEditing] = useState(false);
   const [confirmingDelete, setConfirmingDelete] = useState(false);
@@ -195,6 +198,15 @@ export function BoardTaskCard({
                     Move to today
                   </DropdownMenuItem>
                 ) : null}
+                {onMoveToColumn
+                  ? (columns ?? [])
+                      .filter((column) => column.id !== task.columnId)
+                      .map((column) => (
+                        <DropdownMenuItem key={column.id} onSelect={() => onMoveToColumn(task.id, column.id)}>
+                          Move to {column.name}
+                        </DropdownMenuItem>
+                      ))
+                  : null}
                 <DropdownMenuItem variant="destructive" onSelect={() => setConfirmingDelete(true)}>
                   Delete task
                 </DropdownMenuItem>

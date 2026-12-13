@@ -1,0 +1,173 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+
+import { Refusal } from "@/lib/errors/refusal";
+
+import { book, BeweError, getEmployees, getHours, getServices, login } from "./bewe-client";
+
+const fetchMock = vi.fn();
+
+function answer(status: number, body: unknown): Response {
+  return new Response(body === undefined ? "" : JSON.stringify(body), { status });
+}
+
+function lastUrl(): URL {
+  return new URL(fetchMock.mock.calls.at(-1)![0] as string);
+}
+
+function lastInit(): RequestInit {
+  return fetchMock.mock.calls.at(-1)![1] as RequestInit;
+}
+
+beforeEach(() => {
+  vi.stubGlobal("fetch", fetchMock);
+});
+
+afterEach(() => {
+  fetchMock.mockReset();
+  vi.unstubAllGlobals();
+  vi.unstubAllEnvs();
+});
+
+const SESSION = {
+  token: "tok",
+  client: { name: "Jason", lastname: "H", email: "j@example.com", phone: "8888", address: "" },
+};
+
+describe("getServices", () => {
+  it("reads the center's treatments at the price clients pay, leaving out what cannot be booked", async () => {
+    fetchMock.mockResolvedValueOnce(
+      answer(200, {
+        treatments: [
+          { id: "a1", name: "CORTE DE CABELLO ", category: "X", avgtime: 30, pvp: 7700, price: 6814.15, tax: 13 },
+          { _id: "a2", name: "BARBA", category: "X", avgtime: 20, price: 1000, tax: 13 },
+          { id: "a3", name: "HIDDEN", allowBook: false, pvp: 1 },
+        ],
+      })
+    );
+    const services = await getServices("center1");
+    expect(lastUrl().pathname).toBe("/v1/centers/center1");
+    expect(lastUrl().searchParams.get("treatments")).toBe("true");
+    expect(lastUrl().searchParams.get("from")).toBe("o_widget");
+    expect(services).toEqual([
+      { id: "a1", name: "CORTE DE CABELLO", category: "X", minutes: 30, price: 7700, description: "" },
+      { id: "a2", name: "BARBA", category: "X", minutes: 20, price: 1130, description: "" },
+    ]);
+  });
+
+  it("is a BeweError when BEWE answers an error", async () => {
+    fetchMock.mockResolvedValueOnce(answer(500, { message: "boom" }));
+    await expect(getServices("c")).rejects.toBeInstanceOf(BeweError);
+  });
+
+  it("is a BeweError when BEWE does not answer", async () => {
+    fetchMock.mockRejectedValueOnce(new TypeError("fetch failed"));
+    await expect(getServices("c")).rejects.toBeInstanceOf(BeweError);
+  });
+
+  it("goes to the stand-in when BEWE_API_BASE_URL is set", async () => {
+    vi.stubEnv("BEWE_API_BASE_URL", "http://127.0.0.1:4010/v1");
+    fetchMock.mockResolvedValueOnce(answer(200, { treatments: [] }));
+    await getServices("c");
+    expect(lastUrl().origin).toBe("http://127.0.0.1:4010");
+  });
+});
+
+describe("getEmployees", () => {
+  it("identifies each barber by the resource id the hours call takes", async () => {
+    fetchMock.mockResolvedValueOnce(
+      answer(200, [
+        { id: "emp1", name: "1-CARLOS", idResource: "res1" },
+        { id: "emp2", name: "NO RESOURCE" },
+      ])
+    );
+    expect(await getEmployees("svc")).toEqual([{ id: "res1", name: "1-CARLOS" }]);
+    expect(lastUrl().pathname).toBe("/v1/treatments/svc/employees");
+  });
+});
+
+describe("getHours", () => {
+  it("asks in the widget's array form and pairs each time with its price", async () => {
+    fetchMock.mockResolvedValueOnce(
+      answer(200, {
+        hours: ["09:00", "09:15"],
+        day: "2026-12-14",
+        priceHour: { svc: [{ hour: "09:00", price: 7700, discountReasons: [] }] },
+        applySubsOrPack: { result: false },
+      })
+    );
+    const hours = await getHours({ serviceId: "svc", day: "2026-12-14", employeeId: "res1", timezoneOffset: 360 });
+    const url = lastUrl();
+    expect(url.pathname).toBe("/v1/treatments/hours-with-price");
+    expect(url.searchParams.getAll("treatmentIds[]")).toEqual(["svc"]);
+    expect(url.searchParams.getAll("employeeIds[]")).toEqual(["res1"]);
+    expect(url.searchParams.get("timezoneOffset")).toBe("360");
+    expect(url.searchParams.get("date")).toBe("2026-12-14");
+    expect(hours.slots).toEqual([
+      { hour: "09:00", price: 7700, discountReasons: [] },
+      { hour: "09:15", price: 0, discountReasons: [] },
+    ]);
+    expect(hours.applySubsOrPack).toEqual({ result: false });
+  });
+
+  it("asks for any barber when none is picked", async () => {
+    fetchMock.mockResolvedValueOnce(answer(200, { hours: [] }));
+    await getHours({ serviceId: "svc", day: "2026-12-14", employeeId: null, timezoneOffset: 360 });
+    expect(lastUrl().searchParams.has("employeeIds[]")).toBe(false);
+  });
+});
+
+describe("login", () => {
+  it("signs in for the center and keeps the token and the client's details", async () => {
+    fetchMock.mockResolvedValueOnce(
+      answer(200, { token: "tok", client: "c1", user: { name: "Jason", lastname: "H", email: "j@example.com", phone: "8888" } })
+    );
+    const session = await login("center1", "j@example.com", "pw");
+    expect(JSON.parse(lastInit().body as string)).toEqual({ username: "j@example.com", password: "pw", centerId: "center1" });
+    expect(lastInit().method).toBe("POST");
+    expect(session).toEqual({ ...SESSION, client: { ...SESSION.client, address: "" } });
+  });
+
+  it("is a Refusal the user reads when BEWE rejects the password", async () => {
+    fetchMock.mockResolvedValueOnce(answer(401, { message: "bad" }));
+    await expect(login("c", "j@example.com", "wrong")).rejects.toBeInstanceOf(Refusal);
+  });
+});
+
+describe("book", () => {
+  const request = {
+    centerId: "center1",
+    session: SESSION,
+    serviceId: "svc",
+    employeeId: "res1",
+    day: "2026-12-14",
+    hour: "10:00",
+    basePrice: 7700,
+    userPrice: 7700,
+    discountReasons: [],
+    applySubsOrPack: null,
+  };
+
+  it("posts the widget's body with the bearer token, and returns the booking id", async () => {
+    fetchMock.mockResolvedValueOnce(answer(200, { _id: "bk1" }));
+    expect(await book(request)).toEqual({ bookingId: "bk1" });
+    expect(lastUrl().pathname).toBe("/v1/centers/center1/booking");
+    expect((lastInit().headers as Record<string, string>).Authorization).toBe("Bearer tok");
+    expect(JSON.parse(lastInit().body as string)).toMatchObject({
+      idCenter: "center1",
+      treatmentIds: ["svc"],
+      employeeIds: ["res1"],
+      day: "2026-12-14",
+      hour: "10:00",
+      basePrice: 7700,
+      userPrice: 7700,
+      paymentMethod: null,
+      name: "Jason",
+      email: "j@example.com",
+    });
+  });
+
+  it("turns BEWE's refusal into one the user reads", async () => {
+    fetchMock.mockResolvedValueOnce(answer(400, { message: "Hora no disponible" }));
+    await expect(book(request)).rejects.toThrow("Hora no disponible");
+  });
+});

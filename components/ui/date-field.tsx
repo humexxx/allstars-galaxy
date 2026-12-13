@@ -88,6 +88,10 @@ export function DateField({
             // "100% of the row" is 100% plus a button, and the row overflowed
             // its dialog by exactly that button's width.
             "min-w-0 flex-1 justify-start text-left font-normal",
+            // A field, not a button: same corners and border as Input and
+            // the Select trigger, or it reads as a pill among square fields.
+            "rounded-md",
+            !showClear && "border-input/80 shadow-none",
             showClear && "shadow-none hover:bg-transparent",
             !selected && "text-muted-foreground"
           )}

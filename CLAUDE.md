@@ -327,7 +327,7 @@ enforced by `commitlint` via a `husky` `commit-msg` hook. Format:
   `test`, `build`, `ci`, `chore`, `revert`
 - **scope** (optional, but constrained): `auth`, `db`, `finance`, `portfolio`, `travel`,
   `entertainment`, `landing`, `portal`, `ui`, `deps`, `release`, `ci`, `docs`,
-  `config`, `types`, `schemas`, `wellness` — extend the list in [`commitlint.config.mjs`](commitlint.config.mjs) if needed.
+  `config`, `types`, `schemas`, `wellness`, `integrations` — extend the list in [`commitlint.config.mjs`](commitlint.config.mjs) if needed.
 - **subject**: imperative, lower-case start, no trailing period, ≤100 chars total header.
 - **Breaking change**: append `!` after type/scope (e.g. `feat(db)!: drop legacy column`)
   or include a `BREAKING CHANGE:` footer.
@@ -444,6 +444,16 @@ GOOGLE_PICKER_API_KEY   # Optional, with the two above. A browser API key
                         # "unverified app" warning, 100-user cap). Also fix
                         # the app name there ("allstarts-galaxy" has a stray
                         # t; Branding).
+
+# integrations (/portal/integrations)
+INTEGRATIONS_ENCRYPTION_KEY  # 32 bytes, base64 (`openssl rand -base64 32`).
+                        # Seals each account's third-party passwords (AES-256-GCM)
+                        # before they are stored. Unset = no account can connect;
+                        # rotating it = every owner connects again. Read per
+                        # call, never at import.
+PAPAJOHNS_ORDERS_ENABLED     # "true" lets the Papa John's integration send an
+                        # order (paid at the door). Anything else, incl. unset,
+                        # prices and confirms but never sends. Fail-closed.
 
 # DORMANT — kept for reference, not used by any service today:
 API_SPORTS_KEY          # Free tier hard-locked to seasons 2022-2024, unusable

@@ -17,6 +17,7 @@ describe("app modules", () => {
     expect(moduleOfPath("/portal/entertainment/sports/f1/3")).toBe("sports");
     expect(moduleOfPath("/portal/finance/trading")).toBe("trading");
     expect(moduleOfPath("/portal/wellness/calories")).toBe("wellness");
+    expect(moduleOfPath("/portal/integrations/mens-barbershop-san-joaquin")).toBe("integrations");
     expect(moduleOfPath("/portal")).toBeNull();
     expect(moduleOfPath("/portal/plansx")).toBeNull();
   });

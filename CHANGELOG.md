@@ -1,5 +1,120 @@
 # Changelog
 
+## [0.25.0](https://github.com/humexxx/allstars-galaxy/compare/v0.24.2...v0.25.0) (2026-12-13)
+
+
+### Features
+
+* **auth:** an admin grants the AI assistants to one account at a time ([522f37e](https://github.com/humexxx/allstars-galaxy/commit/522f37e4ff9c4569bdae9dda5088d668b545292c))
+* **db:** add user_integrations for per-account integrations ([a9ada6d](https://github.com/humexxx/allstars-galaxy/commit/a9ada6d36f1fc65573f8f912f76c060dea832b18))
+* **db:** the schema says what the code already assumed ([817265f](https://github.com/humexxx/allstars-galaxy/commit/817265fd849529ee7b6fa0673c56dbc872620f5c))
+* **entertainment:** a sport's competitions are a row of chips, and the tab is in the address ([56e2b78](https://github.com/humexxx/allstars-galaxy/commit/56e2b7838ddb707b1691aba9ca7390c5156eb25d))
+* **entertainment:** next season's calendars show between seasons, and LoL gains three competitions ([76bc4f2](https://github.com/humexxx/allstars-galaxy/commit/76bc4f27e06bd89e83a6472a2b1ef1e45622ccac))
+* **finance:** a calendar sheet is read by column, and compared for what differs for good ([ae3d6ec](https://github.com/humexxx/allstars-galaxy/commit/ae3d6ec7ea08141e831714ac3f4c0932b07f643f))
+* **finance:** a plan can follow a Google Sheet and take its changes one by one ([1cb6447](https://github.com/humexxx/allstars-galaxy/commit/1cb64477954aa9aff07097bc2e3b921ffc92be2c))
+* **finance:** a plan says what to do next, and asks in plain terms ([a80508d](https://github.com/humexxx/allstars-galaxy/commit/a80508d0bb85e99938c074857d2a399297b727ab))
+* **finance:** a plan's spreadsheet is chosen in Google's own file picker ([d2a9353](https://github.com/humexxx/allstars-galaxy/commit/d2a93538ac1c97c2b386a4a1f790b5e04ca4fb37))
+* **finance:** a plan's whole row in the plans list opens the plan ([b66a298](https://github.com/humexxx/allstars-galaxy/commit/b66a298a640eba9a75d026e2898546edad1671c2))
+* **finance:** a skipped confirmation leaves a warning on the dashboard card and returns daily ([fbddf6c](https://github.com/humexxx/allstars-galaxy/commit/fbddf6c8664d1bcbf058b3201a9068182a286e6a))
+* **finance:** a spreadsheet check runs in a step-by-step dialog ([d374408](https://github.com/humexxx/allstars-galaxy/commit/d374408031836507f6900ff6be37e83431043bea))
+* **finance:** an admin sees the Google Sheet card before Google sign-in is set up ([8720aa2](https://github.com/humexxx/allstars-galaxy/commit/8720aa238af79ba4d0d9fddfd8eeba37dc3ba164))
+* **finance:** an attached spreadsheet can be changed for another from the card ([e159748](https://github.com/humexxx/allstars-galaxy/commit/e159748705d1d3e4d86b638e818ce9285ccff8e7))
+* **finance:** choosing a spreadsheet is the check wizard's first step ([45fd736](https://github.com/humexxx/allstars-galaxy/commit/45fd7369420e4fac5416f1c18cd70d0b1e39ff31))
+* **finance:** connecting Google is explained first, and a linked plan shows its sheet ([ceb1cb4](https://github.com/humexxx/allstars-galaxy/commit/ceb1cb4c3fd5be198b6a84dbd0647728f0b82748))
+* **finance:** the check dialog closes only by its buttons, and closing it cancels the check ([97d1e41](https://github.com/humexxx/allstars-galaxy/commit/97d1e413520115df9cbefb77a27122abcfd757fe))
+* **finance:** the sheet card keeps two buttons and puts the rare actions in a menu ([b0ec8b9](https://github.com/humexxx/allstars-galaxy/commit/b0ec8b9122e7c333eb2f3667b603a240d5ef0750))
+* **finance:** the sheet check asks what it cannot place, and each AI feature can have its own model ([b637703](https://github.com/humexxx/allstars-galaxy/commit/b637703999daf9fcb23e8b08c62ec7fabe0c5e4d))
+* **integrations:** add an Integrations page and book Men's Barber Shop ([639628d](https://github.com/humexxx/allstars-galaxy/commit/639628d58fd839e0de26015ba7a3d1a2c0f6ec8d))
+* **integrations:** change the Papa John's order for one time only ([541d676](https://github.com/humexxx/allstars-galaxy/commit/541d676ca19048a0e750ac9393ec844a51bc6656))
+* **integrations:** choose the barber inside the time picker ([97cd52e](https://github.com/humexxx/allstars-galaxy/commit/97cd52ec27e857dfbf1325cdb8c9ec66454567bd))
+* **integrations:** choose the day first and list only the barbers free on it ([b727458](https://github.com/humexxx/allstars-galaxy/commit/b7274580b5f0d6c26aa4078e52db285bd0e7b375))
+* **integrations:** Integrations page with Men's Barber Shop booking ([da4afc6](https://github.com/humexxx/allstars-galaxy/commit/da4afc67f122fef5a2bdf7ce4f3caf8f0d02ca67))
+* **integrations:** merge the barbershop's day-first booking and time picker ([5819f58](https://github.com/humexxx/allstars-galaxy/commit/5819f58c3a3521bcebf97fdd6b3ab75318f49168))
+* **integrations:** one searchable list with All / Yours instead of two sections ([f311f2c](https://github.com/humexxx/allstars-galaxy/commit/f311f2c640dbebf85a20ac78c73462b663b9aae3))
+* **integrations:** order the usual Papa John's in one click ([4e8ee31](https://github.com/humexxx/allstars-galaxy/commit/4e8ee314a306f1b15e080d150ca6e0aa241390cc))
+* **integrations:** order the usual Papa John's in one click ([3b002ba](https://github.com/humexxx/allstars-galaxy/commit/3b002bae54173265167de38cd87732786801e34b))
+* **integrations:** pick the time by hour then minute, and square the selected day ([0be8ef7](https://github.com/humexxx/allstars-galaxy/commit/0be8ef75677c3ac5bc9b086551fc32990a1fe784))
+* **integrations:** preselect Corte y barba in the booking form ([bbf0a4c](https://github.com/humexxx/allstars-galaxy/commit/bbf0a4c63ac79c442be7ab018608eba318da2bde))
+* **integrations:** right-align the book button and explain why it is disabled ([a58a543](https://github.com/humexxx/allstars-galaxy/commit/a58a5431b36afda524a78994222b359106ad0eae))
+* **integrations:** say under the day field when it has no open times ([7390716](https://github.com/humexxx/allstars-galaxy/commit/7390716bb586e2fda6e131da0068758ff3aca210))
+* **integrations:** show the catalog as a grid of cards, two to three a row ([c7679d8](https://github.com/humexxx/allstars-galaxy/commit/c7679d81d106f965c8207fae92bd17de5b44c03a))
+* last 30 days for an investor, and the AI assistants granted per account ([e49bf63](https://github.com/humexxx/allstars-galaxy/commit/e49bf63eb79087046943bba90886e3f285ee6983))
+* **portal:** a beagle joins the mascots ([fec6091](https://github.com/humexxx/allstars-galaxy/commit/fec609129b418989e9fbbc306f79a7eeeeb9cc84))
+* **portal:** four more mascots drawn for the app — a ninja, a fighter, a ranger and a spark ([8190397](https://github.com/humexxx/allstars-galaxy/commit/8190397c69f5cb9d9c7becd77601c4198bbd88fc))
+* **portal:** the dashboard greeting follows the clock while the page stays open ([4b2635f](https://github.com/humexxx/allstars-galaxy/commit/4b2635f8c3e55afa5d0d6f881967c61ba3035659))
+* **portal:** the mascot cast is nine — the fox, frog, penguin, ranger and spark leave ([00097a8](https://github.com/humexxx/allstars-galaxy/commit/00097a85a188629dcc27117b3281a8395867514b))
+* **portal:** the mascots are cartoons on a jointed rig, on ground that fades into the page ([b85b6e6](https://github.com/humexxx/allstars-galaxy/commit/b85b6e6d26e049d2ee8d4ce0258eb954bd968017))
+* **portal:** the mascots are round creatures that squash, stretch and hop ([d61c947](https://github.com/humexxx/allstars-galaxy/commit/d61c947201bc5cc3a569d54e471c1be8681631ae))
+* **portfolio:** an investor sees what the last 30 days earned ([72ecd05](https://github.com/humexxx/allstars-galaxy/commit/72ecd059e1838160bca45f7f27277156d3dbee5d))
+* **portfolio:** an investor's overview says each thing once ([c26356e](https://github.com/humexxx/allstars-galaxy/commit/c26356e1881966a3ee15eed96c2263cd0ea0b7e7))
+* **portfolio:** holdings are a table, their contributions a dialog ([41bb54c](https://github.com/humexxx/allstars-galaxy/commit/41bb54cc7f632dc28ff6cdd51148e69614a767ad))
+* **portfolio:** holdings are their own tab, apart from the movements ([a61ed33](https://github.com/humexxx/allstars-galaxy/commit/a61ed330dd0cbf41ab960ffc9dbd8d90a0b5187b))
+* **productivity:** tick tasks and habits off where they are listed; skeletons share one wave ([b6556d0](https://github.com/humexxx/allstars-galaxy/commit/b6556d0878cec8eca34177aef1c4d85ed606435e))
+* **travel:** a proposed trip opens in the list, then its page fills in row by row ([e4d2e09](https://github.com/humexxx/allstars-galaxy/commit/e4d2e0934e9024bcda33903ff593333061395b3a))
+* **travel:** emulate assistant proposals, message change log; fix chart draw-in ([4882f1f](https://github.com/humexxx/allstars-galaxy/commit/4882f1f89adcd2f566a9d8b6d6aa869dc4b3245c))
+* **travel:** leaving the share picking animates out instead of snapping ([77bcc90](https://github.com/humexxx/allstars-galaxy/commit/77bcc9081ebf45972b51ab1cb786acbfe45e78ad))
+* **travel:** the dashboard trips lead with a countdown, what is next and what is paid ([90af58a](https://github.com/humexxx/allstars-galaxy/commit/90af58a9d71a64158049dc8678d1d1ce23d915b0))
+* **travel:** the dev drawer emulates an assistant proposal, and it settles without a jump ([73f65f1](https://github.com/humexxx/allstars-galaxy/commit/73f65f11080607dfe2a77f686c75548bb798f241))
+* **travel:** the itinerary message opens with what changed since it was last copied ([b63a537](https://github.com/humexxx/allstars-galaxy/commit/b63a5377d1c9dbdc2e0ad5a7d6a1279540d4a639))
+* **ui:** a shared confirmation for one-click destructive actions ([277791d](https://github.com/humexxx/allstars-galaxy/commit/277791d918d9a24877d302f61809ee8ec96b5d28))
+* **ui:** an admin picks how much the assistants reason, beside the model ([4e4122f](https://github.com/humexxx/allstars-galaxy/commit/4e4122ff7244f16062ce91156f78fe54dc971131))
+* **ui:** chart motion and AI models by feature, merged with integrations ([0fdcda0](https://github.com/humexxx/allstars-galaxy/commit/0fdcda0a350b7744f565007a926f47b0bd8fdd08))
+* **ui:** every chart arrives on one motion, in the app and on the landing ([cc21001](https://github.com/humexxx/allstars-galaxy/commit/cc2100162f169e6bc0af02a04a9defb51754927d))
+* **ui:** model and effort are chosen in one picker, effort on a slider ([05fca02](https://github.com/humexxx/allstars-galaxy/commit/05fca02f95156f2e7dcd6f5dae5a04ad24047aec))
+* **ui:** models by feature live in the model picker, and each feature takes its own effort ([7882aa6](https://github.com/humexxx/allstars-galaxy/commit/7882aa6790a882745d5aef0c0a2c3f507e6f7917))
+* **ui:** models by feature open in a dialog, and settings loads with its real rail ([4053b08](https://github.com/humexxx/allstars-galaxy/commit/4053b08d61735c14b2194581cd42b2e2af4bffc9))
+
+
+### Bug Fixes
+
+* **auth:** a refused sign-up stays refused, and refusals read as what they are ([b176c4a](https://github.com/humexxx/allstars-galaxy/commit/b176c4a9571a8030d81d5ab1e176a9abdb2ef287))
+* **entertainment:** a favourite toggle no longer expires every provider feed ([ba235b4](https://github.com/humexxx/allstars-galaxy/commit/ba235b47dce02b464d8a3e7cae7408ceffb6e671))
+* **finance:** a confirmation is drawn on the day it was made, not on the cut day ([e9236aa](https://github.com/humexxx/allstars-galaxy/commit/e9236aa711556847a67b408ca317173d4644ce8c))
+* **finance:** confirm deletes and make plan and journal controls reachable ([a039f5b](https://github.com/humexxx/allstars-galaxy/commit/a039f5bb21d74342ec1d24e8407b0316b8f7d9c4))
+* **finance:** picking a payoff method keeps the custom auto-invest return ([b97b2eb](https://github.com/humexxx/allstars-galaxy/commit/b97b2eb2cd29451323267b926328f978543ba80c))
+* **finance:** the chart's draw-in survives its own width measurement ([01e6994](https://github.com/humexxx/allstars-galaxy/commit/01e699475925143c9f48f7234a02bb0204770b4c))
+* **finance:** the sheet card says what it is doing, and toasts sit in the header's centre ([c1e6356](https://github.com/humexxx/allstars-galaxy/commit/c1e63563cf96ddcf0ab721363776fda7bb68e435))
+* **finance:** the trade delete confirmation opens, and a test holds it open ([2206c23](https://github.com/humexxx/allstars-galaxy/commit/2206c23b2dbd43cada8bc52a8487f18de339f180))
+* **integrations:** an order cannot leave twice, and a cart without a total is not free ([d9710e5](https://github.com/humexxx/allstars-galaxy/commit/d9710e543e2934ee5df0cb637f38a24ad74afe7f))
+* **integrations:** an order cannot leave twice; barbershop picks day, then time and barber ([c2c1500](https://github.com/humexxx/allstars-galaxy/commit/c2c15001f810ef9f184b888bd084c926fd710771))
+* **integrations:** keep the main action on the right of every card ([d2d41ea](https://github.com/humexxx/allstars-galaxy/commit/d2d41eaefe5bb821b322b692c8a6b44ded8b5c03))
+* **productivity:** a task ticked on the dashboard marks its habit in the same frame ([5f92edc](https://github.com/humexxx/allstars-galaxy/commit/5f92edcb5ce361982148f53219805539b70fa607))
+* **travel:** a photo belongs to its trip, and its file leaves with it ([0e06c35](https://github.com/humexxx/allstars-galaxy/commit/0e06c3599d669c740184ff71142ea19592b69184))
+* **travel:** a preview with nothing to show goes to the trips list ([9b42281](https://github.com/humexxx/allstars-galaxy/commit/9b42281d12b7e42a62c368cbbdf93cb3737e5f73))
+* **travel:** a row the proposal adds opens to its full height, badge included ([6970465](https://github.com/humexxx/allstars-galaxy/commit/6970465c8bdefd643dd3a4238a237e4bf70ce62b))
+* **travel:** applying a proposed trip settles in place instead of loading the page again ([f317b19](https://github.com/humexxx/allstars-galaxy/commit/f317b195f38999651bc6fac02e9108c053956179))
+* **travel:** confirm destructive actions and close accessibility gaps ([04c630c](https://github.com/humexxx/allstars-galaxy/commit/04c630c3d69cc3c15eb859ae5c05a73cc40df92c))
+* **travel:** opening the share picking no longer pushes the trips down two pixels ([7af2784](https://github.com/humexxx/allstars-galaxy/commit/7af2784e133154c9722631cf3d3497c03903b7a3))
+* **travel:** the message keeps unsent changes waiting and reads the saved trip ([c192fa6](https://github.com/humexxx/allstars-galaxy/commit/c192fa6549b4b830219e9a656e9cabac08732823))
+* **ui:** apply accessibility findings to sports, board, road paths and admin ([7fbc499](https://github.com/humexxx/allstars-galaxy/commit/7fbc4998ac2ac463c0d2e0c4fdb77d7858ef8736))
+* **ui:** apply shell, auth, landing, settings and primitive audit fixes ([87e6dbd](https://github.com/humexxx/allstars-galaxy/commit/87e6dbd3ac50b9a254bb4460d740db8e5751ddd8))
+* **ui:** give the date field the same square corners as the other inputs ([4f14324](https://github.com/humexxx/allstars-galaxy/commit/4f143248ed30335a40aa6940d009e176bc91557a))
+* **ui:** vertical tabs tell the keyboard and screen readers they are vertical ([4ee88eb](https://github.com/humexxx/allstars-galaxy/commit/4ee88eba4172b0aa944244ee2536e59d9d3b4fa8))
+* what the pre-merge review found in its own fixes ([b9cd3f4](https://github.com/humexxx/allstars-galaxy/commit/b9cd3f49a627d9a4cc99eed06e25d72d5306d301))
+* what the pre-merge review found in its own fixes ([743fe11](https://github.com/humexxx/allstars-galaxy/commit/743fe1174663bd32c73780521956c85781c42c2a))
+
+
+### Performance
+
+* **finance:** the plans list no longer checks for a default plan on every visit ([50bfa1d](https://github.com/humexxx/allstars-galaxy/commit/50bfa1d5ce32ee4bbe22339240667590626beb47))
+* **finance:** the sheet comparison reasons less, and its changes open by themselves ([8ae3902](https://github.com/humexxx/allstars-galaxy/commit/8ae39022f3b92911bc30e18831929bbafd0dce92))
+* **portal:** a page's reads leave together instead of one after another ([0fbb15f](https://github.com/humexxx/allstars-galaxy/commit/0fbb15fac56ab5580c9383c300bb145110cec15c))
+* **portal:** load the journal's charts and each sport's view only when opened ([d5540b1](https://github.com/humexxx/allstars-galaxy/commit/d5540b17c396bd95d3f17fd81520430c7077adf2))
+* **portal:** pause mascots out of sight, resize trip photos, read less on plan pages ([d04e329](https://github.com/humexxx/allstars-galaxy/commit/d04e32990ed7f072df7d073229e75689056f05b9))
+* **ui:** assistants default to Haiku at low effort, and a chat warms its cache on opening ([26c8300](https://github.com/humexxx/allstars-galaxy/commit/26c83002ae51886e9cc96bf008e7b901eefa1880))
+
+
+### Reverts
+
+* **finance:** the Google Sheet card stays hidden until Google sign-in is set up ([76daceb](https://github.com/humexxx/allstars-galaxy/commit/76daceb535ded5ed9b6c854ba4a5395ce419f624))
+
+
+### Refactor
+
+* **portal:** one dev tool plays the greeting change and then runs the check ([3da46b4](https://github.com/humexxx/allstars-galaxy/commit/3da46b4e00b133413e3c6f107087c4878879d3c0))
+* **portfolio:** drop the sparkline nothing draws any more ([8bf9026](https://github.com/humexxx/allstars-galaxy/commit/8bf90260862fe24a5715cdbce024a269ca62ef8e))
+* **travel:** the dashboard trips drop the price, payments, extra list and hover lift ([229a058](https://github.com/humexxx/allstars-galaxy/commit/229a0588f924e4fa5e78cf4cf5640228e824e30b))
+
 ## [0.24.2](https://github.com/humexxx/allstars-galaxy/compare/v0.24.1...v0.24.2) (2026-12-04)
 
 

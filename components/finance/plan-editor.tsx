@@ -18,7 +18,6 @@ import {
   RotateCcw,
   Star,
   Table2,
-  TriangleAlert,
   Unlink,
   Zap,
 } from "lucide-react";
@@ -57,6 +56,8 @@ import { useRegisterDevTool } from "@/components/dev-tools/dev-tools-context";
 import { runDailySnapshotsAction } from "@/app/actions/dev-tools";
 
 import { ConfirmationDialog } from "./confirmation-dialog";
+import { PlanSheetCard } from "./sheet/plan-sheet-card";
+import { ConfirmationWarningButton, useDailyConfirmation } from "./confirmation-due";
 import { FinancialHealthDonut } from "./financial-health-donut";
 import { PlanLineEditor } from "./plan-line-editor";
 import { PlanDebtEditor } from "./plan-debt-editor";
@@ -148,6 +149,7 @@ import type {
   StrategyComparison,
   TodayState,
 } from "@/types/finance";
+import type { PlanSheetSetup } from "@/types/plan-sheet";
 import { changeBaseline, checkpointLabels } from "@/lib/finance/dashboard";
 import { CountUpCurrency } from "./count-up";
 import { DeltaChip } from "./delta-chip";
@@ -271,6 +273,12 @@ type PlanEditorProps = {
   /** The account runs investment methods: only then does the Portfolio card
    *  break the managed margin out from its own money. */
   managesMoney?: boolean;
+  /** The plan's Google Sheet link; null where spreadsheet checks are not available. */
+  sheetSetup?: PlanSheetSetup | null;
+  /** `?google=`, as the Google sign-in left it. */
+  googleSignIn?: string;
+  /** The tab the page opens on: Settings when it returns from the Google sign-in. */
+  initialTab?: "overview" | "setup" | "settings";
 };
 
 export function PlanEditor({
@@ -297,6 +305,9 @@ export function PlanEditor({
   trading = null,
   portfolioOn = true,
   managesMoney = false,
+  sheetSetup = null,
+  googleSignIn,
+  initialTab = "overview",
 }: PlanEditorProps) {
   const router = useRouter();
   const [isPending, startTransition] = useTransition();
@@ -469,7 +480,7 @@ export function PlanEditor({
   // Controlled tab value. Overview is the primary surface (it hosts the
   // Graph / Table / Calendar view-switcher); Setup / Settings are reached via
   // the More dropdown.
-  const [tab, setTab] = useState<"overview" | "setup" | "settings">("overview");
+  const [tab, setTab] = useState<"overview" | "setup" | "settings">(initialTab);
   const setupTabRef = useRef<HTMLButtonElement>(null);
 
   // The payoff comparison is drawn inside the Settings form's Debt
@@ -501,8 +512,11 @@ export function PlanEditor({
   // can be exercised on demand. The helper is built once via useState so it
   // keeps a stable identity (useRegisterDevTool re-registers on identity
   // change, which would loop with an inline object).
-  const [confirmOpen, setConfirmOpen] = useState(false);
-  const openConfirmation = useCallback(() => setConfirmOpen(true), [setConfirmOpen]);
+  // Opens by itself once a day while the main plan's period is unconfirmed,
+  // as on the dashboard: a skip there or here holds for both until tomorrow.
+  const confirmation = useDailyConfirmation(plan.id, plan.isMain && confirmationDue);
+  const confirmOpen = confirmation.open;
+  const openConfirmation = confirmation.show;
   const [forceConfirmationTool] = useState(() => ({
     id: "finance:force-confirmation",
     kind: "action" as const,
@@ -511,7 +525,7 @@ export function PlanEditor({
       "Open the monthly confirmation + balance-update dialog now, ignoring the confirmation day and the per-day dismiss.",
     section: "Finance",
     icon: ClipboardCheck,
-    onRun: () => setConfirmOpen(true),
+    onRun: openConfirmation,
   }));
   useRegisterDevTool(forceConfirmationTool);
 
@@ -900,7 +914,9 @@ export function PlanEditor({
       <TabsContent
         value="settings"
         forceMount
-        className="flex flex-col gap-6 data-[state=inactive]:hidden"
+        // One column for every card: the form is a reading width, and cards
+        // left at full width beside it looked like a different page.
+        className="flex w-full max-w-3xl flex-col gap-6 data-[state=inactive]:hidden"
       >
         <MainPlanToggle plan={plan} wrap={wrap} pending={isPending} />
         {plan.basedOnPlanId && (
@@ -947,6 +963,7 @@ export function PlanEditor({
             </CardContent>
           </Card>
         )}
+        {sheetSetup && <PlanSheetCard planId={plan.id} setup={sheetSetup} signInResult={googleSignIn} />}
         {/* Always mounted, so re-seeded by key: whenever what the form was
             given changes on the server (a save, the assistant, the strategy),
             a form left as it was would save the old
@@ -983,8 +1000,12 @@ export function PlanEditor({
           otherwise never reach it (and a new debt was confirmed at $0). */}
       {confirmOpen && (
         <ConfirmationDialog
-          open={confirmOpen}
-          onOpenChange={setConfirmOpen}
+          open
+          onOpenChange={(next) => {
+            if (!next) confirmation.close();
+          }}
+          onSkip={confirmation.dismissForToday}
+          onSaved={confirmation.dismissForToday}
           planId={plan.id}
           planName={plan.name}
           monthLabel={confirmDialogLabel}
@@ -1661,8 +1682,8 @@ function ProjectionPanel({
   const changeFrom = changeBaseline(
     // A skipped period is a straight-line guess, never a baseline.
     chartSeries.points.slice(0, chartSeries.pastCount).filter((p) => !p.skipped),
-    (p) => checkpointLabels(p.date).time,
-    (p) => checkpointLabels(p.date),
+    (p) => checkpointLabels(p).time,
+    (p) => checkpointLabels(p),
     lastConfirmedDay,
     now,
     effAnchor
@@ -1673,22 +1694,7 @@ function ProjectionPanel({
   // step up for a thumb), so the cluster wraps as one row height.
   const viewControls = (
     <div className="flex flex-wrap items-center gap-2">
-      {confirmationDue && onConfirmToday && (
-        <Tooltip>
-          <TooltipTrigger asChild>
-            <Button
-              variant="outline"
-              size="icon-sm"
-              onClick={onConfirmToday}
-              aria-label="This period isn't confirmed yet: confirm your balances"
-              className="text-warning"
-            >
-              <TriangleAlert />
-            </Button>
-          </TooltipTrigger>
-          <TooltipContent>This period isn&apos;t confirmed yet — confirm your balances</TooltipContent>
-        </Tooltip>
-      )}
+      {confirmationDue && onConfirmToday && <ConfirmationWarningButton onClick={onConfirmToday} />}
       <ViewSwitcher value={view} onChange={goView} />
     </div>
   );

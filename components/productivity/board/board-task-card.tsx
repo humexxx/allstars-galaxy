@@ -23,6 +23,7 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
+import { TaskCheck } from "../task-check";
 import { TaskDialog } from "./task-dialog";
 import { dayKey, dueTone, formatDueDay, type DueTone } from "./due-date";
 import type { BoardColumn, BoardTask, TaskPriority } from "@/types";
@@ -44,6 +45,8 @@ type BoardTaskCardProps = {
   day?: string;
   onDelete?: (taskId: string) => Promise<void>;
   onUpdate?: (taskId: string, data: CreateBoardTaskData) => Promise<string | undefined>;
+  /** The card's check: finish the task, or reopen a finished one. */
+  onToggleDone?: (taskId: string) => void;
   /** On an earlier day's board: put this open task on today's. */
   onMoveToToday?: (taskId: string) => Promise<void>;
 };
@@ -71,6 +74,7 @@ export function BoardTaskCard({
   day,
   onDelete,
   onUpdate,
+  onToggleDone,
   onMoveToToday,
 }: BoardTaskCardProps): React.ReactElement {
   const [editing, setEditing] = useState(false);
@@ -119,11 +123,10 @@ export function BoardTaskCard({
       ref={setNodeRef}
       style={style}
       className={cn(
-        "group relative flex gap-1 rounded-lg border bg-card py-3 pr-2 pl-2 shadow-sm transition-shadow",
+        "group relative flex gap-1 rounded-lg border bg-card py-3 pr-2 pl-2 shadow-sm transition-colors",
         isDragging && "opacity-40",
         isOverlay && "shadow-lg ring-1 ring-primary/30",
-        isOptimistic && "opacity-70",
-        !isOverlay && "hover:shadow-md"
+        isOptimistic && "opacity-70"
       )}
     >
       {priorityStyle ? (
@@ -146,6 +149,16 @@ export function BoardTaskCard({
       >
         <GripVertical className="size-4" aria-hidden="true" />
       </button>
+
+      {onToggleDone || isOverlay ? (
+        <TaskCheck
+          done={isDone}
+          onToggle={() => onToggleDone?.(task.id)}
+          label={isDone ? `Reopen ${task.title}` : `Finish ${task.title}`}
+          disabled={isOptimistic}
+          className="mt-0.5 mr-1"
+        />
+      ) : null}
 
       <div className="flex min-w-0 flex-1 flex-col gap-1.5">
         <div className="flex items-start justify-between gap-2">

@@ -1,6 +1,7 @@
 import "server-only";
 
 import { db } from "@/db";
+import { Refusal } from "@/lib/errors/refusal";
 import { boardColumns, boardTasks, roadPathCheckIns } from "@/db/schema";
 import { eq, and, asc, desc, gt, lt, ne, inArray, isNull, sql } from "drizzle-orm";
 import type { BoardColumn, BoardTask, BoardTaskWithColumn, CarryOverTask } from "@/types";
@@ -366,6 +367,43 @@ export async function reorderTask(
   });
 
   return getBoardTask(taskId, userId);
+}
+
+/**
+ * Tick a task off or untick it, as dragging it would: to the end of the Done
+ * column, or back to the end of the board's first open column. Null when the
+ * task is not the caller's; a board with no column to move it to is refused.
+ */
+export async function setTaskDone(
+  taskId: string,
+  userId: string,
+  done: boolean
+): Promise<BoardTaskWithColumn | null> {
+  const task = await getBoardTask(taskId, userId);
+  if (!task) return null;
+  if (task.column.isDone === done) return task;
+  const columns = await getBoardColumns(userId);
+  const destination = columns.find((column) => column.isDone === done);
+  if (!destination) {
+    throw new Refusal(done ? "Choose a Done column first" : "No open column to move it back to");
+  }
+  return reorderTask(taskId, userId, destination.id, Number.MAX_SAFE_INTEGER);
+}
+
+/** The task a habit put on one day's board, if it is there. */
+export async function getHabitTaskForDay(
+  userId: string,
+  roadPathId: string,
+  day: string
+): Promise<BoardTask | null> {
+  const task = await db.query.boardTasks.findFirst({
+    where: and(
+      eq(boardTasks.userId, userId),
+      eq(boardTasks.roadPathId, roadPathId),
+      eq(boardTasks.boardDate, day)
+    ),
+  });
+  return task ?? null;
 }
 
 export async function getNextTaskOrder(columnId: string, userId: string, day: string): Promise<number> {

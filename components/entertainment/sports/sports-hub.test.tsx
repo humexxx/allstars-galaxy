@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { act, fireEvent, render, screen, within } from "@testing-library/react";
-import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
+import { afterEach, beforeAll, beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
 
 import { F1_DATA } from "@/lib/data/sports/f1";
 import { getFootballLeague } from "@/lib/data/sports/football";
@@ -10,6 +10,23 @@ import type { SportId } from "@/types/sports";
 
 import { forgetSeenSports, rememberSport, seenKey } from "./seen-sports";
 import { SportsHub } from "./sports-hub";
+
+// The hub loads each sport's view on demand. Here they are loaded before the
+// first test, so a view is on screen in the render that asks for it.
+vi.mock("next/dynamic", async () => {
+  const { createElement } = await import("react");
+  return {
+    default: (loader: () => Promise<React.ComponentType<object>>) => {
+      let Loaded: React.ComponentType<object> | null = null;
+      void loader().then((component) => {
+        Loaded = component;
+      });
+      return function Dynamic(props: object): React.ReactElement | null {
+        return Loaded ? createElement(Loaded, props) : null;
+      };
+    },
+  };
+});
 
 const push = vi.fn();
 vi.mock("next/navigation", () => ({
@@ -54,6 +71,11 @@ function renderHub(
 ): ReturnType<typeof render> {
   return render(hub(activeSport, payload, viewerId));
 }
+
+beforeAll(async () => {
+  await vi.dynamicImportSettled();
+  await new Promise((resolve) => setTimeout(resolve, 0));
+});
 
 beforeEach(() => {
   forgetSeenSports();

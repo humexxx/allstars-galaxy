@@ -1,3 +1,5 @@
+import { sheetSyncAvailable } from "@/components/finance/sheet/sheet-sync-host";
+import { getPlanSheetSetup } from "@/lib/services/plan-sheet-service";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 
@@ -11,7 +13,7 @@ import { getDisabledModules, requireModulePage } from "@/lib/services/module-acc
 import { getUserPreferences } from "@/lib/services/user-preferences-service";
 import {
   compareDebtStrategies,
-  getPlanWithLines,
+  findUserPlanWithLines,
   projectPlan,
   projectionOptionsFor,
 } from "@/lib/services/finance-plan-service";
@@ -36,7 +38,7 @@ export const dynamic = "force-dynamic";
 
 type PageProps = {
   params: Promise<{ id: string }>;
-  searchParams: Promise<{ view?: string | string[] }>;
+  searchParams: Promise<{ view?: string | string[]; tab?: string | string[]; google?: string | string[] }>;
 };
 
 type Ghost = {
@@ -68,7 +70,7 @@ async function loadProjections(
 ): Promise<PlanProjections> {
   // A scenario opens on its base plan's as-of day, so an unchanged scenario
   // and its base project identically (see `compareScenario`).
-  const basePlan = plan.basedOnPlanId ? await getPlanWithLines(plan.basedOnPlanId, userId) : null;
+  const basePlan = plan.basedOnPlanId ? await findUserPlanWithLines(plan.basedOnPlanId, userId) : null;
   const baseRaw = basePlan ? calibratePlan(basePlan, null, { timeZone }) : null;
   const calibration = { timeZone, asOfFallback: baseRaw?.asOf ?? null };
   const rawPlan = calibratePlan(plan, null, calibration);
@@ -105,19 +107,22 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
   // A non-uuid would reach Postgres as a cast error and a 500.
   if (!idSchema.safeParse(id).success) return { title: "Plan" };
   const ctx = await requireModulePage("plans");
-  const plan = await getPlanWithLines(id, ctx.effectiveUserId);
+  const plan = await findUserPlanWithLines(id, ctx.effectiveUserId);
   return {
     title: plan ? plan.name : "Plan",
   };
 }
 
 export default async function PlanDetailPage({ params, searchParams }: PageProps) {
-  const [{ id }, { view: viewParam }] = await Promise.all([params, searchParams]);
+  const [{ id }, { view: viewParam, tab: tabParam, google: googleParam }] = await Promise.all([
+    params,
+    searchParams,
+  ]);
   if (!idSchema.safeParse(id).success) notFound();
   const ctx = await requireModulePage("plans");
   const userId = ctx.effectiveUserId;
   const [plan, timeZone, off] = await Promise.all([
-    getPlanWithLines(id, userId),
+    findUserPlanWithLines(id, userId),
     getRequestTimeZone(),
     getDisabledModules(userId),
   ]);
@@ -140,13 +145,14 @@ export default async function PlanDetailPage({ params, searchParams }: PageProps
     trading,
     managesMoney,
     portfolioHistory,
+    sheetSetup,
   ] = await Promise.all([
     loadProjections(plan, userId, now, timeZone),
     getUserPreferences(userId),
     listInvestmentMethods({ includeDisabled: true }),
     // Real recorded history for the chart's past. 36 months covers the
     // largest horizon's ~25% past budget.
-    getRecentMonthlySnapshots(plan.id, userId, 36, now, plan.confirmationDayOfMonth),
+    getRecentMonthlySnapshots(plan, userId, 36, now, plan.confirmationDayOfMonth),
     // Only the main plan is confirmed; the warning beside its chart says when
     // the current period still waits for one.
     plan.isMain ? getConfirmationStatus(plan, userId, now).then((s) => s.isDue) : false,
@@ -164,6 +170,8 @@ export default async function PlanDetailPage({ params, searchParams }: PageProps
     // portfolio series when the plan includes the portfolio. Calibration
     // never changes `includePortfolio`, so the raw plan answers it.
     plan.includePortfolio && portfolioOn ? portfolioHistoryOf(userId) : [],
+    // The Google Sheet card, where spreadsheet checks can run at all.
+    sheetSyncAvailable().then((on) => (on ? getPlanSheetSetup(userId, plan.id) : null)),
   ]);
   const { view, rawPlan, rawOptions, ghost } = projections;
   const { baseline, projection, options, today } = view;
@@ -215,6 +223,9 @@ export default async function PlanDetailPage({ params, searchParams }: PageProps
         portfolioOn={portfolioOn}
         managesMoney={managesMoney}
         initialView={parsePlanView(viewParam)}
+        sheetSetup={sheetSetup}
+        googleSignIn={typeof googleParam === "string" ? googleParam : undefined}
+        initialTab={tabParam === "settings" ? "settings" : "overview"}
       />
     </section>
   );

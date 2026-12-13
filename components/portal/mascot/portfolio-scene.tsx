@@ -48,10 +48,130 @@ const FALLS = POURS.map((_, i) => 60.5 + i * 2);
 const CHEER: [number, number] = [70, 82];
 const CLEAR: [number, number] = [92, 96];
 
+/** Each hop of the cheer: [take-off, landing]. */
+const JUMPS: [number, number][] = [
+  [CHEER[0] + 1, CHEER[0] + 4],
+  [CHEER[0] + 4, CHEER[0] + 7],
+];
+
+/** How far the can is turned from the hero at rest: the shoulder's share plus the elbow's. */
 const ARM = -95;
+const SHOULDER = -70;
+const ELBOW = ARM - SHOULDER;
 const ARM_POUR = -115;
 /** The can's own turn while pouring, on top of the arm's. */
 const TILT = 55;
+const FAR_ARM = -70;
+const FAR_ELBOW = -30;
+
+const pose = (lean: number, sx = 1, sy = 1, drop = 0): string =>
+  `transform: translate(0px, ${drop}px) rotate(${lean}deg) scale(${sx}, ${sy})`;
+
+type Leap = { still: string; crouch: string; push: string; air: string; land: string };
+
+/** One part's share of every hop: it gathers, pushes off, hangs and takes the landing. */
+function leapFrames({ still, crouch, push, air, land }: Leap): Frame[] {
+  return JUMPS.flatMap(([start, end], i): Frame[] => {
+    const chained = i > 0 && JUMPS[i - 1][1] === start;
+    const chains = i < JUMPS.length - 1 && JUMPS[i + 1][0] === end;
+    const frames: Frame[] = chained
+      ? []
+      : [
+          [start - 0.5, still],
+          [start + 0.3, crouch],
+        ];
+    frames.push([start + 0.9, push], [(start + end) / 2, air], [end, land]);
+    if (!chains) frames.push([end + 0.9, still]);
+    return frames;
+  });
+}
+
+/** A joint's part in every pour: it draws back first, then holds the pour. */
+function reachFrames(rest: number, back: number, pour: number): Frame[] {
+  return POURS.flatMap(([a, b]): Frame[] => [
+    [a - 3, rot(rest)],
+    [a - 1.7, rot(back)],
+    [a, rot(pour)],
+    [b, rot(pour)],
+    [b + 3, rot(rest)],
+  ]);
+}
+
+function cycle(rest: number, ...parts: Frame[][]): Frame[] {
+  return [[0, rot(rest)], ...parts.flat(), [100, rot(rest)]];
+}
+
+function farArmFrames(): Frame[] {
+  return cycle(FAR_ARM, reachFrames(FAR_ARM, FAR_ARM, -52), [
+    [CHEER[0], rot(FAR_ARM)],
+    [CHEER[0] + 2.5, rot(-165)],
+    [CHEER[0] + 5, rot(-145)],
+    [CHEER[0] + 7.5, rot(-165)],
+    [CHEER[1] - 3, rot(-165)],
+    [CHEER[1], rot(FAR_ARM)],
+  ]);
+}
+
+function farForeFrames(): Frame[] {
+  return cycle(FAR_ELBOW, reachFrames(FAR_ELBOW, FAR_ELBOW, -52), [
+    [CHEER[0], rot(FAR_ELBOW)],
+    [CHEER[0] + 2.5, rot(-5)],
+    [CHEER[0] + 5, rot(-40)],
+    [CHEER[0] + 7.5, rot(-5)],
+    [CHEER[1] - 3, rot(-10)],
+    [CHEER[1], rot(FAR_ELBOW)],
+  ]);
+}
+
+/**
+ * The body behind the can: it draws back before each pour and leans into it,
+ * tips back to watch the tree shake, and gathers and stretches around the cheer.
+ */
+function bodyFrames(): Frame[] {
+  const still = pose(0);
+  return [
+    [0, still],
+    ...POURS.flatMap(([a, b]): Frame[] => [
+      [a - 3, still],
+      [a - 1.7, pose(-3, 0.99, 1.02)],
+      [a, pose(2.5, 1.02, 0.98)],
+      [a + 1.5, pose(2)],
+      [b, pose(2)],
+      [b + 1.5, pose(-1)],
+      [b + 3, still],
+    ]),
+    [SHAKE - 5, still],
+    [SHAKE - 2, pose(-3)],
+    [SHAKE, pose(-3)],
+    [SHAKE + 1, pose(-5, 0.99, 1.02)],
+    [SHAKE + 5, pose(-3)],
+    [CHEER[0], pose(-2.5)],
+    ...leapFrames({
+      still,
+      crouch: pose(-3, 1.03, 0.95, 1),
+      push: pose(0, 0.98, 1.04),
+      air: pose(-2, 0.99, 1.02),
+      land: pose(0, 1.04, 0.95, 0.6),
+    }),
+    [100, still],
+  ];
+}
+
+function legFrames(near: boolean): Frame[] {
+  return cycle(
+    0,
+    reachFrames(0, near ? 2 : 0, near ? -6 : -3),
+    leapFrames({ still: rot(0), crouch: rot(near ? -20 : -16), push: rot(0), air: rot(near ? -6 : 5), land: rot(near ? -14 : -11) }),
+  );
+}
+
+function shinFrames(near: boolean): Frame[] {
+  return cycle(
+    0,
+    reachFrames(0, 0, near ? 12 : 6),
+    leapFrames({ still: rot(0), crouch: rot(40), push: rot(0), air: rot(near ? 16 : 8), land: rot(28) }),
+  );
+}
 
 function pourFrames(rest: number, pour: number): Frame[] {
   return [
@@ -122,22 +242,16 @@ function basketFrames(): Frame[] {
 }
 
 const STYLES = [
-  loop("pf-arm", pourFrames(ARM, ARM_POUR), rot(ARM)),
+  loop("pf-body", bodyFrames(), "transform-origin: 0px 0px;"),
+  loop("pf-arm", cycle(SHOULDER, reachFrames(SHOULDER, -64, ARM_POUR)), rot(SHOULDER)),
+  loop("pf-fore", cycle(ELBOW, reachFrames(ELBOW, -44, 0)), rot(ELBOW)),
   loop("pf-can", pourFrames(0, TILT)),
-  loop(
-    "pf-far",
-    [
-      [0, rot(-70)],
-      [CHEER[0], rot(-70)],
-      [CHEER[0] + 2.5, rot(-165)],
-      [CHEER[0] + 5, rot(-145)],
-      [CHEER[0] + 7.5, rot(-165)],
-      [CHEER[1] - 3, rot(-165)],
-      [CHEER[1], rot(-70)],
-      [100, rot(-70)],
-    ],
-    rot(-70),
-  ),
+  loop("pf-far", farArmFrames(), rot(FAR_ARM)),
+  loop("pf-far-fore", farForeFrames(), rot(FAR_ELBOW)),
+  loop("pf-leg-near", legFrames(true)),
+  loop("pf-leg-far", legFrames(false)),
+  loop("pf-shin-near", shinFrames(true)),
+  loop("pf-shin-far", shinFrames(false)),
   loop("pf-head", [
     [0, rot(4)],
     [SHAKE - 5, rot(4)],
@@ -293,19 +407,27 @@ export function PortfolioScene({ character, className }: { character?: MascotCha
         <g transform={`translate(${HERO_X} 0)`}>
           <Shadow />
           <g className="ctxa-loop pf-hop">
-            <Hero character={character}
-              face="happy"
-              arm="ctxa-loop pf-arm"
-              farArm="ctxa-loop pf-far"
-              head="ctxa-loop pf-head"
-              tool={
-                <g transform={`translate(-0.8 -15) rotate(${-ARM})`}>
-                  <g className="ctxa-loop pf-can">
-                    <WateringCan />
+            <g className="ctxa-loop pf-body">
+              <Hero character={character}
+                face="happy"
+                arm="ctxa-loop pf-arm"
+                farArm="ctxa-loop pf-far"
+                head="ctxa-loop pf-head"
+                nearLeg="ctxa-loop pf-leg-near"
+                farLeg="ctxa-loop pf-leg-far"
+                forearm="ctxa-loop pf-fore"
+                farForearm="ctxa-loop pf-far-fore"
+                nearShin="ctxa-loop pf-shin-near"
+                farShin="ctxa-loop pf-shin-far"
+                tool={
+                  <g transform={`translate(-0.8 -15) rotate(${-ARM})`}>
+                    <g className="ctxa-loop pf-can">
+                      <WateringCan />
+                    </g>
                   </g>
-                </g>
-              }
-            />
+                }
+              />
+            </g>
           </g>
           <g transform={`translate(${SPOUT[0]} ${SPOUT[1]})`}>
             <g className="ctxa-loop pf-water">

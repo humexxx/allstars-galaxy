@@ -91,3 +91,41 @@ export function emulatedChangeSet(trip: TripWithRelations): TravelChangeSetInput
 
   return { summary: `Emulated changes to ${trip.title}`.slice(0, 200), changes };
 }
+
+/**
+ * The same, from the trips list, where there is no trip to change: a whole
+ * trip made from nothing, with the bookings and plans a real request brings,
+ * a month and a half from `today` so it lands among the upcoming ones.
+ */
+export function emulatedNewTrip(today: string): TravelChangeSetInput {
+  const start = shiftDay(today, 45);
+  const day = (n: number): string => shiftDay(start, n);
+  const ref = "emulated";
+  const items: Extract<Change, { op: "add_item" }>["item"][] = [
+    { title: "SJO → LIS", category: "flight", scheduledOn: day(0), endsOn: day(5), fromCode: "SJO", toCode: "LIS", roundTrip: true, price: "980.00", priceUnit: "per_person" },
+    { title: "Hotel Bairro Alto", category: "lodging", scheduledOn: day(0), endsOn: day(5), price: "210.00", priceUnit: "per_night" },
+    { title: "Tram 28 and the Alfama on foot", category: "activity", scheduledOn: day(1) },
+    { title: "Dinner at Time Out Market", category: "food", scheduledOn: day(1), price: "60.00", priceMax: "90.00", priceUnit: "total" },
+    { title: "Train to Sintra", category: "transport", scheduledOn: day(2), fromCode: "Lisbon", toCode: "Sintra", price: "12.00", priceUnit: "per_person" },
+    { title: "Pena Palace", category: "activity", scheduledOn: day(2), price: "20.00", priceUnit: "per_person" },
+    { title: "Pastéis de Belém", category: "food", scheduledOn: day(3) },
+    { title: "Sunset on the Tagus", category: "activity", scheduledOn: day(4), price: "45.00", priceUnit: "per_person" },
+  ];
+  return {
+    summary: `Lisbon (emulated), ${items.length} plans`,
+    changes: [
+      {
+        op: "create_trip",
+        ref,
+        trip: {
+          title: "Lisbon (emulated)",
+          destination: "Lisbon, Portugal",
+          description: "Made by the dev drawer to test how the assistant creates a trip.",
+          startDate: start,
+          endDate: day(5),
+        },
+      },
+      ...items.map((item): Change => ({ op: "add_item", tripRef: ref, item })),
+    ],
+  };
+}

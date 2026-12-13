@@ -97,6 +97,7 @@ import {
   initializeDefaultColumns,
   moveTaskToDay,
   reorderTask,
+  setTaskDone,
   setDoneColumn,
   updateBoardTask,
 } from "./board-service";
@@ -110,8 +111,8 @@ const TODO: BoardColumn = {
   name: "Todo",
   order: 0,
   isDone: false,
-  createdAt: null,
-  updatedAt: null,
+  createdAt: new Date(0),
+  updatedAt: new Date(0),
 };
 const WORKING: BoardColumn = { ...TODO, id: "c-working", name: "Working", order: 1 };
 const DONE: BoardColumn = { ...TODO, id: "c-done", name: "Done", order: 2, isDone: true };
@@ -130,8 +131,8 @@ function task(overrides: Partial<BoardTask> = {}): BoardTask & { column: BoardCo
     dueDate: null,
     completedAt: null,
     carryOverDeclinedAt: null,
-    createdAt: null,
-    updatedAt: null,
+    createdAt: new Date(0),
+    updatedAt: new Date(0),
     ...overrides,
   };
   const column = [TODO, WORKING, DONE].find((c) => c.id === base.columnId) ?? TODO;
@@ -508,5 +509,54 @@ describe("moveTaskToDay", () => {
       TODO.id,
       "2026-10-12",
     ]);
+  });
+});
+
+describe("setTaskDone", () => {
+  it("moves an open task to the end of the Done column and checks its habit in", async () => {
+    tasksFindFirst
+      .mockResolvedValueOnce(task({ roadPathId: "rp-1" }))
+      .mockResolvedValueOnce(task({ roadPathId: "rp-1" }))
+      .mockResolvedValueOnce(task({ columnId: DONE.id }));
+    columnsFindMany.mockResolvedValueOnce([TODO, WORKING, DONE]);
+    columnsFindFirst.mockResolvedValueOnce(DONE);
+    selectRows.mockReturnValueOnce([{}, {}]);
+
+    await setTaskDone("t-1", USER_ID, true);
+
+    const move = writesTo("board_tasks", "update").at(-2);
+    expect(move?.values).toEqual(expect.objectContaining({ columnId: DONE.id, order: 2 }));
+    expect(writesTo("road_path_check_ins", "insert")).toHaveLength(1);
+  });
+
+  it("reopens a finished task into the first open column", async () => {
+    const finished = task({ columnId: DONE.id, completedAt: new Date() });
+    tasksFindFirst
+      .mockResolvedValueOnce({ ...finished, column: DONE })
+      .mockResolvedValueOnce({ ...finished, column: DONE })
+      .mockResolvedValueOnce(task());
+    columnsFindMany.mockResolvedValueOnce([TODO, WORKING, DONE]);
+    columnsFindFirst.mockResolvedValueOnce(TODO);
+    selectRows.mockReturnValueOnce([]);
+
+    await setTaskDone("t-1", USER_ID, false);
+
+    const move = writesTo("board_tasks", "update").at(-2);
+    expect(move?.values).toEqual(expect.objectContaining({ columnId: TODO.id, order: 0 }));
+  });
+
+  it("leaves a task already where it is asked to be, and answers null for one that is not the caller's", async () => {
+    tasksFindFirst.mockResolvedValueOnce(task()).mockResolvedValueOnce(undefined);
+
+    await setTaskDone("t-1", USER_ID, false);
+    expect(await setTaskDone("t-2", USER_ID, true)).toBeNull();
+    expect(writes).toEqual([]);
+  });
+
+  it("refuses when the board has no Done column", async () => {
+    tasksFindFirst.mockResolvedValueOnce(task());
+    columnsFindMany.mockResolvedValueOnce([TODO, WORKING]);
+
+    await expect(setTaskDone("t-1", USER_ID, true)).rejects.toThrow("Choose a Done column first");
   });
 });

@@ -29,7 +29,7 @@ const METHOD = {
   riskLevel: "Low",
   monthlyRoi: "0.7000",
   enabled: true,
-  createdAt: null,
+  createdAt: new Date(0),
   updatedAt: new Date("2026-01-01"),
 } as Data["methods"][number];
 

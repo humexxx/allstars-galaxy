@@ -1,6 +1,6 @@
 "use server";
 
-import { revalidatePath } from "next/cache";
+import { refresh, revalidatePath } from "next/cache";
 
 import { safe, type ActionResult } from "@/lib/actions/safe";
 import { logImpersonatedMutation } from "@/lib/services/impersonation";
@@ -29,7 +29,7 @@ export async function saveConfirmationAction(
     revalidatePath(`/portal/finance/plans/${parsed.data.planId}`);
     // The dashboard hosts the prompt and the calibrated finance card; without
     // this it kept showing pre-confirmation numbers and "still due".
-    revalidatePath("/portal");
+    refresh();
     return { success: true };
   });
 }

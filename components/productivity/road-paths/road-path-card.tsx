@@ -14,9 +14,18 @@ import {
 import { Badge } from "@/components/ui/badge";
 import { Mono, Text } from "@/components/ui/typography";
 import { cn } from "@/lib/utils";
-import { dayStatus, habitOf, habitStats, hasSchedule, scheduleLabel } from "@/lib/productivity/habit";
+import {
+  addDays,
+  dayStatus,
+  habitOf,
+  habitStats,
+  hasSchedule,
+  nextDueDay,
+  scheduleLabel,
+} from "@/lib/productivity/habit";
 import type { RoadPathWithCheckIns } from "@/types";
 
+import { HabitCheckIn } from "./habit-check-in";
 import { HabitWeek } from "./habit-days";
 import { RoadPathMenu } from "./road-path-menu";
 
@@ -37,7 +46,8 @@ export function RoadPathCard({ roadPath, today, timeZone, dragHandle }: RoadPath
   // A path from before road paths were habits only may have no days yet.
   const scheduled = hasSchedule(habit);
   const stats = scheduled ? habitStats(habit, checkIns, today) : null;
-  const dueToday = scheduled && dayStatus(habit, today, new Set(checkIns), today) === "due";
+  const status = scheduled ? dayStatus(habit, today, new Set(checkIns), today) : "outside";
+  const dueToday = status === "due";
 
   return (
     // The title is the link; its ::after stretches over the whole card so the
@@ -75,28 +85,38 @@ export function RoadPathCard({ roadPath, today, timeZone, dragHandle }: RoadPath
         )}
 
         {stats ? (
-          <div className="flex items-end justify-between gap-3">
-            <HabitWeek habit={habit} checkIns={checkIns} today={today} />
-            <div className="flex flex-col items-end gap-0.5 text-right">
-              <Text weight="medium" as="span" className="inline-flex items-center gap-1">
-                <Flame
-                  className={cn("size-4", stats.currentStreak > 0 ? "text-warning" : "text-muted-foreground")}
-                  aria-hidden="true"
-                />
-                <Mono>{stats.currentStreak}</Mono>
-                <span className="sr-only">in a row</span>
-              </Text>
-              <Text variant="small" as="span">
-                {stats.completionRate === null ? (
-                  dueToday ? "Due today" : "Nothing due yet"
-                ) : (
-                  <>
-                    <Mono>{Math.round(stats.completionRate * 100)}%</Mono> done
-                  </>
-                )}
-              </Text>
+          <>
+            {!completed && (
+              <HabitCheckIn
+                roadPathId={roadPath.id}
+                title={roadPath.title}
+                status={status === "due" ? "due" : status === "done" ? "done" : "off"}
+                next={nextDueDay(habit, addDays(today, 1))}
+              />
+            )}
+            <div className="flex items-end justify-between gap-3 border-t pt-3">
+              <HabitWeek habit={habit} checkIns={checkIns} today={today} />
+              <div className="flex flex-col items-end gap-0.5 text-right">
+                <Text weight="semibold" as="span" className="inline-flex items-center gap-1">
+                  <Flame
+                    className={cn("size-4", stats.currentStreak > 0 ? "text-warning" : "text-muted-foreground")}
+                    aria-hidden="true"
+                  />
+                  <Mono>{stats.currentStreak}</Mono>
+                  <span className="sr-only">in a row</span>
+                </Text>
+                <Text variant="small" as="span">
+                  {stats.completionRate === null ? (
+                    dueToday ? "First one today" : "Nothing due yet"
+                  ) : (
+                    <>
+                      <Mono>{Math.round(stats.completionRate * 100)}%</Mono> done
+                    </>
+                  )}
+                </Text>
+              </div>
             </div>
-          </div>
+          </>
         ) : (
           <Text variant="small">No days picked yet: edit it to choose them.</Text>
         )}

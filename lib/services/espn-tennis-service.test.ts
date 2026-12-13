@@ -697,6 +697,36 @@ describe("fetchCalendarFromApi", () => {
     );
   });
 
+  it("adds next season's events once this one is down to its last", async () => {
+    vi.useFakeTimers({ now: new Date("2026-12-08T12:00:00Z"), toFake: ["Date"] });
+    const next = {
+      sections: [
+        { label: "Brisbane International", startDate: "2027-01-01T07:00Z", endDate: "2027-01-10T06:59Z", event: { $ref: ref("1-2027") } },
+      ],
+    };
+    const fetchMock = vi.fn(async (url: string) => respond(url.endsWith("dates=2027") ? next : CALENDAR));
+    vi.stubGlobal("fetch", fetchMock);
+    const seeds = await fetchCalendarFromApi(2026);
+    vi.useRealTimers();
+    expect(seeds).toHaveLength(4);
+    expect(seeds.at(-1)?.id).toBe("espn-1-2027-mens-singles");
+  });
+
+  it("asks for this season alone while it has more than its last events to go", async () => {
+    vi.useFakeTimers({ now: new Date("2026-06-01T12:00:00Z"), toFake: ["Date"] });
+    const later = (n: number) => ({
+      label: `Event ${n}`,
+      startDate: `2026-0${6 + n}-10T07:00Z`,
+      endDate: `2026-0${6 + n}-17T06:59Z`,
+      event: { $ref: ref(`90${n}-2026`) },
+    });
+    const fetchMock = vi.fn(async () => respond({ sections: [later(1), later(2), later(3), ...CALENDAR.sections] }));
+    vi.stubGlobal("fetch", fetchMock);
+    await fetchCalendarFromApi(2026);
+    vi.useRealTimers();
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+  });
+
   it("falls back to the previous season while the new one is empty", async () => {
     // January: `?dates=2027` answered with no sections at all.
     const fetchMock = vi.fn(async (url: string) =>

@@ -41,6 +41,8 @@ type BoardColumnProps = {
   onDeleteColumn: (columnId: string) => Promise<void>;
   onDeleteTask: (taskId: string) => Promise<void>;
   onUpdateTask: (taskId: string, data: CreateBoardTaskData) => Promise<string | undefined>;
+  /** The card's check: finish the task, or reopen a finished one. */
+  onToggleDone: (taskId: string) => void;
   onSetDoneColumn: (columnId: string) => Promise<void>;
   /** Present on an earlier day's board: puts an open task on today's. */
   onMoveToToday?: (taskId: string) => Promise<void>;
@@ -61,6 +63,7 @@ export function BoardColumn({
   onDeleteColumn,
   onDeleteTask,
   onUpdateTask,
+  onToggleDone,
   onSetDoneColumn,
   onMoveToToday,
   isDimmed = false,
@@ -243,6 +246,7 @@ export function BoardColumn({
               isDone={column.isDone}
               onDelete={onDeleteTask}
               onUpdate={onUpdateTask}
+              onToggleDone={onToggleDone}
               onMoveToToday={column.isDone ? undefined : onMoveToToday}
             />
           ))}
@@ -256,7 +260,7 @@ export function BoardColumn({
                 : "border-border text-muted-foreground"
             )}
           >
-            {isOver ? "Drop here" : "No tasks yet"}
+            {isOver ? "Drop here" : column.isDone ? "Finished tasks land here" : "No tasks yet"}
           </div>
         ) : null}
       </div>

@@ -30,8 +30,8 @@ const LOLESPORTS_BASE_URL = "https://esports-api.lolesports.com/persisted/gw";
 const LOLESPORTS_API_KEY = "0TvQnueqKa5mxJntVWt0w4LpLfEkrV1Ta8rQBb9Z";
 const REVALIDATE_SECONDS = 300;
 
-// A cold read is the leagues, seven leagues' tournaments, then a standings
-// and a schedule call (or two) each: twenty-odd calls, queued, not burst.
+// A cold read is the leagues, ten leagues' tournaments, then a standings
+// and a schedule call (or two) each: thirty-odd calls, queued, not burst.
 const lolesportsSlot = rateLimiter(10, 1_000);
 
 type TargetLeague = { slug: string; region: LolRegion; international?: boolean };
@@ -45,10 +45,14 @@ const TARGET_LEAGUES: TargetLeague[] = [
   { slug: "worlds", region: "worlds", international: true },
   { slug: "msi", region: "msi", international: true },
   { slug: "first_stand", region: "first-stand", international: true },
+  // Not Riot's own, but in its feed and the summer's biggest event.
+  { slug: "ewc_lol", region: "ewc", international: true },
   { slug: "lec", region: "lec" },
   { slug: "lcs", region: "lcs" },
   { slug: "lck", region: "lck" },
   { slug: "lpl", region: "lpl" },
+  { slug: "lcp", region: "lcp" },
+  { slug: "cblol-brazil", region: "cblol" },
 ];
 
 /** How many pages of a league's schedule to read looking for its tournament. */
@@ -1061,9 +1065,11 @@ function tournamentName(
   tournament: LolesportsTournament | null,
 ): string {
   if (target.international) return `${league.name} ${seasonOf(tournament)}`;
+  // By the region, not the feed's slug: Brazil's is "cblol-brazil".
+  const name = target.region.toUpperCase();
   return tournament
-    ? `${target.slug.toUpperCase()} ${prettifyTournamentSlug(tournament.slug)}`
-    : `${target.slug.toUpperCase()} ${seasonOf(tournament)}`;
+    ? `${name} ${prettifyTournamentSlug(tournament.slug)}`
+    : `${name} ${seasonOf(tournament)}`;
 }
 
 async function fetchSplit(

@@ -5,7 +5,7 @@ import { z } from "zod";
 
 import { converse as converseWith } from "@/lib/ai/assistant/converse";
 import { defineTool, ToolError, toolbox } from "@/lib/ai/assistant/tools";
-import type { AiModel, AiTokenUsage } from "@/lib/ai/models";
+import type { AiEffort, AiModel, AiTokenUsage } from "@/lib/ai/models";
 import {
   getAssistantJournal,
   previewTradingChanges,
@@ -65,6 +65,7 @@ export const runTradingTool = tradingTools.run;
 export async function converse({
   client,
   model,
+  effort,
   context,
   history,
   added,
@@ -74,6 +75,7 @@ export async function converse({
 }: {
   client: Pick<Anthropic, "beta">;
   model: AiModel;
+  effort?: AiEffort;
   context: TradingAssistantContext;
   history: TradingAssistantMessage[];
   added: TradingAssistantMessage[];
@@ -84,6 +86,7 @@ export async function converse({
   await converseWith({
     client,
     model,
+    effort,
     system: TRADING_ASSISTANT_SYSTEM,
     tools: TRADING_ASSISTANT_TOOLS,
     runTool: (tool) => runTradingTool(tool, context, send),

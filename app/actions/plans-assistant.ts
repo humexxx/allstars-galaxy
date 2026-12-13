@@ -1,6 +1,6 @@
 "use server";
 
-import { revalidatePath } from "next/cache";
+import { refresh, revalidatePath } from "next/cache";
 
 import { canUseAssistant } from "@/lib/ai/assistant/access";
 import { safe, type ActionResult } from "@/lib/actions/safe";
@@ -14,7 +14,7 @@ import type { AppliedPlanChanges } from "@/types/plans-assistant";
 /** Every plan surface and the dashboard card: one proposal can touch several plans. */
 function revalidatePlans(): void {
   revalidatePath("/portal/finance/plans", "layout");
-  revalidatePath("/portal");
+  refresh();
 }
 
 /**

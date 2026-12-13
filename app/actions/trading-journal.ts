@@ -1,6 +1,6 @@
 "use server";
 
-import { revalidatePath } from "next/cache";
+import { refresh, revalidatePath } from "next/cache";
 
 import { safe, type ActionResult } from "@/lib/actions/safe";
 import { logImpersonatedMutation } from "@/lib/services/impersonation";
@@ -37,7 +37,7 @@ import type { JournalAdjustment, JournalTrade, TradingInstrument } from "@/types
 function revalidateJournal(): void {
   revalidatePath("/portal/finance/trading");
   revalidatePath("/portal/finance/plans", "layout");
-  revalidatePath("/portal");
+  refresh();
 }
 
 /**

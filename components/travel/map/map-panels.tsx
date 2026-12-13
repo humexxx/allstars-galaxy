@@ -120,7 +120,7 @@ export function CountryPanel({
               <li key={trip.id}>
                 <Link
                   href={tripPath(trip.id)}
-                  className="flex h-full flex-col gap-1 rounded-lg bg-card p-3 ring-1 ring-foreground/10 transition-shadow hover:shadow-md hover:ring-foreground/15"
+                  className="flex h-full flex-col gap-1 rounded-lg bg-card p-3 ring-1 ring-foreground/10 transition-shadow hover:ring-foreground/25"
                 >
                   <span className="flex items-center gap-2 text-sm font-medium">
                     <span aria-hidden className="size-2 shrink-0 rounded-full" style={{ backgroundColor: trip.color }} />

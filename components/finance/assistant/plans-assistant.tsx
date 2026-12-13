@@ -112,7 +112,7 @@ export function PlansAssistant(): React.ReactElement {
     <>
       <AssistantButton label="Open the plans assistant" onClick={() => setOpen(true)} hidden={open} />
 
-      <ChatWindow open={open} onOpenChange={setOpen} phone={phone} slot="plans-assistant-window" focus={input}>
+      <ChatWindow open={open} onOpenChange={setOpen} phone={phone} slot="plans-assistant-window" focus={input} warm="plans">
         <ChatHeader
           title="Plans assistant"
           description="Create or change plans, incomes, expenses and debts. Nothing is saved until you apply it."

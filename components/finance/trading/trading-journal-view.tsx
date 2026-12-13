@@ -1,5 +1,6 @@
 "use client";
 
+import dynamic from "next/dynamic";
 import { useState } from "react";
 import { ArrowDownLeft, ArrowUpRight, CalendarDays, Info, LineChart, List, Plus, Scale } from "lucide-react";
 
@@ -8,6 +9,7 @@ import { PageHeader } from "@/components/portal/page-header";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
+import { Skeleton } from "@/components/ui/skeleton";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { Eyebrow, Mono, Text } from "@/components/ui/typography";
@@ -16,7 +18,6 @@ import { cn } from "@/lib/utils";
 import { formatCurrency, formatSignedCurrency, moneySign } from "@/lib/utils/format";
 import type { JournalTrade, TradingCashKind, TradingInstrument, TradingJournal } from "@/types/trading";
 
-import { JournalAnalyticsMain, JournalAnalyticsSide } from "./journal-analytics";
 import {
   initialCalendarState,
   JournalCalendarControls,
@@ -26,6 +27,17 @@ import {
 } from "./journal-calendar";
 import { AdjustBalanceDialog, CashDialog, CloseTradeDialog, TradeDialog } from "./journal-dialogs";
 import { JournalCashCard, JournalTradesTable, TradeFilterControl, type TradeFilter } from "./journal-trades";
+
+// The analytics are the charting library and the page opens on the calendar,
+// so they load when the reader asks for them.
+const JournalAnalyticsMain = dynamic(
+  () => import("./journal-analytics").then((mod) => mod.JournalAnalyticsMain),
+  { loading: () => <Skeleton className="min-h-80 w-full xl:flex-1" /> }
+);
+const JournalAnalyticsSide = dynamic(
+  () => import("./journal-analytics").then((mod) => mod.JournalAnalyticsSide),
+  { loading: () => <Skeleton className="min-h-80 w-full xl:flex-1" /> }
+);
 
 const VIEW_ICON = { calendar: CalendarDays, analytics: LineChart, trades: List } as const;
 const VIEW_LABEL = { calendar: "Calendar", analytics: "Analytics", trades: "Trades" } as const;

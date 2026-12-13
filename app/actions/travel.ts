@@ -1,6 +1,6 @@
 "use server";
 
-import { revalidatePath } from "next/cache";
+import { refresh, revalidatePath } from "next/cache";
 
 import { safe, type ActionResult } from "@/lib/actions/safe";
 import { logImpersonatedMutation } from "@/lib/services/impersonation";
@@ -75,8 +75,6 @@ import { getRequestTodayIso } from "@/lib/utils/request-today";
 import type { TravelMap, Trip, TripContribution, TripItem, TripPhoto, TripShare, VisitPlace } from "@/types/travel";
 
 const TRIP_LIST_PATH = "/portal/entertainment/travel-planner";
-/** The dashboard's travel card: trip dates, item count, estimate, party size. */
-const DASHBOARD_PATH = "/portal";
 
 function pathForTrip(tripId: string): string {
   return `${TRIP_LIST_PATH}/${tripId}`;
@@ -85,11 +83,12 @@ function pathForTrip(tripId: string): string {
 /**
  * The trip page, plus the dashboard when the change is one its travel card
  * shows (dates, items, prices, travellers). Photos, shares and payments are
- * not on the card, so they leave the dashboard's cache alone.
+ * not on the card, so they leave the dashboard alone. The dashboard is
+ * refreshed, never revalidated: see `revalidatePlans` in finance-plans.ts.
  */
 function revalidateTrip(tripId: string, { dashboard }: { dashboard: boolean }): void {
   revalidatePath(pathForTrip(tripId));
-  if (dashboard) revalidatePath(DASHBOARD_PATH);
+  if (dashboard) refresh();
 }
 
 /**
@@ -125,7 +124,7 @@ export async function createTripAction(input: CreateTripInput): Promise<ActionRe
       after: trip,
     });
     revalidatePath(TRIP_LIST_PATH);
-    revalidatePath(DASHBOARD_PATH);
+    refresh();
     return { success: true, data: trip };
   });
 }
@@ -164,7 +163,7 @@ export async function deleteTripAction(tripId: string): Promise<ActionResult> {
       entityId: parsed.data,
     });
     revalidatePath(TRIP_LIST_PATH);
-    revalidatePath(DASHBOARD_PATH);
+    refresh();
     return { success: true };
   });
 }

@@ -3,6 +3,7 @@
 import { Area, AreaChart, CartesianGrid, XAxis, YAxis } from "recharts";
 import { useId, useMemo, useState } from "react";
 
+import { useChartDraw } from "@/components/ui/chart-motion";
 import { ChartContainer, ChartTooltip, ChartTooltipContent } from "@/components/ui/chart";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { Heading, Mono, Text } from "@/components/ui/typography";
@@ -44,6 +45,7 @@ export function PerformanceChart({
   const timeZone = useReaderTimeZone();
   const gradientId = `performance-${useId().replace(/:/g, "")}`;
   const [timeRange, setTimeRange] = useState<Range>("All");
+  const draw = useChartDraw();
 
   const filteredData = useMemo(() => {
     if (timeRange === "All" || data.length === 0) return data;
@@ -161,6 +163,7 @@ export function PerformanceChart({
             stroke="var(--color-value)"
             strokeWidth={2}
             activeDot={{ r: 4, strokeWidth: 2, fill: "var(--background)" }}
+            {...draw()}
           />
         </AreaChart>
       </ChartContainer>

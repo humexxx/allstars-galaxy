@@ -1,8 +1,8 @@
 "use client";
 
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useParams, usePathname, useRouter } from "next/navigation";
-import { Check, Paperclip, Sparkles, Undo2, X } from "lucide-react";
+import { Paperclip, Sparkles, X } from "lucide-react";
 import { toast } from "sonner";
 
 import { emulateTravelProposalAction } from "@/app/actions/dev-tools";
@@ -32,7 +32,13 @@ import type {
 type TravelAssistantContent = Exclude<TravelAssistantMessage["content"], string>[number];
 
 import { TripPhoto } from "../trip-photo";
-import { PendingProposalProvider, SETTLE_MS, type PendingProposal } from "./pending-preview";
+import {
+  PendingProposalProvider,
+  SETTLE_MS,
+  TripHandOverProvider,
+  type PendingProposal,
+  type TripHandOver,
+} from "./pending-preview";
 import { PendingReviewBar } from "./pending-review-bar";
 import { ProposalCard, type ProposalState } from "./proposal-card";
 
@@ -55,6 +61,8 @@ const SUGGESTIONS = [
 const TRAVEL = "/portal/entertainment/travel-planner";
 /** The dev drawer's closing slide, waited out before a dev tool changes the page. */
 const DRAWER_CLOSE_MS = 350;
+/** How long a trip the assistant proposes is watched opening in the list before its page takes over. */
+const LIST_BEAT_MS = 1100;
 const OFFLINE = { success: false as const, error: "Could not reach the server. Nothing was saved. Try again." };
 
 /**
@@ -98,7 +106,19 @@ export function TravelAssistant({ children }: { children?: ReactNode }) {
     document.documentElement.toggleAttribute("data-assistant-settling", settling !== null);
     return () => document.documentElement.removeAttribute("data-assistant-settling");
   }, [settling]);
-  useEffect(() => () => window.clearTimeout(settleTimer.current), []);
+  const listBeat = useRef<number | undefined>(undefined);
+  /** A trip created a moment ago, kept on screen while its saved page arrives. */
+  const [handOver, setHandOver] = useState<TripHandOver | null>(null);
+  const handTimer = useRef<number | undefined>(undefined);
+  if (handOver && pathname !== `${TRAVEL}/preview` && pathname !== `${TRAVEL}/${handOver.tripId}`) setHandOver(null);
+  useEffect(
+    () => () => {
+      window.clearTimeout(settleTimer.current);
+      window.clearTimeout(listBeat.current);
+      window.clearTimeout(handTimer.current);
+    },
+    []
+  );
 
   const chat = useAssistantChat<TravelAssistantEvent, ProposalEntry>({
     endpoint: "/api/travel/assistant",
@@ -176,7 +196,13 @@ export function TravelAssistant({ children }: { children?: ReactNode }) {
     const onMap = proposal.lines.some((l) => l.subject === "visit");
     const target = fresh ? `${TRAVEL}/preview` : first ? `${TRAVEL}/${first.tripId}` : onMap ? TRAVEL : null;
     if (!target) return;
-    if (target !== pathname) router.push(target);
+    window.clearTimeout(listBeat.current);
+    // From the list, a new trip is first seen taking its place among the
+    // others; then its page opens and its plans arrive on it.
+    const viaList =
+      Boolean(fresh) && pathname === TRAVEL && !window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    if (viaList) listBeat.current = window.setTimeout(() => router.push(target), LIST_BEAT_MS);
+    else if (target !== pathname) router.push(target);
     if (phone) {
       setOpen(false);
       setUnread(true);
@@ -196,6 +222,9 @@ export function TravelAssistant({ children }: { children?: ReactNode }) {
   }
 
   async function apply(entry: ProposalEntry): Promise<void> {
+    // Applied from the list, before its page opened: the page it would have
+    // opened is about to have nothing on it.
+    window.clearTimeout(listBeat.current);
     update(entry.id, { state: "applying", error: undefined });
     // A dropped connection rejects instead of answering; the card must not stay "applying".
     const result = await applyTravelChangesAction(entry.proposal.set).catch(() => OFFLINE);
@@ -212,7 +241,22 @@ export function TravelAssistant({ children }: { children?: ReactNode }) {
 
     // The preview page was a stand-in; the trip has a page of its own now.
     // A trip that is gone leaves the user on the list.
-    if (createdTrips[0]?.tripId) router.push(`${TRAVEL}/${createdTrips[0].tripId}`);
+    const createdId = createdTrips[0]?.tripId;
+    if (createdId) {
+      const target = `${TRAVEL}/${createdId}`;
+      const drawn = entry.proposal.previews.find((p) => p.isNew && p.trip)?.trip;
+      // Seen from its preview, the trip is already on screen: its marks settle
+      // there, and the saved page then takes over where the reader is, with
+      // the preview standing in for the skeleton while it arrives.
+      if (drawn && pathname === `${TRAVEL}/preview`) {
+        setHandOver({ tripId: createdId, trip: drawn });
+        router.prefetch(target);
+        settle(entry.id);
+        const calm = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+        window.clearTimeout(handTimer.current);
+        handTimer.current = window.setTimeout(() => router.push(target, { scroll: false }), calm ? 0 : SETTLE_MS - 100);
+      } else router.push(target);
+    }
     else if (lines.some((l) => l.subject === "trip" && l.action === "remove" && pathname.endsWith(l.entityId ?? "-")))
       router.push(TRAVEL);
     // Staying on the page: the change is shown landing on it.
@@ -225,6 +269,7 @@ export function TravelAssistant({ children }: { children?: ReactNode }) {
   }
 
   function cancel(entry: ProposalEntry): void {
+    window.clearTimeout(listBeat.current);
     update(entry.id, { state: "cancelled", error: undefined });
     chat.note(`[Note: the user cancelled "${entry.proposal.set.summary}"; nothing was saved.]`);
     if (pathname === `${TRAVEL}/preview`) router.push(TRAVEL);
@@ -232,6 +277,7 @@ export function TravelAssistant({ children }: { children?: ReactNode }) {
 
   async function undo(entry: ProposalEntry): Promise<void> {
     if (!entry.undoToken) return;
+    window.clearTimeout(handTimer.current);
     setSettling(null);
     update(entry.id, { state: "undoing", error: undefined });
     const result = await undoTravelChangesAction(entry.undoToken).catch(() => OFFLINE);
@@ -245,7 +291,7 @@ export function TravelAssistant({ children }: { children?: ReactNode }) {
     const createdHere = entry.applied?.some(
       (l) => l.subject === "trip" && l.action === "add" && l.tripId && pathname.endsWith(l.tripId)
     );
-    if (createdHere) router.push(TRAVEL);
+    if (createdHere || pathname === `${TRAVEL}/preview`) router.push(TRAVEL);
     else router.refresh();
   }
 
@@ -294,8 +340,6 @@ export function TravelAssistant({ children }: { children?: ReactNode }) {
   const devTools = useDevToolsCommands();
   const devRef = useRef({
     emulate: async (): Promise<void> => {},
-    apply: async (): Promise<void> => {},
-    undo: (): void => {},
   });
   useEffect(() => {
     // The drawer covers the page: it closes first, so the change is seen.
@@ -307,10 +351,6 @@ export function TravelAssistant({ children }: { children?: ReactNode }) {
     };
     devRef.current = {
       emulate: async () => {
-        if (!tripId) {
-          toast.error("Open a trip first");
-          return;
-        }
         await leaveDrawer();
         const result = await emulateTravelProposalAction(tripId).catch(() => OFFLINE);
         if (!result.success) {
@@ -324,65 +364,36 @@ export function TravelAssistant({ children }: { children?: ReactNode }) {
         ]);
         showOnPage(proposal);
       },
-      apply: async () => {
-        if (!waiting) {
-          toast.error("No proposal is waiting. Emulate one first.");
-          return;
-        }
-        await leaveDrawer();
-        void apply(waiting);
-      },
-      undo: () => {
-        window.setTimeout(() => devTools?.setOpen(false), 0);
-        const last = entries.findLast(
-          (e): e is ProposalEntry => e.kind === "proposal" && e.state === "applied" && Boolean(e.undoToken)
-        );
-        if (last) void undo(last);
-        else toast.error("Nothing applied to undo");
-      },
     };
   });
-  const [emulateTool] = useState(() => ({
-    id: "travel:emulate-ai-changes",
-    kind: "action" as const,
-    label: "Emulate AI changes",
-    description:
-      "Draw a proposal on the open trip as the assistant would: a price, a moved day, a new row, a removal and a reordered day. Nothing is saved.",
-    section: "Travel assistant",
-    icon: Sparkles,
-    onRun: () => devRef.current.emulate(),
-  }));
-  const [applyTool] = useState(() => ({
-    id: "travel:apply-ai-changes",
-    kind: "action" as const,
-    label: "Apply the changes",
-    description: "Apply the proposal that is waiting, to watch it settle into the page. This saves it; undo it below.",
-    section: "Travel assistant",
-    icon: Check,
-    onRun: () => devRef.current.apply(),
-  }));
-  const [undoTool] = useState(() => ({
-    id: "travel:undo-ai-changes",
-    kind: "action" as const,
-    label: "Undo the last applied",
-    description: "Put the trip back as it was before the last proposal applied here.",
-    section: "Travel assistant",
-    icon: Undo2,
-    onRun: () => devRef.current.undo(),
-  }));
-  useRegisterDevTool(emulateTool);
-  useRegisterDevTool(applyTool);
-  useRegisterDevTool(undoTool);
+  const onTrip = tripId !== null;
+  // Only the emulation: applying, discarding and undoing are done where a
+  // real proposal is decided — its bar on the page, its card in the chat.
+  const devTool = useMemo(
+    () => ({
+      id: "travel:emulate-assistant",
+      kind: "action" as const,
+      label: onTrip ? "Emulate changes to this trip" : "Emulate a new trip",
+      description: onTrip
+        ? "A proposal as the assistant would make it: a price, a moved day, a new row, a removal and a reordered day. Nothing is saved until you apply it."
+        : "A proposal as the assistant would make it: a trip from nothing, opening in the list and then filling its page. Nothing is saved until you apply it.",
+      section: "Travel assistant",
+      icon: Sparkles,
+      onRun: () => devRef.current.emulate(),
+    }),
+    [onTrip]
+  );
+  useRegisterDevTool(devTool);
 
   return (
     <PendingProposalProvider value={pending}>
-      {children}
+      <TripHandOverProvider value={handOver}>{children}</TripHandOverProvider>
       {/* With the chat open, its card decides; the bar is for when it is not. */}
       {waiting && !open && <PendingReviewBar proposal={pending!} onOpenChat={openChat} unread={unread} />}
       {/* The review bar carries its own way back to the chat. */}
       <AssistantButton label="Open the travel assistant" onClick={openChat} hidden={open || Boolean(waiting)} />
 
-      <ChatWindow open={open} onOpenChange={setOpen} phone={phone} slot="travel-assistant-window" focus={input}>
+      <ChatWindow open={open} onOpenChange={setOpen} phone={phone} slot="travel-assistant-window" focus={input} warm="travel">
         <ChatHeader
           title="Travel assistant"
           description="Describe a trip or a change. Nothing is saved until you apply it."

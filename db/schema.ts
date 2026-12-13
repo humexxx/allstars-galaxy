@@ -1,4 +1,4 @@
-import { pgTable, jsonb, text, uuid, timestamp, pgSchema, real, pgEnum, numeric, index, boolean, integer, date, check, uniqueIndex, type AnyPgColumn } from "drizzle-orm/pg-core";
+import { pgTable, jsonb, text, uuid, timestamp, pgSchema, real, pgEnum, numeric, index, boolean, integer, date, check, unique, uniqueIndex, type AnyPgColumn } from "drizzle-orm/pg-core";
 import { relations, sql } from "drizzle-orm";
 
 // Three kinds of account, and the role answers exactly ONE question: may this
@@ -87,7 +87,7 @@ export const users = pgTable("users", {
   email: text("email"),
   fullName: text("full_name"),
   avatarUrl: text("avatar_url"),
-  role: userRoleEnum("role").default("user"),
+  role: userRoleEnum("role").default("user").notNull(),
   // Product modules an admin turned off for this account (`lib/access/modules.ts`).
   // The OFF list, so a module added later is on until someone says otherwise.
   disabledModules: text("disabled_modules")
@@ -100,7 +100,8 @@ export const users = pgTable("users", {
     .array()
     .notNull()
     .default(sql`'{}'::text[]`),
-  updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow(),
+  createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow().notNull(),
 }).enableRLS();
 
 export const investmentMethods = pgTable(
@@ -130,7 +131,7 @@ export const investmentMethods = pgTable(
     // appear in finance plan auto-invest pickers (so they can be modelled as
     // hypothetical scenarios without being actively used).
     enabled: boolean("enabled").notNull().default(true),
-    createdAt: timestamp("created_at", { withTimezone: true }).defaultNow(),
+    createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
     updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow().notNull(),
   },
   // "Whose methods" is the hot filter for margin, portfolio and allocation
@@ -431,6 +432,7 @@ export const tripContributions = pgTable(
   },
   (t) => [
     index("trip_contributions_trip_id_idx").on(t.tripId),
+    index("trip_contributions_member_id_idx").on(t.memberId),
     check("trip_contributions_amount_chk", sql`${t.amount} >= 0`),
   ]
 ).enableRLS();
@@ -442,7 +444,7 @@ export const portfolios = pgTable("portfolios", {
     .references(() => users.id, { onDelete: "cascade" })
     .unique(),
   name: text("name").notNull().default("My Main Portfolio"),
-  createdAt: timestamp("created_at", { withTimezone: true }).defaultNow(),
+  createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
 }).enableRLS();
 
 export const transactions = pgTable(
@@ -461,7 +463,12 @@ export const transactions = pgTable(
     total: numeric("total", { precision: 20, scale: 2 }).notNull(),
     initialValue: numeric("initial_value", { precision: 20, scale: 2 }),
     currentValue: numeric("current_value", { precision: 20, scale: 2 }),
-    sourceTransactionId: uuid("source_transaction_id"),
+    // The buy a withdrawal draws from. Set null on delete: a restrict would
+    // stop a portfolio's cascade at the first buy that has a withdrawal.
+    sourceTransactionId: uuid("source_transaction_id").references(
+      (): AnyPgColumn => transactions.id,
+      { onDelete: "set null" }
+    ),
     withdrawalTransactionIds: text("withdrawal_transaction_ids").array(),
     date: timestamp("date", { withTimezone: true }).notNull(),
     notes: text("notes"),
@@ -470,8 +477,8 @@ export const transactions = pgTable(
     approvedBy: uuid("approved_by").references(() => users.id, { onDelete: "set null" }),
     rejectedAt: timestamp("rejected_at", { withTimezone: true }),
     rejectedBy: uuid("rejected_by").references(() => users.id, { onDelete: "set null" }),
-    createdAt: timestamp("created_at", { withTimezone: true }).defaultNow(),
-    updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow(),
+    createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow().notNull(),
   },
   (t) => [
     index("transactions_portfolio_id_idx").on(t.portfolioId),
@@ -480,6 +487,12 @@ export const transactions = pgTable(
     index("transactions_date_idx").on(t.date),
     index("transactions_approved_by_idx").on(t.approvedBy),
     index("transactions_rejected_by_idx").on(t.rejectedBy),
+    index("transactions_source_transaction_id_idx").on(t.sourceTransactionId),
+    // From migration 0007, written by hand and never declared here: a
+    // database built from this file alone came up without them.
+    index("idx_transactions_active")
+      .on(t.portfolioId, t.status, t.type, t.currentValue)
+      .where(sql`${t.status} = 'approved'`),
   ]
 ).enableRLS();
 
@@ -493,11 +506,14 @@ export const portfolioSnapshots = pgTable(
     date: timestamp("date", { withTimezone: true }).notNull(),
     totalValue: numeric("total_value", { precision: 20, scale: 2 }).notNull(),
     source: snapshotSourceEnum("source").notNull().default("system_cron"),
-    createdAt: timestamp("created_at", { withTimezone: true }).defaultNow(),
+    createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
   },
   (t) => [
     index("portfolio_snapshots_portfolio_id_idx").on(t.portfolioId),
     index("portfolio_snapshots_date_idx").on(t.date),
+    // A portfolio's history, newest first: what every chart and "latest
+    // snapshot" read asks for. From migration 0007, like the one above.
+    index("idx_snapshots_lookup").on(t.portfolioId, t.date.desc()),
   ]
 ).enableRLS();
 
@@ -505,7 +521,7 @@ export const appState = pgTable("app_state", {
   key: text("key").primaryKey(),
   value: text("value"),
   error: text("error"),
-  updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow(),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow().notNull(),
 }).enableRLS();
 
 // Finance planning: each user can have multiple plans (scenarios) to model
@@ -1018,8 +1034,8 @@ export const boardColumns = pgTable(
     // The column a task is finished in. A flag, not the name: "Hecho" or
     // "Shipped" is as done as "Done", and a regex over names guessed wrong.
     isDone: boolean("is_done").notNull().default(false),
-    createdAt: timestamp("created_at", { withTimezone: true }).defaultNow(),
-    updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow(),
+    createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow().notNull(),
   },
   (t) => [
     index("board_columns_user_id_idx").on(t.userId),
@@ -1050,8 +1066,8 @@ export const boardTasks = pgTable(
     completedAt: timestamp("completed_at", { withTimezone: true }),
     // Offered to carry over and left where it was: not asked about again.
     carryOverDeclinedAt: timestamp("carry_over_declined_at", { withTimezone: true }),
-    createdAt: timestamp("created_at", { withTimezone: true }).defaultNow(),
-    updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow(),
+    createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow().notNull(),
   },
   (t) => [
     index("board_tasks_user_id_idx").on(t.userId),
@@ -1095,8 +1111,8 @@ export const roadPaths = pgTable(
     // Where the user dragged it on the page. Null (never placed) sorts first,
     // newest first, so a new path shows up at the top.
     position: integer("position"),
-    createdAt: timestamp("created_at", { withTimezone: true }).defaultNow(),
-    updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow(),
+    createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow().notNull(),
   },
   (t) => [index("road_paths_user_id_idx").on(t.userId)]
 ).enableRLS();
@@ -1113,8 +1129,8 @@ export const roadPathMilestones = pgTable(
     targetValue: numeric("target_value", { precision: 20, scale: 2 }),
     order: real("order").notNull(),
     completedAt: timestamp("completed_at", { withTimezone: true }),
-    createdAt: timestamp("created_at", { withTimezone: true }).defaultNow(),
-    updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow(),
+    createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow().notNull(),
   },
   (t) => [index("road_path_milestones_road_path_id_idx").on(t.roadPathId)]
 ).enableRLS();
@@ -1129,7 +1145,7 @@ export const roadPathProgress = pgTable(
     value: numeric("value", { precision: 20, scale: 2 }).notNull(),
     notes: text("notes"),
     date: timestamp("date", { withTimezone: true }).notNull(),
-    createdAt: timestamp("created_at", { withTimezone: true }).defaultNow(),
+    createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
   },
   (t) => [
     index("road_path_progress_road_path_id_idx").on(t.roadPathId),
@@ -1370,7 +1386,10 @@ export const tripPhotos = pgTable(
     sortOrder: real("sort_order").notNull().default(0),
     createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
   },
-  (t) => [index("trip_photos_trip_id_idx").on(t.tripId)]
+  (t) => [
+    index("trip_photos_trip_id_idx").on(t.tripId),
+    index("trip_photos_item_id_idx").on(t.itemId),
+  ]
 ).enableRLS();
 
 // What a copied itinerary message said about each thing, for the reader it was
@@ -1402,7 +1421,14 @@ export const tripMessageCopies = pgTable(
     createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
     updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow().notNull(),
   },
-  (t) => [index("trip_message_copies_trip_id_idx").on(t.tripId)]
+  (t) => [
+    index("trip_message_copies_trip_id_idx").on(t.tripId),
+    index("trip_message_copies_member_id_idx").on(t.memberId),
+    // "One row a reader" was only the service's word for it: two copies made
+    // at once both got past its delete and left two rows. The whole trip is a
+    // reader too (member null), so nulls count as equal.
+    unique("trip_message_copies_reader_uq").on(t.tripId, t.memberId).nullsNotDistinct(),
+  ]
 ).enableRLS();
 
 // trip_shares: opaque tokens that grant read-only public access to a trip via
@@ -1443,6 +1469,7 @@ export const tripShares = pgTable(
   (t) => [
     uniqueIndex("trip_shares_token_uniq").on(t.token),
     index("trip_shares_trip_id_idx").on(t.tripId),
+    index("trip_shares_member_id_idx").on(t.memberId),
     index("trip_shares_bundle_token_idx").on(t.bundleToken),
   ]
 ).enableRLS();
@@ -1613,6 +1640,12 @@ export const aiSettings = pgTable(
     // the list in lib/ai/models.ts, not a pg enum: Anthropic ships models
     // faster than this table should need migrating.
     model: text("model"),
+    // How much the model reasons before answering: low, medium or high,
+    // validated in lib/ai/models.ts like the model. Null reads as the default.
+    effort: text("effort"),
+    // A model for one feature (a chat, the spreadsheet check) in place of the
+    // one above: feature id to model id, both validated in lib/ai/models.ts.
+    featureModels: jsonb("feature_models").$type<Record<string, string>>(),
     // When the API key in ANTHROPIC_API_KEY stops working. The Admin API
     // could read it, but it is unavailable to an individual Console account,
     // so an admin types it in when they create the key.
@@ -1643,7 +1676,75 @@ export const aiUsage = pgTable(
     costUsd: numeric("cost_usd", { precision: 12, scale: 6 }).notNull(),
     createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
   },
-  (t) => [index("ai_usage_created_at_idx").on(t.createdAt)]
+  (t) => [
+    index("ai_usage_created_at_idx").on(t.createdAt),
+    index("ai_usage_user_id_idx").on(t.userId),
+  ]
+).enableRLS();
+
+// ---------- Google Sheets attached to plans ----------
+
+/** The differences a check found, as stored until the user settles them. */
+export type PlanSheetProposal = {
+  summary: string;
+  /** Each a `planChangeSchema` input naming the plan by `planId`. */
+  changes: unknown[];
+  /** One per change, in order: the change in words. */
+  lines: {
+    action: "create" | "add" | "update" | "remove";
+    subject: "plan" | "income" | "expense" | "debt";
+    planName: string;
+    title: string;
+    details: string[];
+  }[];
+};
+
+// The Google account a user linked so the app can read their spreadsheets.
+// The refresh token is encrypted before it gets here (`lib/google/oauth.ts`).
+export const googleConnections = pgTable("google_connections", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  userId: uuid("user_id")
+    .notNull()
+    .unique()
+    .references(() => users.id, { onDelete: "cascade" }),
+  email: text("email"),
+  refreshToken: text("refresh_token").notNull(),
+  createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow().notNull(),
+}).enableRLS();
+
+// A spreadsheet attached to a plan, and where its review stands: the content
+// the user last settled (`reviewed_hash`) and the differences waiting on them.
+export const financePlanSheets = pgTable(
+  "finance_plan_sheets",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    planId: uuid("plan_id")
+      .notNull()
+      .unique()
+      .references(() => financePlans.id, { onDelete: "cascade" }),
+    userId: uuid("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    spreadsheetId: text("spreadsheet_id").notNull(),
+    title: text("title"),
+    reviewedHash: text("reviewed_hash"),
+    pendingHash: text("pending_hash"),
+    pendingProposal: jsonb("pending_proposal").$type<PlanSheetProposal>(),
+    // What the user turned down, in words, so the next check does not bring
+    // the same differences back.
+    declined: jsonb("declined").$type<string[]>().default([]).notNull(),
+    // What the user answered when the comparison asked what something in the
+    // sheet means, as "question: answer", so no check asks it twice.
+    answers: jsonb("answers").$type<string[]>().default([]).notNull(),
+    lastCheckedAt: timestamp("last_checked_at", { withTimezone: true }),
+    // Held while a check runs, so two tabs do not pay for the same model call.
+    checkingAt: timestamp("checking_at", { withTimezone: true }),
+    lastError: text("last_error"),
+    createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow().notNull(),
+  },
+  (t) => [index("finance_plan_sheets_user_id_idx").on(t.userId)]
 ).enableRLS();
 
 // ---------- trading journal ----------

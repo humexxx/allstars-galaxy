@@ -1,7 +1,7 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import { ChevronLeft, ChevronRight } from "lucide-react";
+import { Check, ChevronLeft, ChevronRight } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 import { Eyebrow, Mono, Text } from "@/components/ui/typography";
@@ -182,7 +182,10 @@ type HabitWeekProps = {
   today: string;
 };
 
-/** This week, Sunday to Saturday, as a row of seven marks. */
+/**
+ * This week, Sunday to Saturday: seven marks, each its weekday's letter until
+ * the day is done, then a tick.
+ */
 export function HabitWeek({ habit, checkIns, today }: HabitWeekProps) {
   const done = new Set(checkIns);
   return (
@@ -190,19 +193,21 @@ export function HabitWeek({ habit, checkIns, today }: HabitWeekProps) {
       {weekOf(today).map((day) => {
         const status = dayStatus(habit, day, done, today);
         return (
-          <li key={day} className="flex flex-col items-center gap-1">
-            <span className="text-2xs text-muted-foreground" aria-hidden="true">
-              {WEEKDAYS[weekdayOf(day)].letter}
-            </span>
-            <span
-              className={cn(
-                "size-5 rounded-full",
-                CELL_TONE[status],
-                status === "rest" && "bg-muted",
-                status === "outside" && "bg-muted/50",
-                day === today && status !== "due" && "ring-2 ring-foreground/30 ring-inset"
-              )}
-            />
+          <li
+            key={day}
+            className={cn(
+              "grid size-6 place-items-center rounded-full text-2xs",
+              CELL_TONE[status],
+              status === "rest" && "bg-muted/60",
+              status === "outside" && "bg-muted/30",
+              day === today && status !== "due" && "ring-2 ring-foreground/30 ring-inset"
+            )}
+          >
+            {status === "done" ? (
+              <Check className="size-3.5" strokeWidth={3} aria-hidden="true" />
+            ) : (
+              <span aria-hidden="true">{WEEKDAYS[weekdayOf(day)].letter}</span>
+            )}
             <span className="sr-only">
               {formatShortDay(day)}: {STATUS_LABEL[status]}
             </span>

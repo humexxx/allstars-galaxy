@@ -1,7 +1,4 @@
-import {
-  getMainPlan,
-  getPlanWithLines,
-} from "@/lib/services/finance-plan-service";
+import { listUserPlansWithLines } from "@/lib/services/finance-plan-service";
 import { getConfirmationStatus } from "@/lib/services/finance-confirmation-service";
 import { periodRangeFor } from "@/lib/finance/period";
 import { getRequestToday } from "@/lib/utils/request-today";
@@ -31,11 +28,10 @@ const DAY_LABEL = new Intl.DateTimeFormat("en-US", {
  * which avoids stacking dialogs and keeps the dashboard focused.
  */
 export async function DashboardConfirmationHost({ userId }: { userId: string }) {
-  const main = await getMainPlan(userId);
-  if (!main || main.confirmationDayOfMonth === 0) return null;
-
-  const full = await getPlanWithLines(main.id, userId);
-  if (!full) return null;
+  // The finance card lists the same plans in this render: one read for both.
+  const full = (await listUserPlansWithLines(userId)).find((p) => p.isMain);
+  if (!full || full.confirmationDayOfMonth === 0) return null;
+  const main = full;
 
   // The reader's calendar day, not the server's UTC one.
   const status = await getConfirmationStatus(full, userId, await getRequestToday());

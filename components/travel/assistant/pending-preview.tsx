@@ -1,6 +1,6 @@
 "use client";
 
-import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
+import { createContext, useContext, useEffect, useLayoutEffect, useMemo, useState, type ReactNode } from "react";
 import { Check } from "lucide-react";
 
 import { Badge } from "@/components/ui/badge";
@@ -59,6 +59,22 @@ export function useTripPreview(tripId: string): TripPreview | null {
   return proposal?.previews.find((p) => p.tripId === tripId) ?? null;
 }
 
+/**
+ * A trip the assistant just created, as its preview drew it, under the id it
+ * was saved with. The saved trip's page takes a moment to arrive; until it
+ * does, its loading state shows this instead of a skeleton, so applying a new
+ * trip does not look like the page being loaded again.
+ */
+export type TripHandOver = { tripId: string; trip: TripWithRelations };
+
+const HandOverContext = createContext<TripHandOver | null>(null);
+export const TripHandOverProvider = HandOverContext.Provider;
+
+export function useTripHandOver(tripId: string | undefined): TripWithRelations | null {
+  const handOver = useContext(HandOverContext);
+  return handOver && handOver.tripId === tripId ? handOver.trip : null;
+}
+
 const MarksContext = createContext<TripPreview | null>(null);
 
 /**
@@ -112,7 +128,9 @@ export function PendingMarks({ preview, children }: { preview: TripPreview | nul
     };
   }, [settling]);
   const tripId = preview?.tripId;
-  useEffect(() => {
+  const isNew = preview?.isNew ?? false;
+  // Before the paint: one frame at full height is the shove this removes.
+  useLayoutEffect(() => {
     if (!proposalId || !tripId) return;
     const calm = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
     // What the proposal adds opens its own room, as what it removes closes it:
@@ -120,25 +138,35 @@ export function PendingMarks({ preview, children }: { preview: TripPreview | nul
     const boxes: HTMLElement[] = [];
     const opening = calm
       ? []
-      : [...document.querySelectorAll<HTMLElement>('[data-pending-row="add"]')].flatMap((row) => {
+      : [...document.querySelectorAll<HTMLElement>('[data-pending-row="add"]')].flatMap((row, index) => {
           const el = row.closest<HTMLElement>("[data-pending-box]") ?? row;
           if (typeof el.animate !== "function") return [];
+          // Measured with its badge at full size: the badge opens a line of
+          // its own, and a row measured before it grew snapped by that line.
+          const badges = [...el.querySelectorAll<HTMLElement>(".assistant-badge-in")];
+          badges.forEach((badge) => (badge.style.animation = "none"));
           const { height, paddingTop, paddingBottom } = getComputedStyle(el);
+          badges.forEach((badge) => badge.style.removeProperty("animation"));
           el.style.overflow = "hidden";
           boxes.push(el);
           const grow = el.animate(
             [{ height: "0px", paddingTop: "0px", paddingBottom: "0px" }, { height, paddingTop, paddingBottom }],
-            { duration: 360, easing: "cubic-bezier(0.2, 0, 0, 1)" }
+            // One after another, on the beat their marks rise on: a trip
+            // made from nothing fills in down the page instead of all at once.
+            { duration: 360, delay: Math.min(index, 12) * 70, fill: "backwards", easing: "cubic-bezier(0.2, 0, 0, 1)" }
           );
           grow.onfinish = () => el.style.removeProperty("overflow");
           return [grow];
         });
-    document.querySelector("[data-pending]")?.scrollIntoView({ behavior: calm ? "auto" : "smooth", block: "center" });
+    // A trip made from nothing is marked from its banner down: the page goes
+    // to its plans, which is where it is being filled in.
+    const first = (isNew && document.querySelector('[data-pending-row="add"]')) || document.querySelector("[data-pending]");
+    first?.scrollIntoView({ behavior: calm ? "auto" : "smooth", block: "center" });
     return () => {
       opening.forEach((a) => a.cancel());
       boxes.forEach((el) => el.style.removeProperty("overflow"));
     };
-  }, [proposalId, tripId]);
+  }, [proposalId, tripId, isNew]);
   return <MarksContext.Provider value={preview}>{children}</MarksContext.Provider>;
 }
 
@@ -196,9 +224,11 @@ export function usePendingMark(id: string): PendingRow | null {
 
 /**
  * The pending look, one per kind of change: blue for what is coming or
- * changing, red for what is going. Each rises in with one pass of light,
- * staggered by its place in the list, so the proposal is seen arriving on the
- * page — and then it holds still, because it is waiting, not working.
+ * changing, red for what is going. Each rises in, staggered by its place in
+ * the list, while its outline is drawn round it once from the left edge — so
+ * the proposal is seen arriving on the page — and then it holds still,
+ * because it is waiting, not working. The fill is barely there: the outline
+ * says which rows, and the row stays as readable as its neighbours.
  */
 export function pendingRowClass(mark: TravelMark | undefined): string {
   if (!mark) return "";
@@ -206,10 +236,11 @@ export function pendingRowClass(mark: TravelMark | undefined): string {
     // A card of its own, with air around it: flush against the next one, two
     // changes read as one box with a line through it. And without the row's
     // hairline, which ran across the top of the outline and nicked its corners.
-    "assistant-pending-in my-1 rounded-lg ring-1 ring-inset before:hidden",
+    // The outline itself is drawn by `assistant-pending-in`, in `--sheen`.
+    "assistant-pending-in my-1 rounded-lg before:hidden",
     mark === "remove"
-      ? "bg-destructive/5 ring-destructive/40 [--sheen:var(--destructive)] dark:bg-destructive/10"
-      : "bg-primary/5 ring-primary/40 dark:bg-primary/10"
+      ? "bg-destructive/4 [--sheen:var(--destructive)] dark:bg-destructive/8"
+      : "bg-primary/3 dark:bg-primary/6"
   );
 }
 

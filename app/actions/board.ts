@@ -20,10 +20,17 @@ import {
   getNextTaskOrder,
   carryOverTasks,
   moveTaskToDay,
+  setTaskDone,
+  getHabitTaskForDay,
   type CarryOverResult,
 } from "@/lib/services/board-service";
 import { getCheckInMessage } from "@/lib/services/road-path-service";
-import { getRequestTimeZone, getRequestTodayIso } from "@/lib/utils/request-today";
+import { ensureHabitTasksForDay } from "@/lib/services/task-automation-service";
+import {
+  getRequestTimeZone,
+  getRequestTodayIso,
+  readRequestTimeZone,
+} from "@/lib/utils/request-today";
 import { idSchema } from "@/schemas/common";
 import {
   createBoardColumnSchema,
@@ -32,12 +39,16 @@ import {
   updateBoardTaskSchema,
   reorderTasksSchema,
   carryOverSchema,
+  setTaskDoneSchema,
+  setHabitDoneSchema,
   type CreateBoardColumnData,
   type UpdateBoardColumnData,
   type CreateBoardTaskData,
   type UpdateBoardTaskData,
   type ReorderTasksData,
   type CarryOverData,
+  type SetTaskDoneData,
+  type SetHabitDoneData,
 } from "@/schemas/board";
 import type { BoardColumn, BoardTask, BoardTaskWithColumn } from "@/types";
 
@@ -259,6 +270,58 @@ export async function reorderBoardTaskAction(
     const message = await checkInLine(before, task, ctx.effectiveUserId);
     return { success: true, data: task, message };
   });
+}
+
+/** Tick a task off or untick it, from the card's own check. */
+export async function setBoardTaskDoneAction(
+  data: SetTaskDoneData
+): Promise<ActionResult<BoardTaskWithColumn>> {
+  return safe("board", async () => {
+    const ctx = await requireModuleContext("board");
+    const parsed = setTaskDoneSchema.safeParse(data);
+    if (!parsed.success) return { success: false, error: "Invalid input" };
+    return settleTask(parsed.data.taskId, parsed.data.done, ctx.effectiveUserId);
+  });
+}
+
+/**
+ * Tick today's task of a habit off or untick it, from the road path. The
+ * task is put on today's board first if nothing has opened the board yet.
+ */
+export async function setHabitDoneTodayAction(
+  data: SetHabitDoneData
+): Promise<ActionResult<BoardTaskWithColumn>> {
+  return safe("board", async () => {
+    const ctx = await requireModuleContext("board");
+    const parsed = setHabitDoneSchema.safeParse(data);
+    if (!parsed.success) return { success: false, error: "Invalid input" };
+
+    // Like the board, nothing is generated while the reader's zone is unknown.
+    const [today, timeZone] = await Promise.all([getRequestTodayIso(), readRequestTimeZone()]);
+    if (timeZone) await ensureHabitTasksForDay(ctx.effectiveUserId, today, timeZone);
+    const task = await getHabitTaskForDay(ctx.effectiveUserId, parsed.data.roadPathId, today);
+    if (!task) return { success: false, error: "Its task is not on today’s board" };
+    return settleTask(task.id, parsed.data.done, ctx.effectiveUserId);
+  });
+}
+
+async function settleTask(
+  taskId: string,
+  done: boolean,
+  userId: string
+): Promise<ActionResult<BoardTaskWithColumn>> {
+  const before = await getBoardTask(taskId, userId);
+  const task = await setTaskDone(taskId, userId, done);
+  if (!task) return { success: false, error: "Task not found" };
+
+  await logImpersonatedMutation({
+    action: done ? "boardTask.complete" : "boardTask.reopen",
+    entityTable: "board_tasks",
+    entityId: task.id,
+  });
+  revalidateProductivity();
+  const message = await checkInLine(before, task, userId);
+  return { success: true, data: task, message };
 }
 
 export async function setDoneColumnAction(columnId: string): Promise<ActionResult<BoardColumn>> {

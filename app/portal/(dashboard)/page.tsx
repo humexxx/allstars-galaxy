@@ -6,6 +6,7 @@ import { DashboardCardSkeleton } from "@/components/portal/dashboard-card-skelet
 import { DASHBOARD_GRID, DASHBOARD_SECTION } from "@/components/portal/dashboard-layout";
 import { DashboardSportCardSkeleton } from "@/components/entertainment/sports/dashboard-sport-card-skeleton";
 import { DashboardFinanceCard } from "@/components/finance/dashboard-finance-card";
+import { SheetSyncHost } from "@/components/finance/sheet/sheet-sync-host";
 import { DashboardConfirmationHost } from "@/components/finance/dashboard-confirmation-host";
 import { DashboardSportCards } from "@/components/entertainment/sports/dashboard-sport-cards";
 import { DashboardTravelCard } from "@/components/travel/dashboard-travel-card";
@@ -71,6 +72,7 @@ export default async function PortalPage() {
         {!off.has("plans") && (
           <Suspense fallback={null}>
             <DashboardConfirmationHost userId={userId} />
+            <SheetSyncHost userId={userId} />
           </Suspense>
         )}
       </section>

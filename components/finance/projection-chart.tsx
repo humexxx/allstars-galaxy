@@ -16,6 +16,7 @@ import {
   calendarTicks,
   chartParts,
   milestoneCrossings,
+  periodDayOf,
   wholeSeries,
   type PlanTimeline,
 } from "@/lib/finance/chart-series";
@@ -210,7 +211,7 @@ function MilestoneLabel(props: {
           {/* Focusable so the time-gap tip is reachable without a pointer. */}
           <span
             tabIndex={0}
-            className="block cursor-help rounded-sm text-center text-2xs font-medium leading-none text-foreground outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            className="block cursor-help rounded-sm text-center text-2xs font-medium leading-none text-muted-foreground outline-none focus-visible:ring-2 focus-visible:ring-ring"
           >
             {formatMoneyTick(props.milestone)}
           </span>
@@ -507,8 +508,10 @@ export const ProjectionChart = memo(function ProjectionChart({
   const reducedMotion = usePrefersReducedMotion();
   // Gradient ids, unique per chart: two charts on a page must not share them.
   const gradientId = useId().replace(/:/g, "");
-  const fillOf = (series: "net" | "portfolio" | "trading" | "debt" | "owed"): string =>
-    `url(#${gradientId}-${series})`;
+  // Net worth is the chart's subject and the only series with a wash under
+  // it. The parts are bare lines: even a faint tint under each of four piled
+  // into a grey that read as a fifth series.
+  const netFill = `url(#${gradientId}-net)`;
 
   // Build the per-point split between past (solid) and future (dashed). We use
   // a numeric x-axis (each row's `idx` is its x coordinate) so milestone
@@ -531,7 +534,9 @@ export const ProjectionChart = memo(function ProjectionChart({
       // Today shares its month with that month's checkpoint, so it is named
       // by its day.
       const monthLabel =
-        isBoundary && todayLabel ? TODAY_DAY.format(p.date) : MONTH_FORMATTER.format(p.date);
+        isBoundary && todayLabel
+          ? TODAY_DAY.format(p.date)
+          : MONTH_FORMATTER.format(periodDayOf(p));
       const debt = parts.debt?.[i] ?? null;
       const owedNow = parts.owed?.[i] ?? null;
       const trading = parts.trading?.[i] ?? null;
@@ -755,31 +760,17 @@ export const ProjectionChart = memo(function ProjectionChart({
               each half's own height, the past and the projection met at today
               in two different shades. */}
           <defs>
-            {(
-              [
-                // Net worth is the chart's subject and the only wash that
-                // reads; the parts are lines with a breath of colour under
-                // them, or four tinted areas pile into mud.
-                ["net", lineColor, 0.22, data.map((r) => r.rawValue)],
-                ["portfolio", PORTFOLIO, 0.06, data.map((r) => r.portfolioRaw)],
-                ["trading", TRADING, 0.06, data.map((r) => r.tradingPast ?? r.tradingFuture)],
-                ["debt", DEBT, 0.06, data.map((r) => r.debtPast ?? r.debtFuture)],
-                ["owed", OWED, 0.06, data.map((r) => r.owedPast ?? r.owedFuture)],
-              ] as const
-            ).map(([key, colour, opacity, values]) => (
-              <linearGradient
-                key={key}
-                id={`${gradientId}-${key}`}
-                gradientUnits="userSpaceOnUse"
-                x1="0"
-                y1={fadeStart(values, yTicks[yTicks.length - 1], yTicks[0])}
-                x2="0"
-                y2="100%"
-              >
-                <stop offset="0%" stopColor={colour} stopOpacity={opacity} />
-                <stop offset="100%" stopColor={colour} stopOpacity={0} />
-              </linearGradient>
-            ))}
+            <linearGradient
+              id={`${gradientId}-net`}
+              gradientUnits="userSpaceOnUse"
+              x1="0"
+              y1={fadeStart(data.map((r) => r.rawValue), yTicks[yTicks.length - 1], yTicks[0])}
+              x2="0"
+              y2="100%"
+            >
+              <stop offset="0%" stopColor={lineColor} stopOpacity={0.22} />
+              <stop offset="100%" stopColor={lineColor} stopOpacity={0} />
+            </linearGradient>
           </defs>
           {/* Horizontal-only grid (vertical={false}) matches the shadcn
               Line-Label example — the vertical milestone markers below carry
@@ -824,8 +815,8 @@ export const ProjectionChart = memo(function ProjectionChart({
               key={c.milestone}
               x={c.x}
               stroke="currentColor"
-              strokeOpacity={0.35}
-              strokeDasharray="4 4"
+              strokeOpacity={0.18}
+              strokeDasharray="2 4"
               label={
                 labelRows[i] == null ? undefined : (
                   <MilestoneLabel
@@ -869,8 +860,8 @@ export const ProjectionChart = memo(function ProjectionChart({
               name="Portfolio"
               type="monotone"
               stroke={PORTFOLIO}
-              strokeWidth={1.5}
-              fill={fillOf("portfolio")}
+              strokeWidth={1.25}
+              fill="none"
               {...draw("past", 0)}
               connectNulls
               dot={false}
@@ -883,9 +874,10 @@ export const ProjectionChart = memo(function ProjectionChart({
               name="Portfolio"
               type="monotone"
               stroke={PORTFOLIO}
-              strokeWidth={1.5}
-              strokeDasharray="6 4"
-              fill={fillOf("portfolio")}
+              strokeWidth={1.25}
+              strokeOpacity={0.7}
+              strokeDasharray="2 4"
+              fill="none"
               {...draw("future", 0)}
               connectNulls
               dot={false}
@@ -901,8 +893,8 @@ export const ProjectionChart = memo(function ProjectionChart({
               name="Trading"
               type="monotone"
               stroke={TRADING}
-              strokeWidth={1.5}
-              fill={fillOf("trading")}
+              strokeWidth={1.25}
+              fill="none"
               {...draw("past", 0)}
               connectNulls
               dot={false}
@@ -915,9 +907,10 @@ export const ProjectionChart = memo(function ProjectionChart({
               name="Trading"
               type="monotone"
               stroke={TRADING}
-              strokeWidth={1.5}
-              strokeDasharray="6 4"
-              fill={fillOf("trading")}
+              strokeWidth={1.25}
+              strokeOpacity={0.7}
+              strokeDasharray="2 4"
+              fill="none"
               {...draw("future", 0)}
               connectNulls
               dot={false}
@@ -933,8 +926,8 @@ export const ProjectionChart = memo(function ProjectionChart({
               name="Debt"
               type="monotone"
               stroke={DEBT}
-              strokeWidth={1.5}
-              fill={fillOf("debt")}
+              strokeWidth={1.25}
+              fill="none"
               {...draw("past", STAGGER_MS)}
               connectNulls={false}
               dot={false}
@@ -947,9 +940,10 @@ export const ProjectionChart = memo(function ProjectionChart({
               name="Debt"
               type="monotone"
               stroke={DEBT}
-              strokeWidth={1.5}
-              strokeDasharray="6 4"
-              fill={fillOf("debt")}
+              strokeWidth={1.25}
+              strokeOpacity={0.7}
+              strokeDasharray="2 4"
+              fill="none"
               {...draw("future", STAGGER_MS)}
               connectNulls={false}
               dot={false}
@@ -965,8 +959,8 @@ export const ProjectionChart = memo(function ProjectionChart({
               name="Owed to you"
               type="monotone"
               stroke={OWED}
-              strokeWidth={1.5}
-              fill={fillOf("owed")}
+              strokeWidth={1.25}
+              fill="none"
               {...draw("past", STAGGER_MS)}
               connectNulls={false}
               dot={false}
@@ -979,9 +973,10 @@ export const ProjectionChart = memo(function ProjectionChart({
               name="Owed to you"
               type="monotone"
               stroke={OWED}
-              strokeWidth={1.5}
-              strokeDasharray="6 4"
-              fill={fillOf("owed")}
+              strokeWidth={1.25}
+              strokeOpacity={0.7}
+              strokeDasharray="2 4"
+              fill="none"
               {...draw("future", STAGGER_MS)}
               connectNulls={false}
               dot={false}
@@ -997,7 +992,7 @@ export const ProjectionChart = memo(function ProjectionChart({
             type="monotone"
             stroke={lineColor}
             strokeWidth={2}
-            fill={fillOf("net")}
+            fill={netFill}
             {...draw("past", lineBegin)}
             connectNulls={false}
             dot={renderDot(false)}
@@ -1013,7 +1008,7 @@ export const ProjectionChart = memo(function ProjectionChart({
             stroke={lineColor}
             strokeWidth={2}
             strokeDasharray="6 4"
-            fill={fillOf("net")}
+            fill={netFill}
             {...draw("future", lineBegin)}
             connectNulls={false}
             dot={renderDot(true)}
@@ -1346,9 +1341,11 @@ export function ComparePlansChart({
             span the whole chart, so a series' past and projection share one
             shade where they meet. */}
         <defs>
-          {seriesByPlan.map(({ plan, key }) => {
-            const top =
-              key === emphasisedKey ? 0.24 : focusedPlanId && plan.id !== focusedPlanId ? 0.04 : 0.1;
+          {seriesByPlan.map(({ key }) => {
+            // One wash, under the emphasised plan: a tint per plan stacked
+            // into a haze where the projections overlap.
+            if (key !== emphasisedKey) return null;
+            const top = 0.2;
             return (
               <linearGradient
                 key={key}
@@ -1368,37 +1365,10 @@ export function ComparePlansChart({
               </linearGradient>
             );
           })}
-          {(
-            [
-              ["debt", 0.16],
-              ["debt-dim", 0.04],
-            ] as const
-          ).map(([id, top]) => (
-            <linearGradient
-              key={id}
-              id={`${fillId}-${id}`}
-              gradientUnits="userSpaceOnUse"
-              x1="0"
-              y1={fadeStart(
-                data.flatMap((r) =>
-                  seriesByPlan.map(({ key }) => (r[`${key}DebtPast`] ?? r[`${key}DebtFuture`]) as number | null)
-                ),
-                valueTop,
-                valueBottom
-              )}
-              x2="0"
-              y2="100%"
-            >
-              <stop offset="0%" stopColor={DEBT} stopOpacity={top} />
-              <stop offset="100%" stopColor={DEBT} stopOpacity={0} />
-            </linearGradient>
-          ))}
         </defs>
-        {/* Full grid here (unlike the single-plan chart above, which stays
-            horizontal-only because its milestone markers already carry the x
-            axis). Kept recessive — dashed and low opacity — so it reads as
-            background, never competing with the series. */}
-        <CartesianGrid strokeDasharray="3 3" strokeOpacity={0.4} />
+        {/* Horizontal rules only, as faint as the single-plan chart's: the
+            dashed full grid drew a cage the lines had to be read through. */}
+        <CartesianGrid vertical={false} strokeOpacity={0.15} />
         <XAxis
           dataKey="month"
           ticks={xTicks}
@@ -1445,7 +1415,7 @@ export function ComparePlansChart({
             const shared = {
               type: "monotone" as const,
               stroke: DEBT,
-              strokeWidth: 1.5,
+              strokeWidth: 1.25,
               strokeOpacity: dimmed ? 0.22 : 0.85,
               dot: false as const,
               // The hovered month's dot, as on net worth's line.
@@ -1453,17 +1423,15 @@ export function ComparePlansChart({
               connectNulls: false,
               legendType: "none" as const,
             };
-            // An area, as on a plan's own page: a red fade to the baseline —
-            // once, on the series that draws the past. Plans usually owe the
-            // same, and a fill per plan stacked from today on, so the red
-            // darkened at today. The others keep their line.
-            const fill = key === pastKey ? `url(#${fillId}-debt${dimmed ? "-dim" : ""})` : "none";
+            // A bare line, as on a plan's own page: debt is read off its
+            // slope to zero, and a red field under it fought net worth's wash.
+            const fill = "none";
             return [
               <Area key={`${key}DebtPast`} dataKey={`${key}DebtPast`} {...shared} fill={fill} {...drawIn("past", 0)} />,
               <Area
                 key={`${key}DebtFuture`}
                 dataKey={`${key}DebtFuture`}
-                strokeDasharray="6 4"
+                strokeDasharray="2 4"
                 {...shared}
                 fill={fill}
                 {...drawIn("future", 0)}
@@ -1514,7 +1482,7 @@ export function ComparePlansChart({
             };
             // Every plan an area; the emphasised one is the fuller wash and the
             // heavier line. No halo: a clean line reads better than a glowing one.
-            const fill = `url(#${fillId}-${key})`;
+            const fill = key === emphasisedKey ? `url(#${fillId}-${key})` : "none";
             return [
               <Area key={`${key}Past`} {...past} fill={fill} />,
               <Area key={`${key}Future`} {...future} fill={fill} />,

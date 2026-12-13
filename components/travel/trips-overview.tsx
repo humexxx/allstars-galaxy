@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import {
   ArrowRight,
@@ -44,7 +44,7 @@ import type { Trip } from "@/types/travel";
 
 import { TripPhoto } from "./trip-photo";
 import { TripsShareDialog, preloadTripsShare } from "./trips-share-dialog";
-import { usePendingProposal } from "./assistant/pending-preview";
+import { PendingBadge, reviveTrip, usePendingProposal } from "./assistant/pending-preview";
 import { LogVisitDialog } from "./map/log-visit-dialog";
 import { TravelMapView } from "./map/map-view";
 import { useTravelMap } from "./map/use-travel-map";
@@ -174,12 +174,14 @@ function SelectionActions({
   onCancel: () => void;
 }) {
   return (
+    // As tall as the buttons it stands in for (h-10): a pill two pixels
+    // taller pushed the whole list down every time picking opened.
     // One pill for the three of them: loose in the header, a grey sentence
     // and two buttons read as leftovers of the row rather than as a mode.
     <div
       role="group"
       aria-label="Trips to share"
-      className="ml-auto flex w-full min-w-0 animate-in items-center sm:w-auto gap-1 rounded-full border bg-card p-1 pl-3 shadow-xs fade-in zoom-in-95 duration-200"
+      className="ml-auto flex w-full min-w-0 animate-in items-center sm:w-auto h-10 gap-1 rounded-full border bg-card pr-1 pl-3 shadow-xs fade-in zoom-in-95 duration-200"
     >
       <Text as="p" role="status" className="mr-1 flex min-w-0 flex-1 items-center gap-1.5 truncate text-sm">
         {count > 0 && (
@@ -233,11 +235,27 @@ export function TripsOverview({ trips, visitCount = 0, today }: TripsOverviewPro
   // The page's own numbers are part of the version: the assistant logs a
   // visit or adds a trip without this component hearing of it.
   const map = useTravelMap(view === "map", `${mapVersion}|${visitCount}|${trips.length}`);
-  const { upcoming, past } = useMemo(() => partition(trips, today), [trips, today]);
+  // A trip the assistant proposes takes its place among the others before it
+  // exists, so it is seen arriving; its card opens the preview of its page.
+  const fresh = pending?.previews.find((p) => p.isNew && p.trip) ?? null;
+  const freshId = fresh?.tripId ?? null;
+  const [shownFresh, setShownFresh] = useState<string | null>(null);
+  if (freshId !== shownFresh) {
+    setShownFresh(freshId);
+    if (freshId) setView("list");
+  }
+  const listed = useMemo(
+    () => (fresh?.trip ? [...trips.filter((t) => t.id !== fresh.tripId), reviveTrip(fresh.trip)] : trips),
+    [trips, fresh]
+  );
+  const { upcoming, past } = useMemo(() => partition(listed, today), [listed, today]);
 
   // Picking trips to share together. Null is the ordinary list, where a card
   // opens its trip; a set — empty at first — is the list as things to pick.
   const [picked, setPicked] = useState<ReadonlySet<string> | null>(null);
+  // Picking has been opened at least once: its way out is animated, the
+  // page's first paint is not.
+  const [hasPicked, setHasPicked] = useState(false);
   const [sharing, setSharing] = useState(false);
   const selecting = picked !== null && view === "list";
   // In the list's own order, so the dialog and the message read as the page does.
@@ -327,7 +345,14 @@ export function TripsOverview({ trips, visitCount = 0, today }: TripsOverviewPro
             {selecting ? (
               <SelectionActions count={pickedIds.length} onShare={() => setSharing(true)} onCancel={() => setPicked(null)} />
             ) : (
-              <div className="ml-auto flex items-center gap-2">
+              <div
+                className={cn(
+                  "ml-auto flex items-center gap-2",
+                  // Back from picking: the buttons return the way the pill
+                  // came, instead of snapping into its place.
+                  hasPicked && "animate-in fade-in zoom-in-95 duration-200"
+                )}
+              >
                 {/* Each view offers what is done on it, and nothing else: the
                     cards are shared and added to, the month is planned on, and
                     the map is where a place already visited goes. */}
@@ -335,6 +360,7 @@ export function TripsOverview({ trips, visitCount = 0, today }: TripsOverviewPro
                   <SelectTripsButton
                     onClick={() => {
                       setPicked(new Set());
+                      setHasPicked(true);
                       void preloadTripsShare();
                     }}
                   />
@@ -356,6 +382,8 @@ export function TripsOverview({ trips, visitCount = 0, today }: TripsOverviewPro
             today={today}
             empty={{ title: "No upcoming trips", description: "Create one to start planning." }}
             picked={selecting ? picked : null}
+            leaving={hasPicked && !selecting}
+            proposedId={freshId}
             onPick={togglePick}
           />
         </section>
@@ -364,7 +392,9 @@ export function TripsOverview({ trips, visitCount = 0, today }: TripsOverviewPro
             <Eyebrow asChild>
               <h2>Past</h2>
             </Eyebrow>
-            <TripGrid trips={past} today={today} dimmed picked={selecting ? picked : null} onPick={togglePick} />
+            <TripGrid trips={past} today={today} dimmed picked={selecting ? picked : null}
+            leaving={hasPicked && !selecting}
+            proposedId={freshId} onPick={togglePick} />
           </section>
         )}
       </TabsContent>
@@ -384,12 +414,50 @@ export function TripsOverview({ trips, visitCount = 0, today }: TripsOverviewPro
   );
 }
 
+/**
+ * Cards that change place slide to it. When the list of ids changes — a trip
+ * the assistant proposes opens among them, or leaves — every card that was
+ * already there starts from where it stood. Places are read from the layout,
+ * not the screen, so scrolling and a card's own entrance do not count as moves.
+ */
+function useMovingCards(ids: string): React.RefObject<HTMLDivElement | null> {
+  const grid = useRef<HTMLDivElement>(null);
+  const places = useRef<{ ids: string; at: Map<string, { x: number; y: number }> }>({ ids, at: new Map() });
+  useLayoutEffect(() => {
+    const el = grid.current;
+    if (!el) return;
+    const names = ids.split(",");
+    const at = new Map<string, { x: number; y: number }>();
+    const cards = [...el.children] as HTMLElement[];
+    cards.forEach((card, index) => at.set(names[index], { x: card.offsetLeft, y: card.offsetTop }));
+    const before = places.current;
+    places.current = { ids, at };
+    if (before.ids === ids || before.at.size === 0) return;
+    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    cards.forEach((card, index) => {
+      const was = before.at.get(names[index]);
+      const now = at.get(names[index]);
+      if (!was || !now || typeof card.animate !== "function") return;
+      const dx = was.x - now.x;
+      const dy = was.y - now.y;
+      if (dx === 0 && dy === 0) return;
+      card.animate([{ transform: `translate(${dx}px, ${dy}px)` }, { transform: "none" }], {
+        duration: 520,
+        easing: "cubic-bezier(0.2, 0, 0, 1)",
+      });
+    });
+  }, [ids]);
+  return grid;
+}
+
 function TripGrid({
   trips,
   today,
   empty,
   dimmed = false,
   picked = null,
+  leaving = false,
+  proposedId = null,
   onPick,
 }: {
   trips: Trip[];
@@ -398,8 +466,13 @@ function TripGrid({
   dimmed?: boolean;
   /** The trips picked to share together; null while the cards open their trips. */
   picked?: ReadonlySet<string> | null;
+  /** Picking has just been left; see `TripCard`. */
+  leaving?: boolean;
+  /** The trip the assistant proposes, not saved yet. */
+  proposedId?: string | null;
   onPick?: (id: string) => void;
 }): React.ReactElement | null {
+  const grid = useMovingCards(trips.map((trip) => trip.id).join());
   if (trips.length === 0) {
     if (!empty) return null;
     return (
@@ -407,14 +480,16 @@ function TripGrid({
     );
   }
   return (
-    <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
+    <div ref={grid} className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
       {trips.map((trip) => (
         <TripCard
           key={trip.id}
+          proposed={trip.id === proposedId}
           trip={trip}
           today={today}
           dimmed={dimmed}
           picked={picked ? picked.has(trip.id) : null}
+          leaving={leaving}
           full={picked !== null && picked.size >= MAX_BUNDLE_TRIPS}
           onPick={onPick}
         />
@@ -428,6 +503,8 @@ function TripCard({
   today,
   dimmed = false,
   picked = null,
+  leaving = false,
+  proposed = false,
   full = false,
   onPick,
 }: {
@@ -436,6 +513,10 @@ function TripCard({
   dimmed?: boolean;
   /** Whether it is picked to share; null while the card opens its trip. */
   picked?: boolean | null;
+  /** Picking has just been left: the pick mark goes out instead of vanishing. */
+  leaving?: boolean;
+  /** The assistant proposes it: not saved yet, and it opens its preview. */
+  proposed?: boolean;
   /** No room for another pick. */
   full?: boolean;
   onPick?: (id: string) => void;
@@ -444,14 +525,15 @@ function TripCard({
   const body = (
       <Card
         className={cn(
-          "h-full overflow-hidden pt-0 transition-shadow hover:shadow-md hover:ring-foreground/15",
-          picked && "ring-2 ring-primary hover:ring-primary"
+          "h-full overflow-hidden pt-0 transition-shadow duration-300 group-hover:ring-foreground/25",
+          picked && "ring-2 ring-primary hover:ring-primary",
+          proposed && "ring-2 ring-primary/50 hover:ring-primary/50"
         )}
       >
         <div
           // A past trip greys its photo, not the card: dimming the whole card
           // took its grey details under 3:1.
-          className={cn("relative aspect-video w-full bg-muted", dimmed && "grayscale")}
+          className={cn("relative aspect-video w-full overflow-hidden bg-muted", dimmed && "grayscale")}
           // The trip colour under the photo too: it is what shows if the
           // cover link has died.
           style={{ backgroundColor: trip.color }}
@@ -462,6 +544,9 @@ function TripCard({
               alt={`${trip.title} cover photo`}
               sizes="(max-width: 768px) 100vw, (max-width: 1024px) 50vw, 33vw"
               fallback="none"
+              // The pointer's answer is inside the frame: the photo draws
+              // nearer and the arrow steps forward. The card itself stays put.
+              className="transition-transform duration-300 ease-out group-hover:scale-105 motion-reduce:transition-none motion-reduce:group-hover:scale-100"
             />
           ) : (
             <div className="absolute inset-0 flex items-center justify-center text-white/70">
@@ -476,14 +561,20 @@ function TripCard({
           <div className="absolute right-3 top-3 rounded-full bg-black/60 px-2 py-0.5 text-xs font-medium text-white backdrop-blur-sm">
             {relativeDays(trip, today)}
           </div>
-          {picking && (
-            // The box a checkbox is, on a photograph: solid either way, so
-            // it reads over snow and over night alike.
+          {proposed && <PendingBadge mark="add" className="absolute left-3 top-3 bg-card shadow-sm" />}
+          {/* The box a checkbox is, on a photograph: solid either way, so it
+              reads over snow and over night alike. The card is another
+              element in and out of picking, so the mark arrives and leaves by
+              an animation of its own; before any picking there is none. */}
+          {(picking || leaving) && (
             <span
               aria-hidden
               className={cn(
-                "absolute left-3 top-3 flex size-6 items-center justify-center rounded-full ring-2 ring-white transition-colors",
-                picked ? "bg-primary-fill text-primary-foreground" : "bg-black/60 backdrop-blur-sm"
+                "absolute left-3 top-3 flex size-6 items-center justify-center rounded-full ring-2 ring-white transition-colors duration-200 motion-reduce:animate-none",
+                picked ? "bg-primary-fill text-primary-foreground" : "bg-black/60 backdrop-blur-sm",
+                picking
+                  ? "animate-in fade-in zoom-in-50"
+                  : "animate-out fade-out zoom-out-50 fill-mode-forwards motion-reduce:hidden"
               )}
             >
               {picked && <Check className="assistant-pop size-4" />}
@@ -498,7 +589,7 @@ function TripCard({
               {trip.title}
             </Heading>
             {!picking && (
-              <ArrowRight className="mt-1 size-4 shrink-0 text-muted-foreground transition-transform group-hover:translate-x-0.5" />
+              <ArrowRight className="mt-1 size-4 shrink-0 text-muted-foreground transition-[translate,color] duration-300 ease-out group-hover:translate-x-1 group-hover:text-foreground" />
             )}
           </div>
           {trip.destination && (
@@ -517,6 +608,17 @@ function TripCard({
   // `h-full` on both: the grid stretches the link to the row's height, and
   // a card that did not follow it left a short card hanging beside a tall
   // one whose title ran to two lines.
+  if (proposed) {
+    return (
+      <Link
+        href={tripPath("preview")}
+        data-pending-trip
+        className="group block h-full animate-in duration-500 ease-out fade-in zoom-in-90 motion-reduce:animate-none"
+      >
+        {body}
+      </Link>
+    );
+  }
   if (picking) {
     return (
       <button

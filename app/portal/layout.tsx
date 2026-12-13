@@ -12,6 +12,7 @@ import { keyExpiryWarning, type KeyExpiryWarning } from "@/lib/ai/key-expiry";
 import { getAiSettings } from "@/lib/services/ai-service";
 import { getEffectiveContext } from "@/lib/services/impersonation";
 import { getDisabledModules } from "@/lib/services/module-access-service";
+import { getUserPreferences } from "@/lib/services/user-preferences-service";
 import { getRequestTimeZone, getRequestTodayIso } from "@/lib/utils/request-today";
 
 /**
@@ -37,11 +38,20 @@ export default async function PortalLayout({
     redirect("/login");
   }
 
+  // Every page ends in a mascot that asks for the preferences once the page
+  // has its data, a round trip of its own behind everything else. Asked for
+  // here, the answer is waiting (the read is request-cached).
+  getUserPreferences(ctx.effectiveUserId).catch(() => undefined);
+
   // Admins only, and only once the key's date has been entered in Settings.
   const [keyExpiry, disabledModules] = await Promise.all([
     ctx.realRole === "admin" ? aiKeyExpiry() : null,
     getDisabledModules(ctx.effectiveUserId),
   ]);
+
+  const greetingName = firstName(
+    ctx.impersonatedUser ? ctx.impersonatedUser.fullName : (ctx.realUser.user_metadata.full_name as string | undefined)
+  );
 
   return (
     <ReaderTimeZoneProvider timeZone={timeZone}>
@@ -74,14 +84,8 @@ export default async function PortalLayout({
                 sidebar's width instead of scrolling inside its own card. */}
               <SidebarInset className="min-h-0 min-w-0 bg-transparent">
                 <AppHeader
-                  greeting={greeting(
-                    timeZone,
-                    firstName(
-                      ctx.impersonatedUser
-                        ? ctx.impersonatedUser.fullName
-                        : (ctx.realUser.user_metadata.full_name as string | undefined)
-                    )
-                  )}
+                  greeting={greeting(timeZone, greetingName)}
+                  greetingName={greetingName}
                   realUser={ctx.realUser}
                   impersonatedUser={ctx.impersonatedUser}
                   role={ctx.realRole ?? "user"}

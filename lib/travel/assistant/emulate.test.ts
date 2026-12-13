@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import { travelChangeSetSchema } from "@/schemas/travel-assistant";
 import type { TripWithRelations } from "@/types/travel";
 
-import { emulatedChangeSet } from "./emulate";
+import { emulatedChangeSet, emulatedNewTrip } from "./emulate";
 
 const id = (n: number): string => `00000000-0000-4000-8000-${String(n).padStart(12, "0")}`;
 
@@ -49,5 +49,21 @@ describe("emulatedChangeSet", () => {
     const late = emulatedChangeSet(trip([{ n: 1, day: "2026-10-30" }]));
     expect(late.changes.map((c) => c.op)).toEqual(["add_item"]);
     expect(emulatedChangeSet(trip([])).changes).toMatchObject([{ op: "add_item", item: { scheduledOn: "2026-10-27" } }]);
+  });
+});
+
+describe("emulatedNewTrip", () => {
+  it("creates an upcoming trip and fills it, and the tool's schema takes it", () => {
+    const set = emulatedNewTrip("2026-12-08");
+    const parsed = travelChangeSetSchema.parse(set);
+
+    const [first, ...rest] = parsed.changes;
+    expect(first).toMatchObject({ op: "create_trip", trip: { startDate: "2027-01-22", endDate: "2027-01-27" } });
+    expect(rest.length).toBeGreaterThan(4);
+    for (const change of rest) {
+      expect(change).toMatchObject({ op: "add_item", tripRef: first.op === "create_trip" ? first.ref : "" });
+      if (change.op !== "add_item") continue;
+      expect(change.item.scheduledOn! >= "2027-01-22" && change.item.scheduledOn! <= "2027-01-27").toBe(true);
+    }
   });
 });

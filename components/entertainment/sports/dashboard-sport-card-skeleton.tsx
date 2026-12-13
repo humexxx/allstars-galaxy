@@ -1,5 +1,6 @@
 import { Card, CardAction, CardHeader } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
+import { cn } from "@/lib/utils";
 
 import {
   SPORT_CARD_HEADER,
@@ -16,7 +17,7 @@ import {
  */
 export function DashboardSportCardSkeleton(): React.ReactElement {
   return (
-    <Card className={SPORT_CARD_ROWS} aria-hidden="true">
+    <Card className={SPORT_CARD_ROWS} aria-hidden="true" data-skeleton-wave>
       <CardHeader className={SPORT_CARD_HEADER}>
         <Skeleton className="h-6 w-32 sm:h-7" />
         {/* The competition picker's trigger, 2px taller than a text line. */}
@@ -26,7 +27,17 @@ export function DashboardSportCardSkeleton(): React.ReactElement {
         </CardAction>
       </CardHeader>
       <div className={SPORT_CARD_SECTION}>
-        <Skeleton className="h-30 w-full rounded-lg" />
+        {/* The lead box: a label over two sides, each a crest, a name and a score. */}
+        <div className="flex h-30 flex-col justify-between rounded-lg border p-3">
+          <Skeleton className="h-3.5 w-24" />
+          {["w-28", "w-24"].map((width) => (
+            <div key={width} className="flex items-center gap-2">
+              <Skeleton className="size-6 rounded-full" />
+              <Skeleton className={cn("h-5", width)} />
+              <Skeleton className="ml-auto h-5 w-8" />
+            </div>
+          ))}
+        </div>
       </div>
       <div className={SPORT_CARD_SECTION}>
         <SkeletonList rows={6} />
@@ -45,7 +56,11 @@ function SkeletonList({ rows }: { rows: number }): React.ReactElement {
       <Skeleton className="h-3 w-16" />
       <div className="flex flex-col gap-1">
         {Array.from({ length: rows }).map((_, i) => (
-          <Skeleton key={i} className="h-6 w-full" />
+          <div key={i} className="flex h-6 items-center gap-2">
+            <Skeleton className="size-5 rounded-full" />
+            <Skeleton className={cn("h-4", i % 3 === 0 ? "w-32" : i % 3 === 1 ? "w-24" : "w-28")} />
+            <Skeleton className="ml-auto h-4 w-10" />
+          </div>
         ))}
       </div>
     </div>

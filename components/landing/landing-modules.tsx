@@ -15,6 +15,7 @@ import {
   TradingVignette,
   TripVignette,
 } from "./landing-vignettes";
+import { DrawOnView } from "./draw-on-view";
 import { LANDING_MODULES, LIVE_MODULES, SOON_MODULES, countWord } from "./modules";
 
 /**
@@ -96,7 +97,7 @@ export function LandingModules(): React.ReactElement {
                 <Text variant="muted" className="max-w-prose leading-relaxed">
                   {description}
                 </Text>
-                {tile && <div className="mt-auto rounded-2xl bg-background p-4">{tile.vignette}</div>}
+                {tile && <DrawOnView className="mt-auto rounded-2xl bg-background p-4">{tile.vignette}</DrawOnView>}
               </div>
             );
             const span = cn("sm:col-span-1", tile?.span ?? "lg:col-span-3");

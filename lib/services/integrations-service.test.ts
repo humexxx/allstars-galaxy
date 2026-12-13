@@ -42,7 +42,13 @@ vi.mock("@/lib/integrations/bewe-client", () => ({
   book: vi.fn(),
 }));
 
+vi.mock("@/lib/services/appointment-board-service", () => ({
+  putAppointmentOnBoard: vi.fn(),
+  takeAppointmentOffBoard: vi.fn(),
+}));
+
 import * as bewe from "@/lib/integrations/bewe-client";
+import * as board from "@/lib/services/appointment-board-service";
 import { Refusal } from "@/lib/errors/refusal";
 import { openSecret, sealSecret } from "@/lib/integrations/secret-box";
 
@@ -51,8 +57,10 @@ import {
   bookAppointment,
   bookingWindow,
   connectIntegration,
+  forgetAppointment,
   getBookingDay,
   listUserIntegrations,
+  readAppointments,
 } from "./integrations-service";
 
 const USER = "00000000-0000-4000-8000-000000000001";
@@ -79,6 +87,8 @@ function row(over: Record<string, unknown> = {}) {
 
 beforeEach(() => {
   vi.stubEnv("INTEGRATIONS_ENCRYPTION_KEY", Buffer.alloc(32, 3).toString("base64"));
+  vi.mocked(board.putAppointmentOnBoard).mockResolvedValue("task-1");
+  vi.mocked(board.takeAppointmentOffBoard).mockResolvedValue(undefined);
 });
 
 afterEach(() => {
@@ -102,6 +112,7 @@ describe("listUserIntegrations", () => {
         accountEmail: "j@example.com",
         connected: true,
         lastBookedAt: null,
+        upcoming: [],
         createdAt: "2026-12-01T00:00:00.000Z",
       },
     ]);
@@ -208,6 +219,49 @@ describe("getBookingDay", () => {
   });
 });
 
+const APPOINTMENT = {
+  bookingId: "bk0",
+  serviceName: "CORTE DE CABELLO",
+  employeeName: "1-CARLOS",
+  day: "2026-12-14",
+  hour: "10:00",
+  price: 7700,
+  taskId: "task-1",
+};
+
+describe("readAppointments", () => {
+  it("keeps what is still ahead at the shop, soonest first, and drops what does not parse", () => {
+    const later = { ...APPOINTMENT, day: "2026-12-20" };
+    const sameDayEarlier = { ...APPOINTMENT, hour: "09:00" };
+    const settings = { appointments: [later, { ...APPOINTMENT, day: "2026-12-10" }, APPOINTMENT, sameDayEarlier, { day: "x" }] };
+    expect(readAppointments(settings, "2026-12-11")).toEqual([sameDayEarlier, APPOINTMENT, later]);
+  });
+
+  it("reads a row that remembers nothing as no appointments", () => {
+    expect(readAppointments(null, "2026-12-11")).toEqual([]);
+    expect(readAppointments({ addressId: 7 }, "2026-12-11")).toEqual([]);
+  });
+});
+
+describe("forgetAppointment", () => {
+  it("stops remembering it and takes its task off the board, keeping the others", async () => {
+    const other = { ...APPOINTMENT, day: "2026-12-20", taskId: "task-2" };
+    selects.push([row({ settings: { appointments: [APPOINTMENT, other] } })]);
+
+    await forgetAppointment(USER, { key: KEY, day: "2026-12-14", hour: "10:00" }, NOW);
+
+    expect(calls.update[0]).toMatchObject({ settings: { appointments: [other] } });
+    expect(board.takeAppointmentOffBoard).toHaveBeenCalledWith(USER, "task-1");
+  });
+
+  it("changes nothing for an appointment it does not remember", async () => {
+    selects.push([row({ settings: { appointments: [APPOINTMENT] } })]);
+    await forgetAppointment(USER, { key: KEY, day: "2026-12-15", hour: "10:00" }, NOW);
+    expect(calls.update).toHaveLength(0);
+    expect(board.takeAppointmentOffBoard).not.toHaveBeenCalled();
+  });
+});
+
 describe("bookAppointment", () => {
   const data = { key: KEY, serviceId: SERVICE, employeeId: BARBER, day: "2026-12-14", hour: "10:00" };
 
@@ -259,8 +313,55 @@ describe("bookAppointment", () => {
       day: "2026-12-14",
       hour: "10:00",
       price: 7000,
+      onBoard: true,
     });
     expect(calls.update[0]).toMatchObject({ lastBookedAt: NOW });
+  });
+
+  it("writes the appointment on its day's board, at the shop's own time", async () => {
+    selects.push([connectedRow()]);
+    shopAnswers();
+    vi.mocked(bewe.book).mockResolvedValueOnce({ bookingId: "bk1" });
+
+    await bookAppointment(USER, data, NOW);
+
+    expect(board.putAppointmentOnBoard).toHaveBeenCalledWith(USER, {
+      title: "Corte de cabello at Men's Barber Shop, 10:00 AM",
+      description: "With Carlos. Booked from Integrations.",
+      day: "2026-12-14",
+      at: new Date("2026-12-14T16:00:00Z"),
+    });
+  });
+
+  it("remembers the appointment next to the ones still ahead, and drops the past ones", async () => {
+    const past = { ...APPOINTMENT, day: "2026-12-01", taskId: null };
+    const ahead = { ...APPOINTMENT, day: "2026-12-20", taskId: null };
+    selects.push([{ ...connectedRow(), settings: { appointments: [past, ahead], other: 1 } }]);
+    shopAnswers();
+    vi.mocked(bewe.book).mockResolvedValueOnce({ bookingId: "bk1" });
+
+    await bookAppointment(USER, data, NOW);
+
+    expect(calls.update[0]).toMatchObject({
+      settings: {
+        other: 1,
+        appointments: [ahead, { ...APPOINTMENT, bookingId: "bk1", price: 7000, taskId: "task-1" }],
+      },
+    });
+  });
+
+  it("is still a booking when the board or the row cannot be written", async () => {
+    selects.push([connectedRow()]);
+    shopAnswers();
+    vi.mocked(bewe.book).mockResolvedValueOnce({ bookingId: "bk1" });
+    vi.mocked(board.putAppointmentOnBoard).mockRejectedValueOnce(new Error("board down"));
+    const quiet = vi.spyOn(console, "error").mockImplementation(() => {});
+
+    const confirmation = await bookAppointment(USER, data, NOW);
+
+    expect(confirmation).toMatchObject({ bookingId: "bk1", onBoard: false });
+    expect(calls.update[0]).toMatchObject({ settings: { appointments: [expect.objectContaining({ taskId: null })] } });
+    quiet.mockRestore();
   });
 
   it("refuses when the time was taken in the meantime", async () => {

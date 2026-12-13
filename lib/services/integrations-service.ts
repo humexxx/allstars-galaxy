@@ -13,13 +13,22 @@ import {
   type IntegrationKey,
 } from "@/lib/integrations/catalog";
 import { isEncryptionConfigured, openSecret, sealSecret } from "@/lib/integrations/secret-box";
+import { formatSlotHour, prettyBarberName, prettyServiceName } from "@/lib/integrations/format";
+import { putAppointmentOnBoard, takeAppointmentOffBoard } from "@/lib/services/appointment-board-service";
 import { todayInTimeZone } from "@/lib/utils/date";
-import type { BookAppointmentData, BookingDayData, ConnectIntegrationData } from "@/schemas/integrations";
+import {
+  upcomingAppointmentSchema,
+  type BookAppointmentData,
+  type BookingDayData,
+  type ConnectIntegrationData,
+  type ForgetAppointmentData,
+} from "@/schemas/integrations";
 import type {
   BookingConfirmation,
   BookingDay,
   BookingServiceOption,
   BookingSlot,
+  UpcomingAppointment,
   UserIntegration,
   UserIntegrationRow,
 } from "@/types/integrations";
@@ -63,13 +72,31 @@ export async function openCredentials(
   }
 }
 
-export function toUserIntegration(row: UserIntegrationRow): UserIntegration {
+/**
+ * The bookings remembered in a row's settings that are still ahead at the
+ * shop, soonest first. Anything that no longer parses is dropped.
+ */
+export function readAppointments(settings: unknown, today: string): UpcomingAppointment[] {
+  const stored = settings && typeof settings === "object" ? (settings as { appointments?: unknown }).appointments : null;
+  if (!Array.isArray(stored)) return [];
+  return stored
+    .flatMap((a) => {
+      const parsed = upcomingAppointmentSchema.safeParse(a);
+      return parsed.success && parsed.data.day >= today ? [parsed.data] : [];
+    })
+    .sort((a, b) => `${a.day} ${a.hour}`.localeCompare(`${b.day} ${b.hour}`));
+}
+
+export function toUserIntegration(row: UserIntegrationRow, now: Date = new Date()): UserIntegration {
+  const key = row.integrationKey as IntegrationKey;
+  const books = getIntegrationDefinition(key)?.provider.kind === "bewe-booking";
   return {
     id: row.id,
-    key: row.integrationKey as IntegrationKey,
+    key,
     accountEmail: row.accountEmail,
     connected: Boolean(row.credentialsSealed),
     lastBookedAt: row.lastBookedAt?.toISOString() ?? null,
+    upcoming: books ? readAppointments(row.settings, bookingWindow(key, now).first) : [],
     createdAt: row.createdAt.toISOString(),
   };
 }
@@ -81,7 +108,7 @@ export async function listUserIntegrations(userId: string): Promise<UserIntegrat
     .from(userIntegrations)
     .where(eq(userIntegrations.userId, userId))
     .orderBy(userIntegrations.createdAt);
-  return rows.filter((r) => getIntegrationDefinition(r.integrationKey)).map(toUserIntegration);
+  return rows.filter((r) => getIntegrationDefinition(r.integrationKey)).map((r) => toUserIntegration(r));
 }
 
 export async function getUserIntegration(userId: string, key: IntegrationKey): Promise<UserIntegration | null> {
@@ -226,17 +253,69 @@ export async function bookAppointment(
     comment: data.comment,
   });
 
-  await db
-    .update(userIntegrations)
-    .set({ lastBookedAt: now, updatedAt: now })
-    .where(eq(userIntegrations.id, row.id));
-
-  return {
+  const price = slot.price || service.price;
+  const booked = {
     bookingId,
     serviceName: service.name,
     employeeName: employee?.name ?? null,
     day: data.day,
     hour: data.hour,
-    price: slot.price || service.price,
+    price,
   };
+
+  // The shop has the booking from here on: nothing below may read as a failure.
+  let taskId: string | null = null;
+  try {
+    const name = definition(data.key).name;
+    taskId = await putAppointmentOnBoard(userId, {
+      title: `${prettyServiceName(service.name)} at ${name}, ${formatSlotHour(data.hour)}`,
+      description: `${employee ? `With ${prettyBarberName(employee.name)}. ` : ""}Booked from Integrations.`,
+      day: data.day,
+      at: new Date(Date.parse(`${data.day}T${data.hour}:00Z`) + provider.timezoneOffset * 60_000),
+    });
+  } catch (err) {
+    console.error("[integrations] appointment not written on the board:", err);
+  }
+  try {
+    const today = bookingWindow(data.key, now).first;
+    const kept = row.settings && typeof row.settings === "object" ? row.settings : {};
+    await db
+      .update(userIntegrations)
+      .set({
+        lastBookedAt: now,
+        updatedAt: now,
+        settings: { ...kept, appointments: [...readAppointments(row.settings, today), { ...booked, taskId }] },
+      })
+      .where(eq(userIntegrations.id, row.id));
+  } catch (err) {
+    console.error("[integrations] appointment booked but not remembered:", err);
+  }
+
+  return { ...booked, onBoard: taskId !== null };
+}
+
+/**
+ * Stops showing a remembered booking and takes its task off the board. The
+ * booking itself is the shop's: this cancels nothing there.
+ */
+export async function forgetAppointment(userId: string, data: ForgetAppointmentData, now: Date = new Date()): Promise<void> {
+  beweProvider(data.key);
+  const [row] = await db
+    .select()
+    .from(userIntegrations)
+    .where(and(eq(userIntegrations.userId, userId), eq(userIntegrations.integrationKey, data.key)));
+  if (!row) throw new Refusal("Add this integration first");
+  const upcoming = readAppointments(row.settings, bookingWindow(data.key, now).first);
+  const gone = upcoming.find((a) => a.day === data.day && a.hour === data.hour);
+  if (!gone) return;
+  const kept = row.settings && typeof row.settings === "object" ? row.settings : {};
+  await db
+    .update(userIntegrations)
+    .set({ settings: { ...kept, appointments: upcoming.filter((a) => a !== gone) }, updatedAt: now })
+    .where(eq(userIntegrations.id, row.id));
+  if (gone.taskId) {
+    await takeAppointmentOffBoard(userId, gone.taskId).catch((err: unknown) => {
+      console.error("[integrations] appointment's task not removed:", err);
+    });
+  }
 }

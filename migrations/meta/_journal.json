@@ -519,6 +519,20 @@
       "when": 1796688608490,
       "tag": "0073_lyrical_franklin_richards",
       "breakpoints": true
+    },
+    {
+      "idx": 74,
+      "version": "7",
+      "when": 1797013314578,
+      "tag": "0074_old_aaron_stack",
+      "breakpoints": true
+    },
+    {
+      "idx": 75,
+      "version": "7",
+      "when": 1797023321538,
+      "tag": "0075_aspiring_the_executioner",
+      "breakpoints": true
     }
   ]
 }

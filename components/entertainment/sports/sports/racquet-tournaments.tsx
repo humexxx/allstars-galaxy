@@ -268,7 +268,7 @@ function OnNowHeading({
                 aria-label={label === o.name ? undefined : `${label}, ${o.name}`}
                 // Foreground on the tint: primary text on it is under 4.5:1. The
                 // full primary border keeps the pick visible.
-                className="h-6 rounded-full px-2.5 data-[state=on]:border-primary data-[state=on]:text-foreground"
+                className="relative h-6 rounded-full px-2.5 pointer-coarse:after:absolute pointer-coarse:after:inset-x-0 pointer-coarse:after:-inset-y-2 data-[state=on]:border-primary data-[state=on]:text-foreground"
               >
                 {label}
               </ToggleGroupItem>

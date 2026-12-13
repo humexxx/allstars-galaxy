@@ -6,12 +6,21 @@ import type {
   tripPhotos,
   tripShares,
   tripVisits,
+  TripMessageSnapshotItem,
 } from "@/db/schema";
 
 export type Trip = typeof trips.$inferSelect;
 export type TripItem = typeof tripItems.$inferSelect;
 export type TripPhoto = typeof tripPhotos.$inferSelect;
 export type TripShare = typeof tripShares.$inferSelect;
+export type { TripMessageSnapshotItem } from "@/db/schema";
+
+/** The last message copied for one reader of a trip: null is the whole trip. */
+export type TripMessageCopy = {
+  memberId: string | null;
+  copiedAt: string;
+  items: TripMessageSnapshotItem[];
+};
 export type TripContribution = typeof tripContributions.$inferSelect;
 export type TripVisit = typeof tripVisits.$inferSelect;
 
@@ -216,7 +225,9 @@ export type DashboardTravelTripState = "in_progress" | "upcoming" | "past";
 export type DashboardTravelFeaturedTrip = Trip & {
   state: DashboardTravelTripState;
   itemCount: number;
-  totalEstimate: number;
+  travellers: number;
+  /** The next dated entry of the itinerary; null with none, or once the trip is over. */
+  next: { title: string; category: TripItemCategory; on: string } | null;
 };
 
 export type DashboardTravelSummary = {

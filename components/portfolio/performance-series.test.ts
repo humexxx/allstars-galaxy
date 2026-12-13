@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { performanceSeries, rangeGain } from "./performance-series";
+import { performanceSeries, rangeGain, recentGain } from "./performance-series";
 
 const TODAY = new Date("2026-10-01T12:00:00Z");
 
@@ -67,5 +67,26 @@ describe("rangeGain", () => {
 
   it("is zero for a single point", () => {
     expect(rangeGain([{ date: "2026-10-01", value: 5 }], [])).toEqual({ gain: 0, percent: 0 });
+  });
+});
+
+describe("recentGain", () => {
+  const now = new Date("2026-12-06T12:00:00Z");
+  const day = (iso: string, value: number) => ({ date: `${iso}T00:00:00.000Z`, value });
+
+  it("is the interest of the last 30 days, not what came before", () => {
+    const points = [day("2026-10-20", 7000), day("2026-11-10", 7480), day("2026-12-01", 7536.17), day("2026-12-06", 7536.17)];
+    const { gain } = recentGain(points, [], now);
+    expect(gain).toBeCloseTo(56.17, 2);
+  });
+
+  it("leaves a deposit inside the window out of the gain", () => {
+    const points = [day("2026-11-10", 1000), day("2026-12-06", 2010)];
+    const flows = [{ date: "2026-11-20T00:00:00.000Z", amount: 1000 }];
+    expect(recentGain(points, flows, now).gain).toBeCloseTo(10, 2);
+  });
+
+  it("is zero with nothing in the window to compare", () => {
+    expect(recentGain([day("2026-12-06", 500)], [], now)).toEqual({ gain: 0, percent: 0 });
   });
 });

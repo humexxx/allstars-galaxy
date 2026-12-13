@@ -18,6 +18,7 @@ import { statToneClass } from "@/components/ui/stat-card";
 import { Eyebrow, Mono } from "@/components/ui/typography";
 import { cn } from "@/lib/utils";
 
+import { ConfirmationDueButton } from "./confirmation-due";
 import { CountUpCurrency } from "./count-up";
 import { DeltaChip } from "./delta-chip";
 import { SeriesSwatch } from "./series-swatch";
@@ -26,12 +27,15 @@ import { drawDelay } from "./dashboard-motion";
 import { dashboardSeries, type DashboardSeries } from "./dashboard-finance-series";
 import { formatCurrency, formatSignedPercent, moneySign } from "@/lib/utils/format";
 import {
-  getMainPlan,
   getPlanWithLines,
-  listUserPlans,
+  listUserPlansWithLines,
 } from "@/lib/services/finance-plan-service";
 import { ensureDefaultPlanLogged } from "@/lib/services/finance-default-plan";
-import { getRecentMonthlySnapshots, loadCalibratedView } from "@/lib/services/finance-snapshot-service";
+import {
+  getRecentMonthlySnapshots,
+  loadCalibratedView,
+  preloadRecentSnapshots,
+} from "@/lib/services/finance-snapshot-service";
 import {
   alignTodayPoint,
   buildChartSeries,
@@ -42,16 +46,21 @@ import {
 import { buildDashboardFigures, changeBaseline, dashboardGoal } from "@/lib/finance/dashboard";
 import { getPortfolioPerformanceData } from "@/lib/services/chart-service";
 import { getUserPortfolio } from "@/lib/services/portfolio-service";
-import { getLastConfirmedDay } from "@/lib/services/finance-confirmation-service";
+import { getLastConfirmedDay, getLatestConfirmation } from "@/lib/services/finance-confirmation-service";
 import { getManagedAssets } from "@/lib/services/margin-service";
+import { getTradingJournal } from "@/lib/services/trading-journal-service";
 import { isModuleEnabled } from "@/lib/services/module-access-service";
 import { getUserPreferences } from "@/lib/services/user-preferences-service";
+import type { FinancePlan } from "@/types/finance";
 import type { ManagedAssets } from "@/types/margin";
 import { getRequestTimeZone, readRequestTimeZone } from "@/lib/utils/request-today";
 import { todayInTimeZone } from "@/lib/utils/date";
 
 /** The plan page's default horizon: the card shows what the page opens on. */
 const DASHBOARD_HORIZON = 12;
+
+/** How far back the chart's past is read: the plan page's own reach. */
+const HISTORY_MONTHS = 36;
 
 const TODAY_LABEL = new Intl.DateTimeFormat("en-US", { month: "short", day: "numeric", timeZone: "UTC" });
 
@@ -63,26 +72,43 @@ async function portfolioHistoryOf(userId: string): Promise<{ date: Date; value: 
   return points.map((p) => ({ date: new Date(p.date), value: p.value }));
 }
 
+/**
+ * Starts a request-cached read without waiting on its answer: whoever asks
+ * next gets the same promise. A failure is theirs to see, not this one's.
+ */
+function preload(read: Promise<unknown>): void {
+  read.catch(() => undefined);
+}
+
 type DashboardFinanceCardProps = {
   userId: string;
 };
 
 export async function DashboardFinanceCard({ userId }: DashboardFinanceCardProps) {
-  // One round trip, not four in a row: none of these waits on another, and
-  // this card was the last on the dashboard to arrive.
-  const [listed, mainListed, timeZone, portfolioOn, knownZone] = await Promise.all([
-    listUserPlans(userId),
-    getMainPlan(userId),
+  // Cookies and the access row the page already read: no round trip.
+  const [timeZone, knownZone, portfolioOn, tradingOn] = await Promise.all([
     getRequestTimeZone(),
-    isModuleEnabled(userId, "portfolio"),
     readRequestTimeZone(),
+    isModuleEnabled(userId, "portfolio"),
+    isModuleEnabled(userId, "trading"),
+  ]);
+  const now = todayInTimeZone(timeZone);
+  // One round trip: the plans arrive with their lines, and what the card
+  // reads next that does not depend on the plan leaves with them (each is
+  // request-cached, so the reads below find it already on its way).
+  preloadRecentSnapshots(userId, HISTORY_MONTHS, now);
+  preload(getLatestConfirmation(userId));
+  preload(getUserPreferences(userId));
+  if (tradingOn) preload(getTradingJournal(userId, null));
+  const [listed, lastConfirmedDay] = await Promise.all([
+    listUserPlansWithLines(userId),
+    getLastConfirmedDay(userId),
   ]);
   // Every account has a plan. One without gets its empty default here, once
   // the reader's zone is known (it dates the plan); a device's very first
   // request is the only render that can still find none.
   const made = listed.length === 0 && knownZone ? await ensureDefaultPlanLogged(userId, todayInTimeZone(knownZone)) : null;
-  const plans = made ? [made] : listed;
-  const main = made ?? mainListed;
+  const plans: FinancePlan[] = made ? [made] : listed;
 
   if (plans.length === 0) {
     return (
@@ -109,27 +135,24 @@ export async function DashboardFinanceCard({ userId }: DashboardFinanceCardProps
   }
 
   const featured =
-    main ??
+    plans.find((p) => p.isMain) ??
     plans.slice().sort(
       (a, b) => b.updatedAt.getTime() - a.updatedAt.getTime()
     )[0];
-  const full = await getPlanWithLines(featured.id, userId);
+  const full = listed.find((p) => p.id === featured.id) ?? (await getPlanWithLines(featured.id, userId));
   if (!full) return null;
 
   // Exactly what the plan page shows: the calibrated plan (portfolio growth
   // included), with "now" as the day-aware position in the reader's zone.
-  const now = todayInTimeZone(timeZone);
   const anchorDay = full.confirmationDayOfMonth;
   const withPortfolio = full.includePortfolio && portfolioOn;
-  const [view, history, preferences, managed, lastConfirmedDay, tradingOn, portfolioHistory] = await Promise.all([
+  const [view, history, preferences, managed, portfolioHistory] = await Promise.all([
     loadCalibratedView(full, userId, now, { timeZone }),
     // The plan page's own read: its chart and this one draw the same series.
-    getRecentMonthlySnapshots(full.id, userId, 36, now, anchorDay),
+    getRecentMonthlySnapshots(full, userId, HISTORY_MONTHS, now, anchorDay),
     getUserPreferences(userId),
     // Same request-cached read the projection already made for net worth.
     withPortfolio ? getManagedAssets(userId) : Promise.resolve(null),
-    getLastConfirmedDay(userId),
-    isModuleEnabled(userId, "trading"),
     withPortfolio ? portfolioHistoryOf(userId) : Promise.resolve([]),
   ]);
   const simulatedPast = view.baseline.baselineSource === "plan" ? view.projection : null;
@@ -234,7 +257,8 @@ export async function DashboardFinanceCard({ userId }: DashboardFinanceCardProps
           <Wallet className="size-5 shrink-0" aria-hidden="true" />
           <span className="truncate">{featured.name}</span>
         </CardTitle>
-        <CardAction>
+        <CardAction className="flex items-center gap-2">
+          <ConfirmationDueButton />
           <Button variant="outline" size="sm" asChild>
             <Link href={`/portal/finance/plans/${featured.id}`}>
               Open
@@ -337,14 +361,17 @@ function managedNote(managed: ManagedAssets | null, positions: number, claims: n
     </span>
   );
   return (
-    <Mono className="block text-2xs text-muted-foreground">
+    <Mono className="flex flex-col gap-0.5 text-2xs text-muted-foreground">
       {claims > 0 && (
-        <>
-          {formatCurrency(positions)} positions · {formatCurrency(claims)} owed ·{" "}
-        </>
+        <span>
+          {formatCurrency(positions)} positions · {formatCurrency(claims)} owed
+        </span>
       )}
-      ({managed.monthMarginPercent !== null && <>{part(managed.monthMarginPercent, "mo")} · </>}
-      {part(managed.allTimeMarginPercent, "all")}) margin
+      <span>
+        Margin{" "}
+        {managed.monthMarginPercent !== null && <>{part(managed.monthMarginPercent, "mo")} · </>}
+        {part(managed.allTimeMarginPercent, "all")}
+      </span>
     </Mono>
   );
 }

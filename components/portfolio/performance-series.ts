@@ -63,3 +63,24 @@ export function rangeGain(
   const base = points[0].value + added;
   return { gain, percent: base > 0 ? (gain / base) * 100 : 0 };
 }
+
+/** How far back "the last month" reaches, here and on the chart's 1M range. */
+export const RECENT_DAYS = 30;
+
+/** The points of the last `days` days, the window the chart's 1M range draws. */
+export function pointsOfLastDays(points: ChartDataPoint[], days: number, now: Date): ChartDataPoint[] {
+  const start = now.getTime() - days * 24 * 60 * 60 * 1000;
+  return points.filter((point) => new Date(point.date).getTime() >= start);
+}
+
+/**
+ * What the last month earned: the figure the chart's 1M range shows, read
+ * without opening it.
+ */
+export function recentGain(
+  points: ChartDataPoint[],
+  cashFlows: CashFlowPoint[],
+  now: Date
+): { gain: number; percent: number } {
+  return rangeGain(pointsOfLastDays(points, RECENT_DAYS, now), cashFlows);
+}

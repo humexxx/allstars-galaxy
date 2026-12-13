@@ -1,6 +1,6 @@
 "use server";
 
-import { revalidatePath } from "next/cache";
+import { refresh, revalidatePath } from "next/cache";
 
 import { canUseAssistant } from "@/lib/ai/assistant/access";
 import { safe, type ActionResult } from "@/lib/actions/safe";
@@ -21,7 +21,7 @@ export async function applyTradingChangesAction(
 ): Promise<ActionResult<TradingOutlook>> {
   return safe("trading-assistant", async () => {
     const ctx = await requireModuleContext("trading");
-    if (!canUseAssistant(ctx)) return { success: false, error: "The trading assistant is not available" };
+    if (!(await canUseAssistant(ctx))) return { success: false, error: "The trading assistant is not available" };
 
     const parsed = tradingChangeSetSchema.safeParse(input);
     if (!parsed.success) return { success: false, error: parsed.error.issues[0].message };
@@ -35,7 +35,7 @@ export async function applyTradingChangesAction(
       });
       revalidatePath("/portal/finance/trading");
       revalidatePath("/portal/finance/plans", "layout");
-      revalidatePath("/portal");
+      refresh();
       return { success: true, data: applied.after };
     } catch (err) {
       if (err instanceof TradingChangeError) return { success: false, error: err.message };

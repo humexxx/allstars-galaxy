@@ -124,6 +124,7 @@ export function AirportPicker({
             value={value}
             onValueChange={onChange}
             placeholder="Code, city or airport"
+            aria-label="Search airports by code, city or name"
           />
           <CommandList>
             {loading && visible.length === 0 ? (

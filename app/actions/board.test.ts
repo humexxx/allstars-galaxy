@@ -12,6 +12,11 @@ vi.mock("@/lib/services/impersonation", () => ({
 vi.mock("@/lib/utils/request-today", () => ({
   getRequestTodayIso: vi.fn().mockResolvedValue("2026-10-19"),
   getRequestTimeZone: vi.fn().mockResolvedValue("America/Costa_Rica"),
+  readRequestTimeZone: vi.fn().mockResolvedValue("America/Costa_Rica"),
+}));
+
+vi.mock("@/lib/services/task-automation-service", () => ({
+  ensureHabitTasksForDay: vi.fn().mockResolvedValue([]),
 }));
 
 vi.mock("@/lib/services/road-path-service", () => ({
@@ -38,6 +43,8 @@ vi.mock("@/lib/services/board-service", () => ({
   setDoneColumn: vi.fn(),
   carryOverTasks: vi.fn(),
   moveTaskToDay: vi.fn(),
+  setTaskDone: vi.fn(),
+  getHabitTaskForDay: vi.fn(),
 }));
 
 import { revalidatePath } from "next/cache";
@@ -54,15 +61,19 @@ import {
   deleteBoardTask,
   getBoardColumn,
   getBoardTask,
+  getHabitTaskForDay,
   getNextTaskOrder,
   moveTaskToDay,
   reorderTask,
   setDoneColumn,
+  setTaskDone,
   updateBoardColumn,
   updateBoardTask,
 } from "@/lib/services/board-service";
 
 import { getCheckInMessage } from "@/lib/services/road-path-service";
+import { ensureHabitTasksForDay } from "@/lib/services/task-automation-service";
+import { readRequestTimeZone } from "@/lib/utils/request-today";
 import {
   carryOverTasksAction,
   createBoardColumnAction,
@@ -71,7 +82,9 @@ import {
   deleteBoardTaskAction,
   moveTaskToTodayAction,
   reorderBoardTaskAction,
+  setBoardTaskDoneAction,
   setDoneColumnAction,
+  setHabitDoneTodayAction,
   updateBoardColumnAction,
   updateBoardTaskAction,
 } from "./board";
@@ -606,5 +619,67 @@ describe("check-in line", () => {
     expect(reordered).not.toHaveProperty("message", expect.any(String));
     expect(plain).not.toHaveProperty("message", expect.any(String));
     expect(getCheckInMessage).not.toHaveBeenCalled();
+  });
+});
+
+describe("setBoardTaskDoneAction", () => {
+  it("ticks a habit's task off and returns its streak line", async () => {
+    const before = { id: TASK_ID, roadPathId: "rp-1", completedAt: null, column: { isDone: false } };
+    const after = { id: TASK_ID, roadPathId: "rp-1", completedAt: new Date(), boardDate: TODAY };
+    vi.mocked(getBoardTask).mockResolvedValueOnce(before as never);
+    vi.mocked(setTaskDone).mockResolvedValueOnce(after as never);
+    vi.mocked(getCheckInMessage).mockResolvedValueOnce("Gym done — 2 in a row.");
+
+    const result = await setBoardTaskDoneAction({ taskId: TASK_ID, done: true });
+
+    expect(setTaskDone).toHaveBeenCalledWith(TASK_ID, USER_ID, true);
+    expect(result).toEqual({ success: true, data: after, message: "Gym done — 2 in a row." });
+    expect(revalidatePath).toHaveBeenCalledWith(...REVALIDATED);
+    expect(logImpersonatedMutation).toHaveBeenCalledWith(
+      expect.objectContaining({ action: "boardTask.complete", entityId: TASK_ID })
+    );
+  });
+
+  it("reports a task that is not the caller's, and one with a bad id", async () => {
+    vi.mocked(getBoardTask).mockResolvedValueOnce(null);
+    vi.mocked(setTaskDone).mockResolvedValueOnce(null);
+
+    expect(await setBoardTaskDoneAction({ taskId: TASK_ID, done: false })).toEqual({
+      success: false,
+      error: "Task not found",
+    });
+    expect(await setBoardTaskDoneAction({ taskId: "nope", done: true })).toEqual({
+      success: false,
+      error: "Invalid input",
+    });
+    expect(revalidatePath).not.toHaveBeenCalled();
+  });
+});
+
+describe("setHabitDoneTodayAction", () => {
+  const ROAD_PATH_ID = "44444444-4444-4444-8444-444444444444";
+
+  it("puts today's task on the board first, then ticks it", async () => {
+    vi.mocked(getHabitTaskForDay).mockResolvedValueOnce({ id: TASK_ID } as never);
+    vi.mocked(getBoardTask).mockResolvedValueOnce(null);
+    vi.mocked(setTaskDone).mockResolvedValueOnce({ id: TASK_ID, roadPathId: ROAD_PATH_ID } as never);
+
+    const result = await setHabitDoneTodayAction({ roadPathId: ROAD_PATH_ID, done: true });
+
+    expect(ensureHabitTasksForDay).toHaveBeenCalledWith(USER_ID, TODAY, "America/Costa_Rica");
+    expect(getHabitTaskForDay).toHaveBeenCalledWith(USER_ID, ROAD_PATH_ID, TODAY);
+    expect(setTaskDone).toHaveBeenCalledWith(TASK_ID, USER_ID, true);
+    expect(result.success).toBe(true);
+  });
+
+  it("generates nothing while the reader's zone is unknown", async () => {
+    vi.mocked(readRequestTimeZone).mockResolvedValueOnce(null);
+    vi.mocked(getHabitTaskForDay).mockResolvedValueOnce(null);
+
+    const result = await setHabitDoneTodayAction({ roadPathId: ROAD_PATH_ID, done: true });
+
+    expect(ensureHabitTasksForDay).not.toHaveBeenCalled();
+    expect(result).toEqual({ success: false, error: "Its task is not on today’s board" });
+    expect(setTaskDone).not.toHaveBeenCalled();
   });
 });

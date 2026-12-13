@@ -10,6 +10,7 @@ vi.mock("next/navigation", () => ({
   useRouter: () => router,
   usePathname: () => `/portal/entertainment/travel-planner/${TRIP}`,
 }));
+vi.mock("@/app/actions/dev-tools", () => ({ emulateTravelProposalAction: vi.fn() }));
 vi.mock("@/app/actions/travel-assistant", () => ({
   applyTravelChangesAction: vi.fn(),
   undoTravelChangesAction: vi.fn(),
@@ -305,7 +306,7 @@ describe("TravelAssistant on the page", () => {
     fireEvent.click(within(chat).getByRole("button", { name: "Close" }));
     const bar = screen.getByRole("region", { name: "Changes to review" });
     expect(bar).toHaveTextContent("Universal on the 18th");
-    expect(bar).toHaveTextContent("1 change waiting for you");
+    expect(bar).toHaveTextContent("1change · nothing saved yet");
     // The bar carries the way back to the chat; the corner button steps aside.
     expect(screen.getByRole("button", { name: "Open the travel assistant" })).toHaveClass("hidden");
   });

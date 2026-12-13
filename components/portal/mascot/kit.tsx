@@ -3,11 +3,10 @@
  * the ground a figure stands on and the stage that frames a scene. The hero
  * itself — whichever character the reader picked — is in `characters.tsx`.
  *
- * The look is a handheld-era overworld: a chibi figure two heads tall drawn in
- * sprite squares, on scenery drawn smooth — one dark outline around colours
- * shaded in two flat steps, conifers in scalloped tiers, and a block of
- * textured ground seen from above. No gradients and no filters, so nothing
- * needs an id but the ground's clip and its texture pattern.
+ * The look is a cartoon: a chibi figure two heads tall, drawn smooth with
+ * volume (see `toon.tsx`), on scenery in one dark outline around colours
+ * shaded in two flat steps, conifers in scalloped tiers, and a patch of
+ * textured ground that fades into the page.
  *
  * A shade is painted over its shape and the outline drawn again on top, so the
  * shade never has to be clipped to the outline it sits inside.
@@ -61,6 +60,61 @@ export function stepFrames(walks: [number, number][], direction: 1 | -1, stepsPe
     frames.push([b, rot(0)]);
   }
   frames.push([100, rot(0)]);
+  return frames;
+}
+
+/** The arms' answer to those steps: each swings against the leg on its side. */
+export function armSwingFrames(walks: [number, number][], direction: 1 | -1, rest: number, reach = 30, stepsPerWalk = 4): Frame[] {
+  const frames: Frame[] = [[0, rot(rest)]];
+  for (const [a, b] of walks) {
+    const step = (b - a) / stepsPerWalk;
+    frames.push([a, rot(rest)]);
+    for (let k = 0; k < stepsPerWalk; k++) {
+      frames.push([a + (k + 0.5) * step, rot((k % 2 === 0 ? -reach : reach) * direction)]);
+    }
+    frames.push([b, rot(rest)]);
+  }
+  frames.push([100, rot(rest)]);
+  return frames;
+}
+
+/**
+ * The knee for each of those steps: the shin folds back as the leg passes
+ * under the body and opens again as the foot lands.
+ */
+export function kneeFrames(walks: [number, number][], direction: 1 | -1, stepsPerWalk = 4): Frame[] {
+  const frames: Frame[] = [[0, rot(0)]];
+  for (const [a, b] of walks) {
+    const step = (b - a) / stepsPerWalk;
+    frames.push([a, rot(0)]);
+    for (let k = 0; k < stepsPerWalk; k++) {
+      const back = (k % 2 === 0 ? 1 : -1) * direction > 0;
+      if (!back) frames.push([a + (k === 0 ? 0.25 : k) * step, rot(48)]);
+      frames.push([a + (k + 0.5) * step, rot(back ? 22 : 4)]);
+    }
+    frames.push([b, rot(0)]);
+  }
+  frames.push([100, rot(0)]);
+  return frames;
+}
+
+/**
+ * The body's answer to those steps: a soft creature does not glide, it hops
+ * from foot to foot. It lands wide and low, then springs up tall and thin.
+ */
+export function bounceFrames(walks: [number, number][], stepsPerWalk = 4, lift = 2.6): Frame[] {
+  const still = "transform: translateY(0px) scale(1, 1)";
+  const frames: Frame[] = [[0, still]];
+  for (const [a, b] of walks) {
+    const step = (b - a) / stepsPerWalk;
+    frames.push([a, still]);
+    for (let k = 0; k < stepsPerWalk; k++) {
+      frames.push([a + (k + 0.5) * step, "transform: translateY(0px) scale(1.07, 0.93)"]);
+      if (k < stepsPerWalk - 1) frames.push([a + (k + 1) * step, `transform: translateY(${-lift}px) scale(0.95, 1.06)`]);
+    }
+    frames.push([b, still]);
+  }
+  frames.push([100, still]);
   return frames;
 }
 
@@ -135,10 +189,35 @@ export const BASE_STYLES = `
   }
   .ctxa-linear { animation-timing-function: linear; }
   .ctxa-arm { transform-origin: -0.8px -27px; }
-  .ctxa-arm-far { transform-origin: 4.2px -27px; }
-  .ctxa-leg-near { transform-origin: -3.5px -13px; }
-  .ctxa-leg-far { transform-origin: 2.5px -13px; }
-  .ctxa-head { transform-origin: 1px -33px; }
+  .ctxa-arm-far { transform-origin: 23px -21px; }
+  .ctxa-leg-near { transform-origin: 2.5px -13px; }
+  .ctxa-leg-far { transform-origin: 8.5px -13px; }
+  /* The ball is the head: a nod rocks it on its base. */
+  .ctxa-head { transform-origin: 10px -10px; }
+
+  /* Nobody stands with a locked elbow. A scene that bends it says how. */
+  .ctxa-forearm { transform: rotate(-22deg); }
+  /* A hand with nothing in it hangs loose, and whatever sticks out of a
+     character (an ear, a tail, an antenna) swings on its own. */
+  .ctxa-hand-idle { animation: ctxa-hand 2.6s ease-in-out -0.4s infinite; }
+  @keyframes ctxa-hand { 0%, 100% { transform: rotate(-10deg); } 50% { transform: rotate(12deg); } }
+  .ctxa-flop { animation: ctxa-flop 2.2s ease-in-out infinite; }
+  @keyframes ctxa-flop { 0%, 100% { transform: rotate(-7deg); } 50% { transform: rotate(8deg); } }
+  /* What keeps a standing creature alive: it is soft, so breathing squashes
+     and stretches it; its weight rolls from foot to foot; and whatever it
+     carries follows a beat late. */
+  .ctxa-upper { animation: ctxa-upper 3.6s ease-in-out infinite; transform-origin: 5px -3px; }
+  @keyframes ctxa-upper { 0%, 100% { transform: rotate(-2deg); } 50% { transform: rotate(2.2deg); } }
+  .ctxa-chest { animation: ctxa-chest 1.8s ease-in-out infinite; transform-origin: 10px -3px; }
+  @keyframes ctxa-chest { 0%, 100% { transform: scale(1.035, 0.965); } 50% { transform: scale(0.975, 1.03); } }
+  .ctxa-bob { animation: ctxa-bob 3.6s ease-in-out -0.6s infinite; transform-origin: 10px -24px; }
+  @keyframes ctxa-bob { 0%, 100% { transform: rotate(2deg); } 50% { transform: rotate(-3deg); } }
+  .ctxa-jiggle { animation: ctxa-jiggle 1.8s ease-in-out -0.5s infinite; transform-origin: -14px -18px; }
+  @keyframes ctxa-jiggle { 0%, 100% { transform: translateY(0.6px) rotate(-1deg); } 50% { transform: translateY(-0.8px) rotate(3deg); } }
+  .ctxa-blink { animation: ctxa-blink 4.6s ease-in-out infinite; transform-origin: 9px -43.4px; }
+  .ctxa-glance { animation: ctxa-glance 7.4s ease-in-out -2s infinite; }
+  @keyframes ctxa-glance { 0%, 58%, 82%, 100% { transform: translateX(0); } 63%, 76% { transform: translateX(-1.5px); } }
+  @keyframes ctxa-blink { 0%, 93%, 100% { transform: scaleY(1); } 96.5% { transform: scaleY(0.08); } }
 
   /* Flowers and flags flick between two poses, the way overworld tiles do. */
   .ctxa-sway { animation: ctxa-sway 1.4s steps(1) infinite; transform-box: fill-box; transform-origin: 50% 100%; }
@@ -168,7 +247,7 @@ export type Tone =
 
 /** The feet line: where a figure standing on the slab touches it. */
 export const GROUND_Y = 140;
-/** The cast is drawn larger than the scenery, the way a sprite stands out on its map. */
+/** The cast is drawn larger than the scenery, so the figure is what the eye lands on. */
 export const CAST_SCALE = 1.6;
 
 const OUTLINE = { stroke: "var(--ctxa-ink)", strokeWidth: 2, strokeLinejoin: "round", strokeLinecap: "round" } as const;
@@ -221,35 +300,35 @@ function texture(kind: Texture): ReactElement {
 }
 
 /**
- * The ground: a block seen from above, its top strewn with what grows or lies
- * there and its front falling away in two bands. `children` are painted on the
- * top and clipped to it (court lines, a path).
+ * The ground: a patch of it, strewn with what grows or lies there, that thins
+ * out into the page on every side instead of ending at an edge. `children` are
+ * painted on it and fade with it (court lines, a path).
  */
 function Slab({ tone, plain, children }: { tone: Tone; plain: boolean; children?: ReactNode }): ReactElement {
   const kind = plain ? undefined : TEXTURES[tone];
   return (
     <g>
       <defs>
-        <clipPath id="ctxa-slab-clip">
-          <rect x="6" y="108" width="308" height="48" rx="12" />
-        </clipPath>
+        <radialGradient id="ctxa-ground-fade" cx="0.5" cy="0.5" r="0.5">
+          <stop offset="0" stopColor="#fff" />
+          <stop offset="0.58" stopColor="#fff" />
+          <stop offset="0.82" stopColor="#fff" stopOpacity="0.45" />
+          <stop offset="1" stopColor="#fff" stopOpacity="0" />
+        </radialGradient>
+        <mask id="ctxa-ground-mask" maskUnits="userSpaceOnUse" x="-24" y="96" width="368" height="74">
+          <rect x="-24" y="96" width="368" height="74" fill="url(#ctxa-ground-fade)" />
+        </mask>
         {kind && (
           <pattern id={`ctxa-ground-${kind}`} width="32" height="32" patternUnits="userSpaceOnUse" x="6" y="108">
             {texture(kind)}
           </pattern>
         )}
       </defs>
-      <rect x="6" y="108" width="308" height="58" rx="12" fill="var(--ctxa-gs)" {...OUTLINE} />
-      <rect x="6" y="108" width="308" height="58" rx="12" fill="var(--ctxa-ink)" opacity="0.22" />
-      <rect x="6" y="108" width="308" height="53" rx="12" fill="var(--ctxa-gs)" />
-      <g clipPath="url(#ctxa-slab-clip)">
-        <rect x="6" y="108" width="308" height="48" fill="var(--ctxa-g)" />
-        {kind && <rect x="6" y="108" width="308" height="48" fill={`url(#ctxa-ground-${kind})`} />}
-        {/* The lip: the top's own thickness, seen along the front and the sides. */}
-        <rect x="6" y="98" width="308" height="58" rx="12" fill="none" stroke="var(--ctxa-g3)" strokeWidth="7" />
+      <g mask="url(#ctxa-ground-mask)">
+        <rect x="-24" y="96" width="368" height="74" fill="var(--ctxa-g)" />
+        {kind && <rect x="-24" y="96" width="368" height="74" fill={`url(#ctxa-ground-${kind})`} />}
         {children}
       </g>
-      <rect x="6" y="108" width="308" height="48" rx="12" fill="none" {...OUTLINE} />
     </g>
   );
 }
@@ -324,12 +403,14 @@ export function Tree({ x, y, scale = 1 }: { x: number; y: number; scale?: number
 
 export const SPARK = "M0 -6 l1.8 4.2 4.2 1.8 -4.2 1.8 -1.8 4.2 -1.8 -4.2 -4.2 -1.8 4.2 -1.8 Z";
 
-export { Hero, HeroHead, HeroPortrait, type HeroProps } from "./characters";
-export type { HeroFace } from "./looks";
+export { Hero, HeroHead, HeroPortrait, SEAT, type HeroProps } from "./characters";
+export type { HeroFace } from "./toon";
 
 /** The soft patch a figure throws on the ground under it. */
-export function Shadow({ rx = 14, x = 0, y = 0 }: { rx?: number; x?: number; y?: number }): ReactElement {
-  return <ellipse cx={x} cy={y} rx={rx} ry={rx * 0.28} fill="var(--ctxa-ink)" opacity="var(--ctxa-shadow-a)" />;
+/** A shadow on the ground. With no size it is the hero's own, under the ball and not under the hand. */
+export function Shadow({ rx, x, y = 0 }: { rx?: number; x?: number; y?: number }): ReactElement {
+  if (rx === undefined) return <Shadow rx={17} x={(x ?? 0) + 8} y={y} />;
+  return <ellipse cx={x ?? 0} cy={y} rx={rx} ry={rx * 0.28} fill="var(--ctxa-ink)" opacity="var(--ctxa-shadow-a)" />;
 }
 
 /**

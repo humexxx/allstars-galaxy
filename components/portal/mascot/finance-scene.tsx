@@ -20,10 +20,13 @@ import type { MascotCharacter } from "@/types/preferences";
 
 import {
   arc,
+  armSwingFrames,
+  bounceFrames,
   Cast,
   Flower,
   Hero,
   keyframes,
+  kneeFrames,
   rot,
   Shadow,
   SPARK,
@@ -84,6 +87,21 @@ function swingFrames(): Frame[] {
   ];
 }
 
+/** The elbow: cocked behind the head on the way up, thrown straight into the strike. */
+function foreFrames(): Frame[] {
+  return [
+    [0, rot(-22)],
+    ...STRIKES.flatMap((s): Frame[] => [
+      [s - 5, rot(-22)],
+      [s - 2, rot(-78)],
+      [s, rot(-4)],
+      [s + 1.5, rot(-10)],
+      [s + 4, rot(-22)],
+    ]),
+    [100, rot(-22)],
+  ];
+}
+
 function nodFrames(): Frame[] {
   return [
     [0, rot(0)],
@@ -95,6 +113,29 @@ function nodFrames(): Frame[] {
     ]),
     [100, rot(0)],
   ];
+}
+
+/**
+ * The body behind each strike: it rocks back as the pick goes up, throws its
+ * weight into the hit, and leans into every walk.
+ */
+function bodyFrames(): Frame[] {
+  const still = "transform: rotate(0deg) scale(1, 1)";
+  const frames: Frame[] = [[0, still]];
+  for (const s of STRIKES) {
+    frames.push(
+      [s - 5, still],
+      [s - 2, "transform: rotate(-7deg) scale(0.98, 1.04)"],
+      [s, "transform: rotate(8deg) scale(1.04, 0.95)"],
+      [s + 1.6, "transform: rotate(4deg) scale(0.99, 1.01)"],
+      [s + 4, still]
+    );
+  }
+  for (const [a, b] of [WALK_OUT, WALK_BACK]) {
+    frames.push([a, still], [a + 1.2, "transform: rotate(6deg) scale(1, 1)"], [b - 1.2, "transform: rotate(6deg) scale(1, 1)"], [b, still]);
+  }
+  frames.push([69, still], [69.8, "transform: rotate(0deg) scale(1.06, 0.9)"], [70.6, "transform: rotate(0deg) scale(0.95, 1.08)"], [72.4, still], [100, still]);
+  return frames.sort((x, y) => x[0] - y[0]);
 }
 
 /** A small hop on every step, and a happy one once the gold is in. */
@@ -257,10 +298,15 @@ const STYLES = `
   .fin-face { animation-name: fin-face; }
   .fin-hop { animation-name: fin-hop; }
   .fin-arm { transform: rotate(${ARM_REST}deg); animation-name: fin-swing; }
-  .fin-far-arm { transform: rotate(-38deg); }
+  .fin-far-arm { transform: rotate(-38deg); animation-name: fin-far-arm; }
+  .fin-body { animation-name: fin-body; transform-origin: 0px 0px; }
   .fin-nod { animation-name: fin-nod; }
-  .fin-leg-near { animation-name: fin-leg-near; animation-timing-function: steps(1, end); }
-  .fin-leg-far { animation-name: fin-leg-far; animation-timing-function: steps(1, end); }
+  .fin-fore { transform: rotate(-22deg); animation-name: fin-fore; }
+  .fin-far-fore { transform: rotate(-40deg); }
+  .fin-leg-near { animation-name: fin-leg-near; }
+  .fin-leg-far { animation-name: fin-leg-far; }
+  .fin-shin-near { animation-name: fin-shin-near; }
+  .fin-shin-far { animation-name: fin-shin-far; }
   .fin-rock { animation-name: fin-rock; transform-origin: 0px 0px; }
   .fin-spark { animation-name: fin-spark; animation-timing-function: ease-out; opacity: 0; }
   .fin-fly, .fin-load { opacity: 0; }
@@ -277,6 +323,13 @@ const STYLES = `
   ${keyframes("fin-face", faceFrames())}
   ${keyframes("fin-leg-near", stepFrames(WALKS, 1))}
   ${keyframes("fin-leg-far", stepFrames(WALKS, -1))}
+  ${keyframes("fin-shin-near", kneeFrames(WALKS, 1))}
+  ${keyframes("fin-shin-far", kneeFrames(WALKS, -1))}
+  ${keyframes("fin-fore", foreFrames())}
+  ${keyframes("fin-far-arm", armSwingFrames(WALKS, -1, -38, 34))}
+  ${keyframes("fin-body", bodyFrames())}
+  .fin-bounce { animation-name: fin-bounce; transform-origin: 6px 0px; }
+  ${keyframes("fin-bounce", bounceFrames(WALKS))}
   ${keyframes("fin-rock", rockFrames())}
   ${keyframes("fin-spark", sparkFrames())}
   ${SLOTS.map((_, i) => keyframes(`fin-fly-${i}`, flightFrames(i))).join("\n  ")}
@@ -466,14 +519,20 @@ export function FinanceScene({
               <Shadow />
               <g className="ctxa-loop fin-hop">
                 <g className="fin-rest">
+                 <g className="ctxa-loop fin-body">
+                 <g className="ctxa-loop fin-bounce">
                   <Hero character={character}
                     face={FACES[mood]}
                     tool={<Pickaxe />}
                     arm="ctxa-loop fin-arm"
-                    farArm="fin-far-arm"
+                    farArm="ctxa-loop fin-far-arm"
                     head="ctxa-loop fin-nod"
                     nearLeg="ctxa-loop fin-leg-near"
                     farLeg="ctxa-loop fin-leg-far"
+                    forearm="ctxa-loop fin-fore"
+                    farForearm="fin-far-fore"
+                    nearShin="ctxa-loop fin-shin-near"
+                    farShin="ctxa-loop fin-shin-far"
                     load={
                       <g className="ctxa-loop ctxa-linear fin-drop">
                         {SLOTS.map(([x, y], i) => (
@@ -482,6 +541,8 @@ export function FinanceScene({
                       </g>
                     }
                   />
+                 </g>
+                 </g>
                   {mood === "idle" && (
                     <g strokeWidth="1.4" {...INK}>
                       <circle cx="17" cy="-66" r="1.6" fill="var(--ctxa-white)" />

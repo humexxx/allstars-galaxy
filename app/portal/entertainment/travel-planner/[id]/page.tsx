@@ -5,6 +5,7 @@ import { TripDetail } from "@/components/travel/trip-detail";
 import { getBaseUrl } from "@/lib/env";
 import { requireModulePage } from "@/lib/services/module-access-service";
 import { getTripWithRelations } from "@/lib/services/travel-service";
+import { listTripMessageCopies } from "@/lib/services/trip-message-service";
 import { idSchema } from "@/schemas/common";
 
 export const dynamic = "force-dynamic";
@@ -34,7 +35,10 @@ export default async function TripDetailPage({
   const { id } = await params;
   if (!idSchema.safeParse(id).success) notFound();
   const ctx = await requireModulePage("travel");
-  const trip = await getTripWithRelations(id, ctx.effectiveUserId);
+  const [trip, messageCopies] = await Promise.all([
+    getTripWithRelations(id, ctx.effectiveUserId),
+    listTripMessageCopies(id, ctx.effectiveUserId),
+  ]);
   if (!trip) notFound();
 
   // Identity comes from the effective context, so an impersonating admin sees
@@ -43,6 +47,7 @@ export default async function TripDetailPage({
     <TripDetail
       trip={trip}
       baseUrl={getBaseUrl()}
+      messageCopies={messageCopies}
       currentUserEmail={ctx.impersonatedUser?.email ?? ctx.realUser.email ?? null}
       currentUserName={
         ctx.impersonatedUser?.fullName ??

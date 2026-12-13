@@ -146,7 +146,7 @@ export function TaskDialog({
             <FieldLabel htmlFor="title">Title</FieldLabel>
             <Input
               id="title"
-              placeholder="Task title"
+              placeholder="e.g. Book the dentist…"
               aria-invalid={!!errors.title}
               {...register("title")}
             />
@@ -157,7 +157,7 @@ export function TaskDialog({
             <FieldLabel htmlFor="description">Description</FieldLabel>
             <Textarea
               id="description"
-              placeholder="Task description (optional)"
+              placeholder="e.g. Call before noon, ask for a morning slot…"
               aria-invalid={!!errors.description}
               {...register("description")}
             />

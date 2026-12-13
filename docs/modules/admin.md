@@ -1,7 +1,7 @@
 # Admin
 
 > **Status:** Active
-> **Last reviewed:** 2026-12-02
+> **Last reviewed:** 2026-12-06
 
 ## Overview
 Admin-only operations: user management (roles and which modules each account
@@ -66,3 +66,4 @@ may use), transaction approval queue, and impersonation (with audit trail).
   painted under the dialog and left the page inert after Cancel.
 - More Apps screenshots (2026-11-20): a screenshot is cached for a day; a failed lookup keeps the last good one, and the instance leaves that url alone for an hour, so a spent 50/day quota is not asked again on every visit. At most three run at once. `VERCEL_API_TOKEN` and `CRON_SECRET` are read per call, never in the import-time env schema.
 - **A module that is off is not in the menu** (2026-12-02). `visibleSections` leaves out the pages of a module turned off for the account (sidebar, header tabs, ⌘K), and a section with nothing left; they used to stay, greyed out. Its pages and actions still refuse the account as before. What the app offers is on the public `/modules` page (`app/modules/page.tsx`), linked from the landing. While impersonating, the header shows one pill: who, and the way out.
+- **Features, granted per account** (2026-12-06). Beside the modules (on until turned off), an account has features that are OFF until an admin turns them on, because they cost the owner something: `users.enabled_features text[]` (migration 0072), the list in `lib/access/features.ts` (`ai`, the assistants). The users table's *Access…* dialog (`UserModulesDialog`) has a Features section; `setUserFeatureAction` (`setUserFeatureSchema`) writes through `setFeatureEnabled`, `getEnabledFeatures` reads the request-cached access row. `canUseAssistant` (async) is true for an admin, or for the REAL user holding `ai`, on a server with a key; an admin's switch reads on and cannot be changed. A granted account spends the app's API credit and its usage shows in Settings → AI under its user id.

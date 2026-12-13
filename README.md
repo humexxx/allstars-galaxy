@@ -16,6 +16,7 @@ Built with **Next.js 16 (App Router)**, **React 19** (Server Components),
 | Productivity | Daily kanban board + road paths: habits on a weekly schedule (streaks, calendar) and goals with milestones | [docs/modules/productivity.md](docs/modules/productivity.md) |
 | Entertainment | Trip planner with public share links (one trip, or several behind a single link), plus live sports scores, standings and F1 news | [docs/modules/entertainment.md](docs/modules/entertainment.md) |
 | Wellness | Calorie calculator: daily target and macros for a goal | [docs/modules/wellness.md](docs/modules/wellness.md) |
+| Integrations | Per-account integrations; book a barbershop appointment (BEWE), order your usual Papa John's | [docs/modules/integrations.md](docs/modules/integrations.md) |
 | Admin | User management, transaction approvals, impersonation | [docs/modules/admin.md](docs/modules/admin.md) |
 | Auth | Supabase email auth + server action wrappers | [docs/modules/auth.md](docs/modules/auth.md) |
 
@@ -84,8 +85,9 @@ Full format and scope rules: [CLAUDE.md → Commit messages & releases](CLAUDE.m
   (required reading before touching UI).
 - [docs/AGENTS.md](docs/AGENTS.md) — **rules for agents** on how to keep this
   documentation in sync as code changes (segmented updates, no rewrites).
-- [.github/skills/](.github/skills/) — reusable agent playbooks (DB migration,
-  service creation, server action creation).
+- [.claude/skills/](.claude/skills/) and [.claude/agents/](.claude/agents/) —
+  the agent playbooks (feature slice, DB migration, tests, pre-merge review,
+  release, UI) and the reviewers they start.
 
 ## License
 

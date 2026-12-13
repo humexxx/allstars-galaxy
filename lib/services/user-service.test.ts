@@ -66,6 +66,7 @@ describe("getAllUsers", () => {
         role: "admin" as const,
         avatarUrl: "https://cdn.example.com/a.png",
         disabledModules: [],
+        enabledFeatures: [],
       },
       {
         id: "00000000-0000-0000-0000-000000000002",
@@ -74,6 +75,7 @@ describe("getAllUsers", () => {
         role: "user" as const,
         avatarUrl: null,
         disabledModules: ["trading"],
+        enabledFeatures: ["ai"],
       },
     ];
     const chain = mockSelect(rows);
@@ -91,6 +93,7 @@ describe("getAllUsers", () => {
         role: expect.anything(),
         avatarUrl: expect.anything(),
         disabledModules: expect.anything(),
+        enabledFeatures: expect.anything(),
       })
     );
     expect(chain.from).toHaveBeenCalledOnce();
@@ -149,7 +152,7 @@ describe("getAllUsers", () => {
 
     const result = await getAllUsers();
 
-    expect(result).toEqual([{ ...rows[0], disabledModules: [] }]);
+    expect(result).toEqual([{ ...rows[0], disabledModules: [], enabledFeatures: [] }]);
     expect(result[0].email).toBeNull();
     expect(result[0].role).toBeNull();
   });

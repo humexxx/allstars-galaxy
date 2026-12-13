@@ -18,7 +18,7 @@ vi.mock("@/lib/ai/assistant/converse", async (importOriginal) => ({
   converse: vi.fn(),
 }));
 vi.mock("@/lib/services/ai-service", () => ({
-  getAiSettings: vi.fn(async () => ({ model: "claude-sonnet-5-5", apiKeyExpiresOn: null })),
+  getAiSettings: vi.fn(async () => ({ model: "claude-sonnet-5-5", featureModels: {}, apiKeyExpiresOn: null })),
   recordAiUsage: vi.fn(async () => undefined),
 }));
 const afterCallbacks: (() => void)[] = [];
@@ -162,7 +162,7 @@ describe("POST /api/sports/assistant", () => {
     });
   });
 
-  it("changes a favourite for the effective user and expires the favourites' pages once it has answered", async () => {
+  it("changes a favourite for the effective user, tells the page to re-render and expires no path", async () => {
     as("admin");
     vi.mocked(converse).mockImplementation(async ({ runTool }) => {
       await runTool({ type: "tool_use", id: "t1", name: "set_favorite", input: { sportId: "mlb", favorite: true } } as never);
@@ -171,9 +171,6 @@ describe("POST /api/sports/assistant", () => {
 
     expect(out).toContainEqual({ type: "refresh" });
     expect(revalidatePath).not.toHaveBeenCalled();
-    afterCallbacks.forEach((cb) => cb());
-    expect(revalidatePath).toHaveBeenCalledWith("/portal/entertainment/sports");
-    expect(revalidatePath).toHaveBeenCalledWith("/portal");
   });
 
   it("expires nothing when no favourite changed", async () => {

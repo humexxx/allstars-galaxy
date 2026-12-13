@@ -8,6 +8,7 @@ import { toast } from "sonner";
 import { deleteVisitAction } from "@/app/actions/travel";
 
 import { Button } from "@/components/ui/button";
+import { ConfirmAction } from "@/components/ui/confirm-action";
 import { Eyebrow, Heading, Mono, Text } from "@/components/ui/typography";
 import { countryFlag } from "@/lib/travel/airports";
 import type { MapShape } from "@/lib/travel/map-geometry";
@@ -119,7 +120,7 @@ export function CountryPanel({
               <li key={trip.id}>
                 <Link
                   href={tripPath(trip.id)}
-                  className="flex h-full flex-col gap-1 rounded-lg bg-card p-3 ring-1 ring-foreground/10 transition-shadow hover:shadow-md hover:ring-foreground/15"
+                  className="flex h-full flex-col gap-1 rounded-lg bg-card p-3 ring-1 ring-foreground/10 transition-shadow hover:ring-foreground/25"
                 >
                   <span className="flex items-center gap-2 text-sm font-medium">
                     <span aria-hidden className="size-2 shrink-0 rounded-full" style={{ backgroundColor: trip.color }} />
@@ -170,17 +171,23 @@ function VisitCard({ visit, onRemoved }: { visit: TravelMapVisit; onRemoved: () 
         <span className="text-xs text-muted-foreground">Logged visit{visitWhen(visit) ? ` · ${visitWhen(visit)}` : ""}</span>
         {visit.note && <span className="line-clamp-2 text-xs text-muted-foreground">{visit.note}</span>}
       </span>
-      <Button
-        variant="ghost"
-        size="icon-sm"
-        className="-mt-1 -mr-1 shrink-0 text-muted-foreground"
-        aria-label={`Remove ${visit.place} from your map`}
-        title="Remove from your map"
-        disabled={removing}
-        onClick={remove}
+      <ConfirmAction
+        title={`Remove ${visit.place} from your map?`}
+        description="The logged visit is deleted. This cannot be undone."
+        confirmLabel="Remove"
+        onConfirm={remove}
       >
-        <Trash2 />
-      </Button>
+        <Button
+          variant="ghost"
+          size="icon-sm"
+          className="-mt-1 -mr-1 shrink-0 text-muted-foreground"
+          aria-label={`Remove ${visit.place} from your map`}
+          title="Remove from your map"
+          disabled={removing}
+        >
+          <Trash2 />
+        </Button>
+      </ConfirmAction>
     </li>
   );
 }

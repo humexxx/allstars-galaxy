@@ -86,6 +86,11 @@ describe("GameHighlightsButton", () => {
     button("nba");
     fireEvent.click(screen.getByRole("button", { name: /Watch highlights/ }));
     await waitFor(() => expect(screen.getByRole("alert")).toHaveTextContent("could not be loaded"));
+
+    getGameHighlightsAction.mockResolvedValueOnce({ success: true, data: none });
+    fireEvent.click(screen.getByRole("button", { name: "Retry" }));
+    expect(await screen.findByText(/has taken this game.s highlights down/)).toBeInTheDocument();
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
   });
 
   it("sends football's league with the game, from a card that names it itself", async () => {

@@ -42,7 +42,7 @@ vi.mock("./board-service", () => ({
   getNextTaskOrder: (...args: unknown[]) => getNextTaskOrder(...args),
 }));
 
-import { ensureHabitTasksForDay } from "./task-automation-service";
+import { ensureHabitTasksForDay, withHabitTasks } from "./task-automation-service";
 import type { BoardColumn, RoadPath } from "@/types";
 
 const USER_ID = "00000000-0000-0000-0000-000000000001";
@@ -165,5 +165,29 @@ describe("ensureHabitTasksForDay", () => {
 
     expect(await ensureHabitTasksForDay(USER_ID, MONDAY, ZONE)).toEqual([]);
     expect(insertValues).not.toHaveBeenCalled();
+  });
+});
+
+describe("withHabitTasks", () => {
+  it("reads once on a day that gains no tasks", async () => {
+    roadPathsFindMany.mockResolvedValueOnce([]);
+    const read = vi.fn(async () => "board");
+
+    expect(await withHabitTasks(USER_ID, MONDAY, ZONE, read)).toBe("board");
+    expect(read).toHaveBeenCalledTimes(1);
+  });
+
+  it("reads again once the day's habit tasks are written", async () => {
+    roadPathsFindMany.mockResolvedValueOnce([path()]);
+    const read = vi.fn<() => Promise<string>>().mockResolvedValueOnce("before").mockResolvedValueOnce("after");
+
+    expect(await withHabitTasks(USER_ID, MONDAY, ZONE, read)).toBe("after");
+  });
+
+  it("writes nothing while the reader's zone is unknown", async () => {
+    const read = vi.fn(async () => "board");
+
+    expect(await withHabitTasks(USER_ID, MONDAY, null, read)).toBe("board");
+    expect(roadPathsFindMany).not.toHaveBeenCalled();
   });
 });

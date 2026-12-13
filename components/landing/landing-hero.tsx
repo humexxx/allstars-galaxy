@@ -84,7 +84,11 @@ export function LandingHero({ signupsOpen }: { signupsOpen: boolean }): React.Re
             <span className="text-lg font-semibold tracking-tight sm:text-xl">Good evening</span>
             <span className="text-xs text-muted-foreground">Sample numbers</span>
           </div>
-          <div className="grid gap-3 sm:grid-cols-2 sm:gap-4 lg:grid-cols-6">
+          <div
+            className="grid gap-3 sm:grid-cols-2 sm:gap-4 lg:grid-cols-6"
+            // The card is still rising when the page loads: its charts start as it lands.
+            style={{ "--chart-delay": "350ms" } as React.CSSProperties}
+          >
             <Tile className="sm:col-span-2 lg:col-span-4" icon={TrendingUp} title="Net worth">
               <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
                 <Mono className="text-3xl font-semibold text-success sm:text-4xl">$284,150</Mono>
@@ -102,7 +106,7 @@ export function LandingHero({ signupsOpen }: { signupsOpen: boolean }): React.Re
             <Tile className="lg:col-span-2" icon={Kanban} title="Today's board">
               <BoardVignette />
               <div className="mt-4 h-1.5 overflow-hidden rounded-full bg-muted">
-                <div className="h-full w-1/4 rounded-full bg-primary" />
+                <div className="chart-grow h-full w-1/4 rounded-full bg-primary" />
               </div>
               <Text variant="small" className="mt-2">
                 1 of 4 done

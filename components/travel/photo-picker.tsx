@@ -126,6 +126,11 @@ export function PhotoPicker({
           </InputGroupAddon>
           <InputGroupInput
             aria-label="Image URL"
+            name="image-url"
+            type="url"
+            inputMode="url"
+            autoComplete="off"
+            spellCheck={false}
             placeholder="Paste an image URL"
             value={url}
             onChange={(e) => setUrl(e.target.value)}
@@ -225,6 +230,11 @@ export function PhotoPicker({
           <div className="flex gap-2">
             <Input
               id="photo-url"
+              name="image-url"
+              type="url"
+              inputMode="url"
+              autoComplete="off"
+              spellCheck={false}
               // Beside a button: \`w-full\` would claim the whole row and push
               // the button out of the dialog.
               className="min-w-0 flex-1"

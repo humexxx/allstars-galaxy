@@ -150,6 +150,7 @@ function ActionRow({
         variant={helper.variant === "destructive" ? "destructive" : "outline"}
         onClick={handleClick}
         disabled={pending}
+        aria-label={`Run: ${helper.label}`}
       >
         {pending ? <Spinner /> : Icon && <Icon />}
         {pending ? "Running…" : "Run"}

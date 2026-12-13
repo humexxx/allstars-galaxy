@@ -5,6 +5,7 @@ import { Plus, Receipt, Trash2, Users } from "lucide-react";
 import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
+import { ConfirmAction } from "@/components/ui/confirm-action";
 import {
   Card,
   CardAction,
@@ -514,12 +515,10 @@ function PaymentDialog({
 
           <DialogFooter className="sm:justify-between">
             {contribution ? (
-            <Button
-              type="button"
-              variant="ghost"
-              className="text-destructive hover:text-destructive"
-              disabled={busy}
-              onClick={() =>
+            <ConfirmAction
+              title="Delete this payment?"
+              description="It stops counting towards what has been paid for the trip. This cannot be undone."
+              onConfirm={() =>
                 startDelete(async () => {
                   const res = await deleteTripContributionAction(tripId, contribution.id);
                   if (res.success) {
@@ -532,9 +531,16 @@ function PaymentDialog({
                 })
               }
             >
-              {deleting ? <Spinner /> : <Trash2 />}
-              {deleting ? "Removing…" : "Delete"}
-            </Button>
+              <Button
+                type="button"
+                variant="ghost"
+                className="text-destructive hover:text-destructive"
+                disabled={busy}
+              >
+                {deleting ? <Spinner /> : <Trash2 />}
+                {deleting ? "Removing…" : "Delete"}
+              </Button>
+            </ConfirmAction>
             ) : (
               <span />
             )}

@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("next/cache", () => ({
+  refresh: vi.fn(),
   revalidatePath: vi.fn(),
 }));
 
@@ -17,11 +18,16 @@ vi.mock("@/lib/services/travel-service", () => ({
   deleteTrip: vi.fn(),
   deleteTripItem: vi.fn(),
   deleteTripPhoto: vi.fn(),
+  listUploadedPhotoPaths: vi.fn(async () => []),
   deleteTripShare: vi.fn(),
   revokeTripShare: vi.fn(),
   updateTrip: vi.fn(),
   updateTripItem: vi.fn(),
   updateTripShareExpiry: vi.fn(),
+}));
+
+vi.mock("@/lib/services/trip-message-service", () => ({
+  recordTripMessageCopy: vi.fn(),
 }));
 
 vi.mock("@/lib/services/travel-map-service", () => ({
@@ -32,7 +38,7 @@ vi.mock("@/lib/utils/request-today", () => ({
   getRequestTodayIso: vi.fn(async () => "2026-12-03"),
 }));
 
-import { revalidatePath } from "next/cache";
+import { refresh, revalidatePath } from "next/cache";
 import {
   logImpersonatedMutation,
   requireEffectiveContext,
@@ -52,8 +58,10 @@ import {
   updateTripShareExpiry,
 } from "@/lib/services/travel-service";
 import { getTravelMap } from "@/lib/services/travel-map-service";
+import { recordTripMessageCopy } from "@/lib/services/trip-message-service";
 
 import {
+  recordTripMessageCopyAction,
   getTravelMapAction,
   addTripItemAction,
   addTripPhotoAction,
@@ -122,7 +130,7 @@ describe("createTripAction", () => {
     );
     expect(revalidatePath).toHaveBeenCalledWith(TRIP_LIST_PATH);
     // The dashboard's travel card features a trip, so it must not go stale.
-    expect(revalidatePath).toHaveBeenCalledWith("/portal");
+    expect(refresh).toHaveBeenCalled();
   });
 
   it("returns an error envelope and does not call the service when title is missing", async () => {
@@ -239,7 +247,7 @@ describe("addTripItemAction", () => {
       })
     );
     expect(revalidatePath).toHaveBeenCalledWith(tripPath(TRIP_ID));
-    expect(revalidatePath).toHaveBeenCalledWith("/portal");
+    expect(refresh).toHaveBeenCalled();
   });
 
   it("rejects when tripId is not a uuid", async () => {
@@ -351,7 +359,29 @@ describe("addTripPhotoAction", () => {
     );
     expect(revalidatePath).toHaveBeenCalledWith(tripPath(TRIP_ID));
     // Photos are not on the dashboard card; no reason to rebuild it.
-    expect(revalidatePath).not.toHaveBeenCalledWith("/portal");
+    expect(refresh).not.toHaveBeenCalled();
+  });
+});
+
+describe("addTripPhotoAction — uploads", () => {
+  const upload = (storagePath: string) =>
+    addTripPhotoAction(TRIP_ID, {
+      url: "https://example.com/p.jpg",
+      source: "upload",
+      storagePath,
+    } as unknown as Parameters<typeof addTripPhotoAction>[1]);
+
+  it("takes a file from the caller's own folder", async () => {
+    vi.mocked(addTripPhoto).mockResolvedValueOnce({ id: PHOTO_ID } as never);
+    const result = await upload(`${USER_ID}/${TRIP_ID}/a.jpg`);
+    expect(result.success).toBe(true);
+  });
+
+  it("refuses a path under somebody else's folder, or one no upload produces", async () => {
+    const other = "99999999-9999-4999-8999-999999999999";
+    expect(await upload(`${other}/${TRIP_ID}/a.jpg`)).toEqual({ success: false, error: "Invalid input" });
+    expect(await upload("../secrets/a.jpg")).toEqual({ success: false, error: "Invalid input" });
+    expect(addTripPhoto).not.toHaveBeenCalled();
   });
 });
 
@@ -497,7 +527,7 @@ describe("updateTripShareExpiryAction", () => {
     });
     expect(revalidatePath).toHaveBeenCalledWith(tripPath(TRIP_ID));
     // Shares are not on the dashboard's travel card.
-    expect(revalidatePath).not.toHaveBeenCalledWith("/portal");
+    expect(refresh).not.toHaveBeenCalled();
   });
 
   it("lets a link stop expiring", async () => {
@@ -602,6 +632,24 @@ describe("updateTripShareExpiryAction", () => {
     expect(noExpiry.success).toBe(false);
 
     expect(updateTripShareExpiry).not.toHaveBeenCalled();
+  });
+});
+
+describe("recordTripMessageCopyAction", () => {
+  it("remembers the copy for the reader, and leaves the open page alone", async () => {
+    const result = await recordTripMessageCopyAction({ tripId: TRIP_ID, memberId: null });
+
+    expect(result).toEqual({ success: true });
+    expect(recordTripMessageCopy).toHaveBeenCalledWith(USER_ID, { tripId: TRIP_ID, memberId: null });
+    // A refresh would move the record under the message still being sent around.
+    expect(revalidatePath).not.toHaveBeenCalled();
+  });
+
+  it("refuses an id that is not one", async () => {
+    const result = await recordTripMessageCopyAction({ tripId: "nope", memberId: null });
+
+    expect(result.success).toBe(false);
+    expect(recordTripMessageCopy).not.toHaveBeenCalled();
   });
 });
 

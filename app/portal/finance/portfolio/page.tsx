@@ -23,8 +23,9 @@ import { requireModulePage } from "@/lib/services/module-access-service";
 import type { ChartDataPoint } from "@/types/chart";
 import type { PortfolioStats, PortfolioTransaction } from "@/types/portfolio";
 import { getRequestTodayIso } from "@/lib/utils/request-today";
+import { nextInterest } from "@/components/portfolio/next-interest";
 import PortfolioClientPage from "@/components/portal/portfolio-client";
-import { performanceSeries } from "@/components/portfolio/performance-series";
+import { performanceSeries, recentGain } from "@/components/portfolio/performance-series";
 import { ModuleMascot } from "@/components/portal/module-mascot";
 import { PortalPageContainer } from "@/components/portal/page-container";
 
@@ -160,17 +161,23 @@ export default async function PortfolioPage() {
     );
   }
 
+  const cashFlows = transactions
+    .filter((t) => t.status === "approved" || t.status === "closed")
+    .map((t) => ({
+      date: new Date(t.date).toISOString(),
+      amount: (t.type === "withdrawal" ? -1 : 1) * parseFloat(t.total),
+    }));
+
   const data = {
     portfolio,
     stats: stats ?? EMPTY_STATS,
     transactions,
     chartData,
-    cashFlows: transactions
-      .filter((t) => t.status === "approved" || t.status === "closed")
-      .map((t) => ({
-        date: new Date(t.date).toISOString(),
-        amount: (t.type === "withdrawal" ? -1 : 1) * parseFloat(t.total),
-      })),
+    cashFlows,
+    // Worked out here, once: the server and the browser each asking "30 days
+    // before now" a moment apart could disagree on a point at the boundary.
+    recentGain: recentGain(chartData, cashFlows, new Date()),
+    nextInterest: nextInterest(transactions, new Date().toISOString().slice(0, 10)),
     methods,
     isAdmin,
     users,

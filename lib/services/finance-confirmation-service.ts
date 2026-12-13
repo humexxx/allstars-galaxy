@@ -166,23 +166,24 @@ export async function getConfirmationStatus(
     };
   }
 
-  // The period's newest: both ends are calendar days, as the column is.
-  const [existing = null] = await db
-    .select()
-    .from(financePlanConfirmations)
-    .where(
-      and(
-        confirmationsOf(await historyOwner(userId)),
-        gte(financePlanConfirmations.confirmationMonth, isoDay(period.start)),
-        lte(financePlanConfirmations.confirmationMonth, isoDay(period.end))
+  const [[existing = null], projectedState] = await Promise.all([
+    // The period's newest: both ends are calendar days, as the column is.
+    db
+      .select()
+      .from(financePlanConfirmations)
+      .where(
+        and(
+          confirmationsOf(await historyOwner(userId)),
+          gte(financePlanConfirmations.confirmationMonth, isoDay(period.start)),
+          lte(financePlanConfirmations.confirmationMonth, isoDay(period.end))
+        )
       )
-    )
-    .orderBy(desc(financePlanConfirmations.confirmationMonth))
-    .limit(1);
-
-  // Pre-fill = the projected position ON today: that is what a confirmation
-  // records, so saving the pre-fill unchanged doesn't move anything.
-  const projectedState = await getProjectedStateOnDay(plan, userId, today);
+      .orderBy(desc(financePlanConfirmations.confirmationMonth))
+      .limit(1),
+    // Pre-fill = the projected position ON today: that is what a confirmation
+    // records, so saving the pre-fill unchanged doesn't move anything.
+    getProjectedStateOnDay(plan, userId, today),
+  ]);
 
   return {
     isDue: !existing,
@@ -283,16 +284,21 @@ export async function saveConfirmation(
   });
   noteConfirmationWrite();
 
-  // Snapshot is written outside the txn so a failure here doesn't roll back
-  // the confirmation itself — the next cron run will heal the missing snapshot.
+  // Written outside the transaction, so a failure here does not roll the
+  // confirmation back. Nothing heals a missing one (no cron writes plan
+  // snapshots): the period shows no checkpoint until it is confirmed again.
   try {
-    // Stamped now (or the start of the reader's day, if that is later — a
-    // reader ahead of UTC just after midnight) so it outranks any cron
-    // snapshot already written today.
+    // Stamped now, held inside the reader's own day. The confirmation is
+    // keyed to that day and the chart buckets the snapshot by its instant:
+    // an evening west of Greenwich is already tomorrow in UTC, and on the
+    // last evening of a period that put the checkpoint in the next one.
+    // Two confirmations late the same evening share the clamped instant;
+    // the history reads them newest-written first.
+    const dayEnd = today.getTime() + 24 * 60 * 60 * 1000 - 1;
     await createConfirmationSnapshot(
       input.planId,
       userId,
-      new Date(Math.max(Date.now(), today.getTime()))
+      new Date(Math.min(Math.max(Date.now(), today.getTime()), dayEnd))
     );
   } catch (err) {
     console.error("createConfirmationSnapshot after saveConfirmation failed:", err);

@@ -7,6 +7,7 @@ import { toast } from "sonner";
 import { addTripPhotoAction, deleteTripPhotoAction } from "@/app/actions/travel";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { ConfirmAction } from "@/components/ui/confirm-action";
 import {
   Dialog,
   DialogContent,
@@ -101,17 +102,23 @@ export function BannerPhotosDialog({
                 alt={photo.caption ?? `${trip.title} photo ${i + 1}`}
                 sizes="128px"
               />
-              <Button
-                type="button"
-                size="icon-sm"
-                variant="secondary"
-                className="absolute top-1 right-1 transition-opacity focus-visible:opacity-100 sm:opacity-0 sm:group-hover:opacity-100"
-                onClick={() => remove(photo.id)}
-                disabled={isPending}
-                aria-label={`Remove photo ${i + 1}`}
+              <ConfirmAction
+                title="Remove this photo?"
+                description="It leaves the banner's rotation. This cannot be undone."
+                confirmLabel="Remove"
+                onConfirm={() => remove(photo.id)}
               >
-                <Trash2 />
-              </Button>
+                <Button
+                  type="button"
+                  size="icon-sm"
+                  variant="secondary"
+                  className="absolute top-1 right-1 transition-opacity focus-visible:opacity-100 pointer-fine:opacity-0 pointer-fine:group-hover:opacity-100 pointer-fine:focus-visible:opacity-100 pointer-fine:aria-expanded:opacity-100"
+                  disabled={isPending}
+                  aria-label={`Remove photo ${i + 1}`}
+                >
+                  <Trash2 />
+                </Button>
+              </ConfirmAction>
             </div>
           ))}
         </div>

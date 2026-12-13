@@ -1,7 +1,7 @@
 import { formatTripMoney } from "./format";
 import { itemCost, nightsBetween, tripCost } from "./pricing";
 import { itemConcerns, splitTrip } from "./split";
-import type { TripItemCategory, TripWithRelations } from "@/types/travel";
+import type { TripItemCategory, TripMessageSnapshotItem, TripWithRelations } from "@/types/travel";
 
 export type MessageLanguage = "en" | "es";
 
@@ -17,6 +17,8 @@ export type TripMessageOptions = {
   named?: boolean;
   /** Off where the money is added up once for several trips: the items keep their prices, the trip has no total of its own. */
   close?: boolean;
+  /** What the same reader was last sent: the message then opens with what changed since. */
+  since?: { day: string; items: TripMessageSnapshotItem[] } | null;
 };
 
 export type MessageTrip = Pick<
@@ -70,6 +72,15 @@ const WORDS = {
     together: (n: number) => (n === 2 ? "Both trips" : `All ${n} trips`),
     seeAll: "All the plans",
     allTotal: "Total",
+    changesSince: (day: string) => `Changes since ${day}`,
+    added: "New",
+    removed: "Removed",
+    booked: "booked",
+    priceConfirmed: (v: string) => `price confirmed at ${v}`,
+    priceNow: (v: string) => `now ${v}`,
+    priceWas: (before: string, now: string) => `${before} → ${now}`,
+    noPrice: "no price yet",
+    movedTo: (when: string) => `now ${when}`,
   },
   es: {
     days: (n: number) => (n === 1 ? "1 día" : `${n} días`),
@@ -89,6 +100,15 @@ const WORDS = {
     together: (n: number) => (n === 2 ? "Los 2 viajes" : `Los ${n} viajes`),
     seeAll: "Todos los planes",
     allTotal: "Total",
+    changesSince: (day: string) => `Cambios desde el ${day}`,
+    added: "Nuevo",
+    removed: "Se quitó",
+    booked: "reservado",
+    priceConfirmed: (v: string) => `precio confirmado en ${v}`,
+    priceNow: (v: string) => `ahora ${v}`,
+    priceWas: (before: string, now: string) => `${before} → ${now}`,
+    noPrice: "sin precio aún",
+    movedTo: (when: string) => `ahora ${when}`,
   },
 } as const;
 
@@ -178,6 +198,102 @@ function balanceLine(bill: TripBill, currency: string, language: MessageLanguage
   return `⏳ ${words.left}: ${formatTripMoney(left, currency)}${more}`;
 }
 
+type MessageItem = { item: MessageTrip["items"][number]; cost: { low: number; high: number } | null };
+
+/** What the reader is on, in the order it happens, each with what it costs THEM: a message's lines and its record come from here. */
+function messageItems(trip: MessageTrip, memberId: string | null): MessageItem[] {
+  const member = trip.members.find((m) => m.id === memberId) ?? null;
+  const partySize = Math.max(1, trip.members.length);
+  const own = member ? moneyOf(trip).shares.find((s) => s.memberId === member.id) : undefined;
+  const ownLines = new Map((own?.lines ?? []).map((l) => [l.itemId, l]));
+  return trip.items
+    .filter((i) => !member || itemConcerns(i.attendeeIds, member.id) || ownLines.has(i.id))
+    .slice()
+    .sort((a, b) => (a.scheduledOn ?? "9999").localeCompare(b.scheduledOn ?? "9999") || a.sortOrder - b.sortOrder)
+    .map((item) => {
+      if (item.price === null) return { item, cost: null };
+      const line = ownLines.get(item.id);
+      const cost = member ? (line ? { low: line.low, high: line.high } : null) : itemCost(item, partySize);
+      return { item, cost: cost && cost.high > 0 ? { low: cost.low, high: cost.high } : null };
+    });
+}
+
+function itemWhen(item: Pick<TripMessageSnapshotItem, "scheduledOn" | "endsOn">, language: MessageLanguage): string {
+  if (!item.scheduledOn) return WORDS[language].noDate;
+  return messageDays(item.scheduledOn, item.endsOn && item.endsOn > item.scheduledOn ? item.endsOn : null, language);
+}
+
+/**
+ * What a message says about each thing, kept when it is copied: the next one
+ * is read against it. Figures are the reader's own, so a change in somebody
+ * else's part is not news to them.
+ */
+export function messageSnapshot(trip: MessageTrip, memberId: string | null): TripMessageSnapshotItem[] {
+  return messageItems(trip, memberId).map(({ item, cost }) => ({
+    id: item.id,
+    title: item.title,
+    category: item.category,
+    scheduledOn: item.scheduledOn,
+    endsOn: item.endsOn,
+    low: cost?.low ?? null,
+    high: cost?.high ?? null,
+    booked: Boolean(item.link?.trim()),
+  }));
+}
+
+const cents = (value: number | null): number | null => (value === null ? null : Math.round(value * 100));
+
+/**
+ * What changed for the reader since the message they were last sent, a line a
+ * thing: what was added or taken out, what got booked (it has its booking link
+ * now), a price that stopped being a range, a price or a date that moved.
+ */
+export function messageChanges(
+  before: TripMessageSnapshotItem[],
+  trip: MessageTrip,
+  options: Pick<TripMessageOptions, "memberId" | "language" | "prices">
+): string[] {
+  const { language, prices } = options;
+  const words = WORDS[language];
+  const now = messageSnapshot(trip, options.memberId);
+  const was = new Map(before.map((entry) => [entry.id, entry]));
+  const kept = new Set(now.map((entry) => entry.id));
+  const figure = (entry: Pick<TripMessageSnapshotItem, "low" | "high">): string =>
+    entry.low === null || entry.high === null ? words.noPrice : money(entry.low, entry.high, trip.currency);
+
+  const lines: string[] = [];
+  for (const entry of now) {
+    const name = entry.title;
+    const old = was.get(entry.id);
+    if (!old) {
+      const parts = [`🆕 ${words.added}: ${name}`, itemWhen(entry, language)];
+      if (prices && entry.high !== null) parts.push(figure(entry));
+      lines.push(parts.join(" · "));
+      continue;
+    }
+    const notes: string[] = [];
+    const booked = entry.booked && !old.booked;
+    if (booked) notes.push(words.booked);
+    if (prices && (cents(old.low) !== cents(entry.low) || cents(old.high) !== cents(entry.high))) {
+      const wasRange = old.low !== null && old.high !== null && old.high > old.low;
+      const firm = entry.low !== null && entry.high !== null && entry.high <= entry.low;
+      if (wasRange && firm) notes.push(words.priceConfirmed(figure(entry)));
+      else if (old.high === null) notes.push(words.priceNow(figure(entry)));
+      else notes.push(words.priceWas(figure(old), figure(entry)));
+    }
+    if (old.scheduledOn !== entry.scheduledOn || (old.endsOn ?? null) !== (entry.endsOn ?? null)) {
+      notes.push(words.movedTo(itemWhen(entry, language)));
+    }
+    if (notes.length === 0) continue;
+    const settled = booked || notes.some((note) => note === words.priceConfirmed(figure(entry)));
+    lines.push(`${settled ? "✅" : "✏️"} ${name}: ${notes.join(" · ")}`);
+  }
+  for (const old of before) {
+    if (!kept.has(old.id)) lines.push(`❌ ${words.removed}: ${old.title}`);
+  }
+  return lines;
+}
+
 /**
  * A trip as a text message: one line a booking, each opened by an emoji for
  * what it is, with its days and its price, a range for one still estimated,
@@ -195,7 +311,6 @@ export function tripMessage(trip: MessageTrip, options: TripMessageOptions): str
 
   const { shares, paidBy } = moneyOf(trip);
   const own = member ? shares.find((s) => s.memberId === member.id) : undefined;
-  const ownLines = new Map((own?.lines ?? []).map((l) => [l.itemId, l]));
 
   const lines: string[] = [];
   const days = trip.endDate ? nightsBetween(trip.startDate, trip.endDate) + 1 : 1;
@@ -204,27 +319,23 @@ export function tripMessage(trip: MessageTrip, options: TripMessageOptions): str
   if (trip.destination?.trim()) lines.push(`📍 ${trip.destination.trim()}`);
   if (member && options.named !== false) lines.push(`👤 ${member.name}`);
 
-  // What the traveller is on; everything for the whole trip.
-  const items = trip.items
-    .filter((i) => !member || itemConcerns(i.attendeeIds, member.id) || ownLines.has(i.id))
-    .slice()
-    .sort((a, b) => (a.scheduledOn ?? "9999").localeCompare(b.scheduledOn ?? "9999") || a.sortOrder - b.sortOrder);
+  if (options.since) {
+    const changed = messageChanges(options.since.items, trip, options);
+    if (changed.length > 0) {
+      lines.push("");
+      lines.push(`🔔 ${words.changesSince(messageDays(options.since.day, null, language))}`);
+      lines.push(...changed);
+    }
+  }
+
+  const items = messageItems(trip, options.memberId);
   if (items.length > 0) lines.push("");
-  for (const item of items) {
+  for (const { item, cost } of items) {
     const parts = [`${itemEmoji(item.category, item.title)} ${item.title}`];
-    if (item.scheduledOn) {
-      const spans = item.endsOn && item.endsOn > item.scheduledOn;
-      let when = messageDays(item.scheduledOn, spans ? item.endsOn : null, language);
-      if (item.category === "flight" && item.roundTrip) when += ` (${words.roundTrip})`;
-      parts.push(when);
-    } else {
-      parts.push(words.noDate);
-    }
-    if (prices && item.price !== null) {
-      const line = ownLines.get(item.id);
-      const cost = member ? (line ? { low: line.low, high: line.high } : null) : itemCost(item, partySize);
-      if (cost && cost.high > 0) parts.push(money(cost.low, cost.high, trip.currency));
-    }
+    let when = itemWhen(item, language);
+    if (item.scheduledOn && item.category === "flight" && item.roundTrip) when += ` (${words.roundTrip})`;
+    parts.push(when);
+    if (prices && cost) parts.push(money(cost.low, cost.high, trip.currency));
     lines.push(parts.join(" · "));
   }
 

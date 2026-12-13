@@ -17,10 +17,11 @@ import { Code, Heading, Text } from "@/components/ui/typography";
  * hunting for a mistake in code that has none.
  */
 function isConnectivityError(error: Error): boolean {
-  const text = `${error.message} ${error.stack ?? ""}`;
-  return /ENOTFOUND|EAI_AGAIN|ECONNREFUSED|ECONNRESET|ETIMEDOUT|fetch failed|Failed query/i.test(
-    text
-  );
+  // Drizzle words every failure "Failed query: …", a bad statement included,
+  // so that proves nothing; the driver's own code is on the cause.
+  const cause = error.cause instanceof Error ? error.cause : null;
+  const text = `${error.message} ${error.stack ?? ""} ${cause?.message ?? ""}`;
+  return /ENOTFOUND|EAI_AGAIN|ECONNREFUSED|ECONNRESET|ETIMEDOUT|fetch failed/i.test(text);
 }
 
 export function DataError({
@@ -59,11 +60,13 @@ export function DataError({
               The app is fine — your machine could not resolve the database host. It
               is usually a passing network hiccup; try again in a moment.
             </Text>
-            <Text variant="small">
-              If it keeps happening, run{" "}
-              <Code>sh ~/.claude/scripts/diagnose-dns.sh</Code> to see which layer is
-              failing.
-            </Text>
+            {process.env.NODE_ENV === "development" && (
+              <Text variant="small">
+                If it keeps happening, run{" "}
+                <Code>sh ~/.claude/scripts/diagnose-dns.sh</Code> to see which layer is
+                failing.
+              </Text>
+            )}
           </>
         ) : (
           <Text variant="muted">

@@ -18,6 +18,7 @@ import {
   useSortable,
 } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
+import { GripVertical } from "lucide-react";
 import { toast } from "sonner";
 
 import { reorderRoadPathsAction } from "@/app/actions/road-path";
@@ -36,9 +37,10 @@ type RoadPathsViewProps = {
 
 /**
  * The grid of road paths, in the order the user dragged them into. A card
- * moves once the pointer travels 8px, so a plain click still opens its
- * `?path=` detail; the keyboard moves a focused card with space and the
- * arrows. The new order shows at once and is saved behind it.
+ * moves by its grip only: with the whole card as the handle, a finger that
+ * meant to scroll the page dragged a card instead. The keyboard moves it from
+ * the focused grip with space and the arrows. The new order shows at once and
+ * is saved behind it.
  */
 export function RoadPathsView({ roadPaths, today, timeZone }: RoadPathsViewProps) {
   // The order the server sent, until a drag says otherwise. A new list from
@@ -88,7 +90,9 @@ export function RoadPathsView({ roadPaths, today, timeZone }: RoadPathsViewProps
               const path = byId.get(id);
               return path ? (
                 <SortableCard key={id} id={id} title={path.title}>
-                  <RoadPathCard roadPath={path} today={today} timeZone={timeZone} />
+                  {(handle) => (
+                    <RoadPathCard roadPath={path} today={today} timeZone={timeZone} dragHandle={handle} />
+                  )}
                 </SortableCard>
               ) : null;
             })}
@@ -106,22 +110,28 @@ function SortableCard({
 }: {
   id: string;
   title: string;
-  children: React.ReactNode;
+  children: (handle: React.ReactNode) => React.ReactNode;
 }): React.ReactElement {
-  const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({ id });
+  const { attributes, listeners, setNodeRef, setActivatorNodeRef, transform, transition, isDragging } =
+    useSortable({ id });
   return (
     <div
       ref={setNodeRef}
       style={{ transform: CSS.Translate.toString(transform), transition }}
-      {...attributes}
-      {...listeners}
-      aria-label={`Move ${title}`}
-      className={cn(
-        "cursor-grab touch-manipulation rounded-xl outline-none focus-visible:ring-2 focus-visible:ring-ring/50 active:cursor-grabbing",
-        isDragging && "relative z-10 opacity-90 shadow-lg"
-      )}
+      className={cn("rounded-xl", isDragging && "relative z-10 opacity-90 shadow-lg")}
     >
-      {children}
+      {children(
+        <button
+          type="button"
+          ref={setActivatorNodeRef}
+          {...attributes}
+          {...listeners}
+          aria-label={`Move ${title}`}
+          className="grid size-8 max-sm:size-9 shrink-0 cursor-grab touch-none place-items-center rounded-md text-muted-foreground outline-none transition-colors hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring/50 active:cursor-grabbing"
+        >
+          <GripVertical className="size-4" aria-hidden="true" />
+        </button>
+      )}
     </div>
   );
 }

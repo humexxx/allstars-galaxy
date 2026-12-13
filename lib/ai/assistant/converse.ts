@@ -3,7 +3,7 @@ import "server-only";
 import Anthropic from "@anthropic-ai/sdk";
 import { z } from "zod";
 
-import type { AiModel, AiTokenUsage } from "@/lib/ai/models";
+import { DEFAULT_AI_EFFORT, type AiEffort, type AiModel, type AiTokenUsage } from "@/lib/ai/models";
 
 /** Model calls one message may make: reads, an action, a retry and an answer fit easily. */
 const MAX_CALLS = 8;
@@ -24,6 +24,45 @@ const CALL_TIMEOUT_MS = 60_000;
  */
 export function assistantClient(): Anthropic {
   return new Anthropic({ timeout: CALL_TIMEOUT_MS, maxRetries: 1 });
+}
+
+/**
+ * The system prompt with a cache point of its own. Tools and system are the
+ * same bytes for every user, so this is the entry `warmAssistant` writes ahead
+ * of the first message and every conversation then reads.
+ */
+function cachedSystem(system: string): Anthropic.Beta.BetaTextBlockParam[] {
+  return [{ type: "text", text: system, cache_control: { type: "ephemeral" } }];
+}
+
+/**
+ * Writes the cache for an assistant's tools and system prompt without asking
+ * the model anything (`max_tokens: 0`: no output, only the cache write is
+ * billed). Sent when a chat opens, so the first message finds it warm. Effort
+ * is part of what is cached and must be the one `converse` sends.
+ */
+export async function warmAssistant({
+  client,
+  model,
+  system,
+  tools,
+  effort = DEFAULT_AI_EFFORT,
+}: {
+  client: Pick<Anthropic, "beta">;
+  model: AiModel;
+  system: string;
+  tools: Anthropic.Beta.BetaToolUnion[];
+  effort?: AiEffort;
+}): Promise<AiTokenUsage> {
+  const message = await client.beta.messages.create({
+    model: model.id,
+    max_tokens: 0,
+    output_config: { effort },
+    system: cachedSystem(system),
+    tools,
+    messages: [{ role: "user", content: "warmup" }],
+  });
+  return message.usage;
 }
 
 type Block = Anthropic.Beta.BetaContentBlock;
@@ -57,6 +96,7 @@ export async function converse({
   record,
   tag,
   truncated = "Your output was cut off. Try a smaller step.",
+  effort = DEFAULT_AI_EFFORT,
   signal,
 }: {
   client: Pick<Anthropic, "beta">;
@@ -79,6 +119,8 @@ export async function converse({
   tag: string;
   /** What a tool call cut off by the token limit is answered with. */
   truncated?: string;
+  /** The effort the admins picked in Settings. */
+  effort?: AiEffort;
   signal?: AbortSignal;
 }): Promise<void> {
   let parseRetries = 0;
@@ -101,9 +143,9 @@ export async function converse({
         ...(model.fallbacks
           ? { betas: ["server-side-fallback-2026-07-01"], fallbacks: "default" as const }
           : {}),
-        output_config: { effort: "medium" },
+        output_config: { effort },
         cache_control: { type: "ephemeral" },
-        system,
+        system: cachedSystem(system),
         tools,
         messages: [...history, ...added],
       },

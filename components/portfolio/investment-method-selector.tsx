@@ -58,7 +58,7 @@ export function InvestmentMethodSelector({
               <Search aria-hidden />
             </InputGroupAddon>
             <InputGroupInput
-              placeholder="Search"
+              placeholder="Search…"
               aria-label="Search methods"
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}

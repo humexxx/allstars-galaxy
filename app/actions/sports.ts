@@ -1,6 +1,6 @@
 "use server";
 
-import { refresh, revalidatePath } from "next/cache";
+import { refresh } from "next/cache";
 
 import { safe, type ActionResult } from "@/lib/actions/safe";
 import { logImpersonatedMutation } from "@/lib/services/impersonation";
@@ -11,7 +11,6 @@ import {
   setSportFavorite,
   setSportTeamFilter,
 } from "@/lib/services/sports-service";
-import { SPORTS_PATH } from "@/lib/sports/paths";
 import {
   gameHighlightsSchema,
   setSportCompetitionSchema,
@@ -23,8 +22,6 @@ import {
   type SetSportTeamFilterData,
 } from "@/schemas/sports";
 import type { GameHighlights } from "@/types/sports";
-
-const DASHBOARD_PATH = "/portal";
 
 export async function setSportFavoriteAction(
   input: SetSportFavoriteData
@@ -45,8 +42,10 @@ export async function setSportFavoriteAction(
       entityTable: "user_sports_preferences",
       metadata: { sportId: parsed.data.sportId },
     });
-    revalidatePath(SPORTS_PATH);
-    revalidatePath(DASHBOARD_PATH);
+    // refresh(), for the reason given at the championship below: favourites
+    // are an uncached row, and expiring these paths expires every provider
+    // feed they read, for every user.
+    refresh();
     return { success: true };
   });
 }

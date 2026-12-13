@@ -155,7 +155,7 @@ export function CalorieCalculator(): React.ReactElement {
       <div className="grid grid-cols-1 gap-6 @4xl:grid-cols-5">
         <Card className="@4xl:col-span-3">
           <CardHeader className="max-sm:has-data-[slot=card-action]:grid-cols-1">
-            <CardTitle>About you</CardTitle>
+            <CardTitle as="h2">About you</CardTitle>
             <CardDescription>Nothing leaves this device: it is remembered here for next time.</CardDescription>
             {/* On a phone the switch beside the title squeezed the description
                 onto three lines: it takes its own row under it instead. */}
@@ -475,7 +475,7 @@ function ResultCard({
 
       <Card size="sm">
         <CardHeader>
-          <CardTitle>How it was worked out</CardTitle>
+          <CardTitle as="h2">How it was worked out</CardTitle>
         </CardHeader>
         <CardContent>
           <ol className="flex list-decimal flex-col gap-3 pl-5 marker:text-muted-foreground">

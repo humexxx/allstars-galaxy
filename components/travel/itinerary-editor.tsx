@@ -125,12 +125,16 @@ export function ItineraryEditor({
             </div>
             <Input
               aria-label={`Place for row ${i + 1}`}
+              name={`stop-${i + 1}-place`}
+              autoComplete="off"
               value={row.place}
               onChange={(e) => update(i, { place: e.target.value })}
               placeholder="Cozumel, Mexico"
             />
             <Input
               aria-label={`Note for row ${i + 1}`}
+              name={`stop-${i + 1}-note`}
+              autoComplete="off"
               value={row.note}
               onChange={(e) => update(i, { note: e.target.value })}
               placeholder="Docked 8:00 AM – 6:00 PM"

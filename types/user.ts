@@ -1,3 +1,4 @@
+import type { AppFeature } from "@/lib/access/features";
 import type { AppModule } from "@/lib/access/modules";
 
 /**
@@ -26,4 +27,6 @@ export type UserListItem = {
   avatarUrl: string | null;
   /** Modules an admin turned off for this account. */
   disabledModules: AppModule[];
+  /** Extras an admin granted this account. */
+  enabledFeatures: AppFeature[];
 };

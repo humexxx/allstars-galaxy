@@ -8,6 +8,7 @@ import { getUserRole } from "./auth-server";
 import { getUserPortfolio, createPortfolio } from "./portfolio-service";
 import type { Portfolio } from "@/types/portfolio";
 import type { Transaction, TransactionInput } from "@/types/transaction";
+import { Refusal } from "@/lib/errors/refusal";
 
 export async function createTransaction(
   targetUserId: string,
@@ -27,7 +28,7 @@ export async function createTransaction(
     columns: { enabled: true },
   });
   if (!method?.enabled) {
-    throw new Error("Investment method is not available");
+    throw new Refusal("Investment method is not available");
   }
 
   let portfolio = await getUserPortfolio(targetUserId);
@@ -89,12 +90,12 @@ export async function approveTransactionById(
     where: eq(transactions.id, transactionId),
   });
 
-  if (!transaction) throw new Error("Transaction not found");
+  if (!transaction) throw new Refusal("Transaction not found");
   // Settling twice is not idempotent: re-approving a buy resets currentValue
   // to the original total (erasing accrued interest) and re-approving a
   // withdrawal debits the source a second time. Only a pending row moves.
   if (transaction.status !== "pending") {
-    throw new Error("Transaction is no longer pending");
+    throw new Refusal("Transaction is no longer pending");
   }
 
   await db.transaction(async (tx) => {
@@ -112,7 +113,7 @@ export async function approveTransactionById(
         .where(and(eq(transactions.id, transactionId), eq(transactions.status, "pending")))
         .returning({ id: transactions.id });
       // A concurrent approval got there first.
-      if (!updated) throw new Error("Transaction is no longer pending");
+      if (!updated) throw new Refusal("Transaction is no longer pending");
       return;
     }
 
@@ -141,7 +142,7 @@ export async function approveTransactionById(
           where: eq(transactions.id, sourceTransactionId),
           columns: { id: true },
         });
-        throw new Error(
+        throw new Refusal(
           source ? "Insufficient funds in source transaction" : "Source transaction not found"
         );
       }
@@ -156,7 +157,7 @@ export async function approveTransactionById(
         })
         .where(and(eq(transactions.id, transactionId), eq(transactions.status, "pending")))
         .returning({ id: transactions.id });
-      if (!updated) throw new Error("Transaction is no longer pending");
+      if (!updated) throw new Refusal("Transaction is no longer pending");
     }
   });
 
@@ -178,11 +179,11 @@ export async function rejectTransactionById(
     columns: { id: true, portfolioId: true, status: true },
   });
 
-  if (!transaction) throw new Error("Transaction not found");
+  if (!transaction) throw new Refusal("Transaction not found");
   // Rejecting an approved row would leave its value in the portfolio while
   // the status says otherwise.
   if (transaction.status !== "pending") {
-    throw new Error("Transaction is no longer pending");
+    throw new Refusal("Transaction is no longer pending");
   }
 
   await db

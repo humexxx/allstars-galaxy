@@ -21,6 +21,7 @@ import {
   PopoverTrigger,
 } from "@/components/ui/popover";
 import { ChartContainer, ChartTooltip, ChartTooltipContent } from "@/components/ui/chart";
+import { useChartDraw } from "@/components/ui/chart-motion";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { Eyebrow, Mono, Text } from "@/components/ui/typography";
 import { maskValue } from "@/components/ui/stat-card";
@@ -85,6 +86,7 @@ export function MarginChart({
   // rather than hiding inside the popover.
   const [range, setRange] = useState<RangeValue>("all");
   const months = range === "all" ? null : Number(range);
+  const draw = useChartDraw(2);
 
   const data = useMemo(() => {
     const keep = <T extends { investorId: string; methodId: string }>(rows: T[]) =>
@@ -231,7 +233,7 @@ export function MarginChart({
         noHistory
       ) : (
       <ChartContainer config={CONFIG} className="h-64 w-full sm:h-80">
-        <AreaChart data={data} margin={{ left: 0, right: 8, top: 8, bottom: 0 }}>
+        <AreaChart accessibilityLayer data={data} margin={{ left: 0, right: 8, top: 8, bottom: 0 }}>
           <CartesianGrid vertical={false} strokeOpacity={0.25} />
           <XAxis
             dataKey="month"
@@ -299,6 +301,7 @@ export function MarginChart({
             fill="var(--color-liability)"
             fillOpacity={0.06}
             strokeWidth={2}
+            {...draw(0)}
           />
           <Area
             dataKey="deployed"
@@ -307,13 +310,14 @@ export function MarginChart({
             fill="var(--color-deployed)"
             fillOpacity={0.1}
             strokeWidth={2}
+            {...draw(1)}
           />
         </AreaChart>
       </ChartContainer>
       )}
 
       <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
-        <Text variant="small" className="text-2xs">
+        <Text variant="small">
           Where Allocations sits below Owed, the promised return is being covered out
           of pocket.
         </Text>
@@ -357,12 +361,12 @@ function MultiSelectFilter({
         <ul className="flex flex-wrap gap-1.5" aria-label={`Selected ${label.toLowerCase()}`}>
           {selected.map((o) => (
             <li key={o.id} className="max-w-full">
-              <Badge variant="secondary" className="max-w-full gap-1 pr-0.5">
+              <Badge variant="secondary" className="h-6 max-w-full gap-0.5 pr-0">
                 <span className="truncate">{o.label}</span>
                 <Button
                   variant="ghost"
                   size="icon-xs"
-                  className="size-4 rounded-full"
+                  className="size-6 rounded-full"
                   aria-label={`Remove ${o.label}`}
                   onClick={() => onChange(value.filter((id) => id !== o.id))}
                 >

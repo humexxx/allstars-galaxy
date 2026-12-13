@@ -13,7 +13,10 @@ function toInstant(value: string | Date): Date {
   return value instanceof Date ? value : new Date(value);
 }
 
-const instantSchema = z.union([z.string(), z.date()]).transform(toInstant);
+const instantSchema = z
+  .union([z.string(), z.date()])
+  .transform(toInstant)
+  .refine((value) => !Number.isNaN(value.getTime()), "Must be a date");
 
 /** Weekdays a habit is due, 0 = Sunday … 6 = Saturday. At least one: a road path is a habit. */
 export const scheduleDaysSchema = z

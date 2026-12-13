@@ -33,6 +33,7 @@ import {
   type SetManualPriceData,
   type UpdateMethodData,
 } from "@/schemas/allocations";
+import { claimAppStateCooldown } from "@/lib/services/app-state-service";
 
 const PORTFOLIO_PATH = "/portal/finance/portfolio";
 
@@ -69,6 +70,9 @@ export async function setAllocationsAction(
   });
 }
 
+const REPRICE_KEY = "manual_reprice";
+const REPRICE_COOLDOWN_MS = 60_000;
+
 /**
  * Price any settled (approved or closed) contribution that has no allocation
  * rows yet, using the asset's close on the day the money landed.
@@ -78,6 +82,13 @@ export async function repriceContributionsAction(): Promise<ActionResult<Backfil
     const ctx = await requireModuleContext("portfolio");
     if (!(await ownsAnyMethod(ctx.effectiveUserId))) {
       return { success: false, error: "Not allowed" };
+    }
+
+    // Up to five requests on the key the price cron shares, five a minute:
+    // without a wait, a contribution the provider can never price spent the
+    // minute on every click.
+    if (!(await claimAppStateCooldown(REPRICE_KEY, new Date(), REPRICE_COOLDOWN_MS))) {
+      return { success: false, error: "Prices were just requested. Try again in a minute." };
     }
 
     const result = await backfillTransactionAllocations(ctx.effectiveUserId);

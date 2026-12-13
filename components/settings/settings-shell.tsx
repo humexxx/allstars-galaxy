@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, type ReactNode } from "react";
+import { useId, useState, type ReactElement, type ReactNode } from "react";
 import { Palette, Sparkles, Wallet, type LucideIcon } from "lucide-react";
 
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -11,6 +11,7 @@ import { FinanceSettings } from "@/components/settings/milestones-form";
 import { AiSettingsPane } from "@/components/settings/ai-settings";
 import type { AiSettings, AiUsageSummary } from "@/types/ai";
 import type { UserPreferences } from "@/types/preferences";
+import { useIsBelowLg } from "@/hooks/use-mobile";
 import { cn } from "@/lib/utils";
 
 /**
@@ -74,7 +75,7 @@ export function SettingsShell({
         {
           id: "ai",
           label: "AI",
-          blurb: "The travel assistant's model, its spend and its API key. Admins only.",
+          blurb: "The assistants' model and effort, their spend and the API key. Admins only.",
           icon: Sparkles,
           tint: "bg-warning/10 text-warning",
           render: () => <AiSettingsPane {...ai} />,
@@ -83,6 +84,43 @@ export function SettingsShell({
     : CATEGORIES;
 
   return (
+    <SettingsFrame
+      categories={categories}
+      activeId={activeId}
+      onSelect={setActiveId}
+      pane={(c) => c.render(preferences)}
+    />
+  );
+}
+
+/**
+ * The page while it loads: the rail and the first pane's heading are the same
+ * for everyone, so they are drawn for real and only the pane's content waits.
+ * The AI category joins the rail for an admin once the page knows who reads.
+ */
+export function SettingsLoadingShell({ children }: { children: ReactNode }): ReactElement {
+  return (
+    <SettingsFrame
+      categories={CATEGORIES}
+      activeId={CATEGORIES[0].id}
+      pane={(c) => (c.id === CATEGORIES[0].id ? children : null)}
+    />
+  );
+}
+
+function SettingsFrame({
+  categories,
+  activeId,
+  onSelect,
+  pane,
+}: {
+  categories: Category[];
+  activeId: string;
+  onSelect?: (id: string) => void;
+  pane: (category: Category) => ReactNode;
+}): ReactElement {
+  const isBelowLg = useIsBelowLg();
+  return (
     // Real tabs: the rail switches a panel in place, it does not navigate, so
     // `aria-current="page"` was the wrong thing to say. A vertical rail from
     // lg up (System Settings); a horizontal scroll rail below that. From `md`
@@ -90,8 +128,8 @@ export function SettingsShell({
     // left the pane a narrow column with its descriptions six lines deep.
     <Tabs
       value={activeId}
-      onValueChange={setActiveId}
-      orientation="vertical"
+      onValueChange={onSelect}
+      orientation={isBelowLg ? "horizontal" : "vertical"}
       className="flex-col gap-4 lg:flex-row lg:items-start lg:gap-6"
     >
       {/* `relative` is load-bearing on the scroller — see the responsive-ui
@@ -129,7 +167,7 @@ export function SettingsShell({
               <CardTitle as="h2">{c.label}</CardTitle>
               <CardDescription>{c.blurb}</CardDescription>
             </CardHeader>
-            <CardContent className="flex flex-col gap-4">{c.render(preferences)}</CardContent>
+            <CardContent className="flex flex-col gap-4">{pane(c)}</CardContent>
           </Card>
         </TabsContent>
       ))}
@@ -154,13 +192,26 @@ export function SettingRow({
   control?: ReactNode;
   /** Content below the row — editors that need the full width. */
   children?: ReactNode;
-}) {
+}): ReactElement {
+  const labelId = useId();
+  const descriptionId = useId();
   return (
-    <div className="border-t pt-4 first:border-t-0 first:pt-0">
-      <div className="flex items-start justify-between gap-3">
+    <div
+      role="group"
+      aria-labelledby={labelId}
+      aria-describedby={description ? descriptionId : undefined}
+      className="border-t pt-4 first:border-t-0 first:pt-0"
+    >
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
         <div className="flex min-w-0 flex-1 flex-col gap-0.5">
-          <Text weight="medium">{label}</Text>
-          {description && <Text variant="small">{description}</Text>}
+          <Text id={labelId} weight="medium">
+            {label}
+          </Text>
+          {description && (
+            <Text id={descriptionId} variant="small">
+              {description}
+            </Text>
+          )}
         </div>
         {control && <div className="shrink-0">{control}</div>}
       </div>

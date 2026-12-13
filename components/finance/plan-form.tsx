@@ -76,6 +76,11 @@ type PlanFormProps = {
   today?: Date;
   /** A new plan's colour: the first palette slot the user's plans leave free. */
   defaultColor?: string;
+  /** Whether the plan has a debt: paying one down faster is a choice only then. */
+  hasDebts?: boolean;
+  /** The payoff-method comparison, drawn inside Debt acceleration. It saves
+   *  on its own, so the method has one control rather than two. */
+  debtStrategy?: React.ReactNode;
 };
 
 // The month input holds a "YYYY-MM" string; the schema's z.coerce.date()
@@ -112,6 +117,8 @@ export function PlanForm({
   investmentMethods,
   today,
   defaultColor,
+  hasDebts = false,
+  debtStrategy,
 }: PlanFormProps): React.ReactElement {
   const router = useRouter();
   // No longer a choice on screen (2026-11-08): a plan keeps what it has, and
@@ -128,9 +135,8 @@ export function PlanForm({
   const [surplusPct, setSurplusPct] = useState<number>(
     initialSurplusPct > 0 ? initialSurplusPct : DEFAULT_NEW_SURPLUS
   );
-  const [strategy, setStrategy] = useState<DebtStrategy>(
-    plan?.debtStrategy ?? "avalanche"
-  );
+  // Chosen in the payoff comparison, which saves on its own; the form only carries it.
+  const strategy: DebtStrategy = plan?.debtStrategy ?? "avalanche";
 
   // Auto-invest after the surplus → debts step. Same UX pattern as the
   // acceleration switch: off snaps surplusPercent to 0 in the payload, on uses
@@ -159,6 +165,23 @@ export function PlanForm({
   const customRateValid =
     customRatePct.trim() !== "" && Number.isFinite(customRate) && customRate >= 0 && customRate <= 100;
   const investReady = investTarget === "custom" ? customRateValid : !!investMethodId;
+
+  // What the cash earns a month: typed as a percentage, stored as a decimal.
+  const [savingsRatePct, setSavingsRatePct] = useState<string>(
+    plan ? String(Math.round(parseFloat(plan.monthlySavingsRate) * 1_000_000) / 10_000) : "0"
+  );
+  const savingsRate = savingsRatePct.trim() === "" ? 0 : Number(savingsRatePct);
+  const savingsRateValid = Number.isFinite(savingsRate) && savingsRate >= 0 && savingsRate <= 100;
+
+  // The monthly confirmation: stored as its day, 0 for none.
+  const storedConfirmationDay = plan?.confirmationDayOfMonth ?? 1;
+  const [confirmMonthly, setConfirmMonthly] = useState<boolean>(storedConfirmationDay > 0);
+  const [confirmationDay, setConfirmationDay] = useState<string>(
+    String(storedConfirmationDay > 0 ? storedConfirmationDay : 1)
+  );
+  const confirmationDayNumber = Number(confirmationDay);
+  const confirmationDayValid =
+    Number.isInteger(confirmationDayNumber) && confirmationDayNumber >= 1 && confirmationDayNumber <= 28;
 
   // An existing plan's balance fields hold where it stands TODAY. Frozen at
   // mount, like the form's own defaults: a figure is an edit when it differs
@@ -193,6 +216,7 @@ export function PlanForm({
   });
 
   const onSubmit = async (data: CreateFinancePlanData): Promise<void> => {
+    if (!savingsRateValid || (confirmMonthly && !confirmationDayValid)) return;
     const surplusValue = accelerate ? (surplusPct / 100).toFixed(4) : "0";
     if (autoInvest && investTarget === "custom" && !customRateValid) {
       toast.error("Enter a monthly return between 0 and 100%.");
@@ -204,6 +228,8 @@ export function PlanForm({
       ...data,
       name: data.name.trim(),
       description: data.description?.trim() || null,
+      monthlySavingsRate: (savingsRate / 100).toFixed(6),
+      confirmationDayOfMonth: confirmMonthly ? confirmationDayNumber : 0,
       includePortfolio,
       surplusToDebtsPercent: surplusValue,
       debtStrategy: strategy,
@@ -332,23 +358,27 @@ export function PlanForm({
                     : "Your balance on the day you create the plan — anything already paid in or out this period is in it, so it isn't counted again."}
                 </FieldDescription>
               </Field>
-              <Field
-                className="gap-2"
-                data-invalid={!!errors.monthlySavingsRate || undefined}
-              >
-                <FieldLabel htmlFor="plan-rate">Monthly savings rate</FieldLabel>
-                <Input
-                  id="plan-rate"
-                  inputMode="decimal"
-                  placeholder="0.007"
-                  {...invalid(errors.monthlySavingsRate?.message, "plan-rate")}
-                  {...register("monthlySavingsRate", {
-                    setValueAs: (v: string) => (v === "" ? "0" : v),
-                  })}
-                />
-                <FieldError id="plan-rate-error" errors={[errors.monthlySavingsRate]} />
+              <Field className="gap-2" data-invalid={!savingsRateValid || undefined}>
+                <FieldLabel htmlFor="plan-rate">Interest on cash</FieldLabel>
+                <InputGroup>
+                  <InputGroupInput
+                    id="plan-rate"
+                    inputMode="decimal"
+                    placeholder="0"
+                    value={savingsRatePct}
+                    onChange={(e) => setSavingsRatePct(e.target.value)}
+                    aria-invalid={!savingsRateValid || undefined}
+                    aria-describedby={savingsRateValid ? undefined : "plan-rate-error"}
+                  />
+                  <InputGroupAddon align="inline-end">
+                    <InputGroupText>%/mo</InputGroupText>
+                  </InputGroupAddon>
+                </InputGroup>
+                {!savingsRateValid && (
+                  <FieldError id="plan-rate-error">Enter a monthly rate between 0 and 100%.</FieldError>
+                )}
                 <FieldDescription>
-                  Decimal monthly rate. 0.007 ≈ 0.70% per month.
+                  What your cash earns a month: 0.7 means 0.70%. Leave it at 0 if it earns nothing.
                 </FieldDescription>
               </Field>
               <Field className="gap-2 sm:col-span-2">
@@ -372,302 +402,307 @@ export function PlanForm({
                   ))}
                 </ToggleGroup>
               </Field>
-              <Field
-                className="gap-2 sm:col-span-2"
-                data-invalid={!!errors.confirmationDayOfMonth || undefined}
-              >
-                <FieldLabel htmlFor="plan-confirmation-day">Monthly confirmation day</FieldLabel>
-                <Input
-                  id="plan-confirmation-day"
-                  type="number"
-                  inputMode="numeric"
-                  min={0}
-                  max={28}
-                  step={1}
-                  {...invalid(errors.confirmationDayOfMonth?.message, "plan-confirmation-day")}
-                  {...register("confirmationDayOfMonth", {
-                    setValueAs: (v: string) => (v === "" ? 0 : Number(v)),
-                  })}
-                />
-                <FieldError
-                  id="plan-confirmation-day-error"
-                  errors={[errors.confirmationDayOfMonth]}
-                />
-                <FieldDescription>
-                  Day of the month (1–28) when a dialog will ask you to confirm your
-                  real balances. Set to <strong>0</strong> to disable.
-                </FieldDescription>
-              </Field>
+              <div className="flex flex-col gap-3 rounded-lg border p-3 sm:col-span-2">
+                <Field orientation="horizontal" className="justify-between">
+                  <FieldContent>
+                    <FieldLabel htmlFor="plan-confirm-monthly" className="cursor-pointer">
+                      Confirm my balances every month
+                    </FieldLabel>
+                    <FieldDescription>
+                      Once a month you are asked what you really hold, and the plan carries on from
+                      there instead of from its own estimate.
+                    </FieldDescription>
+                  </FieldContent>
+                  <Switch
+                    id="plan-confirm-monthly"
+                    checked={confirmMonthly}
+                    onCheckedChange={setConfirmMonthly}
+                  />
+                </Field>
+                {confirmMonthly && (
+                  <Field
+                    className="gap-2 sm:max-w-48"
+                    data-invalid={!confirmationDayValid || undefined}
+                  >
+                    <FieldLabel htmlFor="plan-confirmation-day">Day of the month</FieldLabel>
+                    <Input
+                      id="plan-confirmation-day"
+                      type="number"
+                      inputMode="numeric"
+                      min={1}
+                      max={28}
+                      step={1}
+                      value={confirmationDay}
+                      onChange={(e) => setConfirmationDay(e.target.value)}
+                      aria-invalid={!confirmationDayValid || undefined}
+                      aria-describedby={confirmationDayValid ? undefined : "plan-confirmation-day-error"}
+                    />
+                    {!confirmationDayValid && (
+                      <FieldError id="plan-confirmation-day-error">Pick a day from 1 to 28.</FieldError>
+                    )}
+                  </Field>
+                )}
+              </div>
             </div>
           </form>
         </CardContent>
       </Card>
 
-      <Card>
-        <CardHeader>
-          <CardTitle as="h2">Debt acceleration</CardTitle>
-          <CardDescription>
-            When your monthly cash flow is positive, route part of the surplus into
-            extra debt principal. Avalanche almost always pays less interest, but
-            snowball is easier to stick with.
-          </CardDescription>
-        </CardHeader>
-        <CardContent className="flex flex-col gap-6">
-          <Field orientation="horizontal" className="justify-between rounded-lg border p-3">
-            <FieldContent>
-              <FieldLabel htmlFor="plan-accelerate" className="cursor-pointer">
-                Apply surplus to debts
-              </FieldLabel>
-              <FieldDescription>
-                Off → all surplus goes to savings. On → split surplus between extra debt
-                payments and savings using the slider below.
-              </FieldDescription>
-            </FieldContent>
-            <Switch
-              id="plan-accelerate"
-              checked={accelerate}
-              onCheckedChange={setAccelerate}
-            />
-          </Field>
+      {plan && !hasDebts && (
+        <Card>
+          <CardHeader>
+            <CardTitle as="h2">Debt acceleration</CardTitle>
+            <CardDescription>
+              This plan has no debts. Add one in Setup, and here you choose how fast to pay it
+              down and in which order.
+            </CardDescription>
+          </CardHeader>
+        </Card>
+      )}
 
-          {/* `inert` rather than pointer-events: a dimmed section must also be
-              out of the tab order, or the keyboard can still drive it. */}
-          <div
-            inert={!accelerate}
-            className={cn("flex flex-col gap-6", !accelerate && "opacity-50")}
-          >
-            <div className="flex flex-col gap-3">
-              <div className="flex items-end justify-between">
-                <FieldTitle>Surplus aggressiveness</FieldTitle>
-                <div className="flex items-baseline gap-2">
+      {plan && hasDebts && (
+        <Card>
+          <CardHeader>
+            <CardTitle as="h2">Debt acceleration</CardTitle>
+            <CardDescription>
+              When a month leaves money over, part of it can go to your debts on top of
+              their minimums. Avalanche almost always pays less interest; snowball is
+              easier to stick with.
+            </CardDescription>
+          </CardHeader>
+          <CardContent className="flex flex-col gap-6">
+            <Field orientation="horizontal" className="justify-between rounded-lg border p-3">
+              <FieldContent>
+                <FieldLabel htmlFor="plan-accelerate" className="cursor-pointer">
+                  Apply surplus to debts
+                </FieldLabel>
+                <FieldDescription>
+                  When on, part of what a month leaves over pays your debts down faster; the rest stays as savings.
+                </FieldDescription>
+              </FieldContent>
+              <Switch
+                id="plan-accelerate"
+                checked={accelerate}
+                onCheckedChange={setAccelerate}
+              />
+            </Field>
+
+            {/* `inert` rather than pointer-events: a dimmed section must also be
+                out of the tab order, or the keyboard can still drive it. */}
+            <div
+              inert={!accelerate}
+              className={cn("flex flex-col gap-6", !accelerate && "opacity-50")}
+            >
+              <div className="flex flex-col gap-3">
+                <div className="flex items-end justify-between">
+                  <FieldTitle>Share of the surplus to debts</FieldTitle>
+                  <div className="flex items-baseline gap-2">
+                    <Mono className="text-xl font-semibold tabular-nums sm:text-2xl">
+                      {surplusPct}%
+                    </Mono>
+                    <Text variant="small" as="span">{percentLabel(surplusPct)}</Text>
+                  </div>
+                </div>
+                <Slider
+                  value={[surplusPct]}
+                  min={30}
+                  max={100}
+                  step={5}
+                  onValueChange={(v) => setSurplusPct(v[0])}
+                  aria-label="Surplus to debts percentage"
+                />
+                <div className="flex justify-between">
+                  <Text variant="small" as="span">30% · keeps savings growing</Text>
+                  <Text variant="small" as="span">100% · all-in on debt</Text>
+                </div>
+                <Text variant="small">
+                  Recommended starting point: <strong>60%</strong>.
+                </Text>
+              </div>
+
+            </div>
+
+            {debtStrategy && (
+              <div className="flex flex-col gap-3">
+                <FieldTitle id="debt-strategy-heading">Payoff method</FieldTitle>
+                {debtStrategy}
+              </div>
+            )}
+          </CardContent>
+        </Card>
+      )}
+
+      {plan && (
+        <Card>
+          <CardHeader>
+            <CardTitle as="h2">Auto-invest</CardTitle>
+            <CardDescription>
+              Once your debts have taken their share, part of what is left can be invested instead of sitting as cash. It grows every month, at a portfolio method&apos;s rate or one you set, and counts in your net worth (on the dashboard, inside Portfolio).
+            </CardDescription>
+          </CardHeader>
+          <CardContent className="flex flex-col gap-6">
+            <Field orientation="horizontal" className="justify-between rounded-lg border p-3">
+              <FieldContent>
+                <FieldLabel htmlFor="plan-autoinvest" className="cursor-pointer">
+                  Auto-invest the remainder
+                </FieldLabel>
+                <FieldDescription>
+                  When on, the slider sets how much of it is invested; the rest stays as savings.
+                </FieldDescription>
+              </FieldContent>
+              <Switch
+                id="plan-autoinvest"
+                checked={autoInvest}
+                onCheckedChange={setAutoInvest}
+              />
+            </Field>
+
+            <div
+              inert={!autoInvest}
+              className={cn("flex flex-col gap-6", !autoInvest && "opacity-50")}
+            >
+              <div className="flex flex-col gap-3">
+                <div className="flex items-end justify-between">
+                  <FieldTitle>Share invested</FieldTitle>
                   <Mono className="text-xl font-semibold tabular-nums sm:text-2xl">
-                    {surplusPct}%
+                    {investPct}%
                   </Mono>
-                  <Text variant="small" as="span">{percentLabel(surplusPct)}</Text>
+                </div>
+                <Slider
+                  value={[investPct]}
+                  min={10}
+                  max={100}
+                  step={5}
+                  onValueChange={(v) => setInvestPct(v[0])}
+                  aria-label="Auto-invest percentage"
+                />
+                <div className="flex justify-between">
+                  <Text variant="small" as="span">10% · most stays as savings</Text>
+                  <Text variant="small" as="span">100% · all remainder invested</Text>
                 </div>
               </div>
-              <Slider
-                value={[surplusPct]}
-                min={30}
-                max={100}
-                step={5}
-                onValueChange={(v) => setSurplusPct(v[0])}
-                aria-label="Surplus to debts percentage"
-              />
-              <div className="flex justify-between">
-                <Text variant="small" as="span">30% · keeps savings growing</Text>
-                <Text variant="small" as="span">100% · all-in on debt</Text>
-              </div>
-              <Text variant="small">
-                Recommended starting point: <strong>60%</strong>.
-              </Text>
-            </div>
 
-            <FieldSet className="gap-3">
-              <FieldLegend variant="label" className="mb-3">
-                Payoff method
-              </FieldLegend>
-              <RadioGroup
-                value={strategy}
-                onValueChange={(v) => setStrategy(v as DebtStrategy)}
-                className="grid gap-2"
-              >
-                <label
-                  htmlFor="strategy-avalanche"
-                  className="flex cursor-pointer items-start gap-3 rounded-lg border p-3"
+              <FieldSet className="gap-3">
+                <FieldLegend variant="label" className="mb-3">
+                  Invest into
+                </FieldLegend>
+                <RadioGroup
+                  value={investTarget}
+                  onValueChange={(v) => setInvestTarget(v as "method" | "custom")}
+                  className="grid gap-2 sm:grid-cols-2"
                 >
-                  <RadioGroupItem id="strategy-avalanche" value="avalanche" className="mt-0.5" />
-                  <div>
-                    <Text variant="body" weight="medium">Avalanche · highest interest first</Text>
-                    <Text variant="small">
-                      Mathematically optimal — minimises total interest paid.
-                    </Text>
-                  </div>
-                </label>
-                <label
-                  htmlFor="strategy-snowball"
-                  className="flex cursor-pointer items-start gap-3 rounded-lg border p-3"
-                >
-                  <RadioGroupItem id="strategy-snowball" value="snowball" className="mt-0.5" />
-                  <div>
-                    <Text variant="body" weight="medium">Snowball · smallest balance first</Text>
-                    <Text variant="small">
-                      Psychologically optimal — quick wins to build momentum.
-                    </Text>
-                  </div>
-                </label>
-              </RadioGroup>
-            </FieldSet>
-          </div>
-        </CardContent>
-      </Card>
+                  <label
+                    htmlFor="invest-target-method"
+                    className="flex cursor-pointer items-start gap-3 rounded-lg border p-3"
+                  >
+                    <RadioGroupItem id="invest-target-method" value="method" className="mt-0.5" />
+                    <div>
+                      <Text variant="body" weight="medium">Portfolio method</Text>
+                      <Text variant="small">Grows at the method&apos;s monthly ROI.</Text>
+                    </div>
+                  </label>
+                  <label
+                    htmlFor="invest-target-custom"
+                    className="flex cursor-pointer items-start gap-3 rounded-lg border p-3"
+                  >
+                    <RadioGroupItem id="invest-target-custom" value="custom" className="mt-0.5" />
+                    <div>
+                      <Text variant="body" weight="medium">Custom return</Text>
+                      <Text variant="small">Any other investment, at a monthly return you set.</Text>
+                    </div>
+                  </label>
+                </RadioGroup>
+              </FieldSet>
 
-      <Card>
-        <CardHeader>
-          <CardTitle as="h2">Auto-invest</CardTitle>
-          <CardDescription>
-            After surplus → debts runs, route part of what&apos;s left into a compounding
-            investments bucket — at a portfolio method&apos;s monthly ROI, or at a return
-            you set for any other investment. It grows every month and counts toward
-            your net worth (on the dashboard, inside Portfolio).
-          </CardDescription>
-        </CardHeader>
-        <CardContent className="flex flex-col gap-6">
-          <Field orientation="horizontal" className="justify-between rounded-lg border p-3">
-            <FieldContent>
-              <FieldLabel htmlFor="plan-autoinvest" className="cursor-pointer">
-                Auto-invest the remainder
-              </FieldLabel>
-              <FieldDescription>
-                Off → all the remainder stays as savings. On → split between
-                investments and savings using the slider.
-              </FieldDescription>
-            </FieldContent>
-            <Switch
-              id="plan-autoinvest"
-              checked={autoInvest}
-              onCheckedChange={setAutoInvest}
-            />
-          </Field>
-
-          <div
-            inert={!autoInvest}
-            className={cn("flex flex-col gap-6", !autoInvest && "opacity-50")}
-          >
-            <div className="flex flex-col gap-3">
-              <div className="flex items-end justify-between">
-                <FieldTitle>Share of remainder → investments</FieldTitle>
-                <Mono className="text-xl font-semibold tabular-nums sm:text-2xl">
-                  {investPct}%
-                </Mono>
-              </div>
-              <Slider
-                value={[investPct]}
-                min={10}
-                max={100}
-                step={5}
-                onValueChange={(v) => setInvestPct(v[0])}
-                aria-label="Auto-invest percentage"
-              />
-              <div className="flex justify-between">
-                <Text variant="small" as="span">10% · most stays as savings</Text>
-                <Text variant="small" as="span">100% · all remainder invested</Text>
-              </div>
-            </div>
-
-            <FieldSet className="gap-3">
-              <FieldLegend variant="label" className="mb-3">
-                Invest into
-              </FieldLegend>
-              <RadioGroup
-                value={investTarget}
-                onValueChange={(v) => setInvestTarget(v as "method" | "custom")}
-                className="grid gap-2 sm:grid-cols-2"
-              >
-                <label
-                  htmlFor="invest-target-method"
-                  className="flex cursor-pointer items-start gap-3 rounded-lg border p-3"
-                >
-                  <RadioGroupItem id="invest-target-method" value="method" className="mt-0.5" />
-                  <div>
-                    <Text variant="body" weight="medium">Portfolio method</Text>
-                    <Text variant="small">Grows at the method&apos;s monthly ROI.</Text>
-                  </div>
-                </label>
-                <label
-                  htmlFor="invest-target-custom"
-                  className="flex cursor-pointer items-start gap-3 rounded-lg border p-3"
-                >
-                  <RadioGroupItem id="invest-target-custom" value="custom" className="mt-0.5" />
-                  <div>
-                    <Text variant="body" weight="medium">Custom return</Text>
-                    <Text variant="small">Any other investment, at a monthly return you set.</Text>
-                  </div>
-                </label>
-              </RadioGroup>
-            </FieldSet>
-
-            {investTarget === "custom" ? (
-              <Field className="gap-2" data-invalid={(autoInvest && !customRateValid) || undefined}>
-                <FieldLabel htmlFor="plan-invest-custom-rate">Monthly return</FieldLabel>
-                <InputGroup>
-                  <InputGroupInput
-                    id="plan-invest-custom-rate"
-                    inputMode="decimal"
-                    placeholder="1"
-                    value={customRatePct}
-                    onChange={(e) => setCustomRatePct(e.target.value)}
-                    aria-invalid={(autoInvest && !customRateValid) || undefined}
-                  />
-                  <InputGroupAddon align="inline-end">
-                    <InputGroupText>%/mo</InputGroupText>
-                  </InputGroupAddon>
-                </InputGroup>
+              {investTarget === "custom" ? (
+                <Field className="gap-2" data-invalid={(autoInvest && !customRateValid) || undefined}>
+                  <FieldLabel htmlFor="plan-invest-custom-rate">Monthly return</FieldLabel>
+                  <InputGroup>
+                    <InputGroupInput
+                      id="plan-invest-custom-rate"
+                      inputMode="decimal"
+                      placeholder="1"
+                      value={customRatePct}
+                      onChange={(e) => setCustomRatePct(e.target.value)}
+                      aria-invalid={(autoInvest && !customRateValid) || undefined}
+                    />
+                    <InputGroupAddon align="inline-end">
+                      <InputGroupText>%/mo</InputGroupText>
+                    </InputGroupAddon>
+                  </InputGroup>
+                  <FieldDescription>
+                    1 means 1% a month (about 12.7% a year), compounded on the bucket.
+                  </FieldDescription>
+                </Field>
+              ) : (
+              <Field className="gap-2">
+                <FieldLabel htmlFor="plan-invest-method">Investment method</FieldLabel>
+                <Select value={investMethodId} onValueChange={setInvestMethodId}>
+                  <SelectTrigger id="plan-invest-method">
+                    <SelectValue placeholder="Pick a method" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {investmentMethods.map((m) => (
+                      <SelectItem key={m.id} value={m.id}>
+                        {/* The name gives way, not the badge: in a phone's
+                            trigger the badge was cut to "Disa". */}
+                        <span className="flex min-w-0 items-center gap-2">
+                          <span className="truncate">
+                            {m.name} · {formatRoi(parseFloat(m.monthlyRoi))}/mo
+                          </span>
+                          {!m.enabled && (
+                            <Badge variant="outline" className="shrink-0 text-2xs">
+                              Disabled in portfolio
+                            </Badge>
+                          )}
+                        </span>
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
                 <FieldDescription>
-                  1 means 1% a month (about 12.7% a year), compounded on the bucket.
+                  Disabled methods can be used here as hypothetical scenarios. They are
+                  hidden from your real portfolio.
                 </FieldDescription>
               </Field>
-            ) : (
-            <Field className="gap-2">
-              <FieldLabel htmlFor="plan-invest-method">Investment method</FieldLabel>
-              <Select value={investMethodId} onValueChange={setInvestMethodId}>
-                <SelectTrigger id="plan-invest-method">
-                  <SelectValue placeholder="Pick a method" />
-                </SelectTrigger>
-                <SelectContent>
-                  {investmentMethods.map((m) => (
-                    <SelectItem key={m.id} value={m.id}>
-                      {/* The name gives way, not the badge: in a phone's
-                          trigger the badge was cut to "Disa". */}
-                      <span className="flex min-w-0 items-center gap-2">
-                        <span className="truncate">
-                          {m.name} · {formatRoi(parseFloat(m.monthlyRoi))}/mo
-                        </span>
-                        {!m.enabled && (
-                          <Badge variant="outline" className="shrink-0 text-2xs">
-                            Disabled in portfolio
-                          </Badge>
-                        )}
-                      </span>
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-              <FieldDescription>
-                Disabled methods can be used here as hypothetical scenarios. They are
-                hidden from your real portfolio.
-              </FieldDescription>
-            </Field>
-            )}
+              )}
 
-            <Field
-              className="gap-2"
-              data-invalid={!!errors.initialInvestments || undefined}
-            >
-              <FieldLabel htmlFor="plan-init-investments">
-                {plan ? "Investments today" : "Initial investments balance"}
-              </FieldLabel>
-              <Input
-                id="plan-init-investments"
-                inputMode="decimal"
-                {...invalid(errors.initialInvestments?.message, "plan-init-investments")}
-                {...register("initialInvestments", {
-                  setValueAs: (v: string) => (v === "" ? "0" : v),
-                })}
-              />
-              <FieldError
-                id="plan-init-investments-error"
-                errors={[errors.initialInvestments]}
-              />
-              <FieldDescription>
-                {plan
-                  ? "Where the plan has the investments bucket today. Changing it restates the opening balances as of today, like Cash today."
-                  : "What the investments bucket holds on the day you create the plan."}
-              </FieldDescription>
-            </Field>
-          </div>
-        </CardContent>
-      </Card>
+              <Field
+                className="gap-2"
+                data-invalid={!!errors.initialInvestments || undefined}
+              >
+                <FieldLabel htmlFor="plan-init-investments">
+                  {plan ? "Investments today" : "Initial investments balance"}
+                </FieldLabel>
+                <Input
+                  id="plan-init-investments"
+                  inputMode="decimal"
+                  {...invalid(errors.initialInvestments?.message, "plan-init-investments")}
+                  {...register("initialInvestments", {
+                    setValueAs: (v: string) => (v === "" ? "0" : v),
+                  })}
+                />
+                <FieldError
+                  id="plan-init-investments-error"
+                  errors={[errors.initialInvestments]}
+                />
+                <FieldDescription>
+                  {plan
+                    ? "Where the plan has the investments bucket today. Changing it restates the opening balances as of today, like Cash today."
+                    : "What the investments bucket holds on the day you create the plan."}
+                </FieldDescription>
+              </Field>
+            </div>
+          </CardContent>
+        </Card>
+      )}
+
+      {!plan && (
+        <Text variant="small">
+          Paying debts down faster and investing what is left over are in the plan&apos;s Settings,
+          once it has its income, expenses and debts.
+        </Text>
+      )}
 
       <div className="flex justify-end gap-2">
         <Button type="button" variant="outline" onClick={() => router.back()}>

@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("next/cache", () => ({
+  refresh: vi.fn(),
   revalidatePath: vi.fn(),
 }));
 
@@ -19,7 +20,7 @@ vi.mock("@/lib/utils/request-today", () => ({
   getRequestToday: vi.fn(async () => READER_TODAY),
 }));
 
-import { revalidatePath } from "next/cache";
+import { refresh, revalidatePath } from "next/cache";
 import { requireEffectiveContext } from "@/lib/services/impersonation";
 import { saveConfirmation } from "@/lib/services/finance-confirmation-service";
 
@@ -73,8 +74,8 @@ describe("saveConfirmationAction", () => {
     );
     expect(revalidatePath).toHaveBeenCalledWith(`/portal/finance/plans/${PLAN_ID}`);
     // The dashboard hosts the prompt and the calibrated card.
-    expect(revalidatePath).toHaveBeenCalledWith("/portal");
-    expect(revalidatePath).toHaveBeenCalledTimes(2);
+    expect(refresh).toHaveBeenCalled();
+    expect(revalidatePath).toHaveBeenCalledTimes(1);
   });
 
   it("accepts null notes and an empty debtBalances array", async () => {

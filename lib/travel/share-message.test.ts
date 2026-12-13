@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import type { TripWithRelations } from "@/types/travel";
 
-import { messageDays, tripMessage, tripsBill, tripsMessage } from "./share-message";
+import { messageChanges, messageDays, messageSnapshot, tripMessage, tripsBill, tripsMessage } from "./share-message";
 
 type Trip = Parameters<typeof tripMessage>[0];
 const item = (over: Record<string, unknown>): Trip["items"][number] =>
@@ -215,5 +215,68 @@ describe("tripsMessage", () => {
     const plain = tripsMessage([CHARLOTTE, ORLANDO], { person: ANA, language: "en", prices: false });
     expect(plain).not.toContain("$");
     expect(plain).not.toContain("🧮");
+  });
+});
+
+describe("messageChanges", () => {
+  const before = messageSnapshot(TRIP, null);
+  const changed: Trip = {
+    ...TRIP,
+    items: [
+      // Booked: it has its link now.
+      item({ id: "h", title: "Mountain cabin", category: "lodging", price: "100.00", priceUnit: "per_night", scheduledOn: "2027-01-12", endsOn: "2027-01-16", link: "https://example.com/booking" }),
+      // Dearer.
+      item({ id: "f", title: "SJO → CLT", category: "flight", price: "350.00", priceUnit: "per_person", scheduledOn: "2027-01-12", endsOn: "2027-01-16", roundTrip: true }),
+      // The estimate became a price, on another day.
+      item({ id: "s", title: "Snowboard at Beech", category: "activity", price: "140.00", scheduledOn: "2027-01-14", attendeeIds: ["ana"], payerIds: ["ana"] }),
+      item({ id: "x", title: "Souvenirs", category: "shopping" }),
+      item({ id: "n", title: "Brewery tour", category: "activity", price: "40.00", scheduledOn: "2027-01-15" }),
+    ],
+  };
+
+  it("says nothing when nothing changed", () => {
+    expect(messageChanges(before, TRIP, { memberId: null, language: "en", prices: true })).toEqual([]);
+  });
+
+  it("names what was booked, confirmed, moved, added and taken out", () => {
+    expect(messageChanges(before, changed, { memberId: null, language: "en", prices: true })).toEqual([
+      "✅ Mountain cabin: booked",
+      "✏️ SJO → CLT: $600 → $700",
+      "✅ Snowboard at Beech: price confirmed at $140 · now Jan 14",
+      "🆕 New: Brewery tour · Jan 15 · $40",
+      "❌ Removed: Dinner",
+    ]);
+  });
+
+  it("keeps the money out of a message without prices", () => {
+    expect(messageChanges(before, changed, { memberId: null, language: "es", prices: false })).toEqual([
+      "✅ Mountain cabin: reservado",
+      "✏️ Snowboard at Beech: ahora 14 ene",
+      "🆕 Nuevo: Brewery tour · 15 ene",
+      "❌ Se quitó: Dinner",
+    ]);
+  });
+
+  it("reads a traveller's own part: somebody else's activity is not their news", () => {
+    const lines = messageChanges(messageSnapshot(TRIP, "bea"), changed, { memberId: "bea", language: "en", prices: true });
+    expect(lines.some((line) => line.includes("Snowboard"))).toBe(false);
+    expect(lines).toContain("✏️ SJO → CLT: $300 → $350");
+  });
+
+  it("opens the message with them, under the header", () => {
+    const text = tripMessage(changed, { memberId: null, language: "en", prices: true, since: { day: "2027-01-02", items: before } });
+    expect(text.split("\n").slice(0, 6)).toEqual([
+      "🌍 Charlotte & Snowboard",
+      "📅 Jan 12 – 16, 2027 · 5 days",
+      "📍 Charlotte · North Carolina mountains",
+      "",
+      "🔔 Changes since Jan 2",
+      "✅ Mountain cabin: booked",
+    ]);
+  });
+
+  it("adds no heading when there is nothing under it", () => {
+    const text = tripMessage(TRIP, { memberId: null, language: "en", prices: true, since: { day: "2027-01-02", items: before } });
+    expect(text).toBe(tripMessage(TRIP, { memberId: null, language: "en", prices: true }));
   });
 });

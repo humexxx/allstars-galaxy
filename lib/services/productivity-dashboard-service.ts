@@ -4,7 +4,7 @@ import { buildDashboardProductivity, type DashboardProductivity } from "@/lib/pr
 
 import { getBoardColumns, getBoardTasksForDay, getCarryOverCandidates } from "./board-service";
 import { getUserRoadPaths } from "./road-path-service";
-import { ensureHabitTasksForDay } from "./task-automation-service";
+import { withHabitTasks } from "./task-automation-service";
 
 /**
  * The dashboard's productivity card. The dashboard is where the app opens, so
@@ -18,14 +18,14 @@ export async function getDashboardProductivity(
   today: string,
   timeZone: string | null
 ): Promise<DashboardProductivity> {
-  if (timeZone) await ensureHabitTasksForDay(userId, today, timeZone);
-
-  const [columns, tasks, carryOver, roadPaths] = await Promise.all([
-    getBoardColumns(userId),
-    getBoardTasksForDay(userId, today),
-    timeZone ? getCarryOverCandidates(userId, today) : Promise.resolve([]),
-    getUserRoadPaths(userId),
-  ]);
+  const [columns, tasks, carryOver, roadPaths] = await withHabitTasks(userId, today, timeZone, () =>
+    Promise.all([
+      getBoardColumns(userId),
+      getBoardTasksForDay(userId, today),
+      timeZone ? getCarryOverCandidates(userId, today) : Promise.resolve([]),
+      getUserRoadPaths(userId),
+    ])
+  );
 
   return buildDashboardProductivity({
     today,

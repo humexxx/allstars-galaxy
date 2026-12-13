@@ -174,7 +174,7 @@ describe("TripSharePanel — choosing how long a new link lasts", () => {
     choose(screen.getByLabelText("Expires"), "On a date…");
     // A week from the reader's today (Oct 18 there), not from UTC's Oct 19.
     expect(screen.getByRole("button", { name: "Expiry day" })).toHaveTextContent(
-      "Sun, 25 Oct 2026"
+      "Sun, Oct 25, 2026"
     );
     fireEvent.click(screen.getByRole("button", { name: "Create" }));
 

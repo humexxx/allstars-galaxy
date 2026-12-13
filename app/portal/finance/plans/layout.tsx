@@ -1,6 +1,7 @@
 import { Suspense, type ReactNode } from "react";
 
 import { PlansAssistant } from "@/components/finance/assistant/plans-assistant";
+import { SheetSyncHost } from "@/components/finance/sheet/sheet-sync-host";
 import { ContextAvatar } from "@/components/portal/context-avatar";
 import { PageMascot } from "@/components/portal/page-mascot";
 import { PortalPageContainer } from "@/components/portal/page-container";
@@ -33,6 +34,9 @@ export default function PlansLayout({
       <Suspense fallback={null}>
         <PlansAssistantGate />
       </Suspense>
+      <Suspense fallback={null}>
+        <PlanSheetSync />
+      </Suspense>
     </PortalPageContainer>
   );
 }
@@ -56,8 +60,14 @@ async function FinanceMascot(): Promise<React.ReactElement | null> {
   );
 }
 
-/** The assistant for admins on a server with an API key (see `canUseAssistant`). */
+/** The background check of any spreadsheet attached to a plan, and its alert. */
+async function PlanSheetSync(): Promise<React.ReactElement | null> {
+  const ctx = await getEffectiveContext();
+  return ctx ? <SheetSyncHost userId={ctx.effectiveUserId} /> : null;
+}
+
+/** The assistant for whoever may use it, on a server with an API key (see `canUseAssistant`). */
 async function PlansAssistantGate(): Promise<React.ReactElement | null> {
   const ctx = await getEffectiveContext();
-  return ctx && canUseAssistant(ctx) ? <PlansAssistant /> : null;
+  return ctx && (await canUseAssistant(ctx)) ? <PlansAssistant /> : null;
 }

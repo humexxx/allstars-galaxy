@@ -66,7 +66,7 @@ export function CreateColumnDialog({ onCreate, nextOrder }: CreateColumnDialogPr
             <FieldLabel htmlFor="column-name">Title</FieldLabel>
             <Input
               id="column-name"
-              placeholder="Column title"
+              placeholder="e.g. In review…"
               aria-invalid={!!errors.name}
               {...register("name")}
             />

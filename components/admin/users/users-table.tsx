@@ -123,6 +123,9 @@ export function UsersTable({ users, currentAdminId }: UsersTableProps) {
           <Search aria-hidden />
         </InputGroupAddon>
         <InputGroupInput
+          type="search"
+          name="user-filter"
+          autoComplete="off"
           placeholder="Filter by name, email or id…"
           value={query}
           onChange={(e) => setQuery(e.target.value)}
@@ -183,11 +186,15 @@ export function UsersTable({ users, currentAdminId }: UsersTableProps) {
                                 {user.email}
                               </Mono>
                             )}
-                            <div className="sm:hidden">
+                            <div className="flex flex-wrap items-center gap-1.5 sm:hidden">
                               <Badge variant={isAdmin ? "default" : "secondary"}>
                                 <RoleIcon aria-hidden />
                                 {ROLE_META[role].label}
                               </Badge>
+                              {user.disabledModules.length > 0 && (
+                                <Badge variant="outline">{user.disabledModules.length} off</Badge>
+                              )}
+                              {user.enabledFeatures.includes("ai") && <Badge variant="outline">AI</Badge>}
                             </div>
                           </div>
                         </div>
@@ -200,6 +207,11 @@ export function UsersTable({ users, currentAdminId }: UsersTableProps) {
                         {user.disabledModules.length > 0 && (
                           <Badge variant="outline" className="ml-1.5">
                             {user.disabledModules.length} off
+                          </Badge>
+                        )}
+                        {user.enabledFeatures.includes("ai") && (
+                          <Badge variant="outline" className="ml-1.5">
+                            AI
                           </Badge>
                         )}
                       </TableCell>
@@ -248,7 +260,7 @@ export function UsersTable({ users, currentAdminId }: UsersTableProps) {
 
                               <DropdownMenuItem onSelect={() => setModulesFor(user)}>
                                 <LayoutGrid />
-                                Modules…
+                                Access…
                               </DropdownMenuItem>
 
                               <DropdownMenuSeparator />

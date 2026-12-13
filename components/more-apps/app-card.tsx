@@ -94,7 +94,7 @@ export function AppCard({
         // padding for an <img> first child, so the gradient placeholder sat
         // under a 24px band of white.
         "flex flex-col pt-0 transition-shadow",
-        isLive && "hover:ring-foreground/15 hover:shadow-md",
+        isLive && "hover:ring-foreground/25",
         (!isLive || onShow) && "opacity-60"
       )}
     >

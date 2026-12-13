@@ -18,7 +18,6 @@ import {
   RotateCcw,
   Star,
   Table2,
-  TriangleAlert,
   Unlink,
   Zap,
 } from "lucide-react";
@@ -27,6 +26,7 @@ import { PageHeader } from "@/components/portal/page-header";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
+import { ConfirmAction } from "@/components/ui/confirm-action";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -56,10 +56,13 @@ import { useRegisterDevTool } from "@/components/dev-tools/dev-tools-context";
 import { runDailySnapshotsAction } from "@/app/actions/dev-tools";
 
 import { ConfirmationDialog } from "./confirmation-dialog";
+import { PlanSheetCard } from "./sheet/plan-sheet-card";
+import { ConfirmationWarningButton, useDailyConfirmation } from "./confirmation-due";
 import { FinancialHealthDonut } from "./financial-health-donut";
 import { PlanLineEditor } from "./plan-line-editor";
 import { PlanDebtEditor } from "./plan-debt-editor";
 import { PlanForm } from "./plan-form";
+import { planUpdatePayload, type PlanUpdatePayload } from "./plan-update-payload";
 import { usePrefersReducedMotion } from "@/hooks/use-prefers-reduced-motion";
 import {
   useCallback,
@@ -117,7 +120,7 @@ import { formatCurrency, formatSignedCurrency, moneySign } from "@/lib/utils/for
 import { periodIndexForDate, periodRangeFor } from "@/lib/finance/period";
 import { rowStepFor } from "@/lib/finance/table-rows";
 import type { TradingSummary } from "@/types/trading";
-import { formatProjectionMonth } from "@/lib/utils/date";
+import { formatDay, formatProjectionMonth } from "@/lib/utils/date";
 import {
   DEFAULT_PLAN_VIEW,
   PLAN_VIEWS,
@@ -146,6 +149,7 @@ import type {
   StrategyComparison,
   TodayState,
 } from "@/types/finance";
+import type { PlanSheetSetup } from "@/types/plan-sheet";
 import { changeBaseline, checkpointLabels } from "@/lib/finance/dashboard";
 import { CountUpCurrency } from "./count-up";
 import { DeltaChip } from "./delta-chip";
@@ -269,6 +273,12 @@ type PlanEditorProps = {
   /** The account runs investment methods: only then does the Portfolio card
    *  break the managed margin out from its own money. */
   managesMoney?: boolean;
+  /** The plan's Google Sheet link; null where spreadsheet checks are not available. */
+  sheetSetup?: PlanSheetSetup | null;
+  /** `?google=`, as the Google sign-in left it. */
+  googleSignIn?: string;
+  /** The tab the page opens on: Settings when it returns from the Google sign-in. */
+  initialTab?: "overview" | "setup" | "settings";
 };
 
 export function PlanEditor({
@@ -295,6 +305,9 @@ export function PlanEditor({
   trading = null,
   portfolioOn = true,
   managesMoney = false,
+  sheetSetup = null,
+  googleSignIn,
+  initialTab = "overview",
 }: PlanEditorProps) {
   const router = useRouter();
   const [isPending, startTransition] = useTransition();
@@ -440,7 +453,14 @@ export function PlanEditor({
         owedRepayments({ startMonth: new Date(baseline.startMonth), incomes: [l], overrides: baseline.overrides }, planStartDate(baseline)),
         now
       ),
-      hint: l.kind === "one_time" ? (l.date ?? undefined) : l.endDate ? `until ${l.endDate}` : undefined,
+      hint:
+        l.kind === "one_time"
+          ? l.date
+            ? formatDay(l.date)
+            : undefined
+          : l.endDate
+            ? `until ${formatDay(l.endDate)}`
+            : undefined,
     }))
     .filter((i) => i.amount > 0);
   const debtFreeLabel = formatDebtFree(
@@ -460,33 +480,19 @@ export function PlanEditor({
   // Controlled tab value. Overview is the primary surface (it hosts the
   // Graph / Table / Calendar view-switcher); Setup / Settings are reached via
   // the More dropdown.
-  const [tab, setTab] = useState<"overview" | "setup" | "settings">("overview");
+  const [tab, setTab] = useState<"overview" | "setup" | "settings">(initialTab);
+  const setupTabRef = useRef<HTMLButtonElement>(null);
 
-  // Debt payoff strategy lives in the Overview sidebar (not the chart card),
-  // so its change handler is owned here and threaded into the `sidebar` node
-  // below. Only meaningful when the plan has debts.
+  // The payoff comparison is drawn inside the Settings form's Debt
+  // acceleration card and saves on its own, so its handler is owned here.
+  // Only meaningful when the plan has debts.
   const currentStrategy = plan.debtStrategy as DebtStrategy;
+  // A plan with no lines projects a flat balance: three zeros say nothing,
+  // the next step does.
+  const isBlank =
+    plan.incomes.length === 0 && plan.expenses.length === 0 && plan.debts.length === 0;
   const debtComparison = plan.debts.length > 0 ? comparison : null;
-  // updateFinancePlanSchema defaults every field, so a partial payload would
-  // silently reset the ones left out — every single-field update below must
-  // send the FULL current plan and override just its field. The opening
-  // balances are the exception: they are left out, because any balance sent
-  // is an edit and restates the set as of today.
-  const fullPlanPayload = () => ({
-    id: plan.id,
-    name: plan.name,
-    description: plan.description ?? null,
-    startMonth: plan.startMonth,
-    monthsAhead: plan.monthsAhead,
-    monthlySavingsRate: plan.monthlySavingsRate,
-    includePortfolio: plan.includePortfolio,
-    surplusToDebtsPercent: plan.surplusToDebtsPercent,
-    debtStrategy: plan.debtStrategy as DebtStrategy,
-    autoInvestPercent: plan.autoInvestPercent,
-    autoInvestMethodId: plan.autoInvestMethodId,
-    confirmationDayOfMonth: plan.confirmationDayOfMonth,
-    color: plan.color,
-  });
+  const fullPlanPayload = (): PlanUpdatePayload => planUpdatePayload(plan);
   const handleChangeStrategy = (next: DebtStrategy) =>
     wrap(() => updatePlanAction({ ...fullPlanPayload(), debtStrategy: next }));
 
@@ -506,8 +512,11 @@ export function PlanEditor({
   // can be exercised on demand. The helper is built once via useState so it
   // keeps a stable identity (useRegisterDevTool re-registers on identity
   // change, which would loop with an inline object).
-  const [confirmOpen, setConfirmOpen] = useState(false);
-  const openConfirmation = useCallback(() => setConfirmOpen(true), [setConfirmOpen]);
+  // Opens by itself once a day while the main plan's period is unconfirmed,
+  // as on the dashboard: a skip there or here holds for both until tomorrow.
+  const confirmation = useDailyConfirmation(plan.id, plan.isMain && confirmationDue);
+  const confirmOpen = confirmation.open;
+  const openConfirmation = confirmation.show;
   const [forceConfirmationTool] = useState(() => ({
     id: "finance:force-confirmation",
     kind: "action" as const,
@@ -516,7 +525,7 @@ export function PlanEditor({
       "Open the monthly confirmation + balance-update dialog now, ignoring the confirmation day and the per-day dismiss.",
     section: "Finance",
     icon: ClipboardCheck,
-    onRun: () => setConfirmOpen(true),
+    onRun: openConfirmation,
   }));
   useRegisterDevTool(forceConfirmationTool);
 
@@ -559,21 +568,20 @@ export function PlanEditor({
                 line of help pushing the chart down on every visit. */}
             <Tooltip>
               <TooltipTrigger asChild>
-                <Button
-                  variant="ghost"
-                  size="icon-xs"
-                  aria-label={`About this plan: ${description}`}
-                  className="text-muted-foreground"
+                <span
+                  tabIndex={0}
+                  className="relative inline-flex size-6 shrink-0 cursor-help items-center justify-center rounded-md text-muted-foreground outline-none focus-visible:ring-2 focus-visible:ring-ring/50 pointer-coarse:after:absolute pointer-coarse:after:-inset-1.5"
                 >
-                  <Info />
-                </Button>
+                  <Info className="size-3" aria-hidden="true" />
+                  <span className="sr-only">About this plan: {description}</span>
+                </span>
               </TooltipTrigger>
               <TooltipContent className="max-w-xs">{description}</TooltipContent>
             </Tooltip>
             {ghost && (
-              <Badge variant="outline">
+              <Badge variant="outline" className="max-w-full min-w-0">
                 <GitBranch />
-                Based on: {ghost.name}
+                <span className="truncate">Based on: {ghost.name}</span>
               </Badge>
             )}
             {/* Beside the title rather than under it: one line less above the chart. */}
@@ -588,7 +596,7 @@ export function PlanEditor({
           <>
             <TabsList>
               <TabsTrigger value="overview">Overview</TabsTrigger>
-              <TabsTrigger value="setup">Setup</TabsTrigger>
+              <TabsTrigger ref={setupTabRef} value="setup">Setup</TabsTrigger>
               <TabsTrigger value="settings">Settings</TabsTrigger>
             </TabsList>
             <DropdownMenu>
@@ -692,12 +700,22 @@ export function PlanEditor({
                 // xl:flex-1 — fills the sidebar column so its bottom edge
                 // tracks the main panel's fixed height (see ProjectionPanel's
                 // grid). Below xl the cards sit top-aligned, unstretched.
-                "transition-all duration-200 xl:flex-1",
+                "transition-[background-color,box-shadow] duration-200 xl:flex-1",
                 // Card already draws the ring; the preview only darkens it.
                 isPreview && "bg-muted/40 ring-foreground/10"
               )}
             >
               <CardContent className="flex flex-col gap-3">
+                {isBlank ? (
+                  <PlanSetupPrompt
+                    onSetUp={() => {
+                      setTab("setup");
+                      // The prompt unmounts with its tab: focus goes with the reader.
+                      setupTabRef.current?.focus();
+                    }}
+                  />
+                ) : (
+                <>
                 <div className="relative flex flex-col items-center gap-1.5">
                   {isPreview && (
                     <Button
@@ -777,6 +795,8 @@ export function PlanEditor({
                     />
                   )}
                 </div>
+                </>
+                )}
               </CardContent>
             </Card>
             </div>
@@ -891,31 +911,14 @@ export function PlanEditor({
         </Card>
       </TabsContent>
 
-      <TabsContent value="settings" className="flex flex-col gap-6">
+      <TabsContent
+        value="settings"
+        forceMount
+        // One column for every card: the form is a reading width, and cards
+        // left at full width beside it looked like a different page.
+        className="flex w-full max-w-3xl flex-col gap-6 data-[state=inactive]:hidden"
+      >
         <MainPlanToggle plan={plan} wrap={wrap} pending={isPending} />
-        {debtComparison && (
-          <Card className="gap-3">
-            <CardHeader>
-              <Eyebrow asChild>
-                <h2 id="debt-strategy-heading">Debt payoff strategy</h2>
-              </Eyebrow>
-            </CardHeader>
-            {/* All three options on screen with their cost, rather than a
-                badge you have to expand: the choice is a trade-off, and
-                hiding the alternatives hid the trade-off. */}
-            <CardContent>
-              <StrategyPicker
-                comparison={debtComparison}
-                currentStrategy={currentStrategy}
-                onChange={handleChangeStrategy}
-                pending={isPending}
-                hadDebt={projection.hadDebt}
-                anchorDay={effectiveAnchorDay}
-                today={now}
-              />
-            </CardContent>
-          </Card>
-        )}
         {plan.basedOnPlanId && (
           <Card>
             <CardContent className="flex flex-wrap items-center justify-between gap-3">
@@ -930,12 +933,16 @@ export function PlanEditor({
                   </Text>
                 </div>
               </div>
-              <Button
-                type="button"
-                variant="outline"
-                size="sm"
-                disabled={isPending}
-                onClick={() =>
+              <ConfirmAction
+                title="Detach from the base plan?"
+                description={
+                  ghost
+                    ? `This plan stops being a scenario of “${ghost.name}”: its reference line leaves the chart and the comparison with it goes away. Both plans keep all their entries.`
+                    : "This plan stops being a scenario: the link to its base plan is removed. Its entries stay."
+                }
+                confirmLabel="Detach"
+                cancelLabel="Keep it linked"
+                onConfirm={() =>
                   settle(
                     wrap(async () => {
                       const result = await updatePlanAction({
@@ -948,16 +955,38 @@ export function PlanEditor({
                   )
                 }
               >
-                {isPending ? <Spinner /> : <Unlink />}
-                Detach
-              </Button>
+                <Button type="button" variant="outline" size="sm" disabled={isPending}>
+                  {isPending ? <Spinner /> : <Unlink />}
+                  Detach
+                </Button>
+              </ConfirmAction>
             </CardContent>
           </Card>
         )}
+        {sheetSetup && <PlanSheetCard planId={plan.id} setup={sheetSetup} signInResult={googleSignIn} />}
+        {/* Always mounted, so re-seeded by key: whenever what the form was
+            given changes on the server (a save, the assistant, the strategy),
+            a form left as it was would save the old
+            figures back over the new ones. */}
         <PlanForm
+          key={planFormSeed(plan)}
           plan={plan}
           current={confirmationPrefill}
           investmentMethods={investmentMethods}
+          hasDebts={plan.debts.length > 0}
+          debtStrategy={
+            debtComparison && (
+              <StrategyPicker
+                comparison={debtComparison}
+                currentStrategy={currentStrategy}
+                onChange={handleChangeStrategy}
+                pending={isPending}
+                hadDebt={projection.hadDebt}
+                anchorDay={effectiveAnchorDay}
+                today={now}
+              />
+            )
+          }
         />
       </TabsContent>
 
@@ -971,8 +1000,12 @@ export function PlanEditor({
           otherwise never reach it (and a new debt was confirmed at $0). */}
       {confirmOpen && (
         <ConfirmationDialog
-          open={confirmOpen}
-          onOpenChange={setConfirmOpen}
+          open
+          onOpenChange={(next) => {
+            if (!next) confirmation.close();
+          }}
+          onSkip={confirmation.dismissForToday}
+          onSaved={confirmation.dismissForToday}
           planId={plan.id}
           planName={plan.name}
           monthLabel={confirmDialogLabel}
@@ -1069,15 +1102,15 @@ function FigureWithTip({
   return (
     <Tooltip>
       <TooltipTrigger asChild>
-        <button
-          type="button"
+        <span
+          tabIndex={0}
           className={cn(
-            "cursor-help font-mono tabular-nums underline decoration-muted-foreground/40 decoration-dotted underline-offset-4 outline-none focus-visible:ring-2 focus-visible:ring-ring/50",
+            "cursor-help rounded-sm font-mono tabular-nums underline decoration-muted-foreground/40 decoration-dotted underline-offset-4 outline-none focus-visible:ring-2 focus-visible:ring-ring/50",
             className
           )}
         >
           {children}
-        </button>
+        </span>
       </TooltipTrigger>
       <TooltipContent className="max-w-xs">{tip}</TooltipContent>
     </Tooltip>
@@ -1283,11 +1316,11 @@ function ScenarioDeltaCard({
                 "text-sm font-semibold",
                 debtFreeDelta <= 0 ? "text-success" : "text-destructive"
               )}
-              title={scenarioDebtFree}
             >
               {debtFreeDelta === 0
                 ? "same month"
                 : `${Math.abs(debtFreeDelta)} mo ${debtFreeDelta < 0 ? "sooner" : "later"}`}
+              <span className="sr-only">, {scenarioDebtFree}</span>
             </Mono>
           </div>
         )}
@@ -1649,8 +1682,8 @@ function ProjectionPanel({
   const changeFrom = changeBaseline(
     // A skipped period is a straight-line guess, never a baseline.
     chartSeries.points.slice(0, chartSeries.pastCount).filter((p) => !p.skipped),
-    (p) => checkpointLabels(p.date).time,
-    (p) => checkpointLabels(p.date),
+    (p) => checkpointLabels(p).time,
+    (p) => checkpointLabels(p),
     lastConfirmedDay,
     now,
     effAnchor
@@ -1661,22 +1694,7 @@ function ProjectionPanel({
   // step up for a thumb), so the cluster wraps as one row height.
   const viewControls = (
     <div className="flex flex-wrap items-center gap-2">
-      {confirmationDue && onConfirmToday && (
-        <Tooltip>
-          <TooltipTrigger asChild>
-            <Button
-              variant="outline"
-              size="icon-sm"
-              onClick={onConfirmToday}
-              aria-label="This period isn't confirmed yet: confirm your balances"
-              className="text-warning"
-            >
-              <TriangleAlert />
-            </Button>
-          </TooltipTrigger>
-          <TooltipContent>This period isn&apos;t confirmed yet — confirm your balances</TooltipContent>
-        </Tooltip>
-      )}
+      {confirmationDue && onConfirmToday && <ConfirmationWarningButton onClick={onConfirmToday} />}
       <ViewSwitcher value={view} onChange={goView} />
     </div>
   );
@@ -1871,8 +1889,8 @@ function StrategyPicker({
     <div className="flex flex-col gap-2">
       <Text variant="small" as="p" className="text-2xs">
         {surplusPct === 0
-          ? "Total interest. 0% of surplus goes to debt, so the strategies only decide where a paid-off debt's minimum rolls over. Turn on “Apply surplus to debts” in Settings to accelerate."
-          : `Total interest, with ${surplusPct}% of surplus to debt and freed minimums rolled over.`}
+          ? "Total interest each one costs. No surplus goes to debt, so they only decide where a paid-off debt's minimum goes next. Turn on “Apply surplus to debts” above to pay down faster."
+          : `Total interest each one costs, with ${surplusPct}% of surplus to debt. Picking one saves it.`}
       </Text>
       {/* Not `disabled` while saving: that would disable the radio that has
           just taken focus and drop the keyboard to <body>. */}
@@ -1938,6 +1956,47 @@ function StrategyPicker({
           );
         })}
       </RadioGroup>
+    </div>
+  );
+}
+
+/** What the Overview's figures card says while a plan has no lines at all. */
+function PlanSetupPrompt({ onSetUp }: { onSetUp: () => void }): React.ReactElement {
+  return (
+    <div className="flex flex-col gap-4">
+      <div className="flex flex-col gap-1">
+        <Eyebrow size="sm" asChild>
+          <h2>Set up this plan</h2>
+        </Eyebrow>
+        <Text variant="small">
+          So far it only knows what you hold today. Tell it what comes in and what goes out, and
+          the chart shows where that takes you.
+        </Text>
+      </div>
+      <ol className="flex flex-col gap-2">
+        {[
+          ["Income", "Your salary and anything else you receive."],
+          ["Expenses", "Rent, bills, and what a normal month costs."],
+          ["Debts", "Cards and loans, if you have any."],
+        ].map(([title, detail], i) => (
+          <li key={title} className="flex items-start gap-3">
+            <Mono className="flex size-5 shrink-0 items-center justify-center rounded-full bg-muted text-2xs">
+              {i + 1}
+            </Mono>
+            <span className="flex flex-col">
+              <Text as="span" variant="small" weight="medium" className="text-foreground">
+                {title}
+              </Text>
+              <Text as="span" variant="small">
+                {detail}
+              </Text>
+            </span>
+          </li>
+        ))}
+      </ol>
+      <Button onClick={onSetUp} className="self-start">
+        Add income and expenses
+      </Button>
     </div>
   );
 }
@@ -2090,4 +2149,21 @@ function BreakdownList({
   );
 }
 
-
+function planFormSeed(plan: FinancePlanWithLines): string {
+  return JSON.stringify([
+    plan.name,
+    plan.description,
+    plan.color,
+    plan.startMonth,
+    plan.monthsAhead,
+    plan.confirmationDayOfMonth,
+    plan.surplusToDebtsPercent,
+    plan.monthlySavingsRate,
+    plan.includePortfolio,
+    plan.initialSavings,
+    plan.initialInvestments,
+    plan.autoInvestPercent,
+    plan.autoInvestMethodId,
+    plan.autoInvestCustomRate,
+  ]);
+}

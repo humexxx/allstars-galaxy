@@ -1,5 +1,10 @@
 import { createClient } from "@/lib/supabase-server"
 import { NEW_ACCOUNT_WINDOW_MS, signupsAllowed } from "@/lib/auth/signups"
+import {
+  forgetRefusedSignup,
+  rememberRefusedSignup,
+  wasRefusedSignup,
+} from "@/lib/services/app-state-service"
 import { safeNextPath } from "@/lib/auth/safe-next"
 import { NextResponse } from "next/server"
 import { type NextRequest } from "next/server"
@@ -41,13 +46,29 @@ export async function GET(request: NextRequest) {
   // by ending the session and bouncing them. (Their auth row still exists;
   // Supabase's own "allow new users to sign up" toggle is what prevents that,
   // and should be off too.)
-  if (!signupsAllowed() && data.user?.created_at) {
+  //
+  // The refusal is remembered. Judged by age alone, the same account walked in
+  // on its second try a minute later, when it was no longer "new".
+  //
+  // The marker is bookkeeping, never the gate: a database that does not answer
+  // must not keep a new account signed in, nor turn an old one away.
+  if (data.user && signupsAllowed()) {
+    // Let in while signups were open, the account is no longer a refused one.
+    await forgetRefusedSignup(data.user.id).catch(logMarkerFailure)
+  } else if (data.user?.created_at) {
+    const userId = data.user.id
     const age = Date.now() - new Date(data.user.created_at).getTime()
-    if (age >= 0 && age < NEW_ACCOUNT_WINDOW_MS) {
+    const isNew = age >= 0 && age < NEW_ACCOUNT_WINDOW_MS
+    if (isNew || (await wasRefusedSignup(userId).catch(() => false))) {
       await supabase.auth.signOut({ scope: "local" })
+      if (isNew) await rememberRefusedSignup(userId).catch(logMarkerFailure)
       return loginWithError("Allstars Galaxy isn't taking new accounts right now.")
     }
   }
 
   return NextResponse.redirect(new URL(next, origin))
+}
+
+function logMarkerFailure(err: unknown): void {
+  console.error("[auth callback] refused-signup marker:", err)
 }

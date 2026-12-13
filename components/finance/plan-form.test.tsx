@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { fireEvent, render, waitFor } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("@/app/actions/finance-plans", () => ({
@@ -132,5 +132,74 @@ describe("PlanForm (Settings): where the invested remainder grows", () => {
     const container = renderForm();
     const payload = await submitted(container);
     expect(payload.autoInvestCustomRate).toBeNull();
+  });
+});
+
+describe("PlanForm: figures typed the way people say them", () => {
+  it("shows the interest on cash as a percentage and saves it as a decimal", async () => {
+    const { container } = render(
+      <PlanForm
+        plan={{ ...plan, monthlySavingsRate: "0.007000" } as FinancePlan}
+        investmentMethods={[]}
+        current={{ savings: 5000, investments: 0 }}
+      />
+    );
+    expect(input(container, "plan-rate").value).toBe("0.7");
+    fireEvent.change(input(container, "plan-rate"), { target: { value: "1.25" } });
+
+    const payload = await submitted(container);
+
+    expect(payload.monthlySavingsRate).toBe("0.012500");
+  });
+
+  it("refuses a rate that is not a percentage, and sends nothing", async () => {
+    const container = renderForm();
+    fireEvent.change(input(container, "plan-rate"), { target: { value: "abc" } });
+    expect(screen.getByText("Enter a monthly rate between 0 and 100%.")).toBeInTheDocument();
+
+    fireEvent.submit(container.querySelector("#plan-form") as HTMLFormElement);
+    await new Promise((resolve) => setTimeout(resolve, 20));
+
+    expect(updatePlanAction).not.toHaveBeenCalled();
+  });
+
+  it("turning the monthly confirmation off saves day 0, without asking for one", async () => {
+    const container = renderForm();
+    expect(input(container, "plan-confirmation-day").value).toBe("1");
+    fireEvent.click(screen.getByRole("switch", { name: "Confirm my balances every month" }));
+    expect(container.querySelector("#plan-confirmation-day")).toBeNull();
+
+    const payload = await submitted(container);
+
+    expect(payload.confirmationDayOfMonth).toBe(0);
+  });
+});
+
+describe("PlanForm: only what the plan can use yet", () => {
+  it("a new plan asks for the basics alone", () => {
+    render(<PlanForm investmentMethods={[]} today={new Date(Date.UTC(2026, 11, 6))} />);
+    expect(screen.getByText("Basics")).toBeInTheDocument();
+    expect(screen.queryByText("Debt acceleration")).not.toBeInTheDocument();
+    expect(screen.queryByText("Auto-invest")).not.toBeInTheDocument();
+  });
+
+  it("a plan without debts is told where to add one, not shown the payoff controls", () => {
+    renderForm();
+    expect(screen.getByText(/This plan has no debts/)).toBeInTheDocument();
+    expect(screen.queryByRole("switch", { name: "Apply surplus to debts" })).not.toBeInTheDocument();
+  });
+
+  it("a plan with debts gets the surplus control and the payoff comparison it is given", () => {
+    render(
+      <PlanForm
+        plan={plan}
+        investmentMethods={[]}
+        current={{ savings: 5000, investments: 0 }}
+        hasDebts
+        debtStrategy={<p>comparison</p>}
+      />
+    );
+    expect(screen.getByRole("switch", { name: "Apply surplus to debts" })).toBeInTheDocument();
+    expect(screen.getByText("comparison")).toBeInTheDocument();
   });
 });

@@ -17,8 +17,10 @@ the actual instructions live elsewhere. Read them in this order:
 5. **Layer patterns** (the *how*, not the *what*):
    - [`/app/actions/AGENTS.md`](./app/actions/AGENTS.md) — server actions
    - [`/lib/services/AGENTS.md`](./lib/services/AGENTS.md) — services
-6. **[.github/skills/](./.github/skills/)** — reusable playbooks (DB migration,
-   service creation, server action creation).
+6. **[.claude/skills/](./.claude/skills/)** — playbooks (feature slice, DB
+   migration, tests, pre-merge review, release, responsive and dense UI) and
+   **[.claude/agents/](./.claude/agents/)** — the reviewers and the test
+   writer the pre-merge playbook starts.
 
 ## Don't put content here
 

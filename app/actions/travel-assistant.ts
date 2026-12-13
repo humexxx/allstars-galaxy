@@ -1,6 +1,6 @@
 "use server";
 
-import { revalidatePath } from "next/cache";
+import { refresh, revalidatePath } from "next/cache";
 
 import { safe, type ActionResult } from "@/lib/actions/safe";
 import { logImpersonatedMutation } from "@/lib/services/impersonation";
@@ -25,7 +25,7 @@ const UNAVAILABLE = "The travel assistant is not available";
 /** Every trip page and the dashboard card: one proposal can touch several trips. */
 function revalidateTravel(): void {
   revalidatePath(TRAVEL_PATH, "layout");
-  revalidatePath("/portal");
+  refresh();
 }
 
 /** Applies a proposal the user approved. Re-checked from scratch: the card is not trusted. */
@@ -34,7 +34,7 @@ export async function applyTravelChangesAction(
 ): Promise<ActionResult<AppliedTravelChanges>> {
   return safe("travel-assistant", async () => {
     const ctx = await requireModuleContext("travel");
-    if (!canUseAssistant(ctx)) return { success: false, error: UNAVAILABLE };
+    if (!(await canUseAssistant(ctx))) return { success: false, error: UNAVAILABLE };
 
     const parsed = travelChangeSetSchema.safeParse(input);
     if (!parsed.success) return { success: false, error: parsed.error.issues[0].message };
@@ -62,7 +62,7 @@ export async function applyTravelChangesAction(
 export async function undoTravelChangesAction(token: string): Promise<ActionResult> {
   return safe("travel-assistant", async () => {
     const ctx = await requireModuleContext("travel");
-    if (!canUseAssistant(ctx)) return { success: false, error: UNAVAILABLE };
+    if (!(await canUseAssistant(ctx))) return { success: false, error: UNAVAILABLE };
     if (!travelUndoTokenSchema.safeParse(token).success) {
       return { success: false, error: "This change can no longer be undone" };
     }

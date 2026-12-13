@@ -13,7 +13,7 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -41,6 +41,8 @@ type BoardColumnProps = {
   onDeleteColumn: (columnId: string) => Promise<void>;
   onDeleteTask: (taskId: string) => Promise<void>;
   onUpdateTask: (taskId: string, data: CreateBoardTaskData) => Promise<string | undefined>;
+  /** The card's check: finish the task, or reopen a finished one. */
+  onToggleDone: (taskId: string) => void;
   onSetDoneColumn: (columnId: string) => Promise<void>;
   /** Present on an earlier day's board: puts an open task on today's. */
   onMoveToToday?: (taskId: string) => Promise<void>;
@@ -61,6 +63,7 @@ export function BoardColumn({
   onDeleteColumn,
   onDeleteTask,
   onUpdateTask,
+  onToggleDone,
   onSetDoneColumn,
   onMoveToToday,
   isDimmed = false,
@@ -74,6 +77,8 @@ export function BoardColumn({
   const [renaming, setRenaming] = useState(false);
   const [draftName, setDraftName] = useState(column.name);
   const [confirmingDelete, setConfirmingDelete] = useState(false);
+  const renameInput = useRef<HTMLInputElement>(null);
+  const renamingFromMenu = useRef(false);
   const isOnlyColumn = columns.length <= 1;
   // Deleting it would leave nothing on the board able to be finished.
   const deleteBlocked = isOnlyColumn || column.isDone;
@@ -105,6 +110,7 @@ export function BoardColumn({
         <div className="flex min-w-0 items-center gap-2">
           {renaming ? (
             <Input
+              ref={renameInput}
               autoFocus
               value={draftName}
               onChange={(e) => setDraftName(e.target.value)}
@@ -117,7 +123,7 @@ export function BoardColumn({
                 }
               }}
               className="h-8 w-40"
-              aria-label="Column name"
+              aria-label="Rename column"
             />
           ) : (
             <Heading level="h6" as="h2" className="min-w-0">
@@ -178,8 +184,25 @@ export function BoardColumn({
                 <MoreHorizontal />
               </Button>
             </DropdownMenuTrigger>
-            <DropdownMenuContent align="end">
-              <DropdownMenuItem onSelect={startRename}>Rename column</DropdownMenuItem>
+            <DropdownMenuContent
+              align="end"
+              // The rename starts once the menu has closed. Started from the
+              // item itself, the input took focus while the menu still held
+              // it, lost it again, and the blur ended the rename.
+              onCloseAutoFocus={(e) => {
+                if (!renamingFromMenu.current) return;
+                renamingFromMenu.current = false;
+                e.preventDefault();
+                startRename();
+              }}
+            >
+              <DropdownMenuItem
+                onSelect={() => {
+                  renamingFromMenu.current = true;
+                }}
+              >
+                Rename column
+              </DropdownMenuItem>
               {!column.isDone ? (
                 <DropdownMenuItem onSelect={() => void onSetDoneColumn(column.id)}>
                   Use as Done column
@@ -223,6 +246,7 @@ export function BoardColumn({
               isDone={column.isDone}
               onDelete={onDeleteTask}
               onUpdate={onUpdateTask}
+              onToggleDone={onToggleDone}
               onMoveToToday={column.isDone ? undefined : onMoveToToday}
             />
           ))}
@@ -236,7 +260,7 @@ export function BoardColumn({
                 : "border-border text-muted-foreground"
             )}
           >
-            {isOver ? "Drop here" : "No tasks yet"}
+            {isOver ? "Drop here" : column.isDone ? "Finished tasks land here" : "No tasks yet"}
           </div>
         ) : null}
       </div>

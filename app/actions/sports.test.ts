@@ -86,12 +86,11 @@ describe("setSportFavoriteAction", () => {
     });
   });
 
-  it("revalidates both the sports page and the dashboard on success", async () => {
+  it("re-renders the page and expires no path: a path's expiry is every provider feed's", async () => {
     await setSportFavoriteAction({ sportId: "f1", isFavorite: true });
 
-    expect(revalidatePath).toHaveBeenCalledWith("/portal/entertainment/sports");
-    expect(revalidatePath).toHaveBeenCalledWith("/portal");
-    expect(revalidatePath).toHaveBeenCalledTimes(2);
+    expect(refresh).toHaveBeenCalledOnce();
+    expect(revalidatePath).not.toHaveBeenCalled();
   });
 
   it("rejects unknown sportIds via the zod schema", async () => {

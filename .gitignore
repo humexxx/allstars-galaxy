@@ -50,6 +50,11 @@ next-env.d.ts
 # local agent/skill folders
 /.agent/
 /.agents/
-/.claude/
 /skills/
+
+# Claude Code: the shared agents and skills are committed, the rest is local
+# (settings.local.json, worktrees, launch.json, scratch scripts)
+/.claude/*
+!/.claude/agents/
+!/.claude/skills/
 .env*

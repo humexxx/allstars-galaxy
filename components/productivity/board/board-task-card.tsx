@@ -23,6 +23,7 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
+import { TaskCheck } from "../task-check";
 import { TaskDialog } from "./task-dialog";
 import { dayKey, dueTone, formatDueDay, type DueTone } from "./due-date";
 import type { BoardColumn, BoardTask, TaskPriority } from "@/types";
@@ -44,6 +45,8 @@ type BoardTaskCardProps = {
   day?: string;
   onDelete?: (taskId: string) => Promise<void>;
   onUpdate?: (taskId: string, data: CreateBoardTaskData) => Promise<string | undefined>;
+  /** The card's check: finish the task, or reopen a finished one. */
+  onToggleDone?: (taskId: string) => void;
   /** On an earlier day's board: put this open task on today's. */
   onMoveToToday?: (taskId: string) => Promise<void>;
 };
@@ -71,6 +74,7 @@ export function BoardTaskCard({
   day,
   onDelete,
   onUpdate,
+  onToggleDone,
   onMoveToToday,
 }: BoardTaskCardProps): React.ReactElement {
   const [editing, setEditing] = useState(false);
@@ -119,11 +123,10 @@ export function BoardTaskCard({
       ref={setNodeRef}
       style={style}
       className={cn(
-        "group relative flex gap-1 rounded-lg border bg-card py-3 pr-2 pl-2 shadow-sm transition-shadow",
+        "group relative flex gap-1 rounded-lg border bg-card py-3 pr-2 pl-2 shadow-sm transition-colors",
         isDragging && "opacity-40",
         isOverlay && "shadow-lg ring-1 ring-primary/30",
-        isOptimistic && "opacity-70",
-        !isOverlay && "hover:shadow-md"
+        isOptimistic && "opacity-70"
       )}
     >
       {priorityStyle ? (
@@ -140,12 +143,22 @@ export function BoardTaskCard({
         {...listeners}
         aria-label={`Drag ${task.title}`}
         className={cn(
-          "relative mt-0.5 h-5 shrink-0 cursor-grab touch-none self-start rounded-sm pointer-coarse:after:absolute pointer-coarse:after:-inset-x-2.5 pointer-coarse:after:-inset-y-2 text-muted-foreground/60 opacity-60 transition hover:text-foreground focus-visible:opacity-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50 active:cursor-grabbing sm:opacity-0 sm:group-hover:opacity-100",
-          isOverlay && "cursor-grabbing opacity-100 sm:opacity-100"
+          "relative mt-0.5 h-5 shrink-0 cursor-grab touch-none self-start rounded-sm pointer-coarse:after:absolute pointer-coarse:after:-inset-x-2.5 pointer-coarse:after:-inset-y-2 text-muted-foreground/60 opacity-60 transition hover:text-foreground focus-visible:opacity-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50 active:cursor-grabbing sm:pointer-fine:opacity-0 sm:pointer-fine:group-hover:opacity-100",
+          isOverlay && "cursor-grabbing opacity-100 sm:pointer-fine:opacity-100"
         )}
       >
         <GripVertical className="size-4" aria-hidden="true" />
       </button>
+
+      {onToggleDone || isOverlay ? (
+        <TaskCheck
+          done={isDone}
+          onToggle={() => onToggleDone?.(task.id)}
+          label={isDone ? `Reopen ${task.title}` : `Finish ${task.title}`}
+          disabled={isOptimistic}
+          className="mt-0.5 mr-1"
+        />
+      ) : null}
 
       <div className="flex min-w-0 flex-1 flex-col gap-1.5">
         <div className="flex items-start justify-between gap-2">
@@ -165,7 +178,7 @@ export function BoardTaskCard({
                 <Button
                   variant="ghost"
                   size="icon-sm"
-                  className="-my-1.5 shrink-0 text-muted-foreground/60 opacity-60 transition hover:text-foreground focus-visible:opacity-100 data-[state=open]:opacity-100 sm:-my-0.5 sm:size-6 sm:opacity-0 sm:group-hover:opacity-100"
+                  className="-my-1.5 shrink-0 text-muted-foreground/60 opacity-60 transition hover:text-foreground focus-visible:opacity-100 data-[state=open]:opacity-100 sm:-my-0.5 sm:size-6 sm:pointer-fine:opacity-0 sm:pointer-fine:group-hover:opacity-100"
                   aria-label={`Options for ${task.title}`}
                 >
                   <MoreHorizontal />

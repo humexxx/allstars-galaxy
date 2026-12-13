@@ -8,6 +8,7 @@ import { cache } from "react";
 
 import { db } from "@/db";
 import { users } from "@/db/schema";
+import { parseEnabledFeatures, type AppFeature } from "@/lib/access/features";
 import { parseDisabledModules, type AppModule } from "@/lib/access/modules";
 
 import { requireEffectiveContext, type EffectiveContext } from "./impersonation";
@@ -56,6 +57,25 @@ export async function setModuleEnabled(userId: string, module: AppModule, enable
     .update(users)
     .set({
       disabledModules: enabled ? without : sql<string[]>`array_append(${without}, ${module}::text)`,
+      updatedAt: new Date(),
+    })
+    .where(eq(users.id, userId))
+    .returning({ id: users.id });
+  return updated.length > 0;
+}
+
+/** The extras an admin granted this account. Request-cached with the modules. */
+export async function getEnabledFeatures(userId: string): Promise<AppFeature[]> {
+  return parseEnabledFeatures((await getUserAccessRow(userId))?.enabledFeatures);
+}
+
+/** Grants or takes back one feature. False when no user has that id. */
+export async function setFeatureEnabled(userId: string, feature: AppFeature, enabled: boolean): Promise<boolean> {
+  const without = sql<string[]>`array_remove(${users.enabledFeatures}, ${feature}::text)`;
+  const updated = await db
+    .update(users)
+    .set({
+      enabledFeatures: enabled ? sql<string[]>`array_append(${without}, ${feature}::text)` : without,
       updatedAt: new Date(),
     })
     .where(eq(users.id, userId))

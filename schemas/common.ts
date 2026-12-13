@@ -10,7 +10,13 @@ export type IdData = z.infer<typeof idSchema>;
  */
 export const isoDateSchema = z
   .string()
-  .regex(/^\d{4}-\d{2}-\d{2}$/, "Must be a YYYY-MM-DD date");
+  .regex(/^\d{4}-\d{2}-\d{2}$/, "Must be a YYYY-MM-DD date")
+  // The shape alone lets 2026-13-45 through, and Postgres answers that with
+  // an error the user reads as "Action failed".
+  .refine((value) => {
+    const day = new Date(`${value}T00:00:00Z`);
+    return !Number.isNaN(day.getTime()) && day.toISOString().slice(0, 10) === value;
+  }, "Must be a real calendar day");
 export type IsoDateData = z.infer<typeof isoDateSchema>;
 
 /** Non-negative money, up to 2 decimals — mirrors the DB CHECK constraints. */

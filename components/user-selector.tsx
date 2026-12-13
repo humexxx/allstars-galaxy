@@ -61,6 +61,7 @@ export function UserSelector({
           variant="outline"
           role="combobox"
           aria-expanded={open}
+          aria-haspopup="listbox"
           className={cn("w-full justify-between", className)}
           disabled={disabled}
         >

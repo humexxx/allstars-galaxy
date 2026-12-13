@@ -1,6 +1,6 @@
 "use server";
 
-import { revalidatePath } from "next/cache";
+import { refresh, revalidatePath } from "next/cache";
 
 import { canUseAssistant } from "@/lib/ai/assistant/access";
 import { safe, type ActionResult } from "@/lib/actions/safe";
@@ -14,7 +14,7 @@ import type { AppliedPlanChanges } from "@/types/plans-assistant";
 /** Every plan surface and the dashboard card: one proposal can touch several plans. */
 function revalidatePlans(): void {
   revalidatePath("/portal/finance/plans", "layout");
-  revalidatePath("/portal");
+  refresh();
 }
 
 /**
@@ -26,7 +26,7 @@ export async function applyPlanChangesAction(
 ): Promise<ActionResult<AppliedPlanChanges>> {
   return safe("plans-assistant", async () => {
     const ctx = await requireModuleContext("plans");
-    if (!canUseAssistant(ctx)) return { success: false, error: "The plans assistant is not available" };
+    if (!(await canUseAssistant(ctx))) return { success: false, error: "The plans assistant is not available" };
 
     const parsed = planChangeSetSchema.safeParse(input);
     if (!parsed.success) return { success: false, error: parsed.error.issues[0].message };

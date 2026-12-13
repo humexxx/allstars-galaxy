@@ -5,6 +5,7 @@ import { ChevronRight, Pencil, Plus, Trash2 } from "lucide-react";
 
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { ConfirmAction } from "@/components/ui/confirm-action";
 import {
   Table,
   TableBody,
@@ -403,11 +404,9 @@ function LineRow({
           >
             <Pencil />
           </Button>
-          <Button
-            variant="ghost"
-            size="icon-sm"
-            className="text-destructive"
-            onClick={() =>
+          <ConfirmAction
+            title={`Delete “${line.name}”?`}
+            onConfirm={() =>
               startTransition(async () => {
                 try {
                   await onDelete(line.id);
@@ -417,11 +416,17 @@ function LineRow({
                 }
               })
             }
-            disabled={isPending}
-            aria-label={`Delete ${label}`}
           >
-            {isPending ? <Spinner /> : <Trash2 />}
-          </Button>
+            <Button
+              variant="ghost"
+              size="icon-sm"
+              className="text-destructive"
+              disabled={isPending}
+              aria-label={`Delete ${label}`}
+            >
+              {isPending ? <Spinner /> : <Trash2 />}
+            </Button>
+          </ConfirmAction>
         </div>
       </TableCell>
     </TableRow>

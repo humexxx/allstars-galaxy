@@ -20,9 +20,9 @@ beforeEach(() => {
 
 describe("updateAiSettingsAction", () => {
   it("saves the model for an admin and refreshes the portal", async () => {
-    vi.mocked(updateAiSettings).mockResolvedValue({ model: "claude-haiku-5-5", apiKeyExpiresOn: null });
+    vi.mocked(updateAiSettings).mockResolvedValue({ model: "claude-haiku-5-5", effort: "low", featureModels: {}, featureEfforts: {}, apiKeyExpiresOn: null });
     const result = await updateAiSettingsAction({ model: "claude-haiku-5-5" });
-    expect(result).toEqual({ success: true, data: { model: "claude-haiku-5-5", apiKeyExpiresOn: null } });
+    expect(result).toEqual({ success: true, data: { model: "claude-haiku-5-5", effort: "low", featureModels: {}, featureEfforts: {}, apiKeyExpiresOn: null } });
     expect(updateAiSettings).toHaveBeenCalledWith("admin-1", { model: "claude-haiku-5-5" });
     expect(revalidatePath).toHaveBeenCalledWith("/portal", "layout");
   });

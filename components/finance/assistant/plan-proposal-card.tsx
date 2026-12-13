@@ -82,7 +82,7 @@ export function PlanProposalCard({
       )}
 
       {error && (
-        <Text variant="small" className="text-destructive">
+        <Text variant="small" role="alert" className="text-destructive">
           {error}
         </Text>
       )}
@@ -116,7 +116,8 @@ function groupByPlan(lines: PlanChangeLine[]): [string, PlanChangeLine[]][] {
   return [...groups];
 }
 
-function ChangeRow({ line }: { line: PlanChangeLine }): React.ReactElement {
+/** One change in words; the spreadsheet review lists the same rows. */
+export function ChangeRow({ line }: { line: PlanChangeLine }): React.ReactElement {
   const Icon = ACTION_ICON[line.action];
   return (
     <li className="flex items-start gap-2">

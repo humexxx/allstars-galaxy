@@ -3,6 +3,9 @@ import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
+vi.mock("@/app/actions/travel", () => ({ recordTripMessageCopyAction: vi.fn(async () => ({ success: true })) }));
+
+import { recordTripMessageCopyAction } from "@/app/actions/travel";
 
 import type { TripWithRelations } from "@/types/travel";
 
@@ -51,6 +54,33 @@ describe("TripShareMessage", () => {
     fireEvent.click(screen.getByRole("button", { name: "Copy message" }));
     await waitFor(() => expect(writeText).toHaveBeenCalledWith(message()));
     expect(await screen.findByRole("button", { name: "Copied" })).toBeInTheDocument();
+    expect(recordTripMessageCopyAction).toHaveBeenCalledWith({ tripId: "t", memberId: null });
+    // Nothing was copied before: there is nothing to compare against.
+    expect(screen.getByRole("switch", { name: "Add latest changes" })).toBeDisabled();
+    expect(screen.getByText("Nothing copied for them yet")).toBeInTheDocument();
+  });
+
+  it("opens with what changed since the last copy, until it is switched off", async () => {
+    const copies = [
+      {
+        memberId: null,
+        copiedAt: "2027-01-02T15:00:00.000Z",
+        items: [{ id: "h", title: "Hotel", category: "lodging" as const, scheduledOn: "2027-01-16", endsOn: "2027-01-24", low: 350, high: 450, booked: false }],
+      },
+    ];
+    render(<TripShareMessage trip={TRIP} baseUrl="https://x.test/" copies={copies} />);
+    expect(screen.getByText("1 change since Jan 2")).toBeInTheDocument();
+    expect(message()).toContain("🔔 Changes since Jan 2");
+    expect(message()).toContain("✅ Hotel: price confirmed at $400");
+
+    fireEvent.click(screen.getByRole("switch", { name: "Add latest changes" }));
+    expect(message()).not.toContain("🔔");
+
+    // Sent without them, the changes stay waiting for the next message.
+    vi.mocked(recordTripMessageCopyAction).mockClear();
+    fireEvent.click(screen.getByRole("button", { name: "Copy message" }));
+    await waitFor(() => expect(writeText).toHaveBeenCalledWith(message()));
+    expect(recordTripMessageCopyAction).not.toHaveBeenCalled();
   });
 
   it("starts on the traveller in focus, ends with their live link, and drops the money when asked", () => {

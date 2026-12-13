@@ -188,7 +188,9 @@ show as finished (`idle`), and one backend sits `active` on `ClientRead`.
 **Cause.** postgres-js pipelines: it writes the next query onto a connection
 whose current query has not answered yet. Supabase's transaction pooler
 (`:6543`) loses the answers of those queued queries. It only happens when a
-request fires more queries at once than the pool has connections (10), so it
+request fires more queries at once than the pool has connections (10 then,
+20 since 2026-12-08: the dashboard alone asks about 25 things at once and the
+rest queued a round trip behind the first ten), so it
 looked random — and each lost query keeps its connection busy for good, which
 is why the whole portal eventually stops.
 

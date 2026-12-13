@@ -27,9 +27,19 @@ export default function RoadPathsLoading() {
               <Skeleton className="h-6 w-40" />
               <Skeleton className="h-5 w-full" />
             </CardHeader>
-            <CardContent className="flex flex-col gap-3">
-              <Skeleton className="h-2 w-full" />
-              <Skeleton className="h-4 w-32" />
+            {/* The days badge, where today stands, then the week's seven
+                marks beside the streak, as the card stacks them. */}
+            <CardContent className="mt-auto flex flex-col gap-3">
+              <Skeleton className="h-5 w-24 rounded-full" />
+              <Skeleton className="h-5 w-32" />
+              <div className="flex items-end justify-between gap-3 border-t pt-3">
+                <div className="flex gap-1">
+                  {Array.from({ length: 7 }).map((_, day) => (
+                    <Skeleton key={day} className="size-6 rounded-full" />
+                  ))}
+                </div>
+                <Skeleton className="h-10 w-14" />
+              </div>
             </CardContent>
           </Card>
         ))}

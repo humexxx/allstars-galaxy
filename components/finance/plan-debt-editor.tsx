@@ -4,6 +4,7 @@ import { useRef, useState, useTransition } from "react";
 import { Pencil, Plus, Trash2 } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
+import { ConfirmAction } from "@/components/ui/confirm-action";
 import { Spinner } from "@/components/ui/spinner";
 import { Heading, Text } from "@/components/ui/typography";
 import {
@@ -205,11 +206,10 @@ function DebtRow({
           <Button variant="ghost" size="icon-sm" onClick={onEdit} aria-label={`Edit ${debt.name}`}>
             <Pencil />
           </Button>
-          <Button
-            variant="ghost"
-            size="icon-sm"
-            className="text-destructive"
-            onClick={() =>
+          <ConfirmAction
+            title={`Delete “${debt.name}”?`}
+            description="The debt and its payments leave the plan. This cannot be undone."
+            onConfirm={() =>
               startTransition(async () => {
                 try {
                   await onDelete(debt.id);
@@ -219,11 +219,17 @@ function DebtRow({
                 }
               })
             }
-            disabled={isPending}
-            aria-label={`Delete ${debt.name}`}
           >
-            {isPending ? <Spinner /> : <Trash2 />}
-          </Button>
+            <Button
+              variant="ghost"
+              size="icon-sm"
+              className="text-destructive"
+              disabled={isPending}
+              aria-label={`Delete ${debt.name}`}
+            >
+              {isPending ? <Spinner /> : <Trash2 />}
+            </Button>
+          </ConfirmAction>
         </div>
       </TableCell>
     </TableRow>

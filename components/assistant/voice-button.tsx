@@ -2,6 +2,7 @@
 
 import { useEffect, useImperativeHandle, useRef, useState, useSyncExternalStore, type Ref } from "react";
 import { Mic, Square } from "lucide-react";
+import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
 
@@ -23,6 +24,17 @@ function recognitionClass(): RecognitionClass | null {
   if (typeof window === "undefined") return null;
   const w = window as unknown as { SpeechRecognition?: RecognitionClass; webkitSpeechRecognition?: RecognitionClass };
   return w.SpeechRecognition ?? w.webkitSpeechRecognition ?? null;
+}
+
+/** What to tell the person; null for an ending that is not a failure. */
+function dictationError(code: string): string | null {
+  if (code === "aborted" || code === "no-speech") return null;
+  if (code === "not-allowed" || code === "service-not-allowed") {
+    return "Microphone access is blocked. Allow it in the browser to dictate.";
+  }
+  if (code === "audio-capture") return "No microphone found.";
+  if (code === "network") return "Dictation needs a connection. Check yours and try again.";
+  return "Dictation stopped unexpectedly. Try again.";
 }
 
 const noop = (): (() => void) => () => undefined;
@@ -201,12 +213,16 @@ export function VoiceButton({
       stopMeter.current?.();
       stopMeter.current = null;
     };
-    rec.onerror = () => rec.stop();
+    rec.onerror = (event) => {
+      rec.stop();
+      const message = dictationError(event.error);
+      if (message) toast.error(message);
+    };
     recognition.current = rec;
     onStart?.();
     rec.start();
     setListening(true);
-    void startMeter();
+    if (!window.matchMedia?.("(prefers-reduced-motion: reduce)").matches) void startMeter();
   }
 
   function stop(): void {

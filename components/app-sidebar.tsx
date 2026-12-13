@@ -87,7 +87,7 @@ export function AppSidebar({
         >
           <Search aria-hidden="true" className="size-4" />
           <span className="flex-1 text-left">Search</span>
-          <Kbd className="hidden border bg-sidebar lg:inline-flex">⌘K</Kbd>
+          <Kbd aria-hidden="true" className="hidden border bg-sidebar lg:inline-flex">⌘K</Kbd>
         </button>
       </div>
       <SidebarContent className="gap-0 px-2 pt-2">

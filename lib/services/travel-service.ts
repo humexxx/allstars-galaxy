@@ -6,7 +6,7 @@ import { cache } from "react";
 import { and, asc, desc, eq, inArray, isNotNull, isNull, notInArray, sql, type SQL } from "drizzle-orm";
 
 import { db } from "@/db";
-import { itemCost, tripCost } from "@/lib/travel/pricing";
+import { itemCost } from "@/lib/travel/pricing";
 
 /** `[{ itemId, memberId }]` → `Map<itemId, memberId[]>`, for payers and attendees alike. */
 function groupByItem(rows: { itemId: string; memberId: string }[]): Map<string, string[]> {
@@ -37,6 +37,7 @@ import type {
   DashboardTravelFeaturedTrip,
   DashboardTravelSummary,
   DashboardTravelTripState,
+  TripItemCategory,
   PublicTripItem,
   PublicTripScope,
   PublicTripView,
@@ -99,7 +100,7 @@ async function ensureMemberBelongsToTrip(
     .select({ id: tripMembers.id })
     .from(tripMembers)
     .where(and(eq(tripMembers.id, memberId), eq(tripMembers.tripId, tripId)));
-  if (!row) throw new Error("Traveller not found on this trip");
+  if (!row) throw new Error(TRAVELLER_NOT_ON_TRIP);
 }
 
 // URL-safe random token. 24 bytes → 32 chars base64url, ~192 bits of entropy.
@@ -362,6 +363,8 @@ export async function deleteTrip(userId: string, tripId: string): Promise<void> 
  * Takes the table because payers and attendees differ in nothing else, and two
  * copies of this drift the moment one of them is fixed.
  */
+export const TRAVELLER_NOT_ON_TRIP = "Traveller not found on this trip";
+
 export async function setItemMembers(
   table: typeof tripItemPayers | typeof tripItemAttendees,
   tx: Tx,
@@ -377,7 +380,7 @@ export async function setItemMembers(
     .from(tripMembers)
     .where(and(eq(tripMembers.tripId, tripId), inArray(tripMembers.id, memberIds)));
   if (valid.length !== memberIds.length) {
-    throw new Error("Traveller not found on this trip");
+    throw new Error(TRAVELLER_NOT_ON_TRIP);
   }
 
   await tx.insert(table).values(memberIds.map((memberId) => ({ itemId, memberId })));
@@ -429,7 +432,7 @@ export async function setItemDiscounts(
     .select({ id: tripMembers.id })
     .from(tripMembers)
     .where(and(eq(tripMembers.tripId, tripId), inArray(tripMembers.id, ids)));
-  if (valid.length !== ids.length) throw new Error("Traveller not found on this trip");
+  if (valid.length !== ids.length) throw new Error(TRAVELLER_NOT_ON_TRIP);
 
   await tx
     .insert(tripItemDiscounts)
@@ -552,6 +555,13 @@ export async function addTripPhoto(
   data: TripPhotoData
 ): Promise<TripPhoto> {
   await ensureTripOwnership(tripId, userId);
+  if (data.itemId) {
+    const [item] = await db
+      .select({ id: tripItems.id })
+      .from(tripItems)
+      .where(and(eq(tripItems.id, data.itemId), eq(tripItems.tripId, tripId)));
+    if (!item) throw new Error("Item not found");
+  }
   const [row] = await db
     .insert(tripPhotos)
     .values({
@@ -565,6 +575,29 @@ export async function addTripPhoto(
     })
     .returning();
   return row;
+}
+
+/**
+ * The storage keys of a trip's uploaded pictures, or of one item's. Read
+ * before the delete that cascades their rows away, so the files can follow.
+ */
+export async function listUploadedPhotoPaths(
+  userId: string,
+  tripId: string,
+  itemId?: string
+): Promise<string[]> {
+  await ensureTripOwnership(tripId, userId);
+  const rows = await db
+    .select({ storagePath: tripPhotos.storagePath })
+    .from(tripPhotos)
+    .where(
+      and(
+        eq(tripPhotos.tripId, tripId),
+        eq(tripPhotos.source, "upload"),
+        itemId ? eq(tripPhotos.itemId, itemId) : undefined
+      )
+    );
+  return rows.flatMap((r) => (r.storagePath ? [r.storagePath] : []));
 }
 
 export async function deleteTripPhoto(
@@ -1113,69 +1146,56 @@ function buildScope(
 
 // ---------- Dashboard summary ----------
 
-/**
- * One-call summary for the /portal dashboard card. Picks a featured trip
- * (in-progress wins, then the next upcoming, then the most recent past) and
- * folds its items into a count + estimate so the card avoids a second query.
- */
-/** One trip as the dashboard card shows it: its state, items and estimate. */
+/** One trip as the dashboard card shows it: its state, who is going and what is next. */
 async function featuredTrip(pick: Trip, today: string): Promise<DashboardTravelFeaturedTrip> {
-  const [items, partySize, attendees, discounts] = await Promise.all([
+  const [items, travellers] = await Promise.all([
     db
       .select({
-        id: tripItems.id,
         title: tripItems.title,
-        price: tripItems.price,
-        priceMax: tripItems.priceMax,
-        priceUnit: tripItems.priceUnit,
+        category: tripItems.category,
         scheduledOn: tripItems.scheduledOn,
         endsOn: tripItems.endsOn,
+        sortOrder: tripItems.sortOrder,
       })
       .from(tripItems)
       .where(eq(tripItems.tripId, pick.id)),
     db.$count(tripMembers, eq(tripMembers.tripId, pick.id)),
-    // Who each item is for: a per-person price multiplies by its own
-    // attendees, not the whole party — a guided hike for two of four
-    // travellers is two tickets, and the card was charging four.
-    db
-      .select({ itemId: tripItemAttendees.itemId, memberId: tripItemAttendees.memberId })
-      .from(tripItemAttendees)
-      .innerJoin(tripItems, eq(tripItemAttendees.itemId, tripItems.id))
-      .where(eq(tripItems.tripId, pick.id)),
-    loadTripDiscounts(pick.id),
   ]);
-  const attendeesByItem = groupByItem(attendees ?? []);
-  // Who pays what moves the total only once somebody has a discount.
-  const hasDiscounts = discounts.byItem.size > 0 || discounts.anyMember;
-  const payersByItem = groupByItem(
-    hasDiscounts
-      ? await db
-          .select({ itemId: tripItemPayers.itemId, memberId: tripItemPayers.memberId })
-          .from(tripItemPayers)
-          .innerJoin(tripItems, eq(tripItemPayers.itemId, tripItems.id))
-          .where(eq(tripItems.tripId, pick.id))
-      : []
-  );
-  // Same maths as the trip page: summing the raw column reported a
-  // three-night hotel at one night's price and a per-person fare once.
-  const totalEstimate = tripCost(
-    await discounted(
-      pick.id,
-      items.map((i) => ({
-        ...i,
-        attendeeIds: attendeesByItem.get(i.id) ?? [],
-        payerIds: payersByItem.get(i.id) ?? [],
-      })),
-      discounts
-    ),
-    Math.max(1, partySize)
-  ).low;
+  const state = tripState(pick, today);
   return {
     ...pick,
-    state: tripState(pick, today),
+    state,
     itemCount: items.length,
-    totalEstimate,
+    travellers,
+    next: nextOnItinerary(items, state, today),
   };
+}
+
+/**
+ * What the trip has coming: its first dated entry before it starts, the first
+ * one not yet over while it is under way, nothing once it has ended.
+ */
+function nextOnItinerary(
+  items: {
+    title: string;
+    category: TripItemCategory;
+    scheduledOn: string | null;
+    endsOn: string | null;
+    sortOrder: number;
+  }[],
+  state: DashboardTravelTripState,
+  today: string
+): DashboardTravelFeaturedTrip["next"] {
+  if (state === "past") return null;
+  const [first] = items
+    .filter((i) => i.scheduledOn && (state === "upcoming" || (i.endsOn ?? i.scheduledOn) >= today))
+    .sort(
+      (a, b) =>
+        (a.scheduledOn ?? "").localeCompare(b.scheduledOn ?? "") || a.sortOrder - b.sortOrder
+    );
+  return first?.scheduledOn
+    ? { title: first.title, category: first.category, on: first.scheduledOn }
+    : null;
 }
 
 /** How many trips the dashboard card shows. */

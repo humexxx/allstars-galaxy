@@ -54,7 +54,7 @@ export function LandingConnections(): React.ReactElement {
                     {name}
                   </span>
                 ))}
-                <ArrowRight className="size-4 text-muted-foreground" aria-label="feeds" />
+                <ArrowRight className="size-4 text-muted-foreground" role="img" aria-label="feeds" />
                 <span className="rounded-full bg-primary-fill px-3 py-1.5 text-primary-foreground">{link.to}</span>
               </div>
               <Heading level="h5" as="h3">

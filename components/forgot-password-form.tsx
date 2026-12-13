@@ -76,7 +76,7 @@ export function ForgotPasswordForm({
 
         <Field data-invalid={!!errors.email}>
           <FieldLabel htmlFor="email">Email</FieldLabel>
-          <Input id="email" type="email" placeholder="m@example.com" autoComplete="email" aria-invalid={!!errors.email} {...register("email")} />
+          <Input id="email" type="email" placeholder="m@example.com…" autoComplete="email" spellCheck={false} autoCapitalize="none" aria-invalid={!!errors.email} {...register("email")} />
           <FieldError errors={[errors.email]} />
         </Field>
 

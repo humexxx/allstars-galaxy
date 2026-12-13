@@ -249,8 +249,8 @@ describe("changeBaseline: what net worth's change is measured from", () => {
     { date: U(2026, 10, 5), netWorth: 14_000 }, // the position on Oct 5, confirmed
     { date: U(2026, 11, 5), netWorth: 23_600 }, // Nov 5, projected
   ];
-  const time = (p: (typeof closes)[number]): number => checkpointLabels(p.date).time;
-  const label = (p: (typeof closes)[number]): { month: string; label: string } => checkpointLabels(p.date);
+  const time = (p: (typeof closes)[number]): number => checkpointLabels(p).time;
+  const label = (p: (typeof closes)[number]): { month: string; label: string } => checkpointLabels(p);
 
   it("measures from the user's last confirmation, not the projected close after it", () => {
     const from = changeBaseline(closes, time, label, "2026-10-05", U(2026, 11, 20), 5);
@@ -276,6 +276,18 @@ describe("changeBaseline: what net worth's change is measured from", () => {
     const from = changeBaseline(closes.slice(2), time, label, "2026-11-10", U(2026, 11, 10), 5);
     expect(from?.point.netWorth).toBe(23_600);
     expect(from?.since.month).toBe("Nov 10");
+  });
+
+  it("names a confirmation made after the cut by its own day", () => {
+    const late = [
+      { date: U(2026, 10, 5), netWorth: 1 },
+      { date: U(2026, 11, 10), period: U(2026, 11, 5), netWorth: 2 },
+    ];
+    const labels = (p: (typeof late)[number]): ReturnType<typeof checkpointLabels> =>
+      checkpointLabels(p);
+    const from = changeBaseline(late, (p) => labels(p).time, labels, "2026-12-07", U(2026, 12, 9), 5);
+    expect(from?.point.netWorth).toBe(2);
+    expect(from?.since).toEqual({ month: "Nov", label: "your confirmation of Nov 10, 2026" });
   });
 
   it("falls back to the last close with no confirmation, or one before the chart", () => {

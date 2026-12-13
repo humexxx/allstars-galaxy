@@ -48,6 +48,7 @@ import {
   loadTripWithRelations,
   listUserTrips,
   setItemMembers,
+  TRAVELLER_NOT_ON_TRIP,
   setItemOrder,
   tripRowValues,
   type Tx,
@@ -485,8 +486,12 @@ async function runChanges(
           .set({ ...itemRowValues(data), updatedAt: new Date() })
           .where(and(eq(tripItems.id, current.id), eq(tripItems.tripId, trip.id)))
           .returning();
-        await setItemMembers(tripItemPayers, tx, trip.id, item.id, data.payerIds ?? []);
-        await setItemMembers(tripItemAttendees, tx, trip.id, item.id, data.attendeeIds ?? []);
+        try {
+          await setItemMembers(tripItemPayers, tx, trip.id, item.id, data.payerIds ?? []);
+          await setItemMembers(tripItemAttendees, tx, trip.id, item.id, data.attendeeIds ?? []);
+        } catch (err) {
+          throw notOnTrip(err, where);
+        }
         undo.push({
           kind: "restore_item",
           item: current,
@@ -1198,12 +1203,19 @@ function itemData<T extends TripItemData>(data: T, where: string, checkUnit: boo
   return { ...data, title: deriveTitle(data.category, data, data.title || CATEGORY_LABEL[data.category]) };
 }
 
+/** A traveller from another trip is the user's to fix; anything else is not. */
+function notOnTrip(err: unknown, where: string): unknown {
+  return err instanceof Error && err.message === TRAVELLER_NOT_ON_TRIP
+    ? new TravelChangeError(`${where}: a traveller id is not on this trip`)
+    : err;
+}
+
 async function memberLists(tx: Tx, tripId: string, itemId: string, data: TripItemData, where: string): Promise<void> {
   try {
     if (data.payerIds?.length) await setItemMembers(tripItemPayers, tx, tripId, itemId, data.payerIds);
     if (data.attendeeIds?.length) await setItemMembers(tripItemAttendees, tx, tripId, itemId, data.attendeeIds);
-  } catch {
-    throw new TravelChangeError(`${where}: a traveller id is not on this trip`);
+  } catch (err) {
+    throw notOnTrip(err, where);
   }
 }
 

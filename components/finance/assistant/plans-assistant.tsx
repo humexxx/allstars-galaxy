@@ -112,7 +112,7 @@ export function PlansAssistant(): React.ReactElement {
     <>
       <AssistantButton label="Open the plans assistant" onClick={() => setOpen(true)} hidden={open} />
 
-      <ChatWindow open={open} onOpenChange={setOpen} phone={phone} slot="plans-assistant-window" focus={input}>
+      <ChatWindow open={open} onOpenChange={setOpen} phone={phone} slot="plans-assistant-window" focus={input} warm="plans">
         <ChatHeader
           title="Plans assistant"
           description="Create or change plans, incomes, expenses and debts. Nothing is saved until you apply it."
@@ -120,7 +120,13 @@ export function PlansAssistant(): React.ReactElement {
           busy={busy}
         />
 
-        <div ref={scroller} className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto p-4">
+        <div
+          ref={scroller}
+          role="log"
+          aria-live="polite"
+          aria-busy={busy}
+          className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto p-4"
+        >
           {entries.length === 0 && (
             <Suggestions
               items={SUGGESTIONS}

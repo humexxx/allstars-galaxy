@@ -1,6 +1,6 @@
 "use server";
 
-import { revalidatePath } from "next/cache";
+import { refresh, revalidatePath } from "next/cache";
 
 import { safe, type ActionResult } from "@/lib/actions/safe";
 import { logImpersonatedMutation } from "@/lib/services/impersonation";
@@ -21,6 +21,7 @@ import {
   deleteTrip,
   deleteTripItem,
   deleteTripPhoto,
+  listUploadedPhotoPaths,
   deleteTripShare,
   revokeTripShare,
   updateTrip,
@@ -34,10 +35,13 @@ import {
   updateTripContribution,
   deleteTripContribution,
 } from "@/lib/services/travel-service";
+import { recordTripMessageCopy } from "@/lib/services/trip-message-service";
 import { idSchema } from "@/schemas/common";
 import {
   createTripSchema,
   createTripShareSchema,
+  recordTripMessageCopySchema,
+  type RecordTripMessageCopyData,
   tripItemSchema,
   tripPhotoSchema,
   updateTripItemSchema,
@@ -71,8 +75,6 @@ import { getRequestTodayIso } from "@/lib/utils/request-today";
 import type { TravelMap, Trip, TripContribution, TripItem, TripPhoto, TripShare, VisitPlace } from "@/types/travel";
 
 const TRIP_LIST_PATH = "/portal/entertainment/travel-planner";
-/** The dashboard's travel card: trip dates, item count, estimate, party size. */
-const DASHBOARD_PATH = "/portal";
 
 function pathForTrip(tripId: string): string {
   return `${TRIP_LIST_PATH}/${tripId}`;
@@ -81,11 +83,28 @@ function pathForTrip(tripId: string): string {
 /**
  * The trip page, plus the dashboard when the change is one its travel card
  * shows (dates, items, prices, travellers). Photos, shares and payments are
- * not on the card, so they leave the dashboard's cache alone.
+ * not on the card, so they leave the dashboard alone. The dashboard is
+ * refreshed, never revalidated: see `revalidatePlans` in finance-plans.ts.
  */
 function revalidateTrip(tripId: string, { dashboard }: { dashboard: boolean }): void {
   revalidatePath(pathForTrip(tripId));
-  if (dashboard) revalidatePath(DASHBOARD_PATH);
+  if (dashboard) refresh();
+}
+
+/**
+ * Removes uploaded pictures whose rows are gone. Never fails the action: the
+ * row is deleted either way, and a file left behind is only wasted space.
+ */
+async function removeUploadedPhotos(paths: string[]): Promise<void> {
+  if (paths.length === 0) return;
+  try {
+    const { createClient } = await import("@/lib/supabase-server");
+    const supabase = await createClient();
+    const { error } = await supabase.storage.from("trip-photos").remove(paths);
+    if (error) console.warn("[travel action] storage cleanup failed:", error.message);
+  } catch (err) {
+    console.warn("[travel action] storage cleanup failed:", err);
+  }
 }
 
 // ---------- trips ----------
@@ -105,7 +124,7 @@ export async function createTripAction(input: CreateTripInput): Promise<ActionRe
       after: trip,
     });
     revalidatePath(TRIP_LIST_PATH);
-    revalidatePath(DASHBOARD_PATH);
+    refresh();
     return { success: true, data: trip };
   });
 }
@@ -135,14 +154,16 @@ export async function deleteTripAction(tripId: string): Promise<ActionResult> {
     const ctx = await requireModuleContext("travel");
     const parsed = idSchema.safeParse(tripId);
     if (!parsed.success) return { success: false, error: "Invalid id" };
+    const uploads = await listUploadedPhotoPaths(ctx.effectiveUserId, parsed.data);
     await deleteTrip(ctx.effectiveUserId, parsed.data);
+    await removeUploadedPhotos(uploads);
     await logImpersonatedMutation({
       action: "trip.delete",
       entityTable: "trips",
       entityId: parsed.data,
     });
     revalidatePath(TRIP_LIST_PATH);
-    revalidatePath(DASHBOARD_PATH);
+    refresh();
     return { success: true };
   });
 }
@@ -251,7 +272,13 @@ export async function deleteTripItemAction(
     if (!tripIdParsed.success || !itemIdParsed.success) {
       return { success: false, error: "Invalid id" };
     }
+    const uploads = await listUploadedPhotoPaths(
+      ctx.effectiveUserId,
+      tripIdParsed.data,
+      itemIdParsed.data
+    );
     await deleteTripItem(ctx.effectiveUserId, tripIdParsed.data, itemIdParsed.data);
+    await removeUploadedPhotos(uploads);
     await logImpersonatedMutation({
       action: "tripItem.delete",
       entityTable: "trip_items",
@@ -273,6 +300,13 @@ export async function addTripPhotoAction(
     const idParsed = idSchema.safeParse(tripId);
     const parsed = tripPhotoSchema.safeParse(input);
     if (!idParsed.success || !parsed.success) {
+      return { success: false, error: "Invalid input" };
+    }
+    // An upload sits under its uploader's own folder; any other path would
+    // later be handed to storage.remove as if it were this trip's file.
+    const owners = [ctx.realUser.id, ctx.effectiveUserId];
+    const path = parsed.data.storagePath;
+    if (path && !owners.some((id) => path.startsWith(`${id}/`))) {
       return { success: false, error: "Invalid input" };
     }
     const row = await addTripPhoto(ctx.effectiveUserId, idParsed.data, parsed.data);
@@ -303,17 +337,8 @@ export async function deleteTripPhotoAction(
       photoIdParsed.data
     );
 
-    // Best-effort cleanup of the underlying storage object for uploads. We
-    // ignore storage errors so a missing/already-deleted blob doesn't fail the
-    // whole action — the DB row is gone either way.
     if (removed?.source === "upload" && removed.storagePath) {
-      try {
-        const { createClient } = await import("@/lib/supabase-server");
-        const supabase = await createClient();
-        await supabase.storage.from("trip-photos").remove([removed.storagePath]);
-      } catch (err) {
-        console.warn("[travel action] storage cleanup failed:", err);
-      }
+      await removeUploadedPhotos([removed.storagePath]);
     }
 
     await logImpersonatedMutation({
@@ -327,6 +352,21 @@ export async function deleteTripPhotoAction(
 }
 
 // ---------- shares ----------
+
+/**
+ * Remembers the itinerary message that was just copied. Nothing is
+ * revalidated: the open page keeps comparing against the message before this
+ * one, so the changes stay in the text while it is being sent around.
+ */
+export async function recordTripMessageCopyAction(input: RecordTripMessageCopyData): Promise<ActionResult> {
+  return safe("travel", async () => {
+    const ctx = await requireModuleContext("travel");
+    const parsed = recordTripMessageCopySchema.safeParse(input);
+    if (!parsed.success) return { success: false, error: "Invalid input" };
+    await recordTripMessageCopy(ctx.effectiveUserId, parsed.data);
+    return { success: true };
+  });
+}
 
 export async function createTripShareAction(
   tripId: string,

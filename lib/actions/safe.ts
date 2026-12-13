@@ -7,10 +7,13 @@
  * By default the user-facing error is the generic `"Action failed"` — this
  * matches the pre-existing pattern and avoids leaking internal error
  * messages (e.g. PG constraint names, drizzle SQL fragments) to the client.
+ * A service's `Refusal` is the exception: its message is written for the user.
  *
  * Note: actions that simply rethrow (admin-only actions that bubble to the
  * Next.js error boundary) do NOT need this wrapper.
  */
+import { Refusal } from "@/lib/errors/refusal"
+
 type ActionOk<T> = [T] extends [void]
   ? { success: true; message?: string }
   : { success: true; data: T; message?: string }
@@ -30,6 +33,7 @@ export async function safe<T>(
   try {
     return await fn()
   } catch (err) {
+    if (err instanceof Refusal) return { success: false, error: err.message }
     console.error(`[${label}] action failed:`, err)
     return { success: false, error: "Action failed" }
   }

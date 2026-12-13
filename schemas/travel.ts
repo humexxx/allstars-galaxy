@@ -167,6 +167,12 @@ export const reorderTripItemsSchema = z.object({
 
 // ---------- photos ----------
 
+/** A path the browser's own upload produced: `<user id>/<folder>/<file>`. */
+export const uploadedPathSchema = z
+  .string()
+  .max(500)
+  .regex(/^[0-9a-f-]{36}\/[\w-]+\/[\w.-]+$/, "Not an uploaded file's path");
+
 export const tripPhotoSchema = z.object({
   /**
    * Attaches the photo to one item; without it, the photo takes turns on
@@ -177,7 +183,7 @@ export const tripPhotoSchema = z.object({
    */
   itemId: idSchema.nullable().optional(),
   url: httpUrlSchema,
-  storagePath: z.string().max(500).nullable().optional(),
+  storagePath: uploadedPathSchema.nullable().optional(),
   source: tripPhotoSourceSchema.default("url"),
   caption: z.string().max(500).nullable().optional(),
   sortOrder: z.number().optional(),
@@ -211,6 +217,13 @@ export const createTripShareSchema = z.object({
   // contradicts the reason for the link.
   showPrices: z.boolean().optional(),
 });
+
+/** Whose itinerary message was just copied: null is the whole trip's. */
+export const recordTripMessageCopySchema = z.object({
+  tripId: idSchema,
+  memberId: idSchema.nullable(),
+});
+export type RecordTripMessageCopyData = z.infer<typeof recordTripMessageCopySchema>;
 
 /**
  * A new lifetime for an existing link, and nothing else about it.

@@ -113,7 +113,7 @@ export function CompareView({
             {projections.map((p) => (
               <label
                 key={p.plan.id}
-                className="flex cursor-pointer items-center gap-2 rounded-lg border px-3 py-2 text-sm font-medium"
+                className="flex max-w-full min-w-0 cursor-pointer items-center gap-2 rounded-lg border px-3 py-2 text-sm font-medium"
               >
                 {/* The wrapping label names the checkbox: a second <Label>
                     inside it was a label nested in a label. */}
@@ -122,11 +122,11 @@ export function CompareView({
                   onCheckedChange={() => toggle(p.plan.id)}
                 />
                 <span
-                  className="size-3 rounded-full"
+                  className="size-3 shrink-0 rounded-full"
                   style={{ backgroundColor: p.plan.color }}
                   aria-hidden="true"
                 />
-                <span>{p.plan.name}</span>
+                <span className="min-w-0 truncate">{p.plan.name}</span>
               </label>
             ))}
           </div>

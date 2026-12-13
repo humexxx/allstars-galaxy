@@ -572,15 +572,32 @@ async function fetchEspn<T>(url: string, cache?: RequestCache): Promise<T> {
   return (await res.json()) as T;
 }
 
+/** Events still to end at which a season is in its tail, and the next one is read too. */
+const SEASON_TAIL = 3;
+
+async function readCalendar(season: number): Promise<CalendarSeed[]> {
+  const calendar = await fetchEspn<EspnCalendar>(`${CORE_URL}/atp/calendar/whitelist?dates=${season}`);
+  // ESPN answers a year it has not published with the one before: only the asked year's events count.
+  return calendarFrom(calendar, SLUG).filter((seed) => seed.endDate.startsWith(String(season)) || seed.startDate.startsWith(String(season)));
+}
+
 /**
  * The ATP's season calendar, the previous season's while the new one is still
- * empty — in January `?dates=2027` had no sections. One call a day.
+ * empty — in January `?dates=2027` had no sections. Once the season is down
+ * to its last events (the Finals, the Next Gen in December), next season's
+ * follows it as soon as ESPN publishes it: December used to show a finished year and nothing ahead,
+ * with the Australian swing already dated. One call a day, two between seasons.
  */
 async function fetchCalendarFromApi(year: number): Promise<CalendarSeed[]> {
+  const today = new Date().toISOString().slice(0, 10);
   for (const season of [year, year - 1]) {
-    const calendar = await fetchEspn<EspnCalendar>(`${CORE_URL}/atp/calendar/whitelist?dates=${season}`);
-    const seeds = calendarFrom(calendar, SLUG);
-    if (seeds.length > 0) return seeds;
+    const seeds = await readCalendar(season);
+    if (seeds.length === 0) continue;
+    const left = seeds.filter((seed) => seed.endDate >= today).length;
+    if (season !== year || left > SEASON_TAIL) return seeds;
+    const next = await readCalendar(year + 1).catch((): CalendarSeed[] => []);
+    const known = new Set(seeds.map((seed) => seed.id));
+    return [...seeds, ...next.filter((seed) => !known.has(seed.id))];
   }
   // Returned, an empty answer would be cached for a day over the last good calendar.
   throw new Error(`espn tennis calendar: no sections for ${year} or ${year - 1}`);

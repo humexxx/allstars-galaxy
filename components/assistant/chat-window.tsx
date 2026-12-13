@@ -1,6 +1,6 @@
 "use client";
 
-import type { ReactNode, RefObject } from "react";
+import { useEffect, type ReactNode, type RefObject } from "react";
 import { SquarePen, X } from "lucide-react";
 import { Dialog as DialogPrimitive } from "radix-ui";
 
@@ -30,7 +30,7 @@ export function AssistantButton({
       className={cn(
         // The corner itself, in every environment: the dev-tools wrench, where
         // it exists, moves up over this button rather than the other way round.
-        "group/spark assistant-rise fixed right-4 bottom-safe-4 z-40 size-14 rounded-2xl bg-popover shadow-lg hover:bg-popover hover:shadow-xl",
+        "group/spark assistant-rise fixed right-4 bottom-safe-4 z-40 size-14 rounded-2xl bg-popover shadow-lg hover:bg-popover",
         hidden && "hidden"
       )}
     >
@@ -51,6 +51,7 @@ export function ChatWindow({
   phone,
   slot,
   focus,
+  warm,
   children,
 }: {
   open: boolean;
@@ -60,8 +61,19 @@ export function ChatWindow({
   slot: string;
   /** What takes the focus when the window opens: the message box. */
   focus: RefObject<HTMLElement | null>;
+  /** Which assistant this is: opening the window readies it for the first message. */
+  warm: "plans" | "trading" | "travel" | "sports";
   children: ReactNode;
 }): React.ReactElement {
+  useEffect(() => {
+    if (!open) return;
+    void fetch("/api/assistant/warm", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ assistant: warm }),
+    }).catch(() => undefined);
+  }, [open, warm]);
+
   return (
     <Sheet open={open} onOpenChange={onOpenChange} modal={phone}>
       {phone ? (

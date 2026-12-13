@@ -219,10 +219,13 @@ const LOL_LEAGUE: Record<LolRegion, string> = {
   worlds: "Worlds",
   msi: "MSI",
   "first-stand": "First Stand",
+  ewc: "Esports World Cup",
   lec: "LEC",
   lcs: "LCS",
   lck: "LCK",
   lpl: "LPL",
+  lcp: "LCP",
+  cblol: "CBLOL",
 };
 
 /** Football's card with nothing chosen. */

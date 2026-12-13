@@ -5,7 +5,7 @@ import { canUseAssistant } from "@/lib/ai/assistant/access";
 import { bodyTooLarge, readAssistantBody } from "@/lib/ai/assistant/body";
 import { assistantClient } from "@/lib/ai/assistant/converse";
 import { streamAssistantTurn } from "@/lib/ai/assistant/respond";
-import { aiModel } from "@/lib/ai/models";
+import { featureEffort, featureModel } from "@/lib/ai/models";
 import { getAiSettings, recordAiUsage } from "@/lib/services/ai-service";
 import { getEffectiveContext } from "@/lib/services/impersonation";
 import { isModuleEnabled } from "@/lib/services/module-access-service";
@@ -44,7 +44,7 @@ export async function POST(request: Request): Promise<Response> {
   if (!(await isModuleEnabled(ctx.effectiveUserId, "travel"))) {
     return NextResponse.json({ error: "This module is not enabled for your account" }, { status: 403 });
   }
-  if (!canUseAssistant(ctx)) {
+  if (!(await canUseAssistant(ctx))) {
     return NextResponse.json({ error: "The travel assistant is not available" }, { status: 403 });
   }
 
@@ -54,7 +54,8 @@ export async function POST(request: Request): Promise<Response> {
   if (!parsed.success) return NextResponse.json({ error: "Invalid request" }, { status: 400 });
 
   const userId = ctx.effectiveUserId;
-  const model = aiModel((await getAiSettings()).model);
+  const settings = await getAiSettings();
+  const model = featureModel(settings, "travel-assistant");
   const history = parsed.data.messages as TravelAssistantMessage[];
   const added: TravelAssistantMessage[] = [];
   // Read before the stream starts: the cookie is the request's.
@@ -71,12 +72,13 @@ export async function POST(request: Request): Promise<Response> {
       converse({
         client: assistantClient(),
         model,
+        effort: featureEffort(settings, "travel-assistant"),
         userId,
         today,
         history,
         added,
         send,
-        // The spend is the admin's, even while they plan someone else's trip.
+        // The spend is the real account's, never the impersonated one's.
         record: (usage, answeredBy) =>
           recordAiUsage({ userId: ctx.realUser.id, feature: "travel-assistant", model: answeredBy, usage }),
         signal: request.signal,

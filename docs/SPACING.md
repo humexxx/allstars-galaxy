@@ -91,7 +91,7 @@ mx-auto flex w-full max-w-7xl flex-1 flex-col gap-6 px-4 py-6 sm:px-8 sm:py-8 lg
 The string is **mobile-first**: the unprefixed step is the phone value and `sm:`
 pins the desktop one. If you ever retune it, step the base down from desktop —
 don't leave a single unprefixed value that phones inherit (see the
-[responsive-ui skill](../.github/skills/responsive-ui/SKILL.md)).
+[responsive-ui skill](../.claude/skills/responsive-ui/SKILL.md)).
 
 ### Where to render it
 
@@ -247,6 +247,11 @@ to another offset.
   toolbar) is the exception and says why. `TooltipContent` takes no pointer
   events on a touch screen: a tap focuses the trigger, which opens the
   tooltip mid-tap over the top of that hit area, and the click went nowhere.
+- **Nothing lifts on hover.** No shadow that appears or deepens, no upward
+  move, no card that scales. A hovered card darkens its ring
+  (`hover:ring-foreground/25`) or tints its background (`hover:bg-muted/40`);
+  a detail inside it may move (the arrow of a link card steps forward, its
+  photo draws nearer inside its clipped frame: the trip cards).
 - **A touch screen never hovers.** A tooltip on something that is not a
   control (a column heading's definition, the focusable `span` that explains
   a disabled button) opens on a tap there, through `TooltipTrigger`; a

@@ -5,6 +5,7 @@ import { Plus, RotateCcw, X } from "lucide-react";
 import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
+import { ConfirmAction } from "@/components/ui/confirm-action";
 import { EmptyState } from "@/components/ui/empty-state";
 import { Field, FieldError } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
@@ -133,7 +134,9 @@ export function FinanceSettings({ milestones }: { milestones: number[] }) {
                   add();
                 }
               }}
-              placeholder="e.g. 250k"
+              name="milestone"
+              autoComplete="off"
+              placeholder="e.g. 250k…"
               aria-label="New milestone"
               aria-invalid={error !== null}
               aria-describedby={error ? "milestone-error" : undefined}
@@ -150,15 +153,17 @@ export function FinanceSettings({ milestones }: { milestones: number[] }) {
               Add
             </Button>
             {!isDefault && (
-              <Button
-                type="button"
-                variant="ghost"
-                disabled={isSaving}
-                onClick={() => save([...DEFAULT_FINANCE_MILESTONES])}
+              <ConfirmAction
+                title="Reset milestones to the defaults?"
+                description="Your current list is replaced on every plan's chart."
+                confirmLabel="Reset"
+                onConfirm={() => save([...DEFAULT_FINANCE_MILESTONES])}
               >
-                <RotateCcw />
-                Reset
-              </Button>
+                <Button type="button" variant="ghost" disabled={isSaving}>
+                  <RotateCcw />
+                  Reset
+                </Button>
+              </ConfirmAction>
             )}
           </div>
           <FieldError id="milestone-error">{error}</FieldError>

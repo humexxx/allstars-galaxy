@@ -18,6 +18,26 @@ const SIGN_X = 58;
 const LOOK: [number, number] = [52, 72];
 
 const ARM_MAP = -72;
+/** The elbow while the map is held up to be read. */
+const FORE_MAP = -24;
+
+const pose = (deg: number, sx = 1, sy = 1): string => `transform: rotate(${deg}deg) scale(${sx}, ${sy})`;
+
+/** A joint through the two hops: bent to push off, tucked in the air, bent again to land. */
+function hopJoint(crouch: number, first: number, second: number): Frame[] {
+  const at = LOOK[0];
+  return [
+    [0, rot(0)],
+    [at + 3.5, rot(0)],
+    [at + 5, rot(crouch)],
+    [at + 8, rot(first)],
+    [at + 11, rot(crouch)],
+    [at + 14, rot(second)],
+    [at + 17, rot(crouch)],
+    [at + 19, rot(0)],
+    [100, rot(0)],
+  ];
+}
 
 /** The route's stops on the map, in the arm's space. */
 const STOPS: [number, number][] = [
@@ -68,6 +88,66 @@ const STYLES = [
     ],
     rot(-58),
   ),
+  loop(
+    "trv-fore",
+    [
+      [0, rot(FORE_MAP)],
+      [14, rot(FORE_MAP)],
+      [18, rot(FORE_MAP - 8)],
+      [22, rot(FORE_MAP)],
+      [34, rot(FORE_MAP)],
+      [38, rot(FORE_MAP - 8)],
+      [42, rot(FORE_MAP)],
+      [LOOK[0], rot(FORE_MAP)],
+      [LOOK[0] + 4, rot(-10)],
+      [LOOK[1], rot(-10)],
+      [LOOK[1] + 5, rot(FORE_MAP)],
+      [100, rot(FORE_MAP)],
+    ],
+    rot(FORE_MAP),
+  ),
+  loop(
+    "trv-far-fore",
+    [
+      [0, rot(-30)],
+      [LOOK[0], rot(-30)],
+      [LOOK[0] + 2, rot(-72)],
+      [LOOK[0] + 4, rot(-2)],
+      [LOOK[0] + 8, rot(-24)],
+      [LOOK[0] + 12, rot(-2)],
+      [LOOK[1], rot(-6)],
+      [LOOK[1] + 5, rot(-30)],
+      [100, rot(-30)],
+    ],
+    rot(-30),
+  ),
+  loop(
+    "trv-body",
+    [
+      [0, pose(1.5)],
+      [16, pose(3, 1.01, 0.99)],
+      [24, pose(1.5)],
+      [36, pose(3, 1.01, 0.99)],
+      [44, pose(1.5)],
+      [LOOK[0], pose(2)],
+      [LOOK[0] + 2, pose(4, 1.03, 0.96)],
+      [LOOK[0] + 4, pose(-5, 0.98, 1.03)],
+      [LOOK[0] + 5, pose(-3, 1.05, 0.93)],
+      [LOOK[0] + 8, pose(-4, 0.97, 1.04)],
+      [LOOK[0] + 11, pose(-3, 1.05, 0.93)],
+      [LOOK[0] + 14, pose(-4, 0.98, 1.03)],
+      [LOOK[0] + 17, pose(-3, 1.04, 0.94)],
+      [LOOK[0] + 19, pose(-3)],
+      [LOOK[1], pose(-3)],
+      [LOOK[1] + 5, pose(1.5)],
+      [100, pose(1.5)],
+    ],
+    "transform-origin: 0px 0px;",
+  ),
+  loop("trv-leg-near", hopJoint(-10, -16, -14)),
+  loop("trv-leg-far", hopJoint(-10, 8, 6)),
+  loop("trv-shin-near", hopJoint(22, 38, 32)),
+  loop("trv-shin-far", hopJoint(22, 34, 28)),
   loop(
     "trv-head",
     [
@@ -159,7 +239,7 @@ function TravelMap(): ReactElement {
       />
       <path d="M-10.5 -17 L8.5 -17 L8.5 1 L-10.5 1 Z" fill="none" />
       <g className="ctxa-loop trv-pin">
-        <g transform="rotate(72)">
+        <g transform={`rotate(${-(ARM_MAP + FORE_MAP)})`}>
           <path d="M0 0 L-2.3 -4 a2.6 2.6 0 1 1 4.6 0 Z" fill="var(--ctxa-shoe)" strokeWidth="1" />
           <circle cx="0" cy="-5.2" r="0.9" fill="var(--ctxa-white)" stroke="none" />
         </g>
@@ -250,7 +330,22 @@ export function TravelScene({ character, className }: { character?: MascotCharac
         <g transform={`translate(${HERO_X} 0)`}>
           <Shadow />
           <g className="ctxa-loop trv-hop">
-            <Hero character={character} face="happy" arm="ctxa-loop trv-arm" farArm="ctxa-loop trv-far" head="ctxa-loop trv-head" tool={<TravelMap />} />
+            <g className="ctxa-loop trv-body">
+              <Hero
+                character={character}
+                face="happy"
+                arm="ctxa-loop trv-arm"
+                farArm="ctxa-loop trv-far"
+                head="ctxa-loop trv-head"
+                nearLeg="ctxa-loop trv-leg-near"
+                farLeg="ctxa-loop trv-leg-far"
+                forearm="ctxa-loop trv-fore"
+                farForearm="ctxa-loop trv-far-fore"
+                nearShin="ctxa-loop trv-shin-near"
+                farShin="ctxa-loop trv-shin-far"
+                tool={<TravelMap />}
+              />
+            </g>
             <g strokeWidth="1.4" {...INK}>
               <circle cx="17" cy="-65" r="1.5" fill="var(--ctxa-white)" />
               <circle cx="21.5" cy="-69.5" r="2.3" fill="var(--ctxa-white)" />

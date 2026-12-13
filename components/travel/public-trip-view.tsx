@@ -133,14 +133,14 @@ export function PublicTripViewRenderer({ view }: { view: PublicTripView }) {
           className="relative min-h-72 w-full bg-muted sm:aspect-21/9 sm:min-h-0"
           style={trip.coverPhotoUrl ? undefined : { backgroundColor: trip.color }}
         >
-          <BannerPhotos slides={bannerSlides({ ...trip, photos })} />
+          <BannerPhotos slides={bannerSlides({ ...trip, photos })} holdParent />
           <div className="absolute inset-0 bg-gradient-to-t from-black/70 via-black/20 to-transparent" />
           <div className="absolute inset-0 flex flex-col justify-between gap-4 p-4 text-white sm:p-6">
             <div className="flex items-start justify-between gap-2">
               {showPrices ? (
                 // Solid, not translucent: the photograph underneath is unknown
                 // and a light-wash cover leaves white text on white.
-                <div className="flex min-w-56 flex-col justify-center rounded-xl bg-black/70 px-3 py-2 ring-1 ring-white/15 backdrop-blur-sm">
+                <div className="flex min-w-44 flex-col justify-center rounded-xl bg-black/70 px-3 py-2 ring-1 ring-white/15 backdrop-blur-sm sm:min-w-56">
                   <Mono className="truncate text-lg font-semibold leading-tight tabular-nums text-white">
                     {moneyRange(estimate.low, estimate.high, trip.currency)}
                   </Mono>
@@ -226,12 +226,15 @@ export function PublicTripViewRenderer({ view }: { view: PublicTripView }) {
                           <li key={item.id} className="flex items-start gap-3 px-2 py-3">
                             <CategoryIcon category={item.category} />
                             <div className="flex min-w-0 flex-1 flex-col gap-0.5">
-                              <div className="flex items-baseline justify-between gap-2">
-                                <Text weight="medium" className="truncate">
+                              <div className="grid grid-cols-[minmax(0,1fr)_auto] items-baseline gap-x-3 gap-y-0.5">
+                                <Text
+                                  weight="medium"
+                                  className="col-span-2 row-start-1 line-clamp-2 break-words sm:col-span-1"
+                                >
                                   {item.title}
                                 </Text>
                                 {item.cost && (
-                                  <span className="shrink-0 text-right">
+                                  <span className="col-start-2 row-start-2 text-right sm:row-span-2 sm:row-start-1">
                                     <Mono className="block whitespace-nowrap text-xs font-medium">
                                       {moneyRange(item.cost.low, item.cost.high, trip.currency)}
                                     </Mono>
@@ -240,8 +243,7 @@ export function PublicTripViewRenderer({ view }: { view: PublicTripView }) {
                                     )}
                                   </span>
                                 )}
-                              </div>
-                              <div className="flex flex-wrap items-center gap-x-3 gap-y-0.5 text-xs text-muted-foreground">
+                              <div className="col-start-1 row-start-2 flex flex-wrap items-center gap-x-3 gap-y-0.5 text-xs text-muted-foreground">
                                 <span>{meta.label}</span>
                                 {(item.fromCode || item.toCode) && (
                                   <Mono className="text-2xs font-medium">
@@ -269,14 +271,16 @@ export function PublicTripViewRenderer({ view }: { view: PublicTripView }) {
                                     href={item.link}
                                     target="_blank"
                                     rel="noopener noreferrer"
+                                    aria-label={`Link for ${item.title} (opens in a new tab)`}
                                     className="inline-flex items-center gap-1 text-primary hover:underline"
                                   >
-                                    <ExternalLink className="size-3" /> Link
+                                    <ExternalLink aria-hidden className="size-3" /> Link
                                   </a>
                                 )}
                               </div>
+                              </div>
                               {item.notes && (
-                                <Text variant="small">{item.notes}</Text>
+                                <Text variant="small" className="break-words">{item.notes}</Text>
                               )}
                               {item.stops.length > 0 && (
                                 <ItemItinerary stops={item.stops} />
@@ -336,7 +340,7 @@ export function PublicTripViewRenderer({ view }: { view: PublicTripView }) {
                   paid, what it is against, and a bar — a number on its own
                   does not say whether it is nearly there or barely started. */}
               <CardContent className="flex flex-col gap-1.5">
-                <div className="flex items-baseline justify-between gap-2">
+                <div className="flex flex-wrap items-baseline justify-between gap-2">
                   <Mono className="text-xl font-semibold tabular-nums sm:text-2xl">
                     {formatTripMoney(scope.paid, trip.currency)}
                   </Mono>

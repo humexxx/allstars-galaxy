@@ -24,6 +24,9 @@ export const bookingHoursSchema = z.object({
 });
 export type BookingHoursData = z.infer<typeof bookingHoursSchema>;
 
+export const bookingDaySchema = bookingHoursSchema.omit({ employeeId: true });
+export type BookingDayData = z.infer<typeof bookingDaySchema>;
+
 export const bookAppointmentSchema = bookingHoursSchema.extend({
   hour: z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/, "Pick a time"),
   comment: z.string().trim().max(300).optional(),
@@ -58,6 +61,6 @@ export type QuoteFoodOrderData = z.infer<typeof quoteFoodOrderSchema>;
 
 export const placeFoodOrderSchema = quoteFoodOrderSchema.extend({
   /** The total the owner confirmed; the order is refused if the store's price moved. */
-  expectedTotal: z.number().nonnegative(),
+  expectedTotal: z.number().positive(),
 });
 export type PlaceFoodOrderData = z.infer<typeof placeFoodOrderSchema>;

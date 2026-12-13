@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { formatColones, formatSlotHour, prettyServiceName } from "./format";
+import { formatColones, formatSlotHour, prettyBarberName, prettyServiceName } from "./format";
 
 describe("integration formatting", () => {
   it("writes colones without decimals", () => {
@@ -18,5 +18,11 @@ describe("integration formatting", () => {
   it("sentence-cases the shop's capitals", () => {
     expect(prettyServiceName("CORTE Y BARBA")).toBe("Corte y barba");
     expect(prettyServiceName("ALISET Y CORTE DE CABELLO")).toBe("Aliset y corte de cabello");
+  });
+
+  it("drops the shop's numbering from a barber's name", () => {
+    expect(prettyBarberName("1-CARLOS")).toBe("Carlos");
+    expect(prettyBarberName("12 - JOSÉ LUIS")).toBe("José luis");
+    expect(prettyBarberName("Minor")).toBe("Minor");
   });
 });

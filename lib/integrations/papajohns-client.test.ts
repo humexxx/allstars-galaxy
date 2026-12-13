@@ -8,6 +8,7 @@ import {
   getMenu,
   login,
   PapaJohnsError,
+  OrderUnconfirmed,
   placeOrder,
   priceCart,
   type OrderRequest,
@@ -218,6 +219,11 @@ describe("priceCart", () => {
     });
   });
 
+  it("does not read a cart without a total as free", async () => {
+    fetchMock.mockResolvedValueOnce(answer(200, { items: [], sub_total: 8980, grand_total: 10880 }));
+    await expect(priceCart(API, 14, [{ type: "PizzaVariant", id: 185, quantity: 2 }])).rejects.toThrow(/without a total/);
+  });
+
   it("refuses a cart the store will not price", async () => {
     fetchMock.mockResolvedValueOnce(answer(400, { code: 1007, message: "Provided parameters doesn't validate" }));
     await expect(priceCart(API, 14, [{ type: "PizzaVariant", id: 1, quantity: 1 }])).rejects.toThrow(Refusal);
@@ -286,5 +292,31 @@ describe("placeOrder", () => {
   it("reports a job that fails", async () => {
     fetchMock.mockResolvedValueOnce(answer(200, { token: "job-1" })).mockResolvedValueOnce(answer(400, { message: "No stock" }));
     await expect(placeOrder(API, REQUEST)).rejects.toThrow(/No stock/);
+  });
+
+  it("keeps following the job through a dropped answer and a busy server", async () => {
+    vi.useFakeTimers();
+    fetchMock
+      .mockResolvedValueOnce(answer(200, { token: "job-1" }))
+      .mockRejectedValueOnce(new Error("socket hang up"))
+      .mockResolvedValueOnce(answer(503, { message: "busy" }))
+      .mockResolvedValueOnce(answer(200, { id: 991, total: 10880 }));
+    const pending = placeOrder(API, REQUEST);
+    await vi.runAllTimersAsync();
+    expect(await pending).toEqual({ orderId: "991", total: 10880 });
+  });
+
+  it("says the order may have gone through when the job never answers", async () => {
+    vi.useFakeTimers();
+    fetchMock.mockResolvedValueOnce(answer(200, { token: "job-1" })).mockImplementation(async () => answer(204));
+    const pending = placeOrder(API, REQUEST);
+    const outcome = expect(pending).rejects.toBeInstanceOf(OrderUnconfirmed);
+    await vi.runAllTimersAsync();
+    await outcome;
+  });
+
+  it("says the order may have gone through when the post itself is lost", async () => {
+    fetchMock.mockRejectedValueOnce(new Error("timeout"));
+    await expect(placeOrder(API, REQUEST)).rejects.toBeInstanceOf(OrderUnconfirmed);
   });
 });

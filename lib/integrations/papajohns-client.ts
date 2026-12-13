@@ -26,6 +26,16 @@ const POLL_TIMEOUT_MS = 60_000;
 
 export class PapaJohnsError extends Error {}
 
+/**
+ * The order was sent and Papa John's never said whether it took it. The owner
+ * has to read this: ordering again could send it twice.
+ */
+export class OrderUnconfirmed extends Refusal {
+  constructor() {
+    super("Papa John's did not confirm the order, so it may have gone through. Check papajohns.cr before ordering again");
+  }
+}
+
 export type PapaJohnsSession = { idToken: string; email: string };
 
 export type PapaJohnsAddress = {
@@ -297,6 +307,8 @@ export async function priceCart(apiBase: string, storeId: number, lines: CartLin
   const body = obj(ok(r, "cart"));
   if (!body) throw new PapaJohnsError("Papa John's priced the cart without a body");
   const priced = list(body.items);
+  const total = num(body.total);
+  if (total <= 0) throw new PapaJohnsError("Papa John's priced the cart without a total");
   return {
     lines: lines.map((l) => {
       const p = priced.find((x) => str(x.menuable_type) === l.type && num(x.menuable_id) === l.id) ?? {};
@@ -311,7 +323,7 @@ export async function priceCart(apiBase: string, storeId: number, lines: CartLin
     subtotal: num(body.subtotal),
     delivery: num(body.delivery),
     discount: num(body.discount),
-    total: num(body.total),
+    total,
     currency: str(body.currency) || "CRC",
   };
 }
@@ -330,8 +342,21 @@ export type OrderRequest = {
  * Places the order, paid at the door, and waits for Papa John's to accept
  * it: the post answers a job token, and the job answers 204 until the order
  * exists. Nothing here pays online.
+ *
+ * Once the post has left, only a plain refusal from Papa John's means the
+ * order does not exist. Everything else is `OrderUnconfirmed`.
  */
 export async function placeOrder(apiBase: string, req: OrderRequest): Promise<PlacedOrder> {
+  try {
+    return await sendOrder(apiBase, req);
+  } catch (err) {
+    if (err instanceof Refusal) throw err;
+    console.error("[papajohns] order left unconfirmed:", err);
+    throw new OrderUnconfirmed();
+  }
+}
+
+async function sendOrder(apiBase: string, req: OrderRequest): Promise<PlacedOrder> {
   const r = await call(`${base(apiBase)}/v1/orders`, {
     method: "POST",
     headers: authed(req.session),
@@ -376,8 +401,9 @@ async function pollOrder(apiBase: string, session: PapaJohnsSession, token: stri
   for (;;) {
     const r = await call(`${base(apiBase)}/v1/orders_job`, {
       headers: { "X-JOB-AUTHORIZATION": token, "X-USER-EMAIL": session.email },
-    });
-    if (r.status !== 204) {
+    }).catch(() => null);
+    const pending = !r || r.status === 204 || r.status === 429 || r.status >= 500;
+    if (r && !pending) {
       if (r.status >= 400) {
         const message = str(obj(r.body)?.message);
         throw new Refusal(`Papa John's did not accept the order${message ? `: ${message}` : ""}`);
@@ -386,9 +412,7 @@ async function pollOrder(apiBase: string, session: PapaJohnsSession, token: stri
       const order = obj(raw.order) ?? raw;
       return { orderId: str(order.id) || str(order.external_id) || null, total: num(order.total) || null };
     }
-    if (Date.now() >= deadline) {
-      throw new PapaJohnsError("Papa John's is still processing the order. Check papajohns.cr before ordering again");
-    }
+    if (Date.now() >= deadline) throw new OrderUnconfirmed();
     await new Promise((resolve) => setTimeout(resolve, POLL_INTERVAL_MS));
   }
 }

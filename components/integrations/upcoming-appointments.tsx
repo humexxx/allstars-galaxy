@@ -34,45 +34,46 @@ export function UpcomingAppointments({ integrationKey, appointments, readOnly = 
   const forget = (appointment: UpcomingAppointment): void => {
     startTransition(async () => {
       await runAction(forgetAppointmentAction({ key: integrationKey, day: appointment.day, hour: appointment.hour }), {
-        success: "Appointment removed from here",
-        failure: "Failed to remove the appointment",
+        success: "Appointment no longer shown",
+        failure: "Failed to stop showing the appointment",
       });
     });
   };
 
   return (
     <ul className="flex flex-col gap-3" aria-label="Upcoming appointments">
-      {appointments.map((appointment) => {
+      {appointments.map((appointment, index) => {
         const when = appointmentWhen(appointment);
         return (
-          <li key={`${appointment.day} ${appointment.hour}`}>
-            <Alert>
+          <li key={`${appointment.day} ${appointment.hour} ${index}`}>
+            <Alert role="status">
               <CalendarCheck />
-              <AlertTitle>Your appointment: {when}</AlertTitle>
+              <AlertTitle>Your appointment</AlertTitle>
               <AlertDescription>
+                <p className="font-medium text-foreground">{when}</p>
                 <p>
                   {prettyServiceName(appointment.serviceName)}
                   {appointment.employeeName ? ` with ${prettyBarberName(appointment.employeeName)}` : ""} ·{" "}
-                  {formatColones(appointment.price)}. The shop emails you the confirmation.
+                  {formatColones(appointment.price)}
                 </p>
                 <div className="mt-2 flex flex-wrap items-center gap-2">
                   {appointment.taskId && (
                     <Button asChild size="sm" variant="outline">
                       <Link href={`/portal/productivity/board?day=${appointment.day}`}>
-                        On your board that day
+                        Open that day&apos;s board
                         <ArrowRight data-icon="inline-end" />
                       </Link>
                     </Button>
                   )}
                   {!readOnly && (
                     <ConfirmAction
-                      title="Remove this appointment from here?"
-                      description={`This only stops showing ${when} here and takes its task off your board. To cancel the appointment itself, contact the barbershop.`}
-                      confirmLabel="Remove"
+                      title="Stop showing this appointment?"
+                      description={`${when} will no longer show here${appointment.taskId ? ", and its task leaves your board" : ""}. The appointment itself stays booked: to cancel it, contact the barbershop.`}
+                      confirmLabel="Stop showing"
                       onConfirm={() => forget(appointment)}
                     >
                       <Button size="sm" variant="ghost" disabled={pending}>
-                        Remove from here
+                        Stop showing
                       </Button>
                     </ConfirmAction>
                   )}

@@ -271,7 +271,6 @@ export async function bookAppointment(
       title: `${prettyServiceName(service.name)} at ${name}, ${formatSlotHour(data.hour)}`,
       description: `${employee ? `With ${prettyBarberName(employee.name)}. ` : ""}Booked from Integrations.`,
       day: data.day,
-      at: new Date(Date.parse(`${data.day}T${data.hour}:00Z`) + provider.timezoneOffset * 60_000),
     });
   } catch (err) {
     console.error("[integrations] appointment not written on the board:", err);

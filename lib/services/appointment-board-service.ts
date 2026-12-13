@@ -5,12 +5,14 @@ import { isModuleEnabled } from "@/lib/services/module-access-service";
 
 /**
  * Writes an appointment as a task on its day's board, in the first column
- * that is not Done. Answers the task's id, or null when the account does not
- * have the board.
+ * that is not Done. The time is in the title and the task has no due date: a
+ * due instant is drawn in the reader's zone, which can be another day than
+ * the shop's. Answers the task's id, or null when the account does not have
+ * the board.
  */
 export async function putAppointmentOnBoard(
   userId: string,
-  appointment: { title: string; description: string; day: string; at: Date }
+  appointment: { title: string; description: string; day: string }
 ): Promise<string | null> {
   if (!(await isModuleEnabled(userId, "board"))) return null;
   const columns = await initializeDefaultColumns(userId);
@@ -22,7 +24,6 @@ export async function putAppointmentOnBoard(
     boardDate: appointment.day,
     title: appointment.title,
     description: appointment.description,
-    dueDate: appointment.at,
     order,
   });
   return task.id;

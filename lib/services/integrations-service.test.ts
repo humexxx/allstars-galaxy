@@ -47,6 +47,7 @@ vi.mock("@/lib/services/appointment-board-service", () => ({
   takeAppointmentOffBoard: vi.fn(),
 }));
 
+import { db } from "@/db";
 import * as bewe from "@/lib/integrations/bewe-client";
 import * as board from "@/lib/services/appointment-board-service";
 import { Refusal } from "@/lib/errors/refusal";
@@ -318,7 +319,7 @@ describe("bookAppointment", () => {
     expect(calls.update[0]).toMatchObject({ lastBookedAt: NOW });
   });
 
-  it("writes the appointment on its day's board, at the shop's own time", async () => {
+  it("writes the appointment on its day's board, with the shop's time in the title", async () => {
     selects.push([connectedRow()]);
     shopAnswers();
     vi.mocked(bewe.book).mockResolvedValueOnce({ bookingId: "bk1" });
@@ -329,7 +330,6 @@ describe("bookAppointment", () => {
       title: "Corte de cabello at Men's Barber Shop, 10:00 AM",
       description: "With Carlos. Booked from Integrations.",
       day: "2026-12-14",
-      at: new Date("2026-12-14T16:00:00Z"),
     });
   });
 
@@ -350,7 +350,20 @@ describe("bookAppointment", () => {
     });
   });
 
-  it("is still a booking when the board or the row cannot be written", async () => {
+  it("is still a booking when the row cannot be written", async () => {
+    selects.push([connectedRow()]);
+    shopAnswers();
+    vi.mocked(bewe.book).mockResolvedValueOnce({ bookingId: "bk1" });
+    vi.mocked(db.update).mockImplementationOnce(() => {
+      throw new Error("connection lost");
+    });
+    const quiet = vi.spyOn(console, "error").mockImplementation(() => {});
+
+    expect(await bookAppointment(USER, data, NOW)).toMatchObject({ bookingId: "bk1", onBoard: true });
+    quiet.mockRestore();
+  });
+
+  it("is still a booking when the board cannot be written", async () => {
     selects.push([connectedRow()]);
     shopAnswers();
     vi.mocked(bewe.book).mockResolvedValueOnce({ bookingId: "bk1" });

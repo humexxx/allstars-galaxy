@@ -25,18 +25,18 @@ describe("UpcomingAppointments", () => {
 
   it("says when it is, what and with whom, and links to that day's board", () => {
     render(<UpcomingAppointments integrationKey={KEY} appointments={[APPOINTMENT]} />);
-    expect(screen.getByText("Your appointment: Mon, Dec 14, 2026 at 3:30 PM")).toBeInTheDocument();
+    expect(screen.getByText("Mon, Dec 14, 2026 at 3:30 PM")).toBeInTheDocument();
     expect(screen.getByText(/Corte y barba with Carlos/)).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: /On your board that day/ })).toHaveAttribute(
+    expect(screen.getByRole("link", { name: /Open that day's board/ })).toHaveAttribute(
       "href",
       "/portal/productivity/board?day=2026-12-14"
     );
-    expect(screen.getByRole("button", { name: "Remove from here" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Stop showing" })).toBeInTheDocument();
   });
 
   it("has no board link without a task, and no remove control when read-only", () => {
     render(<UpcomingAppointments integrationKey={KEY} appointments={[{ ...APPOINTMENT, taskId: null }]} readOnly />);
     expect(screen.queryByRole("link")).not.toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: "Remove from here" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Stop showing" })).not.toBeInTheDocument();
   });
 });

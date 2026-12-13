@@ -18,7 +18,6 @@ const APPOINTMENT = {
   title: "Corte y barba at Men's Barber Shop, 3:30 PM",
   description: "With Carlos. Booked from Integrations.",
   day: "2026-12-14",
-  at: new Date("2026-12-14T21:30:00Z"),
 };
 const column = (id: string, isDone: boolean) =>
   ({ id, isDone }) as Awaited<ReturnType<typeof boardService.initializeDefaultColumns>>[number];
@@ -43,7 +42,6 @@ describe("putAppointmentOnBoard", () => {
       boardDate: "2026-12-14",
       title: APPOINTMENT.title,
       description: APPOINTMENT.description,
-      dueDate: APPOINTMENT.at,
       order: 3,
     });
   });

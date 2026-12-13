@@ -10,8 +10,7 @@ import {
   bookAppointment,
   connectIntegration,
   disconnectIntegration,
-  getBookingEmployees,
-  getBookingSlots,
+  getBookingDay,
   removeIntegration,
 } from "@/lib/services/integrations-service";
 import {
@@ -22,14 +21,14 @@ import {
 } from "@/lib/services/food-order-service";
 import {
   bookAppointmentSchema,
-  bookingHoursSchema,
+  bookingDaySchema,
   connectIntegrationSchema,
   foodOrderSettingsSchema,
   integrationKeySchema,
   placeFoodOrderSchema,
   quoteFoodOrderSchema,
   type BookAppointmentData,
-  type BookingHoursData,
+  type BookingDayData,
   type ConnectIntegrationData,
   type FoodOrderSettingsData,
   type PlaceFoodOrderData,
@@ -37,8 +36,7 @@ import {
 } from "@/schemas/integrations";
 import type {
   BookingConfirmation,
-  BookingEmployeeOption,
-  BookingSlot,
+  BookingDay,
   FoodOrderConfirmation,
   FoodOrderQuote,
   FoodOrderSettings,
@@ -114,24 +112,12 @@ export async function disconnectIntegrationAction(key: string): Promise<ActionRe
   });
 }
 
-export async function getBookingEmployeesAction(
-  key: string,
-  serviceId: string
-): Promise<ActionResult<BookingEmployeeOption[]>> {
+export async function getBookingDayAction(input: BookingDayData): Promise<ActionResult<BookingDay>> {
   return safe(LABEL, async () => {
     await requireModuleContext("integrations");
-    const parsed = bookingHoursSchema.pick({ key: true, serviceId: true }).safeParse({ key, serviceId });
+    const parsed = bookingDaySchema.safeParse(input);
     if (!parsed.success) return { success: false, error: parsed.error.issues[0].message };
-    return { success: true, data: await getBookingEmployees(parsed.data.key, parsed.data.serviceId) };
-  });
-}
-
-export async function getBookingSlotsAction(input: BookingHoursData): Promise<ActionResult<BookingSlot[]>> {
-  return safe(LABEL, async () => {
-    await requireModuleContext("integrations");
-    const parsed = bookingHoursSchema.safeParse(input);
-    if (!parsed.success) return { success: false, error: parsed.error.issues[0].message };
-    return { success: true, data: await getBookingSlots(parsed.data) };
+    return { success: true, data: await getBookingDay(parsed.data) };
   });
 }
 

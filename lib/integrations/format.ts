@@ -18,3 +18,9 @@ export function prettyServiceName(name: string): string {
   const lower = name.toLocaleLowerCase("es");
   return lower.charAt(0).toLocaleUpperCase("es") + lower.slice(1);
 }
+
+/** The shop numbers its barbers and shouts their names: "1-CARLOS" → "Carlos". */
+export function prettyBarberName(name: string): string {
+  const bare = name.replace(/^\s*\d+\s*-\s*/, "").trim() || name.trim();
+  return prettyServiceName(bare);
+}

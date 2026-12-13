@@ -14,10 +14,10 @@ import {
 } from "@/lib/integrations/catalog";
 import { isEncryptionConfigured, openSecret, sealSecret } from "@/lib/integrations/secret-box";
 import { todayInTimeZone } from "@/lib/utils/date";
-import type { BookAppointmentData, BookingHoursData, ConnectIntegrationData } from "@/schemas/integrations";
+import type { BookAppointmentData, BookingDayData, ConnectIntegrationData } from "@/schemas/integrations";
 import type {
   BookingConfirmation,
-  BookingEmployeeOption,
+  BookingDay,
   BookingServiceOption,
   BookingSlot,
   UserIntegration,
@@ -145,11 +145,6 @@ export async function getBookingServices(key: IntegrationKey): Promise<BookingSe
   return services.map(({ id, name, category, minutes, price }) => ({ id, name, category, minutes, price }));
 }
 
-export async function getBookingEmployees(key: IntegrationKey, serviceId: string): Promise<BookingEmployeeOption[]> {
-  beweProvider(key);
-  return bewe.getEmployees(serviceId);
-}
-
 /** The shop's today, and the last day a booking may be asked for. */
 export function bookingWindow(key: IntegrationKey, now: Date = new Date()): { first: string; last: string } {
   const today = todayInTimeZone(beweProvider(key).timeZone, now);
@@ -164,16 +159,25 @@ function assertInWindow(key: IntegrationKey, day: string, now: Date): void {
   if (day > last) throw new Refusal(`Bookings open up to ${BOOKING_HORIZON_DAYS} days ahead`);
 }
 
-export async function getBookingSlots(data: BookingHoursData, now: Date = new Date()): Promise<BookingSlot[]> {
+/**
+ * The shop only says who is free when asked about one barber at a time, so a
+ * day is one question for the shop as a whole and one per barber. A barber
+ * whose answer fails reads as not free; the shop's own answer failing fails.
+ */
+export async function getBookingDay(data: BookingDayData, now: Date = new Date()): Promise<BookingDay> {
   const provider = beweProvider(data.key);
   assertInWindow(data.key, data.day, now);
-  const hours = await bewe.getHours({
-    serviceId: data.serviceId,
-    employeeId: data.employeeId,
-    day: data.day,
-    timezoneOffset: provider.timezoneOffset,
-  });
-  return hours.slots.map(({ hour, price }) => ({ hour, price }));
+  const ask = (employeeId: string | null): Promise<BookingSlot[]> =>
+    bewe
+      .getHours({ serviceId: data.serviceId, employeeId, day: data.day, timezoneOffset: provider.timezoneOffset })
+      .then((hours) => hours.slots.map(({ hour, price }) => ({ hour, price })));
+
+  const [slots, employees] = await Promise.all([ask(null), bewe.getEmployees(data.serviceId)]);
+  if (slots.length === 0) return { slots, barbers: employees.map((e) => ({ ...e, slots: [] })) };
+  const barbers = await Promise.all(
+    employees.map(async (e) => ({ ...e, slots: await ask(e.id).catch((): BookingSlot[] => []) }))
+  );
+  return { slots, barbers };
 }
 
 /**

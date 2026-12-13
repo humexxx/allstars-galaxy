@@ -11,8 +11,7 @@ vi.mock("@/lib/services/integrations-service", () => ({
   removeIntegration: vi.fn(),
   connectIntegration: vi.fn(),
   disconnectIntegration: vi.fn(),
-  getBookingEmployees: vi.fn(),
-  getBookingSlots: vi.fn(),
+  getBookingDay: vi.fn(),
   bookAppointment: vi.fn(),
 }));
 
@@ -30,7 +29,7 @@ import {
   addIntegration,
   bookAppointment,
   connectIntegration,
-  getBookingSlots,
+  getBookingDay,
   removeIntegration,
 } from "@/lib/services/integrations-service";
 
@@ -42,7 +41,7 @@ import {
   addIntegrationAction,
   bookAppointmentAction,
   connectIntegrationAction,
-  getBookingSlotsAction,
+  getBookingDayAction,
   removeIntegrationAction,
 } from "./integrations";
 
@@ -137,11 +136,11 @@ describe("bookAppointmentAction", () => {
   });
 });
 
-describe("getBookingSlotsAction", () => {
+describe("getBookingDayAction", () => {
   it("refuses an id that is not the shop's", async () => {
-    const result = await getBookingSlotsAction({ key: KEY, serviceId: "x", employeeId: null, day: "2026-12-14" } as never);
+    const result = await getBookingDayAction({ key: KEY, serviceId: "x", day: "2026-12-14" } as never);
     expect(result.success).toBe(false);
-    expect(getBookingSlots).not.toHaveBeenCalled();
+    expect(getBookingDay).not.toHaveBeenCalled();
   });
 });
 

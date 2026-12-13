@@ -7,8 +7,8 @@
 Per-account integrations with outside services the owner uses on a routine,
 so the portal can do the chore for them. Each account searches a catalog,
 adds an integration and connects its own account there. The first one books
-a haircut at Men's Barber Shop, San Joaquín de Flores: pick the service,
-barber and day, see the open times, confirm. The second orders the owner's
+a haircut at Men's Barber Shop, San Joaquín de Flores: pick the service
+and day, then a time and a barber who is free that day, confirm. The second orders the owner's
 usual Papa John's (Costa Rica): set the pizzas, address and payment at the
 door once, then "Order now" prices it live and places it after a confirmation
 that shows the total.
@@ -18,20 +18,20 @@ that shows the total.
 - `/portal/integrations/[key]` — one integration: connect the account, then book an appointment or set up and place the usual food order
 
 ## Server actions — `/app/actions/`
-- `integrations.ts` — add / remove, connect / disconnect an account, barbers and open times for a service, `bookAppointmentAction`; `getFoodOrderSetupAction`, `saveFoodOrderSettingsAction`, `quoteFoodOrderAction`, `placeFoodOrderAction` (all owner-only; quote and place take an optional one-off `order` that is never saved)
+- `integrations.ts` — add / remove, connect / disconnect an account, `getBookingDayAction` (a day's open times and which barbers are free on it), `bookAppointmentAction`; `getFoodOrderSetupAction`, `saveFoodOrderSettingsAction`, `quoteFoodOrderAction`, `placeFoodOrderAction` (all owner-only; quote and place take an optional one-off `order` that is never saved)
 
 ## Services — `/lib/services/`
-- `integrations-service.ts` — the account's rows, connecting (checks the login, then seals the password), the booking window, slots and booking; `openCredentials` (the row with its password opened)
+- `integrations-service.ts` — the account's rows, connecting (checks the login, then seals the password), the booking window, a day's slots for the shop and for each barber (`getBookingDay`: one question per barber, the shop has no other way to say who is free) and booking; `openCredentials` (the row with its password opened)
 - `food-order-service.ts` — the Papa John's order: setup (addresses, delivering store, menu), saving the usual order, quoting and placing it
 
 ## Schemas — `/schemas/`
-- `integrations.ts` — `integrationKeySchema`, `connectIntegrationSchema`, `bookingHoursSchema`, `bookAppointmentSchema`, `foodOrderSettingsSchema`, `placeFoodOrderSchema`
+- `integrations.ts` — `integrationKeySchema`, `connectIntegrationSchema`, `bookingHoursSchema`, `bookingDaySchema`, `bookAppointmentSchema`, `foodOrderSettingsSchema`, `placeFoodOrderSchema`
 
 ## Types — `/types/`
 - `integrations.ts` — `UserIntegration` (never the sealed credential), booking options, slots and the confirmation; `FoodOrderSettings`, `FoodOrderSetup`, `FoodOrderQuote`, `FoodOrderConfirmation`
 
 ## Components
-`components/integrations/` — the catalog (one searchable grid of cards, filtered All / Yours), the account connection card, the barbershop booking card and the food order card (client components). The integration page streams the provider's card behind a Suspense fallback shaped like it (`integration-skeletons.tsx`); `loading.tsx` cannot know the provider and shows the booking shape.
+`components/integrations/` — the catalog (one searchable grid of cards, filtered All / Yours), the account connection card, the barbershop booking card and the food order card (client components). Time and barber are chosen together in `slot-time-field.tsx`: a popover with the barbers free that day as filter chips, the hours that have openings, then the start times inside the chosen hour (each naming who is free at it while no barber is chosen), so a day with seventy slots never lists them all at once. The integration page streams the provider's card behind a Suspense fallback shaped like it (`integration-skeletons.tsx`); `loading.tsx` cannot know the provider and shows the booking shape.
 
 ## DB tables — `db/schema.ts`
 - `user_integrations` — one row per account and integration; the provider email and the AES-256-GCM-sealed password, `settings` (jsonb, per provider: the usual food order)

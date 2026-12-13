@@ -1,7 +1,7 @@
 # Finance
 
 > **Status:** Active
-> **Last reviewed:** 2026-12-09
+> **Last reviewed:** 2026-12-13
 
 ## Overview
 Personal financial planning: users build *plans* (scenarios) with incomes,

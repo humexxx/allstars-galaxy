@@ -280,6 +280,18 @@ to another offset.
   from `md` up, floating above the dock's corner on a phone, one copy either
   way. One action per page; secondary actions stay in the header. A sheet's
   submit row that can scroll away is `max-sm:sticky max-sm:bottom-0`.
+- **A calendar on a phone is a month to pick from, not to read.** A 45px
+  cell cannot hold a name and an amount, so a narrow calendar shows the day
+  number and a mark that something is there (a dot per kind, a tint for a
+  result), and the picked day is written out in full under the month, each
+  entry a full-width row with its actions (`DayAgenda` in
+  `components/finance/plan-calendar.tsx`, the day list in
+  `components/travel/trip-calendar.tsx`, the day card first in the trading
+  journal). The wide calendar keeps its chips and bars.
+- **A chart's readout does not sit under the finger.** `ChartTooltip`
+  (`components/ui/chart.tsx`) pins itself to the top of the chart on a coarse
+  pointer; under a mouse it follows the cursor as before. Use it for every
+  recharts tooltip rather than the library's own.
 - **A popover fits the screen.** `PopoverContent` caps itself at the room
   Radix measures on its side and scrolls past it; a `Command` inside gives
   way in its list. A month calendar is taller than a phone held sideways.

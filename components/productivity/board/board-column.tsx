@@ -124,7 +124,7 @@ export function BoardColumn({
                   setRenaming(false);
                 }
               }}
-              className="h-8 w-40"
+              className="h-8 w-40 max-sm:h-9"
               aria-label="Rename column"
             />
           ) : (

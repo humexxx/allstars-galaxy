@@ -152,7 +152,7 @@ export function SignupForm({
             Google
           </Button>
           <FieldDescription className="px-6 text-center">
-            Already have an account? <Link href={loginHref}>Log in</Link>
+            Already have an account? <Link href={loginHref} className="relative pointer-coarse:after:absolute pointer-coarse:after:inset-x-0 pointer-coarse:after:-inset-y-2">Log in</Link>
           </FieldDescription>
         </Field>
       </FieldGroup>

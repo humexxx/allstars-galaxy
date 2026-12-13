@@ -1,7 +1,7 @@
 # Integrations
 
 > **Status:** Active
-> **Last reviewed:** 2026-12-11
+> **Last reviewed:** 2026-12-13
 
 ## Overview
 Per-account integrations with outside services the owner uses on a routine,
@@ -44,4 +44,5 @@ that shows the total.
 - Connecting, booking and removing refuse while an admin impersonates: a credential and a booking are the owner's own.
 - "Today" for a booking is the shop's (`America/Costa_Rica`), not the reader's; bookings open 60 days ahead.
 - Papa John's Costa Rica has no public API either: `lib/integrations/papajohns-client.ts` makes the calls papajohns.cr makes (read from its bundle, December 2026). Sign-in is AWS Cognito's `USER_PASSWORD_AUTH` with the site's app client, so only an email-and-password account connects, not Google or Facebook sign-in. The store is the one that delivers to the saved address; its menu and the cart are priced by `api.papajohns.cr`.
+- An order cannot leave twice. The row is stamped before the post, and only while no order left in the last two minutes (`ORDER_COOLDOWN_MS`). After the post, only a plain refusal from Papa John's means the order does not exist and puts the stamp back; a lost answer, a job that never settles or a busy server is `OrderUnconfirmed`, a refusal that tells the owner to check papajohns.cr before ordering again. A cart priced without a total is an error, never ₡0.
 - Placing an order is fail-closed behind `PAPAJOHNS_ORDERS_ENABLED=true`; without it the card prices and confirms but sends nothing. Placing re-prices and refuses if the total moved from the one the owner confirmed. Payment is only ever at the door (cash, or a card machine where the store has one); nothing pays online. `PAPAJOHNS_API_BASE_URL` / `PAPAJOHNS_COGNITO_URL` point it at a stand-in.

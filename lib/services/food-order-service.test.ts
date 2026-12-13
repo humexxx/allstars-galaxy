@@ -2,10 +2,12 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const selects: unknown[][] = [];
 const updates: unknown[] = [];
+let claims: unknown[] = [{ id: "row-1" }];
 
 function chain(rows: unknown[]) {
   const c: Record<string, unknown> = {};
   for (const m of ["from", "where", "orderBy"]) c[m] = vi.fn(() => c);
+  c.returning = vi.fn(() => Promise.resolve(claims));
   c.set = vi.fn((v: unknown) => {
     updates.push(v);
     return c;
@@ -21,7 +23,8 @@ vi.mock("@/db", () => ({
   },
 }));
 
-vi.mock("@/lib/integrations/papajohns-client", () => ({
+vi.mock("@/lib/integrations/papajohns-client", async (actual) => ({
+  OrderUnconfirmed: (await actual<typeof import("@/lib/integrations/papajohns-client")>()).OrderUnconfirmed,
   login: vi.fn(),
   getMe: vi.fn(),
   getAddresses: vi.fn(),
@@ -61,14 +64,14 @@ const CART = {
   currency: "CRC",
 };
 
-function row(settings: unknown = { addressId: 7, lines: LINES, payment: "cash" }) {
+function row(settings: unknown = { addressId: 7, lines: LINES, payment: "cash" }, lastBookedAt: Date | null = null) {
   return {
     id: "row-1",
     userId: USER,
     integrationKey: KEY,
     accountEmail: "j@example.com",
     credentialsSealed: sealSecret("pw"),
-    lastBookedAt: null,
+    lastBookedAt,
     settings,
     createdAt: new Date(),
     updatedAt: new Date(),
@@ -89,6 +92,7 @@ beforeEach(() => {
 afterEach(() => {
   selects.length = 0;
   updates.length = 0;
+  claims = [{ id: "row-1" }];
   vi.clearAllMocks();
   vi.unstubAllEnvs();
 });
@@ -192,6 +196,35 @@ describe("placeFoodOrder", () => {
     selects.push([row()]);
     await expect(placeFoodOrder(USER, { key: KEY, expectedTotal: 9000 }, NOW)).rejects.toThrow(/price changed/);
     expect(pj.placeOrder).not.toHaveBeenCalled();
+  });
+
+  it("sends nothing while an order left the account moments ago", async () => {
+    vi.stubEnv("PAPAJOHNS_ORDERS_ENABLED", "true");
+    selects.push([row()]);
+    claims = [];
+    await expect(placeFoodOrder(USER, { key: KEY, expectedTotal: 10880 }, NOW)).rejects.toThrow(/two minutes ago/);
+    expect(pj.placeOrder).not.toHaveBeenCalled();
+  });
+
+  it("puts the stamp back when Papa John's plainly refuses the order", async () => {
+    vi.stubEnv("PAPAJOHNS_ORDERS_ENABLED", "true");
+    const before = new Date("2026-12-01T18:00:00Z");
+    selects.push([row(undefined, before)]);
+    vi.mocked(pj.placeOrder).mockRejectedValueOnce(new Refusal("Papa John's refused the order: Store closed"));
+    await expect(placeFoodOrder(USER, { key: KEY, expectedTotal: 10880 }, NOW)).rejects.toThrow(/Store closed/);
+    expect(updates).toHaveLength(2);
+    expect(updates[1]).toMatchObject({ lastBookedAt: before });
+  });
+
+  it("keeps the stamp and tells the owner when the order was never confirmed", async () => {
+    vi.stubEnv("PAPAJOHNS_ORDERS_ENABLED", "true");
+    selects.push([row()]);
+    vi.mocked(pj.placeOrder).mockRejectedValueOnce(new pj.OrderUnconfirmed());
+    const attempt = placeFoodOrder(USER, { key: KEY, expectedTotal: 10880 }, NOW);
+    await expect(attempt).rejects.toBeInstanceOf(Refusal);
+    await expect(attempt).rejects.toThrow(/may have gone through/);
+    expect(updates).toHaveLength(1);
+    expect(updates[0]).toMatchObject({ lastBookedAt: NOW });
   });
 
   it("refuses an account without a phone number", async () => {

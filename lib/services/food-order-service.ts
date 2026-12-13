@@ -1,6 +1,6 @@
 import "server-only";
 
-import { eq } from "drizzle-orm";
+import { and, eq, isNull, lt, or } from "drizzle-orm";
 
 import { db } from "@/db";
 import { userIntegrations } from "@/db/schema";
@@ -25,6 +25,9 @@ import type {
  * server, so a copy of the app that is only being tried out can price and
  * confirm an order but never send one.
  */
+
+/** How long after an order was sent the same account may not send another. */
+export const ORDER_COOLDOWN_MS = 2 * 60_000;
 
 type PapaJohnsProvider = Extract<ReturnType<typeof definition>["provider"], { kind: "papajohns-order" }>;
 
@@ -64,13 +67,14 @@ export function readSettings(raw: unknown): FoodOrderSettings {
 async function signIn(userId: string, key: IntegrationKey): Promise<{
   p: PapaJohnsProvider;
   rowId: string;
+  lastOrderedAt: Date | null;
   settings: FoodOrderSettings;
   session: papajohns.PapaJohnsSession;
 }> {
   const p = provider(key);
   const { row, email, password } = await openCredentials(userId, key);
   const session = await papajohns.login(p.cognitoClientId, email, password);
-  return { p, rowId: row.id, settings: readSettings(row.settings), session };
+  return { p, rowId: row.id, lastOrderedAt: row.lastBookedAt, settings: readSettings(row.settings), session };
 }
 
 /** The saved address, falling back to the account's first one. */
@@ -112,6 +116,7 @@ export async function saveFoodOrderSettings(userId: string, data: FoodOrderSetti
 type Prepared = {
   quote: FoodOrderQuote;
   rowId: string;
+  lastOrderedAt: Date | null;
   p: PapaJohnsProvider;
   session: papajohns.PapaJohnsSession;
   store: papajohns.PapaJohnsStore;
@@ -122,7 +127,7 @@ type Prepared = {
 /** Prices the saved order, or `order` in its place when it is changed for this time only. */
 async function prepare(userId: string, key: IntegrationKey, order?: FoodOrderSettings): Promise<Prepared> {
   const signedIn = await signIn(userId, key);
-  const { p, rowId, session } = signedIn;
+  const { p, rowId, lastOrderedAt, session } = signedIn;
   const settings = order ?? signedIn.settings;
   if (!settings.lines.length) throw new Refusal("Set up your usual order first");
   const addresses = await papajohns.getAddresses(p.apiBase, session);
@@ -138,6 +143,7 @@ async function prepare(userId: string, key: IntegrationKey, order?: FoodOrderSet
   const cart = await papajohns.priceCart(p.apiBase, store.id, settings.lines);
   return {
     rowId,
+    lastOrderedAt,
     p,
     session,
     store,
@@ -165,6 +171,11 @@ export async function quoteFoodOrder(userId: string, data: QuoteFoodOrderData): 
 /**
  * Prices the order again and places it only at the total the owner saw: a
  * price that moved in between is a refusal, never a surprise charge.
+ *
+ * The row is stamped before the order leaves, and only while no order left
+ * in the last `ORDER_COOLDOWN_MS`: a second click, a second tab or a retry
+ * after an unconfirmed order cannot send it twice. A plain refusal from Papa
+ * John's puts the stamp back; an unconfirmed order keeps it.
  */
 export async function placeFoodOrder(
   userId: string,
@@ -181,19 +192,42 @@ export async function placeFoodOrder(
   const user = await papajohns.getMe(prepared.p.apiBase, prepared.session);
   if (!user.phone) throw new Refusal("Your Papa John's account has no phone number. Add one on papajohns.cr first");
 
-  const placed = await papajohns.placeOrder(prepared.p.apiBase, {
-    session: prepared.session,
-    user,
-    store: prepared.store,
-    address: prepared.address,
-    cart: prepared.cart,
-    paymentMethod: prepared.quote.payment,
-  });
-
-  await db
+  const claimed = await db
     .update(userIntegrations)
     .set({ lastBookedAt: now, updatedAt: now })
-    .where(eq(userIntegrations.id, prepared.rowId));
+    .where(
+      and(
+        eq(userIntegrations.id, prepared.rowId),
+        or(
+          isNull(userIntegrations.lastBookedAt),
+          lt(userIntegrations.lastBookedAt, new Date(now.getTime() - ORDER_COOLDOWN_MS))
+        )
+      )
+    )
+    .returning({ id: userIntegrations.id });
+  if (!claimed.length) {
+    throw new Refusal("An order left this account less than two minutes ago. Check papajohns.cr before ordering again");
+  }
+
+  let placed: papajohns.PlacedOrder;
+  try {
+    placed = await papajohns.placeOrder(prepared.p.apiBase, {
+      session: prepared.session,
+      user,
+      store: prepared.store,
+      address: prepared.address,
+      cart: prepared.cart,
+      paymentMethod: prepared.quote.payment,
+    });
+  } catch (err) {
+    if (err instanceof Refusal && !(err instanceof papajohns.OrderUnconfirmed)) {
+      await db
+        .update(userIntegrations)
+        .set({ lastBookedAt: prepared.lastOrderedAt, updatedAt: now })
+        .where(eq(userIntegrations.id, prepared.rowId));
+    }
+    throw err;
+  }
 
   return { orderId: placed.orderId, total: placed.total ?? prepared.cart.total, address: prepared.address.textAddress };
 }

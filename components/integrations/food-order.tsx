@@ -35,6 +35,7 @@ import type {
   FoodOrderSettings,
   FoodOrderSetup,
 } from "@/types/integrations";
+import { cn } from "@/lib/utils";
 
 type Props = {
   integrationKey: IntegrationKey;
@@ -206,9 +207,9 @@ export function FoodOrder({ integrationKey, setup, ordersEnabled }: Props): Reac
             const found = findOption(menu, line);
             const key = lineKey(line);
             return (
-              <li key={key} className="flex items-center gap-3 py-2">
+              <li key={key} className="flex flex-wrap items-center justify-end gap-x-3 gap-y-1 py-2">
                 <Pizza className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
-                <div className="min-w-0 flex-1">
+                <div className={cn("min-w-0 flex-1", editing && "basis-4/5 sm:basis-0")}>
                   <Text className="truncate text-sm font-medium">
                     {found ? found.product.name : "No longer on the menu"}
                   </Text>

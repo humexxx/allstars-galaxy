@@ -58,6 +58,6 @@ export type QuoteFoodOrderData = z.infer<typeof quoteFoodOrderSchema>;
 
 export const placeFoodOrderSchema = quoteFoodOrderSchema.extend({
   /** The total the owner confirmed; the order is refused if the store's price moved. */
-  expectedTotal: z.number().nonnegative(),
+  expectedTotal: z.number().positive(),
 });
 export type PlaceFoodOrderData = z.infer<typeof placeFoodOrderSchema>;

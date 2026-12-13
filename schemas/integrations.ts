@@ -33,6 +33,26 @@ export const bookAppointmentSchema = bookingHoursSchema.extend({
 });
 export type BookAppointmentData = z.infer<typeof bookAppointmentSchema>;
 
+const slotHourSchema = z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/);
+
+/** A remembered booking, as stored in the integration's settings. */
+export const upcomingAppointmentSchema = z.object({
+  bookingId: z.string().nullable(),
+  serviceName: z.string(),
+  employeeName: z.string().nullable(),
+  day: isoDateSchema,
+  hour: slotHourSchema,
+  price: z.number(),
+  taskId: z.string().nullable(),
+});
+
+export const forgetAppointmentSchema = z.object({
+  key: integrationKeySchema,
+  day: isoDateSchema,
+  hour: slotHourSchema,
+});
+export type ForgetAppointmentData = z.infer<typeof forgetAppointmentSchema>;
+
 const foodOrderLineSchema = z.object({
   type: z.enum(["PizzaVariant", "ComplementVariant", "Complement"]),
   id: z.number().int().positive(),

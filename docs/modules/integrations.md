@@ -18,14 +18,15 @@ that shows the total.
 - `/portal/integrations/[key]` — one integration: connect the account, then book an appointment or set up and place the usual food order
 
 ## Server actions — `/app/actions/`
-- `integrations.ts` — add / remove, connect / disconnect an account, `getBookingDayAction` (a day's open times and which barbers are free on it), `bookAppointmentAction`; `getFoodOrderSetupAction`, `saveFoodOrderSettingsAction`, `quoteFoodOrderAction`, `placeFoodOrderAction` (all owner-only; quote and place take an optional one-off `order` that is never saved)
+- `integrations.ts` — add / remove, connect / disconnect an account, `getBookingDayAction` (a day's open times and which barbers are free on it), `bookAppointmentAction`, `forgetAppointmentAction` (stops showing a remembered booking and takes its task off the board; cancels nothing at the shop); `getFoodOrderSetupAction`, `saveFoodOrderSettingsAction`, `quoteFoodOrderAction`, `placeFoodOrderAction` (all owner-only; quote and place take an optional one-off `order` that is never saved)
 
 ## Services — `/lib/services/`
 - `integrations-service.ts` — the account's rows, connecting (checks the login, then seals the password), the booking window, a day's slots for the shop and for each barber (`getBookingDay`: one question per barber, the shop has no other way to say who is free) and booking; `openCredentials` (the row with its password opened)
+- `appointment-board-service.ts` — writes a booked appointment as a task on its day's board (first column that is not Done), only for an account that has the board, and removes it
 - `food-order-service.ts` — the Papa John's order: setup (addresses, delivering store, menu), saving the usual order, quoting and placing it
 
 ## Schemas — `/schemas/`
-- `integrations.ts` — `integrationKeySchema`, `connectIntegrationSchema`, `bookingHoursSchema`, `bookingDaySchema`, `bookAppointmentSchema`, `foodOrderSettingsSchema`, `placeFoodOrderSchema`
+- `integrations.ts` — `integrationKeySchema`, `connectIntegrationSchema`, `bookingHoursSchema`, `bookingDaySchema`, `bookAppointmentSchema`, `upcomingAppointmentSchema`, `forgetAppointmentSchema`, `foodOrderSettingsSchema`, `placeFoodOrderSchema`
 
 ## Types — `/types/`
 - `integrations.ts` — `UserIntegration` (never the sealed credential), booking options, slots and the confirmation; `FoodOrderSettings`, `FoodOrderSetup`, `FoodOrderQuote`, `FoodOrderConfirmation`
@@ -44,5 +45,6 @@ that shows the total.
 - Connecting, booking and removing refuse while an admin impersonates: a credential and a booking are the owner's own.
 - "Today" for a booking is the shop's (`America/Costa_Rica`), not the reader's; bookings open 60 days ahead.
 - Papa John's Costa Rica has no public API either: `lib/integrations/papajohns-client.ts` makes the calls papajohns.cr makes (read from its bundle, December 2026). Sign-in is AWS Cognito's `USER_PASSWORD_AUTH` with the site's app client, so only an email-and-password account connects, not Google or Facebook sign-in. The store is the one that delivers to the saved address; its menu and the cart are priced by `api.papajohns.cr`.
+- A booking made from here is remembered in the row's `settings.appointments` (no table of its own) until its day has passed at the shop, and written as a task on that day's board. `UserIntegration.upcoming` carries the ones still ahead: the integration page shows each above the booking form (`upcoming-appointments.tsx`) and the catalog card says when the next one is. The shop's record is the truth: one cancelled there keeps showing until its day passes or the owner removes it here. Nothing after the shop accepted the booking may read as a failure, so the board and the row are written best-effort.
 - An order cannot leave twice. The row is stamped before the post, and only while no order left in the last two minutes (`ORDER_COOLDOWN_MS`). After the post, only a plain refusal from Papa John's means the order does not exist and puts the stamp back; a lost answer, a job that never settles or a busy server is `OrderUnconfirmed`, a refusal that tells the owner to check papajohns.cr before ordering again. A cart priced without a total is an error, never ₡0.
 - Placing an order is fail-closed behind `PAPAJOHNS_ORDERS_ENABLED=true`; without it the card prices and confirms but sends nothing. Placing re-prices and refuses if the total moved from the one the owner confirmed. Payment is only ever at the door (cash, or a card machine where the store has one); nothing pays online. `PAPAJOHNS_API_BASE_URL` / `PAPAJOHNS_COGNITO_URL` point it at a stand-in.

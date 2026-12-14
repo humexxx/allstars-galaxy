@@ -32,6 +32,8 @@ export type NavLeaf = {
   title: string;
   url: string;
   icon: LucideIcon;
+  /** The word the phone's tab dock has room for, where the title is too long. */
+  short?: string;
   /** Renders disabled ("Coming soon") wherever it's shown. */
   disabled?: boolean;
 };
@@ -55,20 +57,20 @@ export const PORTAL_NAV: NavSection[] = [
     items: [
       { title: "Plans", url: "/portal/finance/plans", icon: ChartSpline },
       { title: "Portfolio", url: "/portal/finance/portfolio", icon: PieChart },
-      { title: "Trading Journal", url: "/portal/finance/trading", icon: CandlestickChart },
+      { title: "Trading Journal", short: "Journal", url: "/portal/finance/trading", icon: CandlestickChart },
     ],
   },
   {
     label: "Productivity",
     items: [
       { title: "Board", url: "/portal/productivity/board", icon: Kanban },
-      { title: "Road Paths", url: "/portal/productivity/road-paths", icon: Route },
+      { title: "Road Paths", short: "Paths", url: "/portal/productivity/road-paths", icon: Route },
     ],
   },
   {
     label: "Entertainment",
     items: [
-      { title: "Travel Planner", url: "/portal/entertainment/travel-planner", icon: Plane },
+      { title: "Travel Planner", short: "Travel", url: "/portal/entertainment/travel-planner", icon: Plane },
       { title: "Sports", url: "/portal/entertainment/sports", icon: Trophy },
     ],
   },
@@ -78,7 +80,7 @@ export const PORTAL_NAV: NavSection[] = [
   },
   {
     label: "Automation",
-    items: [{ title: "Integrations", url: "/portal/integrations", icon: Plug }],
+    items: [{ title: "Integrations", short: "Apps", url: "/portal/integrations", icon: Plug }],
   },
   {
     label: "Admin",
@@ -86,7 +88,7 @@ export const PORTAL_NAV: NavSection[] = [
     items: [
       { title: "More apps", url: "/portal/more-apps", icon: AppWindow },
       { title: "Users", url: "/portal/admin/users", icon: Users },
-      { title: "Transactions", url: "/portal/admin/transactions", icon: ArrowLeftRight },
+      { title: "Transactions", short: "Moves", url: "/portal/admin/transactions", icon: ArrowLeftRight },
     ],
   },
 ];
@@ -128,4 +130,23 @@ export function visibleSections(
 export function isNavLeafActive(pathname: string, url: string): boolean {
   if (url === "/portal") return pathname === "/portal";
   return pathname === url || pathname.startsWith(`${url}/`);
+}
+
+/** How many pages the phone's dock shows between Home and Menu. */
+export const DOCK_SLOTS = 3;
+
+/**
+ * The pages the phone's dock offers between Home and Menu: the pages of the
+ * area the reader is in, so what sits beside the current page is one tap of
+ * the thumb away, then the first page of each other area to fill the row.
+ */
+export function dockItems(sections: readonly NavSection[], pathname: string): NavLeaf[] {
+  const open = sections.filter((section) => section.label && !section.disabled);
+  const usable = (item: NavLeaf): boolean => !item.disabled;
+  const area = open.find((section) => section.items.some((item) => isNavLeafActive(pathname, item.url)));
+  const fill = open.filter((section) => !section.adminOnly).flatMap((section) => section.items.filter(usable).slice(0, 1));
+  const seen = new Set<string>();
+  return [...(area?.items.filter(usable) ?? []), ...fill]
+    .filter((item) => (seen.has(item.url) ? false : (seen.add(item.url), true)))
+    .slice(0, DOCK_SLOTS);
 }

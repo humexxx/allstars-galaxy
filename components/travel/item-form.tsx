@@ -873,7 +873,7 @@ export function ItemForm({
         </div>
       </Tabs>
 
-      <div className="flex items-center justify-between gap-2">
+      <div className="flex items-center justify-between gap-2 max-sm:sticky max-sm:bottom-0 max-sm:z-10 max-sm:-mx-6 max-sm:-mb-6 max-sm:border-t max-sm:bg-popover max-sm:px-6 max-sm:pt-3 max-sm:pb-safe-4">
         {/* Removing an item is something you decide once you are looking at
             it, which is exactly here. It used to live in a menu that only
             appeared on hover, and holding space for that menu is what kept

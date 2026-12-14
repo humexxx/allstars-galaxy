@@ -409,7 +409,7 @@ export function PlanSheetCard({
                 </Text>
               )}
             </div>
-            <div className="flex items-center gap-2">
+            <div className="flex flex-wrap items-center gap-2">
               {sheet.pendingCount > 0 && !needsGoogle && (
                 <Button type="button" size="sm" onClick={() => void openReview(planId)} disabled={busy}>
                   Review {sheet.pendingCount} change{sheet.pendingCount === 1 ? "" : "s"}

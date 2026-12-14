@@ -19,7 +19,7 @@ import {
   TooltipContent,
   TooltipTrigger,
 } from "@/components/ui/tooltip";
-import { Mono, Text } from "@/components/ui/typography";
+import { Heading, Mono, Text } from "@/components/ui/typography";
 import { cn } from "@/lib/utils";
 import { moneyRange } from "@/lib/travel/format";
 import { formatMonthLong, formatWeekdayDay } from "@/lib/utils/date";
@@ -237,6 +237,29 @@ function MonthCalendar({
   // with the arrows is shown whole, it was asked for — and never a week with
   // something on it, in the trip or not.
   const [wholeMonth, setWholeMonth] = useState(false);
+
+  // A phone's bar holds about five letters. The day it is tapped on is
+  // written out under the month: every item on it, whole, with its price.
+  const [picked, setPickedDay] = useState(startDate);
+  // A month reached with the arrows has no picked day in it yet: its first
+  // day of the trip, or its first day, stands in until one is tapped.
+  const pickedDay = useMemo(() => {
+    const shown = laidOut.flatMap(({ week }) => week);
+    if (shown.includes(picked)) return picked;
+    const inMonth = shown.filter((day) => day.slice(0, 7) === month);
+    return inMonth.find((day) => day >= startDate && day <= (endDate ?? startDate)) ?? inMonth[0] ?? picked;
+  }, [laidOut, picked, month, startDate, endDate]);
+  const pickedItems = useMemo(() => {
+    const row = laidOut.find(({ week }) => week.includes(pickedDay));
+    if (!row) return [];
+    const index = row.week.indexOf(pickedDay);
+    const seen = new Set<string>();
+    return row.segments.filter((seg) => {
+      if (index < seg.start || index >= seg.start + seg.span || seen.has(seg.item.id)) return false;
+      seen.add(seg.item.id);
+      return true;
+    });
+  }, [laidOut, pickedDay]);
   const monthHeading = useRef<HTMLDivElement>(null);
   const quiet = (week: string[], segments: unknown[]) =>
     segments.length === 0 && (week[6] < startDate || week[0] > tripEnd);
@@ -350,23 +373,37 @@ function MonthCalendar({
                       // A computed layout, not a spacing choice — see the
                       // constants above.
                       style={{ minHeight: cellHeight }}
+                      onClick={() => setPickedDay(day)}
                       className={cn(
                         "flex flex-col rounded-md border p-1",
                         inTrip(day) ? "bg-card" : "bg-muted/30",
+                        day === pickedDay && "max-sm:border-primary/60 max-sm:bg-primary/5",
                         day === today && "ring-2 ring-primary/40",
                         day === overDay && "bg-primary/10 ring-2 ring-primary"
                       )}
                     >
-                      <Mono
-                        className={cn(
-                          "text-2xs tabular-nums",
-                          !thisMonth && "text-muted-foreground/50",
-                          thisMonth && inTrip(day) && "font-medium",
-                          thisMonth && !inTrip(day) && "text-muted-foreground"
-                        )}
+                      {/* The number is the day's own control for a screen
+                          reader's touch: the cell around it holds the bars,
+                          which are controls themselves. Out of the tab order,
+                          where it would add a stop per day on a desktop. */}
+                      <button
+                        type="button"
+                        tabIndex={-1}
+                        aria-pressed={day === pickedDay}
+                        aria-label={dayLabel(day)}
+                        className="self-start rounded-sm outline-none"
                       >
-                        {Number(day.slice(-2))}
-                      </Mono>
+                        <Mono
+                          className={cn(
+                            "text-2xs tabular-nums",
+                            !thisMonth && "text-muted-foreground/50",
+                            thisMonth && inTrip(day) && "font-medium",
+                            thisMonth && !inTrip(day) && "text-muted-foreground"
+                          )}
+                        >
+                          {Number(day.slice(-2))}
+                        </Mono>
+                      </button>
                     </div>
                   );
                 })}
@@ -413,6 +450,11 @@ function MonthCalendar({
                             readOnly ? seg.item.title : `Edit ${seg.item.title}`
                           }
                           onClick={edit ? () => edit.open(seg.item.id) : undefined}
+                          onPointerDown={(e) => {
+                            const box = e.currentTarget.getBoundingClientRect();
+                            const into = Math.floor(((e.clientX - box.left) / box.width) * seg.span);
+                            setPickedDay(week[seg.start + Math.min(Math.max(into, 0), seg.span - 1)]);
+                          }}
                           onKeyDown={
                             edit
                               ? (e) => {
@@ -537,6 +579,55 @@ function MonthCalendar({
             Show all of {formatMonthLong(`${month}-01`)}
           </Button>
         )}
+
+        <section aria-label="Items on the selected day" className="mt-2 flex flex-col gap-1 border-t pt-3 sm:hidden">
+          <Heading level="h6" as="h3" aria-live="polite">
+            {dayLabel(pickedDay)}
+          </Heading>
+          {pickedItems.length === 0 ? (
+            <Text variant="small">Nothing planned on this day.</Text>
+          ) : (
+            <ul className="flex flex-col">
+              {pickedItems.map((seg) => {
+                const meta = categoryMeta(seg.item.category);
+                const price = prices.get(seg.item.id);
+                const full = byId.get(seg.item.id);
+                const through =
+                  full?.endsOn && full.endsOn !== full.scheduledOn
+                    ? `${dayLabel(full.scheduledOn)} – ${dayLabel(full.endsOn)}`
+                    : meta.label;
+                const row = (
+                  <>
+                    <span aria-hidden className={cn("grid size-8 shrink-0 place-items-center rounded-lg", meta.tint)}>
+                      <meta.Icon className="size-4" />
+                    </span>
+                    <span className="flex min-w-0 flex-1 flex-col">
+                      <span className="truncate text-sm font-medium">{seg.item.title}</span>
+                      <span className="truncate text-2xs text-muted-foreground">{through}</span>
+                    </span>
+                    {price && <Mono className="shrink-0 text-sm">{price}</Mono>}
+                  </>
+                );
+                return (
+                  <li key={seg.item.id}>
+                    {edit ? (
+                      <button
+                        type="button"
+                        aria-label={`Edit ${seg.item.title}`}
+                        onClick={() => edit.open(seg.item.id)}
+                        className="flex min-h-12 w-full cursor-pointer items-center gap-3 rounded-lg px-1 text-left outline-none hover:bg-muted/40 focus-visible:ring-2 focus-visible:ring-ring"
+                      >
+                        {row}
+                      </button>
+                    ) : (
+                      <div className="flex min-h-12 items-center gap-3 px-1">{row}</div>
+                    )}
+                  </li>
+                );
+              })}
+            </ul>
+          )}
+        </section>
       </CardContent>
 
       {children}

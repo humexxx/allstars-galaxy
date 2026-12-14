@@ -15,6 +15,7 @@ import { requireModulePage } from "@/lib/services/module-access-service";
 import { getRoadPathDetail, getUserRoadPaths } from "@/lib/services/road-path-service";
 import { idSchema } from "@/schemas/common";
 import { getRequestTimeZone, getRequestTodayIso } from "@/lib/utils/request-today";
+import { ThumbBar } from "@/components/portal/thumb-bar";
 
 export const metadata: Metadata = {
   title: "Road Paths",
@@ -57,7 +58,13 @@ export default async function RoadPathsPage({
     <>
       <PageHeader
         title="Road paths"
-        actions={roadPaths.length > 0 ? <RoadPathDialog /> : undefined}
+        actions={
+          roadPaths.length > 0 ? (
+            <ThumbBar>
+              <RoadPathDialog />
+            </ThumbBar>
+          ) : undefined
+        }
       />
       {roadPaths.length === 0 ? (
         <EmptyState

@@ -1,11 +1,11 @@
 "use client";
 
 import { useEffect, type ReactNode, type RefObject } from "react";
-import { SquarePen, X } from "lucide-react";
+import { ChevronDown, SquarePen, X } from "lucide-react";
 import { Dialog as DialogPrimitive } from "radix-ui";
 
 import { Button } from "@/components/ui/button";
-import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet";
+import { Sheet, SheetClose, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { cn } from "@/lib/utils";
 
 import { AssistantSpark } from "./spark";
@@ -79,6 +79,16 @@ export function ChatWindow({
       {phone ? (
         <SheetContent side="right" className="flex flex-col gap-0 data-[side=right]:w-full">
           {children}
+          {/* The sheet's own close is in the far corner; this one is where the
+              thumb already is, under the composer. */}
+          <div className="shrink-0 px-4 pb-safe-3">
+            <SheetClose asChild>
+              <Button variant="ghost" className="w-full text-muted-foreground">
+                <ChevronDown />
+                Close chat
+              </Button>
+            </SheetClose>
+          </div>
         </SheetContent>
       ) : (
         // Not portalled: the content's own presence plays the exit animation,

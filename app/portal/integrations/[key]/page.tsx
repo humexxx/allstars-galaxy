@@ -83,7 +83,8 @@ export default async function IntegrationPage({ params }: Params): Promise<React
             )}
           </Suspense>
         </div>
-        <div>
+        {/* Not connected yet: on a phone the sign-in comes before the form it unlocks. */}
+        <div className={integration.connected ? undefined : "max-lg:order-first"}>
           <AccountConnection definition={def} integration={integration} />
         </div>
       </div>

@@ -102,7 +102,7 @@ export function SlotTimeField({
           </span>
         </Button>
       </PopoverTrigger>
-      <PopoverContent className="w-88 gap-0 p-0" align="start">
+      <PopoverContent className="w-88 max-w-(--radix-popover-content-available-width) gap-0 p-0" align="start">
         {barbers.length > 0 && (
           <div className="flex flex-col gap-2 border-b p-3">
             <Eyebrow>Barber</Eyebrow>

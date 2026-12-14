@@ -46,6 +46,7 @@ type BoardColumnProps = {
   onSetDoneColumn: (columnId: string) => Promise<void>;
   /** Present on an earlier day's board: puts an open task on today's. */
   onMoveToToday?: (taskId: string) => Promise<void>;
+  onMoveToColumn: (taskId: string, columnId: string) => void;
   isDimmed?: boolean;
   /** The day's board this column is on. */
   day: string;
@@ -66,6 +67,7 @@ export function BoardColumn({
   onToggleDone,
   onSetDoneColumn,
   onMoveToToday,
+  onMoveToColumn,
   isDimmed = false,
   day,
   timeZone,
@@ -101,7 +103,7 @@ export function BoardColumn({
   return (
     <div
       className={cn(
-        "flex h-full min-w-72 flex-1 flex-col rounded-xl border bg-muted/30 transition-colors md:min-w-56",
+        "flex h-full min-w-72 flex-1 flex-col rounded-xl border bg-muted/30 transition-colors max-sm:snap-start md:min-w-56",
         isDimmed && !isOver && "opacity-60",
         isOver && "border-primary/60 bg-primary/5 ring-2 ring-primary/30"
       )}
@@ -122,7 +124,7 @@ export function BoardColumn({
                   setRenaming(false);
                 }
               }}
-              className="h-8 w-40"
+              className="h-8 w-40 max-sm:h-9"
               aria-label="Rename column"
             />
           ) : (
@@ -248,6 +250,7 @@ export function BoardColumn({
               onUpdate={onUpdateTask}
               onToggleDone={onToggleDone}
               onMoveToToday={column.isDone ? undefined : onMoveToToday}
+              onMoveToColumn={onMoveToColumn}
             />
           ))}
         </SortableContext>

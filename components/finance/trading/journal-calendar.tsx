@@ -217,15 +217,17 @@ export function JournalCalendarGrid({
                   title={adjustment == null ? undefined : `Balance adjustment ${formatSignedCurrency(adjustment)}`}
                   style={{ gridColumn: i + 1, gridRow: 1 }}
                   className={cn(
-                    "flex min-h-16 min-w-0 cursor-pointer flex-col items-start gap-0.5 overflow-hidden rounded-md border px-0.5 py-1 text-left @xl:p-1.5 outline-none transition-colors hover:border-foreground/30 focus-visible:ring-2 focus-visible:ring-ring sm:min-h-20 xl:min-h-12",
-                    d ? tint(d.pnl, scale) : "bg-card",
+                    // Narrow: a day is a soft tile, its number and figure centred, with no
+                    // box around the empty ones. Seven outlined 45px cells read as a form.
+                    "flex min-h-16 min-w-0 cursor-pointer flex-col items-center gap-0.5 overflow-hidden rounded-xl border border-transparent px-0.5 py-1.5 text-center outline-none transition-colors hover:border-foreground/30 focus-visible:ring-2 focus-visible:ring-ring @xl:items-start @xl:rounded-md @xl:border-border @xl:p-1.5 @xl:text-left sm:min-h-20 xl:min-h-12",
+                    d ? tint(d.pnl, scale) : "@xl:bg-card",
                     outside && "opacity-40",
                     picked === day && "ring-2 ring-primary/60"
                   )}
                 >
                   {/* The count shares the date's row: under the bars a cell is a
                       short box, and a third line cut the amount in half. */}
-                  <span className="flex w-full items-center justify-between gap-1">
+                  <span className="flex w-full items-center justify-center gap-1 @xl:justify-between">
                     <span
                       className={cn(
                         "font-mono text-2xs",
@@ -293,7 +295,7 @@ export function JournalCalendarGrid({
                 style={{ gridColumn: `${b.start + 1} / ${b.end + 2}`, gridRow: b.lane + 2 }}
                 title={`${b.trade.symbol}${isResultOnly(b.trade) ? "" : ` ${b.trade.side}`} · ${formatDay(b.trade.openedDay)} → ${b.trade.closedDay ? formatDay(b.trade.closedDay) : "open"}`}
                 className={cn(
-                  "flex h-5 min-w-0 cursor-pointer items-center justify-between gap-2 rounded px-1.5 text-2xs font-medium outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                  "relative flex h-5 min-w-0 cursor-pointer items-center justify-between gap-2 rounded px-1.5 text-2xs font-medium outline-none focus-visible:ring-2 focus-visible:ring-ring pointer-coarse:after:absolute pointer-coarse:after:inset-x-0 pointer-coarse:after:-inset-y-px",
                   b.trade.status === "open"
                     ? "border border-dashed border-primary/60 bg-primary/10 text-primary"
                     : (b.trade.pnl ?? 0) >= 0
@@ -394,10 +396,12 @@ export function JournalCalendarSide({
         </CardContent>
       </Card>
 
-      <Card className="gap-3 xl:min-h-0 xl:flex-1">
+      {/* On a phone the picked day comes first, right under the month it was
+          picked from; the month's figures follow. */}
+      <Card className="gap-3 max-lg:order-first xl:min-h-0 xl:flex-1">
         <CardHeader>
           <Eyebrow size="sm" asChild>
-            <h3>{picked ? formatDay(picked) : "Pick a day"}</h3>
+            <h3 aria-live="polite">{picked ? formatDay(picked) : "Pick a day"}</h3>
           </Eyebrow>
         </CardHeader>
         <CardContent className="flex flex-col gap-2 xl:min-h-0 xl:overflow-y-auto">
@@ -418,7 +422,7 @@ export function JournalCalendarSide({
                 key={t.id}
                 type="button"
                 onClick={() => onOpenTrade(t)}
-                className="flex cursor-pointer items-center justify-between gap-3 rounded-md border px-2 py-1.5 text-left outline-none hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring"
+                className="flex cursor-pointer items-center justify-between gap-3 rounded-md border px-2 py-1.5 text-left outline-none hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring max-sm:min-h-11 max-sm:px-3"
               >
                 <span className="flex min-w-0 flex-col">
                   <span className="truncate text-sm font-medium">

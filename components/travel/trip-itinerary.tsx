@@ -86,6 +86,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
+import { ThumbBar } from "@/components/portal/thumb-bar";
 
 const NO_DATE_KEY = "__no_date__";
 
@@ -252,9 +253,11 @@ export function TripItinerary({
           )}
         </CardTitle>
         <CardAction>
-          <Button size="sm" variant="outline" onClick={() => setAdding(true)}>
-            <Plus /> Add item
-          </Button>
+          <ThumbBar>
+            <Button size="sm" variant="outline" onClick={() => setAdding(true)}>
+              <Plus /> Add item
+            </Button>
+          </ThumbBar>
         </CardAction>
       </CardHeader>
       <CardContent className="flex flex-col gap-6">

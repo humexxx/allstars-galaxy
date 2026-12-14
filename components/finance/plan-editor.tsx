@@ -155,6 +155,7 @@ import { CountUpCurrency } from "./count-up";
 import { DeltaChip } from "./delta-chip";
 import { dashboardSeries, type DashboardSeries } from "./dashboard-finance-series";
 import { SeriesSwatch } from "./series-swatch";
+import { ThumbBar } from "@/components/portal/thumb-bar";
 
 /** Figures for one accounting period, previewed in the sidebar while hovering
  *  a chart point. Health/surplus derive from these, so they're not stored. */
@@ -594,11 +595,20 @@ export function PlanEditor({
         }
         actions={
           <>
-            <TabsList>
+            <TabsList className="max-md:hidden">
               <TabsTrigger value="overview">Overview</TabsTrigger>
               <TabsTrigger ref={setupTabRef} value="setup">Setup</TabsTrigger>
               <TabsTrigger value="settings">Settings</TabsTrigger>
             </TabsList>
+            {/* A phone switches part of the plan from where the thumb is,
+                whatever it has scrolled to. */}
+            <ThumbBar phoneOnly>
+              <TabsList className="w-full shadow-lg">
+                <TabsTrigger value="overview">Overview</TabsTrigger>
+                <TabsTrigger value="setup">Setup</TabsTrigger>
+                <TabsTrigger value="settings">Settings</TabsTrigger>
+              </TabsList>
+            </ThumbBar>
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
                 <Button variant="outline" size="icon" aria-label="More plan actions">
@@ -1483,10 +1493,10 @@ function useSwitcherSwipe(view: PlanView, goView: (next: PlanView) => void) {
     const t = e.touches[0];
     startX.current = t.clientX;
     startY.current = t.clientY;
-    ignore.current = isInHorizontalScroller(
-      e.target as HTMLElement,
-      e.currentTarget as HTMLElement
-    );
+    const target = e.target as HTMLElement;
+    // A finger dragged across the chart is reading its values, not changing view.
+    ignore.current =
+      isInHorizontalScroller(target, e.currentTarget as HTMLElement) || target.closest('[data-slot="chart"]') !== null;
   };
 
   const onTouchEnd = (e: React.TouchEvent) => {
@@ -1737,7 +1747,7 @@ function ProjectionPanel({
                 size="sm"
                 pressed={showGhost}
                 onPressedChange={setShowGhost}
-                className="text-xs"
+                className="text-xs max-sm:h-9"
               >
                 vs base
               </Toggle>

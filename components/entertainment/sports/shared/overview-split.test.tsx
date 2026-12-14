@@ -56,7 +56,7 @@ describe("OverviewSplit", () => {
   it("sticks the table by its top right under the sport bar, as the day headings do", () => {
     stage(VIEW - STUCK_AT - 40);
     render(<OverviewSplit matches={<div>Games</div>} table={<div>Rows</div>} tableLabel="Standings" />);
-    expect(tableSection()).toHaveClass("@2xl:sticky", "md:@2xl:top-12");
+    expect(tableSection()).toHaveClass("@2xl:sticky", "@2xl:top-12");
     expect(tableSection()).not.toHaveClass("@2xl:bottom-6");
   });
 

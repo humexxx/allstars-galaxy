@@ -33,6 +33,7 @@ export function PendingReviewBar({
     <div
       role="region"
       aria-label="Changes to review"
+      data-pending-review
       className="assistant-rise fixed inset-x-4 bottom-safe-4 z-40 mx-auto max-w-xl"
     >
       <div

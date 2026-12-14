@@ -632,7 +632,8 @@ describe("setBoardTaskDoneAction", () => {
 
     const result = await setBoardTaskDoneAction({ taskId: TASK_ID, done: true });
 
-    expect(setTaskDone).toHaveBeenCalledWith(TASK_ID, USER_ID, true);
+    // The task read for the streak line is handed on, not read a second time.
+    expect(setTaskDone).toHaveBeenCalledWith(TASK_ID, USER_ID, true, before);
     expect(result).toEqual({ success: true, data: after, message: "Gym done — 2 in a row." });
     expect(revalidatePath).toHaveBeenCalledWith(...REVALIDATED);
     expect(logImpersonatedMutation).toHaveBeenCalledWith(
@@ -642,12 +643,12 @@ describe("setBoardTaskDoneAction", () => {
 
   it("reports a task that is not the caller's, and one with a bad id", async () => {
     vi.mocked(getBoardTask).mockResolvedValueOnce(null);
-    vi.mocked(setTaskDone).mockResolvedValueOnce(null);
 
     expect(await setBoardTaskDoneAction({ taskId: TASK_ID, done: false })).toEqual({
       success: false,
       error: "Task not found",
     });
+    expect(setTaskDone).not.toHaveBeenCalled();
     expect(await setBoardTaskDoneAction({ taskId: "nope", done: true })).toEqual({
       success: false,
       error: "Invalid input",
@@ -660,15 +661,16 @@ describe("setHabitDoneTodayAction", () => {
   const ROAD_PATH_ID = "44444444-4444-4444-8444-444444444444";
 
   it("puts today's task on the board first, then ticks it", async () => {
+    const open = { id: TASK_ID, roadPathId: ROAD_PATH_ID, completedAt: null, column: { isDone: false } };
     vi.mocked(getHabitTaskForDay).mockResolvedValueOnce({ id: TASK_ID } as never);
-    vi.mocked(getBoardTask).mockResolvedValueOnce(null);
-    vi.mocked(setTaskDone).mockResolvedValueOnce({ id: TASK_ID, roadPathId: ROAD_PATH_ID } as never);
+    vi.mocked(getBoardTask).mockResolvedValueOnce(open as never);
+    vi.mocked(setTaskDone).mockResolvedValueOnce({ id: TASK_ID, roadPathId: ROAD_PATH_ID, completedAt: null } as never);
 
     const result = await setHabitDoneTodayAction({ roadPathId: ROAD_PATH_ID, done: true });
 
     expect(ensureHabitTasksForDay).toHaveBeenCalledWith(USER_ID, TODAY, "America/Costa_Rica");
     expect(getHabitTaskForDay).toHaveBeenCalledWith(USER_ID, ROAD_PATH_ID, TODAY);
-    expect(setTaskDone).toHaveBeenCalledWith(TASK_ID, USER_ID, true);
+    expect(setTaskDone).toHaveBeenCalledWith(TASK_ID, USER_ID, true, open);
     expect(result.success).toBe(true);
   });
 

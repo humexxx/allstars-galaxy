@@ -54,7 +54,7 @@ import { getUserPreferences } from "@/lib/services/user-preferences-service";
 import type { FinancePlan } from "@/types/finance";
 import type { ManagedAssets } from "@/types/margin";
 import { getRequestTimeZone, readRequestTimeZone } from "@/lib/utils/request-today";
-import { todayInTimeZone } from "@/lib/utils/date";
+import { UTC_SHORT_DAY, todayInTimeZone } from "@/lib/utils/date";
 
 /** The plan page's default horizon: the card shows what the page opens on. */
 const DASHBOARD_HORIZON = 12;
@@ -62,7 +62,7 @@ const DASHBOARD_HORIZON = 12;
 /** How far back the chart's past is read: the plan page's own reach. */
 const HISTORY_MONTHS = 36;
 
-const TODAY_LABEL = new Intl.DateTimeFormat("en-US", { month: "short", day: "numeric", timeZone: "UTC" });
+const TODAY_LABEL = UTC_SHORT_DAY;
 
 /** The live portfolio's recorded value over time: the past of the Portfolio series. */
 async function portfolioHistoryOf(userId: string): Promise<{ date: Date; value: number }[]> {

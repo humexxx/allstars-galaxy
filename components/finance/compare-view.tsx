@@ -5,6 +5,7 @@ import {
   summaryDebtFree,
   type PlanTimeline,
 } from "@/lib/finance/chart-series";
+import { UTC_MONTH_YEAR } from "@/lib/utils/date";
 import dynamic from "next/dynamic";
 import { useMemo, useState } from "react";
 
@@ -42,11 +43,7 @@ export type ComparePlanEntry = {
   summary: PlanSummary;
 };
 
-const END_LABEL = new Intl.DateTimeFormat("en-US", {
-  month: "short",
-  year: "numeric",
-  timeZone: "UTC",
-});
+const END_LABEL = UTC_MONTH_YEAR;
 
 type CompareViewProps = {
   plans: ComparePlanEntry[];

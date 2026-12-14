@@ -41,7 +41,7 @@ import {
   formatSignedCurrency,
   moneySign,
 } from "@/lib/utils/format";
-import { formatProjectionMonth } from "@/lib/utils/date";
+import { UTC_DAY, UTC_MONTH_YEAR_LONG, UTC_SHORT_DAY, formatProjectionMonth } from "@/lib/utils/date";
 import type { ChartConfig } from "@/types/chart";
 import type { FinancePlan } from "@/types/finance";
 
@@ -87,19 +87,10 @@ function fadeStart(values: readonly (number | null | undefined)[], top: number, 
 // Format projection dates in UTC — the projection generates months at UTC
 // midnight, so any local timezone with a negative offset would shift the
 // formatted month back a day and show e.g. "Apr" for a "May 2026" bucket.
-const LONG_MONTH = new Intl.DateTimeFormat("en-US", {
-  month: "long",
-  year: "numeric",
-  timeZone: "UTC",
-});
-const TODAY_DAY = new Intl.DateTimeFormat("en-US", { month: "short", day: "numeric", timeZone: "UTC" });
+const LONG_MONTH = UTC_MONTH_YEAR_LONG;
+const TODAY_DAY = UTC_SHORT_DAY;
 /** A plan point's own day: each is the balance on the anchor day ("Oct 5, 2026"). */
-const POINT_DAY = new Intl.DateTimeFormat("en-US", {
-  month: "short",
-  day: "numeric",
-  year: "numeric",
-  timeZone: "UTC",
-});
+const POINT_DAY = UTC_DAY;
 
 /** Axis month: "Nov ’26" (see `formatProjectionMonth`). */
 const MONTH_FORMATTER = { format: formatProjectionMonth };

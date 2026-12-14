@@ -4,12 +4,13 @@
  * monthly" and a "last Friday" rule read "Day 1".
  */
 import type { RecurrenceType } from "@/types/finance";
+import { UTC_MONTH_YEAR } from "@/lib/utils/date";
 
 import { parseIsoDay } from "./schedule";
 
 const WEEKDAY = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
 const ORDINAL: Record<number, string> = { 1: "1st", 2: "2nd", 3: "3rd", 4: "4th", 5: "Last" };
-const MONTH = new Intl.DateTimeFormat("en-US", { month: "short", year: "numeric", timeZone: "UTC" });
+const MONTH = UTC_MONTH_YEAR;
 
 export type RecurrenceLabelInput = {
   recurrenceType: RecurrenceType | string;

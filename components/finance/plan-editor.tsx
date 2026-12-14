@@ -483,6 +483,7 @@ export function PlanEditor({
   // the More dropdown.
   const [tab, setTab] = useState<"overview" | "setup" | "settings">(initialTab);
   const setupTabRef = useRef<HTMLButtonElement>(null);
+  const phoneSetupTabRef = useRef<HTMLButtonElement>(null);
 
   // The payoff comparison is drawn inside the Settings form's Debt
   // acceleration card and saves on its own, so its handler is owned here.
@@ -605,7 +606,7 @@ export function PlanEditor({
             <ThumbBar phoneOnly>
               <TabsList className="w-full shadow-lg">
                 <TabsTrigger value="overview">Overview</TabsTrigger>
-                <TabsTrigger value="setup">Setup</TabsTrigger>
+                <TabsTrigger ref={phoneSetupTabRef} value="setup">Setup</TabsTrigger>
                 <TabsTrigger value="settings">Settings</TabsTrigger>
               </TabsList>
             </ThumbBar>
@@ -720,8 +721,12 @@ export function PlanEditor({
                   <PlanSetupPrompt
                     onSetUp={() => {
                       setTab("setup");
-                      // The prompt unmounts with its tab: focus goes with the reader.
-                      setupTabRef.current?.focus();
+                      // The prompt unmounts with its tab: focus goes with the
+                      // reader, to whichever tab row this screen is showing.
+                      const shown = [setupTabRef, phoneSetupTabRef].find(
+                        (ref) => ref.current?.getClientRects().length
+                      );
+                      shown?.current?.focus();
                     }}
                   />
                 ) : (

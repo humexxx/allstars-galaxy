@@ -11,6 +11,8 @@ import { loadRacquetTournament } from "@/lib/sports/detail";
 type Props = { params: Promise<{ tournamentId: string }>; searchParams: Promise<{ tab?: string }> };
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
+  // The same gate as the page: an account without Sports reads no feed for a title.
+  await requireModulePage("sports");
   const detail = await loadRacquetTournament("padel", (await params).tournamentId);
   // No detail is the page's notFound(), which keeps this title: name the miss, not the sport.
   return { title: detail ? detail.tournament.name : "Not on this season's calendar" };

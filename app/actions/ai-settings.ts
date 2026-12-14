@@ -1,6 +1,6 @@
 "use server";
 
-import { revalidatePath } from "next/cache";
+import { refresh } from "next/cache";
 
 import { safe, type ActionResult } from "@/lib/actions/safe";
 import { updateAiSettings } from "@/lib/services/ai-service";
@@ -19,7 +19,8 @@ export async function updateAiSettingsAction(
 
     const settings = await updateAiSettings(admin.id, parsed.data);
     // The settings pane, and the expiry notice every portal page carries.
-    revalidatePath("/portal", "layout");
+    // Not `revalidatePath`: on the portal's layout it expires every cached feed.
+    refresh();
     return { success: true, data: settings };
   });
 }

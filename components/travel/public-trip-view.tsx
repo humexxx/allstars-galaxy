@@ -11,6 +11,7 @@ import { Badge } from "@/components/ui/badge";
 import { EmptyState } from "@/components/ui/empty-state";
 import { Progress } from "@/components/ui/progress";
 import { Heading, Mono, Text } from "@/components/ui/typography";
+import { isOptimizablePhoto } from "@/lib/travel/photo-host";
 import { formatShortDay } from "@/lib/utils/date";
 import type {
   PublicTripItem,
@@ -298,7 +299,7 @@ export function PublicTripViewRenderer({ view }: { view: PublicTripView }) {
                                         fill
                                         sizes="80px"
                                         className="object-cover"
-                                        unoptimized
+                                        unoptimized={!isOptimizablePhoto(photo.url)}
                                       />
                                     </div>
                                   ))}

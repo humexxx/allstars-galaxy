@@ -487,7 +487,7 @@ export function PlanEditor({
   // The payoff comparison is drawn inside the Settings form's Debt
   // acceleration card and saves on its own, so its handler is owned here.
   // Only meaningful when the plan has debts.
-  const currentStrategy = plan.debtStrategy as DebtStrategy;
+  const currentStrategy: DebtStrategy = plan.debtStrategy;
   // A plan with no lines projects a flat balance: three zeros say nothing,
   // the next step does.
   const isBlank =

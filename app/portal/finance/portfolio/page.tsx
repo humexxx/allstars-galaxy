@@ -74,6 +74,19 @@ export default async function PortfolioPage() {
   // The prices behind the owner's margin, and how old they are. Empty for
   // anyone who runs no method: an investor's value is a fixed return.
   const heldQuotesPromise = getHeldQuotes(userId);
+  // The viewer's own figures need only the portfolio's id, so they leave as
+  // soon as it is back, not after everything the Managed tab reads.
+  const portfolioPromise = getUserPortfolio(userId);
+  const ownPromise = portfolioPromise.then((own) =>
+    own
+      ? Promise.all([
+          getPortfolioStats(own.id),
+          getPortfolioTransactions(own.id),
+          getPortfolioPerformanceData(own.id, "All"),
+        ])
+      : null
+  );
+  ownPromise.catch(() => {});
   const [
     portfolio,
     methods,
@@ -84,7 +97,7 @@ export default async function PortfolioPage() {
     investorTransactions,
     heldQuotes,
   ] = await Promise.all([
-    getUserPortfolio(userId),
+    portfolioPromise,
     // ALL methods, enabled or not: the Methods tab renders
     // InvestmentMethodsView, which filters to enabled itself and exposes a dev
     // toggle for the disabled ones. Consumers that only want the live set
@@ -102,12 +115,9 @@ export default async function PortfolioPage() {
   let transactions: PortfolioTransaction[] = [];
   let chartData: ChartDataPoint[] = [];
 
-  if (portfolio) {
-    [stats, transactions, chartData] = await Promise.all([
-      getPortfolioStats(portfolio.id),
-      getPortfolioTransactions(portfolio.id),
-      getPortfolioPerformanceData(portfolio.id, "All"),
-    ]);
+  const own = await ownPromise;
+  if (own) {
+    [stats, transactions, chartData] = own;
     chartData = performanceSeries(chartData, transactions, stats.totalValue, new Date());
   }
   // A portfolio with nothing in it yet is the same page at zero: the figures

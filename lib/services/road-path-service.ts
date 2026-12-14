@@ -18,7 +18,7 @@ export async function getUserRoadPaths(userId: string): Promise<RoadPathWithChec
     where: eq(roadPaths.userId, userId),
     orderBy: [sql`${roadPaths.position} asc nulls first`, desc(roadPaths.createdAt)],
     with: {
-      checkIns: { orderBy: [asc(roadPathCheckIns.day)] },
+      checkIns: { columns: { day: true }, orderBy: [asc(roadPathCheckIns.day)] },
     },
   });
 }
@@ -27,7 +27,7 @@ export async function getRoadPath(roadPathId: string, userId: string): Promise<R
   const path = await db.query.roadPaths.findFirst({
     where: and(eq(roadPaths.id, roadPathId), eq(roadPaths.userId, userId)),
     with: {
-      checkIns: { orderBy: [asc(roadPathCheckIns.day)] },
+      checkIns: { columns: { day: true }, orderBy: [asc(roadPathCheckIns.day)] },
     },
   });
 

@@ -44,7 +44,7 @@ describe("proxy", () => {
 
   it("drops a forged hand-off on a /public path without asking who is signed in", async () => {
     getClaims.mockClear();
-    for (const path of ["/images/x", "/f1/teams/x", "/favicon.ico", "/favicon.icoX", "/_next/image"]) {
+    for (const path of ["/images/x", "/f1/teams/x", "/geo/world.json", "/favicon.ico", "/favicon.icoX", "/_next/image"]) {
       const forged = new NextRequest(`http://localhost${path}`, {
         method: "POST",
         headers: { [SESSION_USER_HEADER]: encodeURIComponent(JSON.stringify({ id: "admin" })) },

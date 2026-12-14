@@ -22,7 +22,7 @@ import { ConfirmationDueButton } from "./confirmation-due";
 import { CountUpCurrency } from "./count-up";
 import { DeltaChip } from "./delta-chip";
 import { SeriesSwatch } from "./series-swatch";
-import { ProjectionChart } from "./projection-chart";
+import { DashboardProjectionChart } from "./dashboard-projection-chart";
 import { drawDelay } from "./dashboard-motion";
 import { dashboardSeries, type DashboardSeries } from "./dashboard-finance-series";
 import { formatCurrency, formatSignedPercent, moneySign } from "@/lib/utils/format";
@@ -310,7 +310,7 @@ export async function DashboardFinanceCard({ userId }: DashboardFinanceCardProps
               </dl>
             )}
           </div>
-          <ProjectionChart
+          <DashboardProjectionChart
             points={chart.points}
             pastCount={chart.pastCount}
             portfolioValues={portfolioValues}

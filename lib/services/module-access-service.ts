@@ -10,13 +10,17 @@ import { db } from "@/db";
 import { users } from "@/db/schema";
 import { parseEnabledFeatures, type AppFeature } from "@/lib/access/features";
 import { parseDisabledModules, type AppModule } from "@/lib/access/modules";
+import { Refusal } from "@/lib/errors/refusal";
 
 import { requireEffectiveContext, type EffectiveContext } from "./impersonation";
 
-/** A module the account may not use, refused by an action or a route. */
-export class ModuleDisabledError extends Error {
+/**
+ * A module the account may not use, refused by an action or a route. A
+ * `Refusal`, so an action answers with the reason and not "Action failed".
+ */
+export class ModuleDisabledError extends Refusal {
   constructor(readonly module: AppModule) {
-    super(`The ${module} module is not enabled for this account`);
+    super("This module is not enabled for your account");
   }
 }
 

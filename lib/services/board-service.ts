@@ -3,7 +3,7 @@ import "server-only";
 import { db } from "@/db";
 import { Refusal } from "@/lib/errors/refusal";
 import { boardColumns, boardTasks, roadPathCheckIns } from "@/db/schema";
-import { eq, and, asc, desc, gt, lt, ne, inArray, isNull, sql } from "drizzle-orm";
+import { eq, and, asc, count, desc, gt, lt, ne, inArray, isNull, sql } from "drizzle-orm";
 import type { BoardColumn, BoardTask, BoardTaskWithColumn, CarryOverTask } from "@/types";
 import type {
   CreateBoardColumnData,
@@ -109,11 +109,11 @@ export async function setDoneColumn(columnId: string, userId: string): Promise<B
 
 /** How many columns the user's board has. */
 export async function countBoardColumns(userId: string): Promise<number> {
-  const rows = await db
-    .select({ id: boardColumns.id })
+  const [row] = await db
+    .select({ total: count() })
     .from(boardColumns)
     .where(eq(boardColumns.userId, userId));
-  return rows.length;
+  return row?.total ?? 0;
 }
 
 export async function deleteBoardColumn(columnId: string, userId: string): Promise<void> {
@@ -252,8 +252,8 @@ export async function updateBoardTask(
 }
 
 async function countTasksInColumn(userId: string, columnId: string, day: string): Promise<number> {
-  const rows = await db
-    .select({ id: boardTasks.id })
+  const [row] = await db
+    .select({ total: count() })
     .from(boardTasks)
     .where(
       and(
@@ -262,7 +262,7 @@ async function countTasksInColumn(userId: string, columnId: string, day: string)
         eq(boardTasks.boardDate, day)
       )
     );
-  return rows.length;
+  return row?.total ?? 0;
 }
 
 export async function deleteBoardTask(taskId: string, userId: string): Promise<void> {

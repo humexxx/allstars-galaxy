@@ -1,8 +1,7 @@
 import { z } from "zod";
 
-import { tripPriceUnitEnum } from "@/db/schema";
 import { idSchema, isoDateSchema, moneySchema, httpUrlSchema } from "@/schemas/common";
-import { tripItemCategorySchema, uploadedPathSchema } from "@/schemas/travel";
+import { tripItemCategorySchema, tripPriceUnitSchema, uploadedPathSchema } from "@/schemas/travel";
 
 /**
  * What the travel assistant may propose, and what Apply re-checks.
@@ -77,8 +76,7 @@ const itemFields = z.object({
     .describe("Flights only: one booking that also comes back, on endsOn"),
   price: money.nullable().optional().describe("The price, or the low end of an estimate"),
   priceMax: money.nullable().optional().describe("The high end of an estimate"),
-  priceUnit: z
-    .enum(tripPriceUnitEnum.enumValues)
+  priceUnit: tripPriceUnitSchema
     .optional()
     .describe(
       "What the price is per: total (the default), per_night (lodging, cruise, other) or per_person"

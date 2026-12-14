@@ -1,6 +1,6 @@
 "use server";
 
-import { revalidatePath } from "next/cache";
+import { refresh, revalidatePath } from "next/cache";
 
 import { safe, type ActionResult } from "@/lib/actions/safe";
 import {
@@ -64,8 +64,10 @@ export async function setMascotCharacterAction(
       entityTable: "user_preferences",
       after: { mascotCharacter: parsed.data.mascotCharacter },
     });
-    // Every module page draws the mascot, so the whole portal is stale.
-    revalidatePath("/portal", "layout");
+    // Every module page draws the mascot. `refresh()` redraws them without
+    // expiring the provider feeds those pages cache, which revalidating the
+    // portal's layout does for every user.
+    refresh();
     return { success: true };
   });
 }

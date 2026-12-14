@@ -1,12 +1,19 @@
 "use client";
 
+import dynamic from "next/dynamic";
 import { useState, type ReactNode } from "react";
 import { CalendarDays, List as ListIcon } from "lucide-react";
 
+import { Skeleton } from "@/components/ui/skeleton";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import type { SharedCalendarTrip } from "@/types/travel";
 
-import { SharedTripCalendar } from "./trip-calendar";
+// The calendar is the planner's, dialogs and all, and a recipient opens the
+// list first: it is fetched when the Calendar reading is asked for.
+const SharedTripCalendar = dynamic(
+  () => import("./trip-calendar").then((mod) => mod.SharedTripCalendar),
+  { loading: () => <Skeleton className="h-96 w-full" /> }
+);
 
 /** Light-on-dark segments: the track sits on a photograph, not on the page. */
 const BANNER_SEGMENT =

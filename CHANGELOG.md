@@ -1,5 +1,25 @@
 # Changelog
 
+## [0.26.0](https://github.com/humexxx/allstars-galaxy/compare/v0.25.0...v0.26.0) (2026-12-14)
+
+
+### Features
+
+* **integrations:** a booked appointment stays in sight and lands on its day's board ([9da33ac](https://github.com/humexxx/allstars-galaxy/commit/9da33ac6175180da2ce0fa462a66fe412051fdfb))
+* **integrations:** a booked appointment stays in sight and lands on its day's board ([444e69d](https://github.com/humexxx/allstars-galaxy/commit/444e69d017f6d593c0aabc0b7881e6b345e9d081))
+* **portal:** make the phone layout usable with one hand ([ccbb979](https://github.com/humexxx/allstars-galaxy/commit/ccbb9799e7d27bf178102990e4b171c93afa0614))
+* **ui:** free the phone screen from the pinned header and reorder road paths by tap ([b4fc8ff](https://github.com/humexxx/allstars-galaxy/commit/b4fc8ff4b0d559d6525d043bf447ecb86acbe269))
+* **ui:** make every screen usable with one hand on a phone ([83f188e](https://github.com/humexxx/allstars-galaxy/commit/83f188eccbde545dd8181ceec5391571ca9d1572))
+* **ui:** make every screen usable with one hand on a phone ([#165](https://github.com/humexxx/allstars-galaxy/issues/165)) ([83f188e](https://github.com/humexxx/allstars-galaxy/commit/83f188eccbde545dd8181ceec5391571ca9d1572))
+* **ui:** release the one-hand phone layout ([#166](https://github.com/humexxx/allstars-galaxy/issues/166)) ([2cc74de](https://github.com/humexxx/allstars-galaxy/commit/2cc74defa0944e59ab3c2c2b4608d4d2d4bf29c6))
+* **ui:** rework calendars and chart readouts for phones ([dad7c3b](https://github.com/humexxx/allstars-galaxy/commit/dad7c3bd4902765537116f136d482d2542527650))
+
+
+### Bug Fixes
+
+* **integrations:** the appointment's time stays readable on a phone, and its task has no due date ([f565781](https://github.com/humexxx/allstars-galaxy/commit/f56578181e202f173ab2ae4731b7d90a289d4d2f))
+* **ui:** restore the chart hover line and close the gaps the pre-merge review found ([68ad24a](https://github.com/humexxx/allstars-galaxy/commit/68ad24a08ff250797cc2e60530ada20663f8a0b4))
+
 ## [0.25.0](https://github.com/humexxx/allstars-galaxy/compare/v0.24.2...v0.25.0) (2026-12-13)
 
 

@@ -1313,10 +1313,10 @@ const CalendarCell = memo(function CalendarCell({
       className={cn(
         "group relative flex min-w-0 flex-col rounded-xl text-xs transition-[min-height,box-shadow,border-color,background-color] duration-200 ease-out @2xl/cal:rounded-md @2xl/cal:border @2xl/cal:p-1.5",
         muted ? "text-muted-foreground/60 @2xl/cal:bg-muted/30" : "@2xl/cal:bg-card",
-        isAnchor && !muted && "bg-warning/10 @2xl/cal:border-warning/60",
+        isAnchor && !muted && "bg-warning/10 @2xl/cal:border-warning/60 @2xl/cal:bg-warning/10",
         isSelected && "@max-2xl/cal:bg-primary/10 @max-2xl/cal:ring-1 @max-2xl/cal:ring-primary/40",
         // Ring only: the cell's own border already draws the edge.
-        isDragOver && "bg-primary/5 ring-1 ring-primary/50",
+        isDragOver && "bg-primary/5 ring-1 ring-primary/50 @2xl/cal:bg-primary/5",
         isExpanded ? "@2xl/cal:min-h-80" : "@2xl/cal:min-h-20"
       )}
       data-date={isoKey}
@@ -1327,7 +1327,7 @@ const CalendarCell = memo(function CalendarCell({
       <button
         type="button"
         aria-pressed={isSelected}
-        aria-label={`${dayLabel}${isCurrent ? " (today)" : ""}, ${
+        aria-label={`${dayLabel}${isCurrent ? " (today)" : ""}${isAnchor ? " (confirmation day)" : ""}, ${
           entries.length === 0 ? "nothing planned" : `${entries.length} ${entries.length === 1 ? "entry" : "entries"}`
         }`}
         onClick={() => onSelect(isoKey)}

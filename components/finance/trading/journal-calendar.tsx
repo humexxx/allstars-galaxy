@@ -219,7 +219,7 @@ export function JournalCalendarGrid({
                   className={cn(
                     // Narrow: a day is a soft tile, its number and figure centred, with no
                     // box around the empty ones. Seven outlined 45px cells read as a form.
-                    "flex min-h-14 min-w-0 cursor-pointer flex-col items-center gap-0.5 overflow-hidden rounded-xl border border-transparent px-0.5 py-1.5 text-center outline-none transition-colors hover:border-foreground/30 focus-visible:ring-2 focus-visible:ring-ring @xl:min-h-16 @xl:items-start @xl:rounded-md @xl:border-border @xl:p-1.5 @xl:text-left sm:min-h-20 xl:min-h-12",
+                    "flex min-h-16 min-w-0 cursor-pointer flex-col items-center gap-0.5 overflow-hidden rounded-xl border border-transparent px-0.5 py-1.5 text-center outline-none transition-colors hover:border-foreground/30 focus-visible:ring-2 focus-visible:ring-ring @xl:items-start @xl:rounded-md @xl:border-border @xl:p-1.5 @xl:text-left sm:min-h-20 xl:min-h-12",
                     d ? tint(d.pnl, scale) : "@xl:bg-card",
                     outside && "opacity-40",
                     picked === day && "ring-2 ring-primary/60"
@@ -295,7 +295,7 @@ export function JournalCalendarGrid({
                 style={{ gridColumn: `${b.start + 1} / ${b.end + 2}`, gridRow: b.lane + 2 }}
                 title={`${b.trade.symbol}${isResultOnly(b.trade) ? "" : ` ${b.trade.side}`} · ${formatDay(b.trade.openedDay)} → ${b.trade.closedDay ? formatDay(b.trade.closedDay) : "open"}`}
                 className={cn(
-                  "relative flex h-5 min-w-0 cursor-pointer items-center justify-between gap-2 rounded px-1.5 text-2xs font-medium outline-none focus-visible:ring-2 focus-visible:ring-ring pointer-coarse:after:absolute pointer-coarse:after:inset-x-0 pointer-coarse:after:-inset-y-2",
+                  "relative flex h-5 min-w-0 cursor-pointer items-center justify-between gap-2 rounded px-1.5 text-2xs font-medium outline-none focus-visible:ring-2 focus-visible:ring-ring pointer-coarse:after:absolute pointer-coarse:after:inset-x-0 pointer-coarse:after:-inset-y-px",
                   b.trade.status === "open"
                     ? "border border-dashed border-primary/60 bg-primary/10 text-primary"
                     : (b.trade.pnl ?? 0) >= 0

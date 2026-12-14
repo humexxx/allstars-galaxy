@@ -1,6 +1,6 @@
 "use client";
 
-import type { ReactNode } from "react";
+import { useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 
 import { useIsMobile } from "@/hooks/use-mobile";
@@ -25,6 +25,18 @@ export function ThumbBar({
   phoneOnly?: boolean;
 }): React.ReactElement {
   const onPhone = useIsMobile();
+  // The bar leaves the page's subtree, so a page made `inert` (the trip under
+  // an assistant proposal) would leave its main action live. The marker stays
+  // in place and says whether the page around it is locked.
+  const place = useRef<HTMLSpanElement>(null);
+  const [locked, setLocked] = useState(false);
+  useLayoutEffect(() => {
+    const read = (): void => setLocked(Boolean(place.current?.closest("[inert]")));
+    read();
+    const observer = new MutationObserver(read);
+    observer.observe(document.body, { subtree: true, attributes: true, attributeFilter: ["inert"] });
+    return () => observer.disconnect();
+  }, [onPhone]);
 
   // One copy, never two: in place on the server and from `md` up, and moved
   // to the thumb once the browser says it is a phone. Hidden in place on a
@@ -37,18 +49,29 @@ export function ThumbBar({
     );
   }
 
-  return createPortal(
-    <div
-      data-thumb-bar
-      className={cn(
-        "pointer-events-none fixed right-4 bottom-safe-4 left-4 z-30 flex items-center justify-end gap-2 md:hidden print:hidden",
-        "in-[body:has([data-slot=assistant-button]:not(.hidden))]:right-22",
-        "*:pointer-events-auto [&>[data-slot=button]]:h-12 [&>[data-slot=button]]:px-5 [&>[data-slot=button]]:shadow-lg",
-        className,
+  return (
+    <>
+      <span ref={place} hidden />
+      {createPortal(
+        <div
+          inert={locked}
+          data-thumb-bar
+          className={cn(
+            "pointer-events-none fixed right-4 bottom-safe-4 left-4 z-30 flex items-center justify-end gap-2 md:hidden print:hidden",
+            "in-[body:has([data-slot=assistant-button]:not(.hidden))]:right-22",
+            // Above the travel assistant's review bar, which takes the same edge.
+            "max-md:in-[body:has([data-pending-review])]:bottom-safe-32",
+            // By element, not `data-slot=button`: a dialog's trigger overwrites it.
+            "*:pointer-events-auto [&>a]:h-12 [&>a]:px-5 [&>a]:shadow-lg [&>button]:h-12 [&>button]:px-5 [&>button]:shadow-lg",
+            // Floating over the page, an outline button's dark wash is see-through.
+            "[&>[data-variant=outline]]:bg-background dark:[&>[data-variant=outline]]:bg-background",
+            className,
+          )}
+        >
+          {children}
+        </div>,
+        document.body,
       )}
-    >
-      {children}
-    </div>,
-    document.body,
+    </>
   );
 }

@@ -240,7 +240,15 @@ function MonthCalendar({
 
   // A phone's bar holds about five letters. The day it is tapped on is
   // written out under the month: every item on it, whole, with its price.
-  const [pickedDay, setPickedDay] = useState(startDate);
+  const [picked, setPickedDay] = useState(startDate);
+  // A month reached with the arrows has no picked day in it yet: its first
+  // day of the trip, or its first day, stands in until one is tapped.
+  const pickedDay = useMemo(() => {
+    const shown = laidOut.flatMap(({ week }) => week);
+    if (shown.includes(picked)) return picked;
+    const inMonth = shown.filter((day) => day.slice(0, 7) === month);
+    return inMonth.find((day) => day >= startDate && day <= (endDate ?? startDate)) ?? inMonth[0] ?? picked;
+  }, [laidOut, picked, month, startDate, endDate]);
   const pickedItems = useMemo(() => {
     const row = laidOut.find(({ week }) => week.includes(pickedDay));
     if (!row) return [];
@@ -374,16 +382,28 @@ function MonthCalendar({
                         day === overDay && "bg-primary/10 ring-2 ring-primary"
                       )}
                     >
-                      <Mono
-                        className={cn(
-                          "text-2xs tabular-nums",
-                          !thisMonth && "text-muted-foreground/50",
-                          thisMonth && inTrip(day) && "font-medium",
-                          thisMonth && !inTrip(day) && "text-muted-foreground"
-                        )}
+                      {/* The number is the day's own control for a screen
+                          reader's touch: the cell around it holds the bars,
+                          which are controls themselves. Out of the tab order,
+                          where it would add a stop per day on a desktop. */}
+                      <button
+                        type="button"
+                        tabIndex={-1}
+                        aria-pressed={day === pickedDay}
+                        aria-label={dayLabel(day)}
+                        className="self-start rounded-sm outline-none"
                       >
-                        {Number(day.slice(-2))}
-                      </Mono>
+                        <Mono
+                          className={cn(
+                            "text-2xs tabular-nums",
+                            !thisMonth && "text-muted-foreground/50",
+                            thisMonth && inTrip(day) && "font-medium",
+                            thisMonth && !inTrip(day) && "text-muted-foreground"
+                          )}
+                        >
+                          {Number(day.slice(-2))}
+                        </Mono>
+                      </button>
                     </div>
                   );
                 })}
@@ -430,7 +450,11 @@ function MonthCalendar({
                             readOnly ? seg.item.title : `Edit ${seg.item.title}`
                           }
                           onClick={edit ? () => edit.open(seg.item.id) : undefined}
-                          onPointerDown={() => setPickedDay(week[seg.start])}
+                          onPointerDown={(e) => {
+                            const box = e.currentTarget.getBoundingClientRect();
+                            const into = Math.floor(((e.clientX - box.left) / box.width) * seg.span);
+                            setPickedDay(week[seg.start + Math.min(Math.max(into, 0), seg.span - 1)]);
+                          }}
                           onKeyDown={
                             edit
                               ? (e) => {

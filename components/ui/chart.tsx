@@ -117,8 +117,10 @@ function ChartTooltip(props: React.ComponentProps<typeof RechartsPrimitive.Toolt
   )
   return <RechartsPrimitive.Tooltip {...(touch ? { position: { y: 0 } } : null)} {...props} />
 }
-// recharts finds its tooltip among the chart's children by this name.
+// recharts finds its tooltip among the chart's children by this name, and
+// reads the defaults (the hover cursor line among them) off the type.
 ChartTooltip.displayName = "Tooltip"
+ChartTooltip.defaultProps = RechartsPrimitive.Tooltip.defaultProps
 
 function ChartTooltipContent({
   active,

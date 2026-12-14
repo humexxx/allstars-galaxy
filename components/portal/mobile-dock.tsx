@@ -5,6 +5,7 @@ import { usePathname } from "next/navigation";
 import { useMemo, useState } from "react";
 import { useTheme } from "next-themes";
 import {
+  ChevronDown,
   LayoutDashboard,
   LogOut,
   Menu,
@@ -24,6 +25,7 @@ import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
 import {
   Sheet,
+  SheetClose,
   SheetContent,
   SheetDescription,
   SheetTitle,
@@ -170,7 +172,7 @@ export function MobileDock({
                     return (
                       <li key={item.url}>
                         {disabled ? (
-                          <span className={cn(tileClass, "opacity-50")}>
+                          <span aria-disabled="true" className={cn(tileClass, "opacity-50")}>
                             {tile}
                           </span>
                         ) : (
@@ -243,6 +245,14 @@ export function MobileDock({
                 </Button>
               </form>
             </div>
+            {/* The one control that closes the sheet without going anywhere:
+                the grabber and the overlay are out of a screen reader's reach. */}
+            <SheetClose asChild>
+              <Button variant="ghost" className="w-full text-muted-foreground">
+                <ChevronDown />
+                Close menu
+              </Button>
+            </SheetClose>
           </div>
         </SheetContent>
       </Sheet>

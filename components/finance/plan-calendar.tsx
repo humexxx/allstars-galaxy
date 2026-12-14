@@ -39,7 +39,6 @@ import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
-  DropdownMenuLabel,
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
@@ -48,12 +47,11 @@ import {
   TooltipContent,
   TooltipTrigger,
 } from "@/components/ui/tooltip";
-import { Heading, Mono } from "@/components/ui/typography";
+import { Heading, Mono, Text } from "@/components/ui/typography";
 import { cn } from "@/lib/utils";
 import { formatDay, formatDayRange, formatMonthLong } from "@/lib/utils/date";
 import {
   formatCurrency,
-  formatCurrencyCompact,
   formatSignedCurrency,
   moneySign,
 } from "@/lib/utils/format";
@@ -414,6 +412,9 @@ export function PlanCalendar({
   const [cursor, setCursor] = useState<Date>(todayMonth);
   const [dialog, setDialog] = useState<DialogState>({ kind: "none" });
   const [expandedDay, setExpandedDay] = useState<string | null>(null);
+  // A narrow calendar is a month to pick a day from, with that day's entries
+  // listed under it: a 45px cell cannot hold a name and an amount.
+  const [pickedDay, setPickedDay] = useState<string>(() => toISODate(todayMonth));
   const [dragOverDay, setDragOverDay] = useState<string | null>(null);
 
   // Period anchor day. 0 (feature disabled) collapses to day=1 — calendar
@@ -844,6 +845,12 @@ export function PlanCalendar({
 
   // Stable per-cell handlers that take the cell's key, so a memoised cell only
   // re-renders when its own props change — not on every drag-over elsewhere.
+  // A day picked in another period is not on screen: fall back to the first
+  // day of the one that is.
+  const selectedDay = days.some((day) => toISODate(day) === pickedDay)
+    ? pickedDay
+    : toISODate(new Date(rangeStartMs));
+
   const toggleExpand = useCallback(
     (key: string) => setExpandedDay((prev) => (prev === key ? null : key)),
     []
@@ -970,6 +977,8 @@ export function PlanCalendar({
                 isCurrent={isSameDay(day, todayMonth)}
                 isAnchor={isAnchor}
                 isExpanded={expandedDay === key}
+                isSelected={selectedDay === key}
+                onSelect={setPickedDay}
                 isDragOver={dragOverDay === key}
                 onToggleExpand={toggleExpand}
                 onAdd={openAdd}
@@ -984,6 +993,14 @@ export function PlanCalendar({
           })}
         </div>
 
+        <DayAgenda
+          isoKey={selectedDay}
+          entries={dayMap.get(selectedDay) ?? NO_ENTRIES}
+          onAdd={openAdd}
+          onEdit={openEditFor}
+          onSkipMonth={skipMonthFor}
+          onResetMonth={resetMonthFor}
+        />
       </CardContent>
 
       <LineFormDialog
@@ -1210,7 +1227,10 @@ type CalendarCellProps = {
   /** True on the confirmation-day anchor (clamped to month-end). */
   isAnchor: boolean;
   isExpanded: boolean;
+  /** The day whose entries the narrow calendar lists under the month. */
+  isSelected: boolean;
   isDragOver: boolean;
+  onSelect: (key: string) => void;
   // Every handler takes the cell's key (or the entry) rather than being bound
   // per cell, so the parent can hand the same functions to all ~42 cells.
   onToggleExpand: (key: string) => void;
@@ -1236,7 +1256,9 @@ const CalendarCell = memo(function CalendarCell({
   isCurrent,
   isAnchor,
   isExpanded,
+  isSelected,
   isDragOver,
+  onSelect,
   onToggleExpand,
   onAdd,
   onEditEntry,
@@ -1289,43 +1311,46 @@ const CalendarCell = memo(function CalendarCell({
       }}
       onDrop={handleDrop}
       className={cn(
-        "group relative flex min-w-0 flex-col rounded-md border p-0.5 text-xs transition-[min-height,box-shadow,border-color,background-color] duration-200 ease-out @2xl/cal:p-1.5",
-        muted ? "bg-muted/30 text-muted-foreground/60" : "bg-card",
-        isAnchor && !muted && "border-warning/60 bg-warning/10",
+        "group relative flex min-w-0 flex-col rounded-xl text-xs transition-[min-height,box-shadow,border-color,background-color] duration-200 ease-out @2xl/cal:rounded-md @2xl/cal:border @2xl/cal:p-1.5",
+        muted ? "text-muted-foreground/60 @2xl/cal:bg-muted/30" : "@2xl/cal:bg-card",
+        isAnchor && !muted && "bg-warning/10 @2xl/cal:border-warning/60 @2xl/cal:bg-warning/10",
+        isSelected && "@max-2xl/cal:bg-primary/10 @max-2xl/cal:ring-1 @max-2xl/cal:ring-primary/40",
         // Ring only: the cell's own border already draws the edge.
-        isDragOver && "bg-primary/5 ring-1 ring-primary/50",
-        isExpanded ? "min-h-80" : "min-h-12 @2xl/cal:min-h-20"
+        isDragOver && "bg-primary/5 ring-1 ring-primary/50 @2xl/cal:bg-primary/5",
+        isExpanded ? "@2xl/cal:min-h-80" : "@2xl/cal:min-h-20"
       )}
       data-date={isoKey}
     >
-      <div className="mb-0.5 flex items-center justify-between">
+      {/* Narrow calendar: the whole day is one target. It picks the day, and
+          the list under the month shows what is on it; a dot per kind of
+          entry says there is something to look at. */}
+      <button
+        type="button"
+        aria-pressed={isSelected}
+        aria-label={`${dayLabel}${isCurrent ? " (today)" : ""}${isAnchor ? " (confirmation day)" : ""}, ${
+          entries.length === 0 ? "nothing planned" : `${entries.length} ${entries.length === 1 ? "entry" : "entries"}`
+        }`}
+        onClick={() => onSelect(isoKey)}
+        className="flex min-h-12 w-full cursor-pointer flex-col items-center gap-1 rounded-xl py-1.5 outline-none focus-visible:ring-2 focus-visible:ring-ring @2xl/cal:hidden"
+      >
+        <span className={dayNumberClass(isCurrent)}>{day.getDate()}</span>
+        <span aria-hidden="true" className="flex h-1.5 items-center gap-0.5">
+          {dayTotals.income > 0 && <span className="size-1.5 rounded-full bg-success" />}
+          {dayTotals.expense > 0 && <span className="size-1.5 rounded-full bg-warning" />}
+          {dayTotals.debt > 0 && <span className="size-1.5 rounded-full bg-destructive" />}
+        </span>
+      </button>
+
+      <div className="mb-0.5 hidden items-center justify-between @2xl/cal:flex">
         {/* Today's date number lives inside a filled pill (Google / Apple
             calendar pattern) so it pops out from a quick scan. Other days
             stay as flat numerals. Colour is not the only signal: the markers
-            are spelled out for screen readers.
-            Narrow calendar: there is no room for a separate "+" beside the
-            number, so the number itself opens the add menu. */}
-        <DropdownMenu>
-          <DropdownMenuTrigger asChild>
-            <button
-              type="button"
-              aria-label={`Add entry on ${dayLabel}${isCurrent ? " (today)" : ""}`}
-              aria-current={isCurrent ? "date" : undefined}
-              className={cn(
-                "cursor-pointer rounded-full outline-none focus-visible:ring-2 focus-visible:ring-ring @2xl/cal:hidden",
-                dayNumberClass(isCurrent)
-              )}
-            >
-              {day.getDate()}
-            </button>
-          </DropdownMenuTrigger>
-          <AddEntryMenuContent isoKey={isoKey} onAdd={onAdd} />
-        </DropdownMenu>
+            are spelled out for screen readers. */}
         <span
           aria-current={isCurrent ? "date" : undefined}
           // Visibility last: tailwind-merge keeps the later display class, and
           // today's pill carries its own inline-flex.
-          className={cn(dayNumberClass(isCurrent), "hidden @2xl/cal:inline-flex")}
+          className={cn(dayNumberClass(isCurrent), "inline-flex")}
         >
           {day.getDate()}
           {isCurrent && <span className="sr-only"> (today)</span>}
@@ -1337,7 +1362,7 @@ const CalendarCell = memo(function CalendarCell({
               variant="ghost"
               size="icon-xs"
               aria-label={`Add entry on ${dayLabel}`}
-              className="hidden opacity-0 group-hover:opacity-100 focus-visible:opacity-100 data-[state=open]:opacity-100 pointer-coarse:opacity-100 @2xl/cal:inline-flex"
+              className="opacity-0 group-hover:opacity-100 focus-visible:opacity-100 data-[state=open]:opacity-100 pointer-coarse:opacity-100"
             >
               <Plus />
             </Button>
@@ -1348,7 +1373,7 @@ const CalendarCell = memo(function CalendarCell({
 
       <ul
         className={cn(
-          "flex flex-col gap-1",
+          "hidden flex-col gap-1 @2xl/cal:flex",
           isExpanded && "max-h-65 overflow-y-auto pr-0.5"
         )}
       >
@@ -1371,11 +1396,10 @@ const CalendarCell = memo(function CalendarCell({
                   aria-expanded={false}
                   aria-label={`Show the ${extra} entries on ${dayLabel}`}
                   onClick={() => onToggleExpand(isoKey)}
-                  className="flex w-full min-w-0 cursor-pointer flex-col rounded bg-muted px-0.5 py-0.5 text-left text-2xs outline-none hover:bg-muted/70 focus-visible:ring-2 focus-visible:ring-ring @lg/cal:px-1 @2xl/cal:py-1"
+                  className="flex w-full min-w-0 cursor-pointer flex-col rounded bg-muted p-1 text-left text-2xs outline-none hover:bg-muted/70 focus-visible:ring-2 focus-visible:ring-ring"
                 >
                   <span className="truncate font-medium leading-tight">
-                    {extra}
-                    <span className="hidden @lg/cal:inline"> entries</span>
+                    {extra} entries
                   </span>
                   <Mono
                     className={cn(
@@ -1465,56 +1489,12 @@ function EntryChip({
   };
 
   const menuItems = (
-    <>
-      <DropdownMenuItem onSelect={() => onEdit(entry)}>Edit full entry</DropdownMenuItem>
-      {entry.kind === "recurring" && (
-        <>
-          <DropdownMenuSeparator />
-          <DropdownMenuItem onSelect={() => onSkipMonth(entry, dayKey)}>
-            Skip this month
-          </DropdownMenuItem>
-          <DropdownMenuItem onSelect={() => onResetMonth(entry, dayKey)}>
-            Clear this month&apos;s override
-          </DropdownMenuItem>
-        </>
-      )}
-    </>
+    <EntryMenuItems entry={entry} dayKey={dayKey} onEdit={onEdit} onSkipMonth={onSkipMonth} onResetMonth={onResetMonth} />
   );
 
   return (
     <li className={cn("group/entry relative min-w-0 rounded text-2xs", chipPalette(entry.side))}>
-      {/* Narrow calendar: a pill with the compact amount (and the name when
-          it fits) that opens the entry's menu — editing, skipping and
-          clearing all stay one tap away. No grip: there is no room for it,
-          and touch screens don't drag with HTML5 drag-and-drop anyway. */}
-      <DropdownMenu>
-        <DropdownMenuTrigger asChild>
-          <button
-            type="button"
-            aria-label={`${entry.name}, ${formatCurrency(entry.amount)}`}
-            className="flex w-full min-w-0 cursor-pointer flex-col rounded px-0.5 py-0.5 text-left outline-none focus-visible:ring-2 focus-visible:ring-current @lg/cal:px-1 @2xl/cal:hidden"
-          >
-            <span className="hidden truncate font-medium leading-tight @lg/cal:block">
-              {entry.name}
-            </span>
-            <span className="truncate font-mono tabular-nums leading-tight">
-              {formatCurrencyCompact(entry.amount)}
-            </span>
-          </button>
-        </DropdownMenuTrigger>
-        <DropdownMenuContent align="start" className="max-w-64">
-          <DropdownMenuLabel className="flex flex-col">
-            <span className="truncate">{entry.name}</span>
-            <Mono className="text-xs font-normal text-muted-foreground">
-              {formatCurrency(entry.amount)}
-            </Mono>
-          </DropdownMenuLabel>
-          <DropdownMenuSeparator />
-          {menuItems}
-        </DropdownMenuContent>
-      </DropdownMenu>
-
-      <div className="hidden items-stretch gap-1 @2xl/cal:flex">
+      <div className="flex items-stretch gap-1">
         {/* Pointer-only affordance: the keyboard path to moving an entry is
             "Edit full entry", so the grip stays out of the accessibility tree. */}
         <span
@@ -1554,6 +1534,126 @@ function EntryChip({
         </DropdownMenu>
       </div>
     </li>
+  );
+}
+
+type EntryActions = {
+  onEdit: (entry: DayEntry) => void;
+  onSkipMonth: (entry: DayEntry, key: string) => void;
+  onResetMonth: (entry: DayEntry, key: string) => void;
+};
+
+function EntryMenuItems({
+  entry,
+  dayKey,
+  onEdit,
+  onSkipMonth,
+  onResetMonth,
+}: EntryActions & { entry: DayEntry; dayKey: string }): React.ReactElement {
+  return (
+    <>
+      <DropdownMenuItem onSelect={() => onEdit(entry)}>Edit full entry</DropdownMenuItem>
+      {entry.kind === "recurring" && (
+        <>
+          <DropdownMenuSeparator />
+          <DropdownMenuItem onSelect={() => onSkipMonth(entry, dayKey)}>Skip this month</DropdownMenuItem>
+          <DropdownMenuItem onSelect={() => onResetMonth(entry, dayKey)}>
+            Clear this month&apos;s override
+          </DropdownMenuItem>
+        </>
+      )}
+    </>
+  );
+}
+
+const SIDE_DOT: Record<EntrySide, string> = {
+  income: "bg-success",
+  expense: "bg-warning",
+  debt: "bg-destructive",
+};
+
+/**
+ * The picked day, written out: what a narrow calendar shows instead of
+ * squeezing names and amounts into its cells. Every entry is a full-width
+ * row that opens the same actions as its chip on a wide calendar.
+ */
+function DayAgenda({
+  isoKey,
+  entries,
+  onAdd,
+  onEdit,
+  onSkipMonth,
+  onResetMonth,
+}: EntryActions & {
+  isoKey: string;
+  entries: DayEntry[];
+  onAdd: (side: "income" | "expense", key: string) => void;
+}): React.ReactElement {
+  const totals = sumBySide(entries);
+  const net = totals.income - totals.expense - totals.debt;
+
+  return (
+    <section aria-label="Entries on the selected day" className="flex flex-col gap-2 border-t pt-3 @2xl/cal:hidden">
+      <div className="flex items-baseline justify-between gap-3 px-1">
+        <Heading level="h6" as="h3" aria-live="polite">
+          {formatDay(isoKey)}
+        </Heading>
+        {entries.length > 0 && (
+          <Mono className={cn("text-sm", moneySign(net) >= 0 ? "text-success" : "text-destructive")}>
+            {formatSignedCurrency(net)}
+          </Mono>
+        )}
+      </div>
+
+      {entries.length === 0 ? (
+        <Text variant="small" className="px-1">
+          Nothing planned on this day.
+        </Text>
+      ) : (
+        <ul className="flex flex-col">
+          {entries.map((entry) => (
+            <li key={`${entry.side}-${entry.id}`}>
+              <DropdownMenu>
+                <DropdownMenuTrigger asChild>
+                  <button
+                    type="button"
+                    className="flex min-h-11 w-full cursor-pointer items-center gap-3 rounded-lg px-1 text-left text-sm outline-none hover:bg-muted/40 focus-visible:ring-2 focus-visible:ring-ring"
+                  >
+                    <span aria-hidden="true" className={cn("size-2 shrink-0 rounded-full", SIDE_DOT[entry.side])} />
+                    <span className="min-w-0 flex-1 truncate font-medium">{entry.name}</span>
+                    <Mono className={entry.side === "income" ? "text-success" : undefined}>
+                      {entry.side === "income" ? "+" : "-"}
+                      {formatCurrency(entry.amount)}
+                    </Mono>
+                    <MoreHorizontal aria-hidden="true" className="size-4 shrink-0 text-muted-foreground" />
+                  </button>
+                </DropdownMenuTrigger>
+                <DropdownMenuContent align="end">
+                  <EntryMenuItems
+                    entry={entry}
+                    dayKey={isoKey}
+                    onEdit={onEdit}
+                    onSkipMonth={onSkipMonth}
+                    onResetMonth={onResetMonth}
+                  />
+                </DropdownMenuContent>
+              </DropdownMenu>
+            </li>
+          ))}
+        </ul>
+      )}
+
+      <div className="grid grid-cols-2 gap-2">
+        <Button variant="outline" onClick={() => onAdd("income", isoKey)}>
+          <Plus />
+          Income
+        </Button>
+        <Button variant="outline" onClick={() => onAdd("expense", isoKey)}>
+          <Plus />
+          Expense
+        </Button>
+      </div>
+    </section>
   );
 }
 

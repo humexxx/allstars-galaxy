@@ -34,9 +34,11 @@ type RoadPathMenuProps = {
   variant?: "card" | "header";
   /** Where to go once it is deleted; the list page needs nowhere. */
   afterDeleteHref?: string;
+  /** Moving the card one place without dragging it; a missing side is the list's end. */
+  move?: { up?: () => void; down?: () => void };
 };
 
-export function RoadPathMenu({ roadPath, variant = "card", afterDeleteHref }: RoadPathMenuProps) {
+export function RoadPathMenu({ roadPath, variant = "card", afterDeleteHref, move }: RoadPathMenuProps) {
   const router = useRouter();
   const [editing, setEditing] = useState(false);
   const [confirmingDelete, setConfirmingDelete] = useState(false);
@@ -75,6 +77,8 @@ export function RoadPathMenu({ roadPath, variant = "card", afterDeleteHref }: Ro
           </DropdownMenuTrigger>
           <DropdownMenuContent align="end">
             <DropdownMenuItem onSelect={() => setEditing(true)}>Edit</DropdownMenuItem>
+            {move?.up && <DropdownMenuItem onSelect={move.up}>Move up</DropdownMenuItem>}
+            {move?.down && <DropdownMenuItem onSelect={move.down}>Move down</DropdownMenuItem>}
             <DropdownMenuItem variant="destructive" onSelect={() => setConfirmingDelete(true)}>
               Delete
             </DropdownMenuItem>

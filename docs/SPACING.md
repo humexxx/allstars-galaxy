@@ -137,22 +137,20 @@ computed height, not a spacing step.
 
 ### Sticky inside a page
 
-What scrolls under the header changes at `md` (see
-[`app/portal/layout.tsx`](../app/portal/layout.tsx)). Below it the document
-scrolls beneath the sticky header, so anything sticky inside a page sits at
-**`top-14`** to clear it; from `md` the header is outside the scrolling
-`<main>`, and the same element sits at **`top-0`**. Write both
-(`top-14 md:top-0`) and stack later offsets on them.
+The header is pinned from `md` only, and there it sits outside the scrolling
+`<main>`; on a phone it scrolls away with the page. Either way the top of the
+scroller is free, so anything sticky inside a page sits at **`top-0`** at
+every width, and later offsets stack on it.
 
 The sports hub is the one user so far — a single page scroll, no inner
 scrollers:
 
 | Piece | Value | Where |
 | --- | --- | --- |
-| Sport bar (the tabs row; the name row above it scrolls away) | `h-12` (48px) at `top-14 md:top-0`, `z-20`, opaque `bg-background` + `border-b` | [`sport-shell.tsx`](../components/entertainment/sports/shared/sport-shell.tsx) |
-| Scroll margin (focus and `scrollIntoView` land below the bar) | `scroll-margin-top` of `--spacing(26)` (104px) below `md` (header + bar), `--spacing(12)` (48px) from `md` (the bar), on everything after `[data-sport-tabs]` (`[data-sport-tabs] ~ * *`). A margin on the content, not padding on the scroller, which would count the stuck bar as hidden and scroll each time a tab took focus | [`globals.css`](../app/globals.css) |
-| Day headings | `top-26 md:top-12` (header + bar, then the bar alone), `z-10`; no `scroll-mt-*` of their own, the rule above clears the bar | [`matches-by-date.tsx`](../components/entertainment/sports/shared/matches-by-date.tsx) |
-| Overview side table (from `@2xl`) | `top-26 md:top-12` (header + bar, then the bar, its label level with a stuck day heading); `bottom-6 self-end` once taller than the room below the bar | [`overview-split.tsx`](../components/entertainment/sports/shared/overview-split.tsx) |
+| Sport bar (the tabs row; the name row above it scrolls away) | `h-12` (48px) at `top-0`, `z-20`, opaque `bg-background` + `border-b` | [`sport-shell.tsx`](../components/entertainment/sports/shared/sport-shell.tsx) |
+| Scroll margin (focus and `scrollIntoView` land below the bar) | `scroll-margin-top` of `--spacing(12)` (48px, the bar), on everything after `[data-sport-tabs]` (`[data-sport-tabs] ~ * *`). A margin on the content, not padding on the scroller, which would count the stuck bar as hidden and scroll each time a tab took focus | [`globals.css`](../app/globals.css) |
+| Day headings | `top-12` (the bar), `z-10`; no `scroll-mt-*` of their own, the rule above clears the bar | [`matches-by-date.tsx`](../components/entertainment/sports/shared/matches-by-date.tsx) |
+| Overview side table (from `@2xl`) | `top-12` (the bar, its label level with a stuck day heading); `bottom-6 self-end` once taller than the room below the bar | [`overview-split.tsx`](../components/entertainment/sports/shared/overview-split.tsx) |
 
 Change the bar's height and move the two rows under it, and the scroll
 margin, by the same amount. Never add a `scroll-mt-*` under the bar as well:
@@ -269,6 +267,30 @@ to another offset.
   under a container whose children already pad. `DialogContent`'s phone sheet,
   `SheetContent` and `Toaster` already do; a new floating button or bar does
   the same instead of `bottom-4`.
+- **One hand on a phone.** Below `md` the portal is driven from the bottom
+  edge: `MobileDock` (`components/portal/mobile-dock.tsx`) is the navigation
+  (Home, the pages of the current area, Menu; the menu is a bottom sheet with
+  every page, theme, search, settings and log out), and the header keeps only
+  the title and scrolls away with the page (it is pinned from `md` only, so
+  nothing sticky on a phone offsets itself by the header's height). `bottom-safe-N` already adds the dock's height
+  (`--dock-clearance`, 0 where there is no dock), so anything pinned with it
+  rides above the dock, and the page ends with `pb-dock`. A page's main
+  action goes in `ThumbBar` (`components/portal/thumb-bar.tsx`): in place
+  from `md` up, floating above the dock's corner on a phone, one copy either
+  way. One action per page; secondary actions stay in the header. A sheet's
+  submit row that can scroll away is `max-sm:sticky max-sm:bottom-0`.
+- **A calendar on a phone is a month to pick from, not to read.** A 45px
+  cell cannot hold a name and an amount, so a narrow calendar shows the day
+  number and a mark that something is there (a dot per kind, a tint for a
+  result), and the picked day is written out in full under the month, each
+  entry a full-width row with its actions (`DayAgenda` in
+  `components/finance/plan-calendar.tsx`, the day list in
+  `components/travel/trip-calendar.tsx`, the day card first in the trading
+  journal). The wide calendar keeps its chips and bars.
+- **A chart's readout does not sit under the finger.** `ChartTooltip`
+  (`components/ui/chart.tsx`) pins itself to the top of the chart on a coarse
+  pointer; under a mouse it follows the cursor as before. Use it for every
+  recharts tooltip rather than the library's own.
 - **A popover fits the screen.** `PopoverContent` caps itself at the room
   Radix measures on its side and scrolls past it; a `Command` inside gives
   way in its list. A month calendar is taller than a phone held sideways.

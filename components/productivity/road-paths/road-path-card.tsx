@@ -37,9 +37,11 @@ type RoadPathCardProps = {
   timeZone?: string;
   /** The grip that drags the card, where the list can be reordered. */
   dragHandle?: React.ReactNode;
+  /** One place up or down from the card's menu, where the list can be reordered. */
+  move?: { up?: () => void; down?: () => void };
 };
 
-export function RoadPathCard({ roadPath, today, timeZone, dragHandle }: RoadPathCardProps) {
+export function RoadPathCard({ roadPath, today, timeZone, dragHandle, move }: RoadPathCardProps) {
   const completed = roadPath.completedAt !== null;
   const habit = habitOf(roadPath, timeZone);
   const checkIns = roadPath.checkIns.map((c) => c.day);
@@ -70,7 +72,7 @@ export function RoadPathCard({ roadPath, today, timeZone, dragHandle }: RoadPath
         )}
         <CardAction className="relative z-10 flex items-center gap-0.5">
           {dragHandle}
-          <RoadPathMenu roadPath={roadPath} />
+          <RoadPathMenu roadPath={roadPath} move={move} />
         </CardAction>
       </CardHeader>
       {/* Pinned to the bottom so the figures line up across a row, whatever

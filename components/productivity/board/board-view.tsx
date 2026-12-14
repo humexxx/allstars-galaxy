@@ -50,6 +50,7 @@ import type { BoardColumn as BoardColumnType, BoardTask, CarryOverTask } from "@
 import type { CreateBoardColumnData, CreateBoardTaskData } from "@/schemas/board";
 import { runAction } from "@/lib/actions/run";
 import { toast } from "sonner";
+import { ThumbBar } from "@/components/portal/thumb-bar";
 
 type BoardViewProps = {
   initialColumns: BoardColumnType[];
@@ -218,6 +219,11 @@ export function BoardView({
     const newOrder = at === -1 ? end : at;
 
     moveTask(task, destinationColumnId, newOrder);
+  };
+
+  const handleMoveToColumn = (taskId: string, columnId: string): void => {
+    const task = tasks.find((t) => t.id === taskId);
+    if (task) moveTask(task, columnId, (taskIndex.byColumnId[columnId] ?? []).length);
   };
 
   /**
@@ -560,7 +566,9 @@ export function BoardView({
             </Tooltip>
             {columns.length > 0 ? (
               <>
-                <TaskDialog columns={columns} day={day} onSubmit={handleCreateTask} />
+                <ThumbBar>
+                  <TaskDialog columns={columns} day={day} onSubmit={handleCreateTask} />
+                </ThumbBar>
                 <CreateColumnDialog onCreate={handleCreateColumn} nextOrder={nextColumnOrder} />
               </>
             ) : null}
@@ -628,7 +636,7 @@ export function BoardView({
               // nearest positioned ancestor), escape this scroller's clip and
               // stretch the document to the rail's full scroll width — the whole
               // page scrolls sideways on phones. `min-w-0` does not fix it.
-              "relative -mx-1 flex min-h-0 flex-1 gap-3 overflow-x-auto px-1 pb-2",
+              "relative -mx-1 flex min-h-0 flex-1 gap-3 overflow-x-auto px-1 pb-2 max-sm:snap-x max-sm:snap-mandatory max-sm:scroll-px-1",
               isExpanded && "px-4 sm:px-8 lg:px-12"
             )}
           >
@@ -647,6 +655,7 @@ export function BoardView({
                   onToggleDone={handleToggleDone}
                   onSetDoneColumn={handleSetDoneColumn}
                   onMoveToToday={isPast ? handleMoveToToday : undefined}
+                  onMoveToColumn={handleMoveToColumn}
                   isDimmed={isDraggingTask && activeTask?.columnId !== column.id}
                   day={day}
                   timeZone={timeZone}

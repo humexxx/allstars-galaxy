@@ -48,7 +48,7 @@ export function OverviewSplit({
           className={cn(
             "flex min-w-0 flex-col gap-2 @2xl:sticky",
             // Under the header as well below `md`, where the document scrolls.
-            tall ? "@2xl:bottom-6 @2xl:self-end" : "@2xl:top-26 md:@2xl:top-12"
+            tall ? "@2xl:bottom-6 @2xl:self-end" : "@2xl:top-12"
           )}
         >
           {/* The size, padding and gap of a day heading in MatchesByDate. */}

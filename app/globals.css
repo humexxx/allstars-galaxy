@@ -36,7 +36,23 @@
   padding-right: max(calc(var(--spacing) * --value(integer)), env(safe-area-inset-right));
 }
 @utility bottom-safe-* {
-  bottom: max(calc(var(--spacing) * --value(integer)), env(safe-area-inset-bottom));
+  bottom: calc(max(calc(var(--spacing) * --value(integer)), env(safe-area-inset-bottom)) + var(--dock-clearance, 0px));
+}
+/* The room the phone's tab dock takes above the bottom edge, 0 wherever there
+   is none. Whatever is pinned to the bottom (`bottom-safe-*`) rides above the
+   dock, and the page's last line clears it (`pb-dock`). */
+@utility pb-dock {
+  padding-bottom: calc(var(--dock-clearance, 0px) + var(--thumb-clearance, 0px) + env(safe-area-inset-bottom) + var(--spacing) * 4);
+}
+@media (width < 48rem) {
+  :root:has([data-mobile-dock]) {
+    --dock-clearance: calc(var(--spacing) * 17);
+  }
+  /* A page with a floating main action ends a row lower, so its last line
+     is never under the button. */
+  :root:has([data-thumb-bar]) {
+    --thumb-clearance: calc(var(--spacing) * 14);
+  }
 }
 
 @theme inline {
@@ -345,18 +361,13 @@ body {
   /* The sports hub's tab bar is sticky, so whatever scrolls under it keeps
      the bar's height clear above it: an element the keyboard focuses, or a
      day the list scrolls to, lands below the bar instead of hidden under it.
-     Below `md` the page scrolls under the header and the bar (`top-14` +
-     `h-12`); from `md` under the bar alone. A margin on what follows the bar,
+     The bar is `h-12` at the top of the scroller at every width (the header
+     is pinned from `md` only, outside it). A margin on what follows the bar,
      not padding on the scroller: padding would count the stuck bar itself as
      hidden and scroll the page each time one of its tabs took focus. See
      docs/SPACING.md. */
   [data-sport-tabs] ~ * * {
-    scroll-margin-top: --spacing(26);
-  }
-  @media (min-width: 48rem) {
-    [data-sport-tabs] ~ * * {
-      scroll-margin-top: --spacing(12);
-    }
+    scroll-margin-top: --spacing(12);
   }
 
   /* Tabular numerals for numeric/data-heavy surfaces. Opt-in via the

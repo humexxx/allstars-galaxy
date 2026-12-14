@@ -704,7 +704,9 @@ export function PlanForm({
         </Text>
       )}
 
-      <div className="flex justify-end gap-2">
+      {/* On a phone the three cards above are a long scroll: Save stays in
+          reach over them, clear of the dock and the plan's tab switcher. */}
+      <div className="flex justify-end gap-2 max-sm:sticky max-sm:bottom-safe-20 max-sm:z-10 max-sm:rounded-2xl max-sm:bg-background/90 max-sm:p-2 max-sm:shadow-lg max-sm:ring-1 max-sm:ring-foreground/10 max-sm:backdrop-blur-xl max-sm:*:flex-1">
         <Button type="button" variant="outline" onClick={() => router.back()}>
           Cancel
         </Button>

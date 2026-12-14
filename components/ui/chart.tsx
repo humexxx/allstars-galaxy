@@ -94,7 +94,33 @@ ${colorConfig
   )
 }
 
-const ChartTooltip = RechartsPrimitive.Tooltip
+const coarsePointer = {
+  subscribe(onChange: () => void) {
+    const mql = window.matchMedia("(pointer: coarse)")
+    mql.addEventListener("change", onChange)
+    return () => mql.removeEventListener("change", onChange)
+  },
+  getSnapshot: () => window.matchMedia("(pointer: coarse)").matches,
+  getServerSnapshot: () => false,
+}
+
+/**
+ * The chart's readout. Under a mouse it follows the pointer; under a finger it
+ * is pinned to the top of the chart, because a finger covers exactly the spot
+ * it is reading and a readout beside it sits under the hand.
+ */
+function ChartTooltip(props: React.ComponentProps<typeof RechartsPrimitive.Tooltip>) {
+  const touch = React.useSyncExternalStore(
+    coarsePointer.subscribe,
+    coarsePointer.getSnapshot,
+    coarsePointer.getServerSnapshot
+  )
+  return <RechartsPrimitive.Tooltip {...(touch ? { position: { y: 0 } } : null)} {...props} />
+}
+// recharts finds its tooltip among the chart's children by this name, and
+// reads the defaults (the hover cursor line among them) off the type.
+ChartTooltip.displayName = "Tooltip"
+ChartTooltip.defaultProps = RechartsPrimitive.Tooltip.defaultProps
 
 function ChartTooltipContent({
   active,

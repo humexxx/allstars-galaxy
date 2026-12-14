@@ -398,7 +398,7 @@ export function KnockoutBracket({
       ref={root}
       // Its own width decides the layout, not the window: a phone, or a
       // narrow card on a desktop.
-      className={cn("@container scroll-mt-26 md:scroll-mt-12", className)}
+      className={cn("@container scroll-mt-12", className)}
       style={{ "--bracket-min": minColumnWidth } as React.CSSProperties}
     >
       {whole && (

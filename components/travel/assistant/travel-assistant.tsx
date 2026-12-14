@@ -389,7 +389,13 @@ export function TravelAssistant({ children }: { children?: ReactNode }) {
     <PendingProposalProvider value={pending}>
       <TripHandOverProvider value={handOver}>{children}</TripHandOverProvider>
       {/* With the chat open, its card decides; the bar is for when it is not. */}
-      {waiting && !open && <PendingReviewBar proposal={pending!} onOpenChat={openChat} unread={unread} />}
+      {waiting && !open && (
+        <>
+          <PendingReviewBar proposal={pending!} onOpenChat={openChat} unread={unread} />
+          {/* The bar floats over the page's end; this is the room it takes. */}
+          <div aria-hidden className="h-28 sm:h-16" />
+        </>
+      )}
       {/* The review bar carries its own way back to the chat. */}
       <AssistantButton label="Open the travel assistant" onClick={openChat} hidden={open || Boolean(waiting)} />
 
@@ -469,7 +475,7 @@ export function TravelAssistant({ children }: { children?: ReactNode }) {
                       type="button"
                       aria-label="Remove this image"
                       onClick={() => setAttachments((all) => all.filter((x) => x !== a))}
-                      className="absolute top-0.5 right-0.5 grid size-5 place-items-center rounded-full bg-black/60 text-white"
+                      className="absolute top-0.5 right-0.5 grid size-5 place-items-center rounded-full bg-black/60 text-white pointer-coarse:after:absolute pointer-coarse:after:-inset-2"
                     >
                       <X className="size-3" />
                     </button>

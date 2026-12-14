@@ -27,6 +27,7 @@ import {
 } from "./journal-calendar";
 import { AdjustBalanceDialog, CashDialog, CloseTradeDialog, TradeDialog } from "./journal-dialogs";
 import { JournalCashCard, JournalTradesTable, TradeFilterControl, type TradeFilter } from "./journal-trades";
+import { ThumbBar } from "@/components/portal/thumb-bar";
 
 // The analytics are the charting library and the page opens on the calendar,
 // so they load when the reader asks for them.
@@ -142,10 +143,12 @@ export function TradingJournalView({
                 Adjust<span className="max-lg:sr-only"> balance</span>
               </span>
             </Button>
-            <Button onClick={newTrade}>
-              <Plus />
-              New trade
-            </Button>
+            <ThumbBar>
+              <Button onClick={newTrade}>
+                <Plus />
+                New trade
+              </Button>
+            </ThumbBar>
           </>
         }
       />

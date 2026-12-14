@@ -17,6 +17,7 @@ import { getLastConfirmedDay, getLatestConfirmation } from "@/lib/services/finan
 import { loadPlanOverviews } from "@/lib/services/finance-snapshot-service";
 import { getRequestTimeZone, readRequestTimeZone } from "@/lib/utils/request-today";
 import { todayInTimeZone } from "@/lib/utils/date";
+import { ThumbBar } from "@/components/portal/thumb-bar";
 
 export const metadata: Metadata = {
   title: "Plans",
@@ -65,12 +66,14 @@ export default async function FinancePlansPage() {
       <PageHeader
         title="Finance Plans"
         actions={
-          <Button asChild>
-            <Link href="/portal/finance/plans/new">
-              <Plus />
-              New plan
-            </Link>
-          </Button>
+          <ThumbBar>
+            <Button asChild>
+              <Link href="/portal/finance/plans/new">
+                <Plus />
+                New plan
+              </Link>
+            </Button>
+          </ThumbBar>
         }
       />
 

@@ -197,6 +197,10 @@ sensible markup:
   background tint (`hover:bg-muted/40`), or a small move inside the element (an
   arrow that steps forward, a photo that draws nearer inside its own frame). A shadow that is always there (a floating button, a
   popover) is not this.
+- A phone is used with one hand: navigation is the dock at the bottom
+  (`MobileDock`), a page's main action goes in `ThumbBar`, and anything
+  pinned to the bottom uses `bottom-safe-N`, which already clears the dock.
+  A new primary action left only in a page header is out of reach.
 - To line figures up across a row of cards, pin them to the bottom
   (`mt-auto`); never try to equalise header heights, and keep variable content
   *above* the figures.

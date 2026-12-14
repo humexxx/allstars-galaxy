@@ -88,7 +88,7 @@ export function ForgotPasswordForm({
 
         <div className="text-center text-sm">
           Remember your password?{" "}
-          <Link href="/login" className="underline underline-offset-4">
+          <Link href="/login" className="relative underline underline-offset-4 pointer-coarse:after:absolute pointer-coarse:after:inset-x-0 pointer-coarse:after:-inset-y-2">
             Log in
           </Link>
         </div>

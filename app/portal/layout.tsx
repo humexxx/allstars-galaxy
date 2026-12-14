@@ -4,6 +4,7 @@ import { firstName, greeting } from "@/lib/utils/greeting";
 import { SkipLink } from "@/components/skip-link";
 import { SidebarInset, SidebarProvider } from "@/components/ui/sidebar";
 import { AppSidebar } from "@/components/app-sidebar";
+import { MobileDock } from "@/components/portal/mobile-dock";
 import { DevToolsProvider } from "@/components/dev-tools/dev-tools-context";
 import { DevToolsDrawer } from "@/components/dev-tools/dev-tools-drawer";
 import { ReaderTimeZoneProvider } from "@/components/reader-time-zone";
@@ -105,12 +106,25 @@ export default async function PortalLayout({
                   {/* A page with a mascot is at least a little taller than the
                       window, so the mascot only peeks in under the fold and
                       the page's own content has the screen. */}
-                  <div className="flex flex-1 flex-col has-[[data-page-mascot]]:min-h-[calc(100svh+4rem)]">
+                  <div className="flex flex-1 flex-col max-md:pb-dock has-[[data-page-mascot]]:min-h-[calc(100svh+4rem)]">
                     {children}
                   </div>
                 </main>
               </SidebarInset>
           </div>
+          <MobileDock
+            user={{
+              name:
+                (ctx.realUser.user_metadata.full_name as string | undefined) ||
+                ctx.realUser.email?.split("@")[0] ||
+                "User",
+              email: ctx.realUser.email || "",
+              avatar: (ctx.realUser.user_metadata.avatar_url as string | undefined) || "",
+            }}
+            role={ctx.realRole ?? "user"}
+            isImpersonating={ctx.isImpersonating}
+            disabledModules={disabledModules}
+          />
           <DevToolsDrawer />
           {keyExpiry && <AiKeyExpiryNotice {...keyExpiry} />}
         </DevToolsProvider>

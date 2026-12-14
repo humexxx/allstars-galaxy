@@ -57,11 +57,7 @@ export function RoadPathsView({ roadPaths, today, timeZone }: RoadPathsViewProps
     useSensor(KeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates })
   );
 
-  const onDragEnd = ({ active, over }: DragEndEvent): void => {
-    justDragged.current = true;
-    setTimeout(() => (justDragged.current = false), 0);
-    if (!over || active.id === over.id) return;
-    const next = arrayMove(ids, ids.indexOf(String(active.id)), ids.indexOf(String(over.id)));
+  const saveOrder = (next: string[]): void => {
     setLocal({ key: serverKey, ids: next });
     void reorderRoadPathsAction({ ids: next }).then((result) => {
       if (!result.success) {
@@ -70,6 +66,17 @@ export function RoadPathsView({ roadPaths, today, timeZone }: RoadPathsViewProps
       }
     });
   };
+
+  const onDragEnd = ({ active, over }: DragEndEvent): void => {
+    justDragged.current = true;
+    setTimeout(() => (justDragged.current = false), 0);
+    if (!over || active.id === over.id) return;
+    saveOrder(arrayMove(ids, ids.indexOf(String(active.id)), ids.indexOf(String(over.id))));
+  };
+
+  /** The card's menu moves it one place: the way to reorder without dragging. */
+  const step = (index: number, by: -1 | 1): (() => void) | undefined =>
+    index + by < 0 || index + by >= ids.length ? undefined : () => saveOrder(arrayMove(ids, index, index + by));
 
   return (
     // Columns by the room the grid has: from `lg` the sidebar takes 192px,
@@ -86,12 +93,18 @@ export function RoadPathsView({ roadPaths, today, timeZone }: RoadPathsViewProps
               e.stopPropagation();
             }}
           >
-            {ids.map((id) => {
+            {ids.map((id, index) => {
               const path = byId.get(id);
               return path ? (
                 <SortableCard key={id} id={id} title={path.title}>
                   {(handle) => (
-                    <RoadPathCard roadPath={path} today={today} timeZone={timeZone} dragHandle={handle} />
+                    <RoadPathCard
+                      roadPath={path}
+                      today={today}
+                      timeZone={timeZone}
+                      dragHandle={handle}
+                      move={{ up: step(index, -1), down: step(index, 1) }}
+                    />
                   )}
                 </SortableCard>
               ) : null;

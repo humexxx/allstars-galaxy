@@ -733,12 +733,12 @@ export function TripsCalendar({ trips, today }: { trips: Trip[]; today: string }
       </CardHeader>
 
       <CardContent className="flex flex-1 flex-col">
-        <div className="flex min-h-min flex-1 flex-col gap-px overflow-hidden rounded-md border bg-border">
-          <div className="grid grid-cols-7 gap-px">
+        <div className="flex min-h-min flex-1 flex-col gap-px overflow-hidden rounded-md border bg-border max-sm:gap-0 max-sm:rounded-none max-sm:border-0 max-sm:bg-transparent">
+          <div className="grid grid-cols-7 gap-px max-sm:gap-0">
             {WEEKDAYS.map((d) => (
               <div
                 key={d}
-                className="bg-muted/40 px-1 py-1.5 text-center text-2xs font-medium text-muted-foreground"
+                className="bg-muted/40 px-1 py-1.5 text-center text-2xs font-medium text-muted-foreground max-sm:bg-transparent"
               >
                 {d}
               </div>
@@ -749,7 +749,7 @@ export function TripsCalendar({ trips, today }: { trips: Trip[]; today: string }
             <div
               key={week[0]}
               data-slot="calendar-week"
-              className="relative grid flex-1 grid-cols-7 gap-px"
+              className="relative grid flex-1 grid-cols-7 gap-px max-sm:gap-0 max-sm:border-t"
               // A computed layout, not a spacing choice — see the constants.
               style={{
                 minHeight: Math.max(MIN_WEEK, LANE_TOP + lanes * (BAR_HEIGHT + LANE_GAP) + 4),
@@ -763,7 +763,7 @@ export function TripsCalendar({ trips, today }: { trips: Trip[]; today: string }
                   track — same columns, same gap — which is the only way one
                   can cross a cell boundary and read as one thing. */}
               <div
-                className="pointer-events-none absolute inset-x-0 grid grid-cols-7 gap-x-px"
+                className="pointer-events-none absolute inset-x-0 grid grid-cols-7 gap-x-px max-sm:gap-x-0"
                 style={{ top: LANE_TOP, rowGap: LANE_GAP }}
               >
                 {bars.map((bar) => (
@@ -791,11 +791,11 @@ function DayCell({ day, month, today }: { day: string; month: string; today: str
     <div
       aria-current={isToday ? "date" : undefined}
       className={cn(
-        "group relative bg-card p-1",
+        "group relative bg-card p-1 max-sm:bg-transparent",
         // The page's own ground, not a muted wash: in the dark theme
         // `bg-muted/20` came out LIGHTER than the card, so the days outside
         // the month were the ones that stood out.
-        !inMonth && "bg-background text-muted-foreground"
+        !inMonth && "bg-background text-muted-foreground max-sm:text-muted-foreground/50"
       )}
     >
       {/* The whole day is the "plan a trip here" target. The bars sit above
@@ -807,7 +807,7 @@ function DayCell({ day, month, today }: { day: string; month: string; today: str
           className="absolute inset-0 outline-none transition-colors hover:bg-muted/40 focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
         />
       )}
-      <div className="pointer-events-none relative flex items-center justify-between">
+      <div className="pointer-events-none relative flex items-center justify-between max-sm:justify-center">
         <span
           className={cn(
             "inline-flex size-5 items-center justify-center rounded-full text-2xs tabular-nums",

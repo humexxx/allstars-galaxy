@@ -96,7 +96,9 @@ export function AppHeader({
   return (
     <header
       className={cn(
-        "sticky top-0 z-40 flex h-14 shrink-0 items-center gap-2 px-3 sm:px-6 lg:px-10",
+        // In the flow on a phone: with the dock doing the navigation, a bar
+        // pinned over every page held 56px of the screen for a logo.
+        "z-40 flex h-14 shrink-0 items-center gap-2 px-3 sm:px-6 md:sticky md:top-0 lg:px-10",
         // Flat, the page's own colour, no divider: only impersonating frames
         // it, to keep that state obvious.
         isImpersonating

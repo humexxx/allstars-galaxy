@@ -273,7 +273,8 @@ to another offset.
   edge: `MobileDock` (`components/portal/mobile-dock.tsx`) is the navigation
   (Home, the pages of the current area, Menu; the menu is a bottom sheet with
   every page, theme, search, settings and log out), and the header keeps only
-  the title. `bottom-safe-N` already adds the dock's height
+  the title and scrolls away with the page (it is pinned from `md` only, so
+  nothing sticky on a phone offsets itself by the header's height). `bottom-safe-N` already adds the dock's height
   (`--dock-clearance`, 0 where there is no dock), so anything pinned with it
   rides above the dock, and the page ends with `pb-dock`. A page's main
   action goes in `ThumbBar` (`components/portal/thumb-bar.tsx`): in place

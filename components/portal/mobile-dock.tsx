@@ -82,7 +82,12 @@ export function MobileDock({
       >
         <nav
           aria-label="Main"
-          className="pointer-events-auto flex h-14 items-stretch rounded-full bg-popover/90 px-1.5 shadow-lg ring-1 ring-foreground/10 backdrop-blur-xl"
+          className={cn(
+            "pointer-events-auto flex h-14 items-stretch rounded-full bg-popover/90 px-1.5 shadow-lg ring-1 ring-foreground/10 backdrop-blur-xl",
+            // The header that frames an impersonation scrolls away on a phone;
+            // the dock never does.
+            isImpersonating && "ring-2 ring-warning/60"
+          )}
         >
           <DockLink
             href={HOME}

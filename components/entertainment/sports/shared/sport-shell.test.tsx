@@ -135,7 +135,7 @@ describe("SportShell", () => {
   it("keeps the tabs in a sticky row of their own, clear of the app header", () => {
     renderShell();
     const row = tabsRow();
-    expect(row).toHaveClass("sticky", "top-14", "md:top-0", "bg-background", "border-b");
+    expect(row).toHaveClass("sticky", "top-0", "bg-background", "border-b");
     // What globals.css keys the content's scroll margin on, so focus is not left under the bar.
     expect(row).toHaveAttribute("data-sport-tabs");
     // The name is a row above it, which scrolls away.

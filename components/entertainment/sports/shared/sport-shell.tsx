@@ -263,7 +263,7 @@ export function SportShell({
         <div
           ref={tabsRef}
           data-sport-tabs
-          className="sticky top-14 z-20 flex h-12 min-w-0 items-end gap-4 border-b bg-background md:top-0 md:bg-background/75 md:backdrop-blur"
+          className="sticky top-0 z-20 flex h-12 min-w-0 items-end gap-4 border-b bg-background md:bg-background/75 md:backdrop-blur"
         >
           {/* The name again, small, only while the row above is out of
               sight; the h1 is still there for a screen reader. On a phone the
@@ -323,9 +323,8 @@ function SiblingLink({
 }
 
 /**
- * Whether `ref` has scrolled up out of sight under the app header (56px; on
- * a phone the document scrolls beneath it, from `md` the portal's `<main>`
- * starts below it, so the same margin serves both). Starts false, so the
+ * Whether `ref` has scrolled up out of sight: under the app header from `md`
+ * (56px), past the top of the screen on a phone. Starts false, so the
  * server's render and the first client render agree.
  */
 function useScrolledAway(ref: RefObject<HTMLElement | null>, active: boolean): boolean {
@@ -333,9 +332,12 @@ function useScrolledAway(ref: RefObject<HTMLElement | null>, active: boolean): b
   useEffect(() => {
     const el = ref.current;
     if (!el || !active) return;
+    // From `md` the header is pinned over the top 56px; on a phone it scrolls
+    // away with the page and the top of the screen is the edge.
+    const bar = window.matchMedia("(min-width: 48rem)").matches ? 56 : 0;
     const observer = new IntersectionObserver(
-      ([entry]) => setGone(!entry.isIntersecting && entry.boundingClientRect.top < 56),
-      { rootMargin: "-56px 0px 0px 0px" }
+      ([entry]) => setGone(!entry.isIntersecting && entry.boundingClientRect.top < Math.max(bar, 1)),
+      { rootMargin: `-${bar}px 0px 0px 0px` }
     );
     observer.observe(el);
     return () => observer.disconnect();

@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState, useTransition } from "react";
-import { CalendarCheck, Clock } from "lucide-react";
+import { Clock } from "lucide-react";
 
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import {
@@ -32,7 +32,6 @@ import { formatColones, formatSlotHour, prettyBarberName, prettyServiceName } fr
 import type { IntegrationKey } from "@/lib/integrations/catalog";
 import { formatWeekdayDayYear } from "@/lib/utils/date";
 import type {
-  BookingConfirmation,
   BookingDay,
   BookingServiceOption,
 } from "@/types/integrations";
@@ -58,7 +57,6 @@ export function BarbershopBooking({ integrationKey, services, bookingWindow, con
   const [picked, setPicked] = useState<{ query: string; hour: string } | null>(null);
   const [comment, setComment] = useState("");
   const [confirmOpen, setConfirmOpen] = useState(false);
-  const [booked, setBooked] = useState<BookingConfirmation | null>(null);
   const [booking, startBooking] = useTransition();
   const [asked, setAsked] = useState(0);
 
@@ -114,8 +112,7 @@ export function BarbershopBooking({ integrationKey, services, bookingWindow, con
         { success: "Appointment booked", failure: "Failed to book the appointment" }
       );
       setConfirmOpen(false);
-      if (result.ok && result.data) {
-        setBooked(result.data);
+      if (result.ok) {
         setAsked((n) => n + 1);
         setHour(null);
       }
@@ -138,18 +135,6 @@ export function BarbershopBooking({ integrationKey, services, bookingWindow, con
         <CardDescription>Times are the shop&apos;s, in Costa Rica.</CardDescription>
       </CardHeader>
       <CardContent className="flex flex-col gap-6">
-        {booked && (
-          <Alert>
-            <CalendarCheck />
-            <AlertTitle>Booked: {prettyServiceName(booked.serviceName)}</AlertTitle>
-            <AlertDescription>
-              {formatWeekdayDayYear(booked.day)} at {formatSlotHour(booked.hour)}
-              {booked.employeeName ? ` with ${prettyBarberName(booked.employeeName)}` : ""} · {formatColones(booked.price)}. The shop
-              emails you the confirmation.
-            </AlertDescription>
-          </Alert>
-        )}
-
         <FieldGroup className="grid grid-cols-1 gap-4 md:grid-cols-2">
           <Field className="md:col-span-2">
             <FieldLabel htmlFor="booking-service">Service</FieldLabel>

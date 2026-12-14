@@ -13,7 +13,21 @@ export type UserIntegration = {
   accountEmail: string | null;
   connected: boolean;
   lastBookedAt: string | null;
+  /** Bookings made from here that are still ahead, soonest first. */
+  upcoming: UpcomingAppointment[];
   createdAt: string;
+};
+
+/** What the app remembers of a booking it made. The shop's own record is the truth. */
+export type UpcomingAppointment = {
+  bookingId: string | null;
+  serviceName: string;
+  employeeName: string | null;
+  day: string;
+  hour: string;
+  price: number;
+  /** The task written on that day's board, when the account has the board. */
+  taskId: string | null;
 };
 
 export type BookingServiceOption = {
@@ -41,6 +55,8 @@ export type BookingConfirmation = {
   day: string;
   hour: string;
   price: number;
+  /** Whether a task for it was written on that day's board. */
+  onBoard: boolean;
 };
 
 /** A line of a Papa John's order: a pizza size and crust, or a side, by its menu id. */

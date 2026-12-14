@@ -6,6 +6,7 @@ import { AccountConnection } from "@/components/integrations/account-connection"
 import { AddIntegrationButton } from "@/components/integrations/add-integration-button";
 import { BarbershopBooking } from "@/components/integrations/barbershop-booking";
 import { FoodOrder } from "@/components/integrations/food-order";
+import { UpcomingAppointments } from "@/components/integrations/upcoming-appointments";
 import { BookingCardSkeleton, FoodOrderCardSkeleton } from "@/components/integrations/integration-skeletons";
 import { PageHeader } from "@/components/portal/page-header";
 import { PortalPageContainer } from "@/components/portal/page-container";
@@ -62,7 +63,12 @@ export default async function IntegrationPage({ params }: Params): Promise<React
     <PortalPageContainer>
       {header}
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
-        <div className="lg:col-span-2">
+        <div className="flex flex-col gap-6 lg:col-span-2">
+          <UpcomingAppointments
+            integrationKey={key}
+            appointments={integration.upcoming}
+            readOnly={ctx.isImpersonating}
+          />
           {/* The provider answers slowly; the header and the account card do not wait for it. */}
           <Suspense fallback={food ? <FoodOrderCardSkeleton /> : <BookingCardSkeleton />}>
             {food ? (

@@ -3,8 +3,9 @@
 import { useMemo, useState, useTransition } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { ArrowRight, Pizza, Plus, Scissors, Search, X } from "lucide-react";
+import { ArrowRight, CalendarCheck, Pizza, Plus, Scissors, Search, X } from "lucide-react";
 
+import { appointmentWhen } from "@/components/integrations/upcoming-appointments";
 import { useReaderTimeZone } from "@/components/reader-time-zone";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -168,7 +169,12 @@ function IntegrationCard({
         </CardHeader>
         <CardContent className="flex flex-col gap-2">
           <Text variant="muted">{definition.description}</Text>
-          {integration?.lastBookedAt && (
+          {integration?.upcoming[0] ? (
+            <Text variant="small" className="flex items-center gap-1.5 font-medium text-foreground">
+              <CalendarCheck className="size-3.5 shrink-0" aria-hidden="true" />
+              Next: {appointmentWhen(integration.upcoming[0])}
+            </Text>
+          ) : integration?.lastBookedAt && (
             <Text variant="small">{food ? "Last ordered" : "Last booked"} {formatDay(integration.lastBookedAt, timeZone)}</Text>
           )}
         </CardContent>

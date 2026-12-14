@@ -10,7 +10,7 @@ import { DevToolsDrawer } from "@/components/dev-tools/dev-tools-drawer";
 import { ReaderTimeZoneProvider } from "@/components/reader-time-zone";
 import { AiKeyExpiryNotice } from "@/components/portal/ai-key-expiry-notice";
 import { keyExpiryWarning, type KeyExpiryWarning } from "@/lib/ai/key-expiry";
-import { getAiSettings } from "@/lib/services/ai-service";
+import { getAiSettingsCached } from "@/lib/services/ai-service";
 import { getEffectiveContext } from "@/lib/services/impersonation";
 import { getDisabledModules } from "@/lib/services/module-access-service";
 import { getUserPreferences } from "@/lib/services/user-preferences-service";
@@ -135,7 +135,7 @@ export default async function PortalLayout({
 
 /** The reminder an admin is due, if any. */
 async function aiKeyExpiry(): Promise<{ warning: KeyExpiryWarning; expiresOn: string } | null> {
-  const [{ apiKeyExpiresOn }, today] = await Promise.all([getAiSettings(), getRequestTodayIso()]);
+  const [{ apiKeyExpiresOn }, today] = await Promise.all([getAiSettingsCached(), getRequestTodayIso()]);
   const warning = keyExpiryWarning(apiKeyExpiresOn, today);
   return warning && apiKeyExpiresOn ? { warning, expiresOn: apiKeyExpiresOn } : null;
 }

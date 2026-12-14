@@ -3,7 +3,7 @@ import "server-only";
 import { db } from "@/db";
 import { Refusal } from "@/lib/errors/refusal";
 import { boardColumns, boardTasks, roadPathCheckIns } from "@/db/schema";
-import { eq, and, asc, desc, gt, lt, ne, inArray, isNull, sql } from "drizzle-orm";
+import { eq, and, asc, count, desc, gt, lt, ne, inArray, isNull, sql } from "drizzle-orm";
 import type { BoardColumn, BoardTask, BoardTaskWithColumn, CarryOverTask } from "@/types";
 import type {
   CreateBoardColumnData,
@@ -109,11 +109,11 @@ export async function setDoneColumn(columnId: string, userId: string): Promise<B
 
 /** How many columns the user's board has. */
 export async function countBoardColumns(userId: string): Promise<number> {
-  const rows = await db
-    .select({ id: boardColumns.id })
+  const [row] = await db
+    .select({ total: count() })
     .from(boardColumns)
     .where(eq(boardColumns.userId, userId));
-  return rows.length;
+  return row?.total ?? 0;
 }
 
 export async function deleteBoardColumn(columnId: string, userId: string): Promise<void> {
@@ -252,8 +252,8 @@ export async function updateBoardTask(
 }
 
 async function countTasksInColumn(userId: string, columnId: string, day: string): Promise<number> {
-  const rows = await db
-    .select({ id: boardTasks.id })
+  const [row] = await db
+    .select({ total: count() })
     .from(boardTasks)
     .where(
       and(
@@ -262,7 +262,7 @@ async function countTasksInColumn(userId: string, columnId: string, day: string)
         eq(boardTasks.boardDate, day)
       )
     );
-  return rows.length;
+  return row?.total ?? 0;
 }
 
 export async function deleteBoardTask(taskId: string, userId: string): Promise<void> {
@@ -295,16 +295,18 @@ export async function deleteBoardTask(taskId: string, userId: string): Promise<v
 /**
  * Move a task within its day's board. `requestedOrder` is the drop index
  * measured against the destination list WITH the dragged card still in it,
- * clamped to that list. The source is the task's stored column.
+ * clamped to that list. The source is the task's stored column. `known` is
+ * what the caller has already read for this user, so it is not read again.
  */
 export async function reorderTask(
   taskId: string,
   userId: string,
   destinationColumnId: string,
   requestedOrder: number,
-  fields: Omit<UpdateBoardTaskData, "id" | "columnId"> = {}
+  fields: Omit<UpdateBoardTaskData, "id" | "columnId"> = {},
+  known: { task?: BoardTaskWithColumn; destination?: BoardColumn } = {}
 ): Promise<BoardTaskWithColumn | null> {
-  const task = await getBoardTask(taskId, userId);
+  const task = known.task ?? (await getBoardTask(taskId, userId));
   if (!task) {
     throw new Error("Task not found");
   }
@@ -315,7 +317,9 @@ export async function reorderTask(
   const isSameColumn = sourceColumnId === destinationColumnId;
   const destination = isSameColumn
     ? task.column
-    : await ensureColumnOwnership(destinationColumnId, userId);
+    : known.destination?.id === destinationColumnId
+      ? known.destination
+      : await ensureColumnOwnership(destinationColumnId, userId);
   // A position past the end would leave a hole the next drag lands one off.
   const listLength = await countTasksInColumn(userId, destinationColumnId, day);
   const newOrder = Math.max(0, Math.min(requestedOrder, isSameColumn ? listLength - 1 : listLength));
@@ -373,13 +377,15 @@ export async function reorderTask(
  * Tick a task off or untick it, as dragging it would: to the end of the Done
  * column, or back to the end of the board's first open column. Null when the
  * task is not the caller's; a board with no column to move it to is refused.
+ * `known` is the task as the caller just read it for this user.
  */
 export async function setTaskDone(
   taskId: string,
   userId: string,
-  done: boolean
+  done: boolean,
+  known?: BoardTaskWithColumn
 ): Promise<BoardTaskWithColumn | null> {
-  const task = await getBoardTask(taskId, userId);
+  const task = known ?? (await getBoardTask(taskId, userId));
   if (!task) return null;
   if (task.column.isDone === done) return task;
   const columns = await getBoardColumns(userId);
@@ -387,7 +393,7 @@ export async function setTaskDone(
   if (!destination) {
     throw new Refusal(done ? "Choose a Done column first" : "No open column to move it back to");
   }
-  return reorderTask(taskId, userId, destination.id, Number.MAX_SAFE_INTEGER);
+  return reorderTask(taskId, userId, destination.id, Number.MAX_SAFE_INTEGER, {}, { task, destination });
 }
 
 /** The task a habit put on one day's board, if it is there. */

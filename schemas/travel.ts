@@ -1,7 +1,7 @@
 import { z } from "zod";
 import { EXPIRY_IN_PAST } from "@/lib/travel/share-expiry";
 import { embeddedVideo } from "@/lib/travel/video";
-import { tripItemCategoryEnum, tripPriceUnitEnum } from "@/db/schema";
+import { TRIP_ITEM_CATEGORIES, TRIP_PHOTO_SOURCES, TRIP_PRICE_UNITS } from "@/types/travel";
 import { idSchema, isoDateSchema, moneySchema, httpUrlSchema } from "@/schemas/common";
 
 // ISO 4217 currency code, 3 uppercase letters.
@@ -9,11 +9,11 @@ const currency = z
   .string()
   .regex(/^[A-Z]{3}$/, "Must be a 3-letter currency code (e.g. USD)");
 
-// Derived from the pg enum rather than restated: the two lists were separate
-// and adding a category to one silently rejected it in the other.
-export const tripItemCategorySchema = z.enum(tripItemCategoryEnum.enumValues);
+export const tripItemCategorySchema = z.enum(TRIP_ITEM_CATEGORIES);
 
-export const tripPhotoSourceSchema = z.enum(["upload", "url"]);
+export const tripPriceUnitSchema = z.enum(TRIP_PRICE_UNITS);
+
+export const tripPhotoSourceSchema = z.enum(TRIP_PHOTO_SOURCES);
 
 // ---------- trips ----------
 
@@ -102,7 +102,7 @@ export const tripItemBaseSchema = z.object({
   roundTrip: z.boolean().optional(),
   price: moneySchema.nullable().optional(),
   priceMax: moneySchema.nullable().optional(),
-  priceUnit: z.enum(tripPriceUnitEnum.enumValues).optional(),
+  priceUnit: tripPriceUnitSchema.optional(),
   scheduledOn: isoDateSchema.nullable().optional(),
   endsOn: isoDateSchema.nullable().optional(),
   notes: z.string().max(2000).nullable().optional(),

@@ -34,7 +34,7 @@ export function planUpdatePayload(plan: FinancePlan): PlanUpdatePayload {
     monthlySavingsRate: plan.monthlySavingsRate,
     includePortfolio: plan.includePortfolio,
     surplusToDebtsPercent: plan.surplusToDebtsPercent,
-    debtStrategy: plan.debtStrategy as DebtStrategy,
+    debtStrategy: plan.debtStrategy,
     autoInvestPercent: plan.autoInvestPercent,
     autoInvestMethodId: plan.autoInvestMethodId,
     autoInvestCustomRate: plan.autoInvestCustomRate,

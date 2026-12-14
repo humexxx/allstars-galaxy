@@ -120,7 +120,7 @@ import { formatCurrency, formatSignedCurrency, moneySign } from "@/lib/utils/for
 import { periodIndexForDate, periodRangeFor } from "@/lib/finance/period";
 import { rowStepFor } from "@/lib/finance/table-rows";
 import type { TradingSummary } from "@/types/trading";
-import { formatDay, formatProjectionMonth } from "@/lib/utils/date";
+import { UTC_MONTH_YEAR, UTC_MONTH_YEAR_LONG, UTC_SHORT_DAY, formatDay, formatProjectionMonth } from "@/lib/utils/date";
 import {
   DEFAULT_PLAN_VIEW,
   PLAN_VIEWS,
@@ -170,11 +170,7 @@ type PeriodFigures = {
 
 // Chip label for the hovered period — UTC for the same reason as the chart's
 // axis formatter (projection dates are UTC midnights).
-const HOVER_PERIOD_LABEL = new Intl.DateTimeFormat("en-US", {
-  month: "short",
-  year: "numeric",
-  timeZone: "UTC",
-});
+const HOVER_PERIOD_LABEL = UTC_MONTH_YEAR;
 
 /**
  * Animates toward `target` whenever it changes (easeOutQuint, like the health
@@ -398,11 +394,7 @@ export function PlanEditor({
   const currentPeriod = periodRangeFor(currentMonthDate, effectiveAnchorDay);
 
   const fmtPeriodDay = (d: Date): string =>
-    new Intl.DateTimeFormat("en-US", {
-      month: "short",
-      day: "numeric",
-      timeZone: "UTC",
-    }).format(d);
+    UTC_SHORT_DAY.format(d);
   const periodLabel = isPeriodMode
     ? `${fmtPeriodDay(currentPeriod.start)} – ${fmtPeriodDay(currentPeriod.end)}`
     : null;
@@ -472,11 +464,7 @@ export function PlanEditor({
   // (e.g. "Apr 5 – May 4"); calendar mode shows month + year.
   const confirmDialogLabel =
     periodLabel ??
-    new Intl.DateTimeFormat("en-US", {
-      month: "long",
-      year: "numeric",
-      timeZone: "UTC",
-    }).format(currentMonthDate);
+    UTC_MONTH_YEAR_LONG.format(currentMonthDate);
 
   // Controlled tab value. Overview is the primary surface (it hosts the
   // Graph / Table / Calendar view-switcher); Setup / Settings are reached via
@@ -488,7 +476,7 @@ export function PlanEditor({
   // The payoff comparison is drawn inside the Settings form's Debt
   // acceleration card and saves on its own, so its handler is owned here.
   // Only meaningful when the plan has debts.
-  const currentStrategy = plan.debtStrategy as DebtStrategy;
+  const currentStrategy: DebtStrategy = plan.debtStrategy;
   // A plan with no lines projects a flat balance: three zeros say nothing,
   // the next step does.
   const isBlank =
@@ -1402,11 +1390,7 @@ const STRATEGY_LABEL: Record<DebtStrategy, string> = {
 
 // Same UTC-anchored display formatter the chart uses — keeps the header KPIs
 // in sync with the chart's month labels even in negative-offset timezones.
-const FORMATTER = new Intl.DateTimeFormat("en-US", {
-  month: "short",
-  year: "numeric",
-  timeZone: "UTC",
-});
+const FORMATTER = UTC_MONTH_YEAR;
 
 // Projection horizon presets shown in the top-right of the panel. The window
 // always includes ~25% past + 75% future so "today" sits about a quarter of
@@ -1523,11 +1507,7 @@ function useSwitcherSwipe(view: PlanView, goView: (next: PlanView) => void) {
   return { onTouchStart, onTouchEnd };
 }
 
-const TODAY_LABEL = new Intl.DateTimeFormat("en-US", {
-  month: "short",
-  day: "numeric",
-  timeZone: "UTC",
-});
+const TODAY_LABEL = UTC_SHORT_DAY;
 
 /**
  * Projection chart with a header that surfaces the headline number — how much

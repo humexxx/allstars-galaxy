@@ -59,21 +59,23 @@ export default async function SportsPage({
   const ctx = await requireModulePage("sports");
   // Kickoffs are formatted in the reader's zone by the portal-wide
   // ReaderTimeZoneProvider, so the server and the browser print the same time.
-  const [favorites, { sport, tab, league }, today] = await Promise.all([
-    listUserFavoriteSportIds(ctx.effectiveUserId),
-    searchParams,
-    getRequestTodayIso(),
-  ]);
+  const favoritesPromise = listUserFavoriteSportIds(ctx.effectiveUserId);
+  const [{ sport, tab, league }, today] = await Promise.all([searchParams, getRequestTodayIso()]);
 
   // The sport is in the URL, so a refresh keeps it, Back walks between sports,
   // and a link can point at one. It also means the page fetches one provider
   // instead of all six.
   const named = fromUrl(sport, league);
+  // A sport named in the URL does not wait for the favourites to be chosen:
+  // its feed leaves beside them.
+  const early = named.sport ? loadSport(named.sport, { league: named.league }) : null;
+  early?.catch(() => {});
+  const favorites = await favoritesPromise;
   const active = named.sport ?? favorites[0] ?? DEFAULT_SPORT;
   // The teams last picked in this list, read beside the sport rather than after it.
   const list = teamFilterList(active, footballLeagueFrom(named.league));
   const [loaded, teamIds] = await Promise.all([
-    loadSport(active, { league: named.league }),
+    early ?? loadSport(active, { league: named.league }),
     list ? getSportTeamFilter(ctx.effectiveUserId, list) : Promise.resolve([]),
   ]);
   // A football club picked in the list brings its games in its other competitions.

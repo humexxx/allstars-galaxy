@@ -183,9 +183,11 @@ function BoardBody() {
  * chart's own box, so what is loading reads as a chart and not as a grey
  * panel.
  */
-function ChartStandIn() {
+export function ChartStandIn({ className }: { className?: string }) {
   return (
-    <div className="relative h-64 w-full overflow-hidden sm:h-72 @2xl:h-auto @2xl:min-h-96">
+    <div
+      className={cn("relative w-full overflow-hidden", className ?? "h-64 sm:h-72 @2xl:h-auto @2xl:min-h-96")}
+    >
       <div className="absolute inset-0 flex flex-col justify-between py-2">
         {Array.from({ length: 5 }).map((_, i) => (
           <div key={i} className="h-px w-full bg-border/60" />

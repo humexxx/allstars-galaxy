@@ -122,10 +122,15 @@ export async function getUserIntegration(userId: string, key: IntegrationKey): P
 /** Adds it to the account; adding one already there changes nothing. */
 export async function addIntegration(userId: string, key: IntegrationKey): Promise<UserIntegration> {
   definition(key);
-  await db.insert(userIntegrations).values({ userId, integrationKey: key }).onConflictDoNothing();
-  const added = await getUserIntegration(userId, key);
-  if (!added) throw new Error("Integration row missing after insert");
-  return added;
+  const [inserted] = await db
+    .insert(userIntegrations)
+    .values({ userId, integrationKey: key })
+    .onConflictDoNothing()
+    .returning();
+  if (inserted) return toUserIntegration(inserted);
+  const existing = await getUserIntegration(userId, key);
+  if (!existing) throw new Error("Integration row missing after insert");
+  return existing;
 }
 
 /** Removes it and the sealed credential with it. */
@@ -147,16 +152,16 @@ export async function connectIntegration(userId: string, data: ConnectIntegratio
   if (def.provider.kind === "bewe-booking") await bewe.login(def.provider.centerId, data.email, data.password);
   else await papajohns.login(def.provider.cognitoClientId, data.email, data.password);
   const sealed = sealSecret(data.password);
-  await db
+  const [connected] = await db
     .insert(userIntegrations)
     .values({ userId, integrationKey: data.key, accountEmail: data.email, credentialsSealed: sealed })
     .onConflictDoUpdate({
       target: [userIntegrations.userId, userIntegrations.integrationKey],
       set: { accountEmail: data.email, credentialsSealed: sealed, updatedAt: new Date() },
-    });
-  const connected = await getUserIntegration(userId, data.key);
+    })
+    .returning();
   if (!connected) throw new Error("Integration row missing after connect");
-  return connected;
+  return toUserIntegration(connected);
 }
 
 /** Forgets the credential; the integration stays added. */

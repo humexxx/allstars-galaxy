@@ -10,15 +10,6 @@ export const USER_ROLES = ["admin", "provider", "user"] as const;
 
 export type UserRole = (typeof USER_ROLES)[number];
 
-export interface User {
-  id: string
-  email: string
-  name: string
-  role: UserRole
-  createdAt: Date
-  updatedAt: Date
-}
-
 export type UserListItem = {
   id: string;
   email: string | null;

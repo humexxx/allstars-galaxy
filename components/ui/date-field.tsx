@@ -15,7 +15,7 @@ import {
   PopoverTrigger,
 } from "@/components/ui/popover";
 import { cn } from "@/lib/utils";
-import { formatWeekdayDayYear } from "@/lib/utils/date";
+import { formatWeekdayDayYear, isCalendarDay } from "@/lib/utils/date";
 
 /**
  * A day, chosen from a calendar rather than typed into a native date input.
@@ -57,7 +57,7 @@ export function DateField({
   className?: string;
 }) {
   const parse = (day: string): Date | undefined => {
-    if (!/^\d{4}-\d{2}-\d{2}$/.test(day)) return undefined;
+    if (!isCalendarDay(day)) return undefined;
     const [y, m, d] = day.split("-").map(Number);
     return new Date(y, m - 1, d);
   };

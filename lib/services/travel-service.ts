@@ -1,5 +1,7 @@
 import "server-only";
 
+import { Refusal } from "@/lib/errors/refusal";
+
 import { randomBytes } from "node:crypto";
 import { cache } from "react";
 
@@ -100,7 +102,7 @@ async function ensureMemberBelongsToTrip(
     .select({ id: tripMembers.id })
     .from(tripMembers)
     .where(and(eq(tripMembers.id, memberId), eq(tripMembers.tripId, tripId)));
-  if (!row) throw new Error(TRAVELLER_NOT_ON_TRIP);
+  if (!row) throw new Refusal(TRAVELLER_NOT_ON_TRIP);
 }
 
 // URL-safe random token. 24 bytes → 32 chars base64url, ~192 bits of entropy.
@@ -380,7 +382,7 @@ export async function setItemMembers(
     .from(tripMembers)
     .where(and(eq(tripMembers.tripId, tripId), inArray(tripMembers.id, memberIds)));
   if (valid.length !== memberIds.length) {
-    throw new Error(TRAVELLER_NOT_ON_TRIP);
+    throw new Refusal(TRAVELLER_NOT_ON_TRIP);
   }
 
   await tx.insert(table).values(memberIds.map((memberId) => ({ itemId, memberId })));
@@ -427,12 +429,12 @@ export async function setItemDiscounts(
   if (discounts.length === 0) return;
 
   const ids = [...new Set(discounts.map((d) => d.memberId))];
-  if (ids.length !== discounts.length) throw new Error("A traveller has two discounts on this item");
+  if (ids.length !== discounts.length) throw new Refusal("A traveller has two discounts on this item");
   const valid = await tx
     .select({ id: tripMembers.id })
     .from(tripMembers)
     .where(and(eq(tripMembers.tripId, tripId), inArray(tripMembers.id, ids)));
-  if (valid.length !== ids.length) throw new Error(TRAVELLER_NOT_ON_TRIP);
+  if (valid.length !== ids.length) throw new Refusal(TRAVELLER_NOT_ON_TRIP);
 
   await tx
     .insert(tripItemDiscounts)

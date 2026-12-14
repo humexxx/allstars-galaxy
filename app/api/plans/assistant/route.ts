@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { z } from "zod";
 
 import { canUseAssistant } from "@/lib/ai/assistant/access";
-import { bodyTooLarge, readAssistantBody } from "@/lib/ai/assistant/body";
+import { assistantMessagesSchema, bodyTooLarge, readAssistantBody } from "@/lib/ai/assistant/body";
 import { assistantClient } from "@/lib/ai/assistant/converse";
 import { streamAssistantTurn } from "@/lib/ai/assistant/respond";
 import { featureEffort, featureModel } from "@/lib/ai/models";
@@ -29,11 +29,7 @@ import type { PlansAssistantEvent, PlansAssistantMessage } from "@/types/plans-a
 export const maxDuration = 120;
 
 const bodySchema = z.object({
-  // Shapes are the API's to check; this only bounds what one request carries.
-  messages: z
-    .array(z.looseObject({ role: z.enum(["user", "assistant", "system"]), content: z.unknown() }))
-    .min(1)
-    .max(400),
+  messages: assistantMessagesSchema,
   /** Sent when the page changed since the last message, or on the first one. */
   context: z.object({ planId: idSchema.nullable() }).optional(),
 });

@@ -234,7 +234,7 @@ function runEngine(
       balance: Math.max(0, num(d.initialBalance)),
       rate: Math.max(0, num(d.monthlyInterestRate)),
       fixedPayment: Math.max(0, num(d.monthlyPayment)),
-      paymentType: d.paymentType as DebtPaymentType,
+      paymentType: d.paymentType,
       minPercent: Math.max(0, num(d.minPaymentPercent)),
       minFloor: Math.max(0, num(d.minPaymentFloor)),
       lastMinimum: 0,

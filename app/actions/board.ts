@@ -311,7 +311,8 @@ async function settleTask(
   userId: string
 ): Promise<ActionResult<BoardTaskWithColumn>> {
   const before = await getBoardTask(taskId, userId);
-  const task = await setTaskDone(taskId, userId, done);
+  if (!before) return { success: false, error: "Task not found" };
+  const task = await setTaskDone(taskId, userId, done, before);
   if (!task) return { success: false, error: "Task not found" };
 
   await logImpersonatedMutation({

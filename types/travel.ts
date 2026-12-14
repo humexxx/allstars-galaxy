@@ -1,4 +1,3 @@
-import { tripItemCategoryEnum, tripPriceUnitEnum } from "@/db/schema";
 import type {
   trips,
   tripContributions,
@@ -24,11 +23,27 @@ export type TripMessageCopy = {
 export type TripContribution = typeof tripContributions.$inferSelect;
 export type TripVisit = typeof tripVisits.$inferSelect;
 
-/** Derived from the `trip_item_category` enum so a new category cannot be
- *  half-added — the union used to be spelled out by hand right beside it. */
-export type TripItemCategory = (typeof tripItemCategoryEnum.enumValues)[number];
+/**
+ * The `trip_item_category`, `trip_price_unit` and `trip_photo_source` values,
+ * spelled out so the form schemas do not bring `db/schema` and the ORM to the
+ * browser. `schemas/enums.test.ts` keeps each the same list as the database's.
+ */
+export const TRIP_ITEM_CATEGORIES = [
+  "lodging",
+  "flight",
+  "cruise",
+  "transport",
+  "food",
+  "activity",
+  "shopping",
+  "other",
+] as const;
+export type TripItemCategory = (typeof TRIP_ITEM_CATEGORIES)[number];
 
-export type TripPriceUnit = (typeof tripPriceUnitEnum.enumValues)[number];
+export const TRIP_PRICE_UNITS = ["total", "per_night", "per_person"] as const;
+export type TripPriceUnit = (typeof TRIP_PRICE_UNITS)[number];
+
+export const TRIP_PHOTO_SOURCES = ["upload", "url"] as const;
 
 /** A stop on a multi-day activity — one port of a cruise's itinerary. */
 export type TripItemStop = {

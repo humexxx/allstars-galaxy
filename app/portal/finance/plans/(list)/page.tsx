@@ -44,8 +44,10 @@ export default async function FinancePlansPage() {
   ]);
   let plans = listed;
   if (plans.length === 0 && knownZone) {
-    await ensureDefaultPlanLogged(ctx.effectiveUserId, todayInTimeZone(knownZone));
-    plans = await listUserPlansWithLines(ctx.effectiveUserId);
+    // The list read is memoised for this render, so asking it again answers
+    // the same empty list: the plan just made is used as it came back.
+    const made = await ensureDefaultPlanLogged(ctx.effectiveUserId, todayInTimeZone(knownZone));
+    if (made) plans = [{ ...made, incomes: [], expenses: [], debts: [], overrides: [] }];
   }
 
   // Every plan calibrated and projected exactly as its own page does it

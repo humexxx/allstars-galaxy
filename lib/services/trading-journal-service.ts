@@ -58,6 +58,12 @@ export async function getJournalRows(userId: string, reader: Pick<JournalTx, "se
 }
 
 /**
+ * The rows, once per render: the plan's projection reads the journal with no
+ * zone and its page with the reader's, which were two reads of the same rows.
+ */
+const getJournalRowsCached = cache((userId: string): Promise<TradingJournalRows> => getJournalRows(userId));
+
+/**
  * The user's journal with every day read on their calendar (`timeZone`), so
  * a trade closed at 9 pm in Costa Rica lands on that day, not tomorrow's UTC
  * one. Request-cached: the journal page and the plan read it in one request.
@@ -68,7 +74,7 @@ export const getTradingJournal = cache(async function getTradingJournal(
   now: Date = new Date()
 ): Promise<TradingJournal> {
   const dayOf = (d: Date): string => isoDay(calendarDayInTimeZone(d, timeZone));
-  return buildJournal(await getJournalRows(userId), dayOf, dayOf(now));
+  return buildJournal(await getJournalRowsCached(userId), dayOf, dayOf(now));
 });
 
 /** The trading account as a plan counts it; null for a user with no journal. */

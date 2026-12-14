@@ -22,7 +22,7 @@ import { ConfirmationDueButton } from "./confirmation-due";
 import { CountUpCurrency } from "./count-up";
 import { DeltaChip } from "./delta-chip";
 import { SeriesSwatch } from "./series-swatch";
-import { ProjectionChart } from "./projection-chart";
+import { DashboardProjectionChart } from "./dashboard-projection-chart";
 import { drawDelay } from "./dashboard-motion";
 import { dashboardSeries, type DashboardSeries } from "./dashboard-finance-series";
 import { formatCurrency, formatSignedPercent, moneySign } from "@/lib/utils/format";
@@ -54,7 +54,7 @@ import { getUserPreferences } from "@/lib/services/user-preferences-service";
 import type { FinancePlan } from "@/types/finance";
 import type { ManagedAssets } from "@/types/margin";
 import { getRequestTimeZone, readRequestTimeZone } from "@/lib/utils/request-today";
-import { todayInTimeZone } from "@/lib/utils/date";
+import { UTC_SHORT_DAY, todayInTimeZone } from "@/lib/utils/date";
 
 /** The plan page's default horizon: the card shows what the page opens on. */
 const DASHBOARD_HORIZON = 12;
@@ -62,7 +62,7 @@ const DASHBOARD_HORIZON = 12;
 /** How far back the chart's past is read: the plan page's own reach. */
 const HISTORY_MONTHS = 36;
 
-const TODAY_LABEL = new Intl.DateTimeFormat("en-US", { month: "short", day: "numeric", timeZone: "UTC" });
+const TODAY_LABEL = UTC_SHORT_DAY;
 
 /** The live portfolio's recorded value over time: the past of the Portfolio series. */
 async function portfolioHistoryOf(userId: string): Promise<{ date: Date; value: number }[]> {
@@ -310,7 +310,7 @@ export async function DashboardFinanceCard({ userId }: DashboardFinanceCardProps
               </dl>
             )}
           </div>
-          <ProjectionChart
+          <DashboardProjectionChart
             points={chart.points}
             pastCount={chart.pastCount}
             portfolioValues={portfolioValues}

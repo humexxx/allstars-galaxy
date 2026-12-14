@@ -33,9 +33,12 @@ import {
 } from "@/schemas/trading";
 import type { JournalAdjustment, JournalTrade, TradingInstrument } from "@/types/trading";
 
-/** The journal, the plans (their trading card and net worth) and the dashboard. */
+/**
+ * The journal, the plans (their trading card and net worth) and the dashboard.
+ * The journal's own page is redrawn by `refresh()`: revalidating its path would
+ * also expire the day-long instrument search its form reads.
+ */
 function revalidateJournal(): void {
-  revalidatePath("/portal/finance/trading");
   revalidatePath("/portal/finance/plans", "layout");
   refresh();
 }

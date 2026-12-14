@@ -16,6 +16,7 @@ const CONNECTED: UserIntegration = {
   accountEmail: "j@example.com",
   connected: true,
   lastBookedAt: "2026-12-11T18:00:00.000Z",
+  upcoming: [],
   createdAt: "2026-12-01T00:00:00.000Z",
 };
 
@@ -47,5 +48,14 @@ describe("IntegrationsCatalog", () => {
     expect(screen.getByText("Nothing matches “dentist”")).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Clear search" }));
     expect(screen.getByText("Men's Barber Shop")).toBeInTheDocument();
+  });
+
+  it("says when the next appointment is, in place of the last booking", () => {
+    const upcoming = [
+      { bookingId: "b", serviceName: "CORTE", employeeName: null, day: "2026-12-14", hour: "15:30", price: 7700, taskId: null },
+    ];
+    render(<IntegrationsCatalog added={[{ ...CONNECTED, upcoming }]} />);
+    expect(screen.getByText(/Next: Mon, Dec 14, 2026 at 3:30 PM/)).toBeInTheDocument();
+    expect(screen.queryByText(/Last booked/)).not.toBeInTheDocument();
   });
 });

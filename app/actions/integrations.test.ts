@@ -13,6 +13,7 @@ vi.mock("@/lib/services/integrations-service", () => ({
   disconnectIntegration: vi.fn(),
   getBookingDay: vi.fn(),
   bookAppointment: vi.fn(),
+  forgetAppointment: vi.fn(),
 }));
 
 vi.mock("@/lib/services/food-order-service", () => ({
@@ -28,6 +29,7 @@ import { requireModuleContext } from "@/lib/services/module-access-service";
 import {
   addIntegration,
   bookAppointment,
+  forgetAppointment,
   connectIntegration,
   getBookingDay,
   removeIntegration,
@@ -40,6 +42,7 @@ import {
   saveFoodOrderSettingsAction,
   addIntegrationAction,
   bookAppointmentAction,
+  forgetAppointmentAction,
   connectIntegrationAction,
   getBookingDayAction,
   removeIntegrationAction,
@@ -104,6 +107,19 @@ describe("connectIntegrationAction", () => {
     const result = await connectIntegrationAction({ key: KEY, email: "j@example.com", password: "pw" });
     expect(result.success).toBe(false);
     expect(connectIntegration).not.toHaveBeenCalled();
+  });
+});
+
+describe("forgetAppointmentAction", () => {
+  it("forgets it for the effective user", async () => {
+    const result = await forgetAppointmentAction({ key: KEY, day: "2026-12-14", hour: "10:00" });
+    expect(result).toEqual({ success: true });
+    expect(forgetAppointment).toHaveBeenCalledWith(USER, { key: KEY, day: "2026-12-14", hour: "10:00" });
+  });
+
+  it("refuses a day that is not a day", async () => {
+    expect((await forgetAppointmentAction({ key: KEY, day: "tomorrow", hour: "10:00" })).success).toBe(false);
+    expect(forgetAppointment).not.toHaveBeenCalled();
   });
 });
 

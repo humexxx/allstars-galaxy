@@ -8,6 +8,7 @@ import { requireModuleContext } from "@/lib/services/module-access-service";
 import {
   addIntegration,
   bookAppointment,
+  forgetAppointment,
   connectIntegration,
   disconnectIntegration,
   getBookingDay,
@@ -21,6 +22,7 @@ import {
 } from "@/lib/services/food-order-service";
 import {
   bookAppointmentSchema,
+  forgetAppointmentSchema,
   bookingDaySchema,
   connectIntegrationSchema,
   foodOrderSettingsSchema,
@@ -28,6 +30,7 @@ import {
   placeFoodOrderSchema,
   quoteFoodOrderSchema,
   type BookAppointmentData,
+  type ForgetAppointmentData,
   type BookingDayData,
   type ConnectIntegrationData,
   type FoodOrderSettingsData,
@@ -129,7 +132,26 @@ export async function bookAppointmentAction(input: BookAppointmentData): Promise
     if (!parsed.success) return { success: false, error: parsed.error.issues[0].message };
     const confirmation = await bookAppointment(ctx.effectiveUserId, parsed.data);
     revalidate(parsed.data.key);
+    if (confirmation.onBoard) revalidatePath("/portal/productivity/board");
     return { success: true, data: confirmation };
+  });
+}
+
+/** Forgets a remembered booking here and on the board. Cancels nothing at the shop. */
+export async function forgetAppointmentAction(input: ForgetAppointmentData): Promise<ActionResult> {
+  return safe(LABEL, async () => {
+    const ctx = await requireModuleContext("integrations");
+    const parsed = forgetAppointmentSchema.safeParse(input);
+    if (!parsed.success) return { success: false, error: parsed.error.issues[0].message };
+    await forgetAppointment(ctx.effectiveUserId, parsed.data);
+    await logImpersonatedMutation({
+      action: "integrations.forget-appointment",
+      entityTable: "user_integrations",
+      metadata: { key: parsed.data.key, day: parsed.data.day, hour: parsed.data.hour },
+    });
+    revalidate(parsed.data.key);
+    revalidatePath("/portal/productivity/board");
+    return { success: true };
   });
 }
 

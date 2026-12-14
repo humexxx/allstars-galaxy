@@ -1,5 +1,22 @@
 # Changelog
 
+## [0.26.1](https://github.com/humexxx/allstars-galaxy/compare/v0.26.0...v0.26.1) (2026-12-14)
+
+
+### Bug Fixes
+
+* **portal:** what the pre-merge review found in the audit's changes ([197367d](https://github.com/humexxx/allstars-galaxy/commit/197367db7c1e4e6a580217979097ac07c98c30e5))
+* **ui:** move focus to the phone's Setup tab and show a press on the dock ([7ef40ac](https://github.com/humexxx/allstars-galaxy/commit/7ef40aca9308dc686d8b1786cc130ba1942d3dd5))
+* **ui:** move focus to the phone's Setup tab and show a press on the dock ([2e30cf7](https://github.com/humexxx/allstars-galaxy/commit/2e30cf759445d5ec38cdf0b586a9176a9e249222))
+* **ui:** move focus to the phone's Setup tab and show a press on the dock ([#168](https://github.com/humexxx/allstars-galaxy/issues/168)) ([7ef40ac](https://github.com/humexxx/allstars-galaxy/commit/7ef40aca9308dc686d8b1786cc130ba1942d3dd5))
+
+
+### Performance
+
+* fewer repeated reads, deferred client code, and schema values defined once ([b046bec](https://github.com/humexxx/allstars-galaxy/commit/b046bec2e23dc8067bf1f7ff3ce18630fc83cfa0))
+* fewer repeated reads, deferred client code, shared schema values ([db037f9](https://github.com/humexxx/allstars-galaxy/commit/db037f9a92a4335fc543627e872b841981f875fd))
+* **portal:** a task tick reads its row once; finance dates share one formatter each ([ef3d5aa](https://github.com/humexxx/allstars-galaxy/commit/ef3d5aa3fca27cb88c30d7ae83ed49ae2caa847a))
+
 ## [0.26.0](https://github.com/humexxx/allstars-galaxy/compare/v0.25.0...v0.26.0) (2026-12-14)
 
 

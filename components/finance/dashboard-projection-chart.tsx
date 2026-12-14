@@ -3,7 +3,7 @@
 import dynamic from "next/dynamic";
 import type { ComponentProps } from "react";
 
-import { Skeleton } from "@/components/ui/skeleton";
+import { ChartStandIn } from "@/components/portal/dashboard-card-skeleton";
 import { cn } from "@/lib/utils";
 
 import type { ProjectionChart as ProjectionChartType } from "./projection-chart";
@@ -13,7 +13,12 @@ import type { ProjectionChart as ProjectionChartType } from "./projection-chart"
 // other cards no longer wait for it to hydrate.
 const ProjectionChart = dynamic(() => import("./projection-chart").then((mod) => mod.ProjectionChart), {
   ssr: false,
-  loading: () => <Skeleton className="size-full" />,
+  // The same curve the card's skeleton draws, on the same wave.
+  loading: () => (
+    <div data-skeleton-wave className="size-full">
+      <ChartStandIn className="h-full" />
+    </div>
+  ),
 });
 
 type DashboardProjectionChartProps = ComponentProps<typeof ProjectionChartType> & { heightClass: string };

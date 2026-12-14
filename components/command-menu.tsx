@@ -13,8 +13,15 @@ import type { UserRole } from "@/types/user";
 
 // The palette and cmdk are fetched the first time the menu opens: every portal
 // page carries this header, and most visits never search.
+const loadDialog = (): Promise<typeof import("@/components/command-menu-dialog")> =>
+  import("@/components/command-menu-dialog");
 const CommandMenuDialog = dynamic(
-  () => import("@/components/command-menu-dialog").then((mod) => mod.CommandMenuDialog),
+  () =>
+    loadDialog()
+      .then((mod) => mod.CommandMenuDialog)
+      // Offline, the menu simply does not open: a failed fetch thrown here
+      // would replace the whole portal with its error page.
+      .catch(() => () => null),
   { ssr: false }
 );
 
@@ -50,9 +57,13 @@ export function CommandMenu({
       }
     };
     const onAsk = (): void => setOpen(true);
+    // Fetched once the page is idle, so the first ⌘K opens at once and the
+    // keys typed after it land in the palette.
+    const warm = window.setTimeout(() => void loadDialog().catch(() => undefined), 2000);
     document.addEventListener("keydown", onKeyDown);
     window.addEventListener(OPEN_COMMAND_MENU, onAsk);
     return () => {
+      window.clearTimeout(warm);
       document.removeEventListener("keydown", onKeyDown);
       window.removeEventListener(OPEN_COMMAND_MENU, onAsk);
     };

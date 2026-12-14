@@ -64,9 +64,11 @@ export async function setMascotCharacterAction(
       entityTable: "user_preferences",
       after: { mascotCharacter: parsed.data.mascotCharacter },
     });
-    // Every module page draws the mascot. `refresh()` redraws them without
-    // expiring the provider feeds those pages cache, which revalidating the
-    // portal's layout does for every user.
+    // Every module page draws the mascot. Revalidating the portal's layout
+    // would redraw them, and expire every provider feed those pages cache, for
+    // every user. Revalidating this page alone still makes the browser drop
+    // the module layouts it prefetched with the old character.
+    revalidatePath(SETTINGS_PATH);
     refresh();
     return { success: true };
   });

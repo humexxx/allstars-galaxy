@@ -20,6 +20,7 @@ export async function proxy(request: NextRequest): Promise<NextResponse> {
   if (
     path.startsWith("/images/") ||
     path.startsWith("/f1/teams/") ||
+    path.startsWith("/geo/") ||
     path.startsWith("/favicon") ||
     path.startsWith("/_next/image")
   ) {

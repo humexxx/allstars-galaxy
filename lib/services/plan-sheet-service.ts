@@ -1,5 +1,7 @@
 import "server-only";
 
+import { cache } from "react";
+
 import { and, eq, isNull, lt, or } from "drizzle-orm";
 
 import { db } from "@/db";
@@ -147,7 +149,7 @@ async function sheetOf(userId: string, planId: string): Promise<{ row: SheetRow;
 }
 
 /** Every sheet the user attached: what a page asks before it checks any. */
-export async function listPlanSheets(userId: string): Promise<PlanSheetState[]> {
+export const listPlanSheets = cache(async function listPlanSheets(userId: string): Promise<PlanSheetState[]> {
   const rows = await db
     .select({ row: financePlanSheets, planName: financePlans.name })
     .from(financePlanSheets)
@@ -156,7 +158,7 @@ export async function listPlanSheets(userId: string): Promise<PlanSheetState[]> 
   if (rows.length === 0) return [];
   const connected = await isConnected(userId);
   return rows.map(({ row, planName }) => stateOf(row, planName, connected));
-}
+});
 
 export async function getPlanSheetSetup(userId: string, planId: string): Promise<PlanSheetSetup> {
   const [[connection], sheet] = await Promise.all([

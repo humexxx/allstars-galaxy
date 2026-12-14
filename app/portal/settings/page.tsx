@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 
 import { PortalPageContainer } from "@/components/portal/page-container";
 import { SettingsShell, type AiPaneData } from "@/components/settings/settings-shell";
-import { getAiSettings, getAiUsageSummary } from "@/lib/services/ai-service";
+import { getAiSettingsCached, getAiUsageSummary } from "@/lib/services/ai-service";
 import { requireEffectiveContext } from "@/lib/services/impersonation";
 import { getUserPreferences } from "@/lib/services/user-preferences-service";
 import { getRequestTimeZone, getRequestTodayIso } from "@/lib/utils/request-today";
@@ -31,6 +31,6 @@ export default async function SettingsPage() {
 
 async function loadAiPane(): Promise<AiPaneData> {
   const [timeZone, today] = await Promise.all([getRequestTimeZone(), getRequestTodayIso()]);
-  const [settings, usage] = await Promise.all([getAiSettings(), getAiUsageSummary(timeZone, today)]);
+  const [settings, usage] = await Promise.all([getAiSettingsCached(), getAiUsageSummary(timeZone, today)]);
   return { settings, usage, keyConfigured: Boolean(process.env.ANTHROPIC_API_KEY), today };
 }

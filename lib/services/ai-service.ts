@@ -1,6 +1,7 @@
 import "server-only";
 
-import { eq, sql } from "drizzle-orm";
+import { eq, sql, type SQL } from "drizzle-orm";
+import { cache } from "react";
 
 import { db } from "@/db";
 import { aiSettings, aiUsage } from "@/db/schema";
@@ -56,6 +57,9 @@ export async function getAiSettings(): Promise<AiSettings> {
     apiKeyExpiresOn: row?.apiKeyExpiresOn ?? null,
   };
 }
+
+/** The same read, once per request: the portal's shell and the settings page both ask. */
+export const getAiSettingsCached = cache(getAiSettings);
 
 export async function updateAiSettings(
   userId: string,
@@ -118,6 +122,10 @@ export async function recordAiUsage(entry: {
  */
 export async function getAiUsageSummary(timeZone: string, today: string): Promise<AiUsageSummary> {
   const local = sql`(${aiUsage.createdAt} at time zone ${timeZone})`;
+  // The bounds are put in the reader's zone and the column is left bare: a
+  // predicate on the converted column cannot use the index on `created_at`.
+  const localMidnight = (day: string): SQL => sql`(${day}::timestamp at time zone ${timeZone})`;
+  const nextLocalMidnight = sql`((${today}::date + 1)::timestamp at time zone ${timeZone})`;
   const thisMonth = today.slice(0, 7);
   const [y, m] = thisMonth.split("-").map(Number);
   const since = new Date(Date.UTC(y, m - 6, 1)).toISOString().slice(0, 10);
@@ -130,7 +138,7 @@ export async function getAiUsageSummary(timeZone: string, today: string): Promis
         requests: sql<number>`count(*)::int`,
       })
       .from(aiUsage)
-      .where(sql`${local} >= ${since}::date`)
+      .where(sql`${aiUsage.createdAt} >= ${localMidnight(since)}`)
       // By position: the time zone is a parameter, and Postgres will not
       // match a GROUP BY expression to a SELECT one across two parameters.
       .groupBy(sql`1`)
@@ -141,7 +149,9 @@ export async function getAiUsageSummary(timeZone: string, today: string): Promis
         requests: sql<number>`count(*)::int`,
       })
       .from(aiUsage)
-      .where(sql`${local}::date = ${today}::date`),
+      .where(
+        sql`${aiUsage.createdAt} >= ${localMidnight(today)} and ${aiUsage.createdAt} < ${nextLocalMidnight}`
+      ),
   ]);
 
   const byMonth = months.map((r) => ({

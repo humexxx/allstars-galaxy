@@ -1,5 +1,6 @@
 import type { userIntegrations } from "@/db/schema";
 import type { IntegrationKey } from "@/lib/integrations/catalog";
+import type { UpcomingAppointmentData } from "@/schemas/integrations";
 
 export type UserIntegrationRow = typeof userIntegrations.$inferSelect;
 
@@ -18,17 +19,12 @@ export type UserIntegration = {
   createdAt: string;
 };
 
-/** What the app remembers of a booking it made. The shop's own record is the truth. */
-export type UpcomingAppointment = {
-  bookingId: string | null;
-  serviceName: string;
-  employeeName: string | null;
-  day: string;
-  hour: string;
-  price: number;
-  /** The task written on that day's board, when the account has the board. */
-  taskId: string | null;
-};
+/**
+ * What the app remembers of a booking it made. The shop's own record is the
+ * truth. `taskId` is the task written on that day's board, when the account
+ * has the board.
+ */
+export type UpcomingAppointment = UpcomingAppointmentData;
 
 export type BookingServiceOption = {
   id: string;

@@ -26,8 +26,9 @@ export type CarryOverTask = {
   boardDate: string;
 };
 
+/** A path with the days it was checked in: the day is all any reader uses, so it is all that is read. */
 export type RoadPathWithCheckIns = RoadPath & {
-  checkIns: RoadPathCheckIn[];
+  checkIns: Pick<RoadPathCheckIn, "day">[];
 };
 
 export type RoadPathDetail = {

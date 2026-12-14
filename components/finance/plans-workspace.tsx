@@ -1,6 +1,7 @@
 "use client";
 
 import dynamic from "next/dynamic";
+import { UTC_MONTH_YEAR } from "@/lib/utils/date";
 import Link from "next/link";
 import { useMemo, useRef, useState, useTransition } from "react";
 import { Copy, Highlighter, LineChart, MoreHorizontal, Plus, Star, Trash2 } from "lucide-react";
@@ -66,11 +67,7 @@ import { changeBaseline, checkpointLabels } from "@/lib/finance/dashboard";
 import type { PlanSheetState } from "@/types/plan-sheet";
 import type { FinancePlan, PlanSummary } from "@/types/finance";
 
-const END_LABEL = new Intl.DateTimeFormat("en-US", {
-  month: "short",
-  year: "numeric",
-  timeZone: "UTC",
-});
+const END_LABEL = UTC_MONTH_YEAR;
 
 // Same rationale as plan-editor / compare-view: defer recharts to a lazy chunk
 // so the list page's first paint stays light.

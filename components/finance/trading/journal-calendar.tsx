@@ -8,14 +8,14 @@ import { Card, CardContent, CardHeader } from "@/components/ui/card";
 import { Eyebrow, Heading, Mono, Text } from "@/components/ui/typography";
 import { isResultOnly } from "@/lib/finance/trading";
 import { cn } from "@/lib/utils";
-import { formatDay } from "@/lib/utils/date";
+import { UTC_MONTH_YEAR_LONG, formatDay } from "@/lib/utils/date";
 import { formatCurrencyCompact, formatSignedCurrency, moneySign } from "@/lib/utils/format";
 import type { JournalAdjustment, JournalDay, JournalTrade } from "@/types/trading";
 
 const WEEKDAY_HEADS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
 /** Lanes of multi-day bars drawn under a week before "+N more". */
 const MAX_LANES = 3;
-const MONTH_TITLE = new Intl.DateTimeFormat("en-US", { month: "long", year: "numeric", timeZone: "UTC" });
+const MONTH_TITLE = UTC_MONTH_YEAR_LONG;
 
 const dayDate = (day: string): Date => new Date(`${day}T00:00:00Z`);
 const isoOf = (d: Date): string => d.toISOString().slice(0, 10);

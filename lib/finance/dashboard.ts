@@ -3,18 +3,13 @@ import { formatCurrencyCompact, moneySign, roundCents } from "@/lib/utils/format
 import { describeDebtFree, formatDebtFree, type ChartPoint } from "./chart-series";
 import { nextPeriodStart, periodStartFor } from "./period";
 import { parseIsoDay } from "./schedule";
-import { formatDay, formatShortDay } from "@/lib/utils/date";
+import { UTC_DAY, UTC_MONTH_YEAR, formatDay, formatShortDay } from "@/lib/utils/date";
 
 /** Closed periods the chart shows before today, drawn solid. */
 export const DASHBOARD_PAST_MONTHS = 3;
 
 const MONTH_FMT = new Intl.DateTimeFormat("en-US", { month: "short", timeZone: "UTC" });
-const CLOSE_FMT = new Intl.DateTimeFormat("en-US", {
-  month: "short",
-  day: "numeric",
-  year: "numeric",
-  timeZone: "UTC",
-});
+const CLOSE_FMT = UTC_DAY;
 
 /**
  * The last day of the period that starts on `start`. Points are named after
@@ -313,11 +308,7 @@ export function buildDashboardFigures(
   };
 }
 
-const MILESTONE_MONTH = new Intl.DateTimeFormat("en-US", {
-  month: "short",
-  year: "numeric",
-  timeZone: "UTC",
-});
+const MILESTONE_MONTH = UTC_MONTH_YEAR;
 
 /** The card's goal, and which figure it belongs under. */
 export type DashboardGoal = { kind: "debt-free" | "milestone"; text: string };

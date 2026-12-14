@@ -263,7 +263,7 @@ describe("updateBoardTask", () => {
       .mockResolvedValueOnce(task({ order: 0 }))
       .mockResolvedValueOnce(task({ columnId: WORKING.id, order: 2 }));
     columnsFindFirst.mockResolvedValueOnce(WORKING);
-    selectRows.mockReturnValueOnce([{ id: "a" }, { id: "b" }]);
+    selectRows.mockReturnValueOnce([{ total: 2 }]);
     returningRows.mockReturnValue([task()]);
 
     await updateBoardTask("t-1", USER_ID, { columnId: WORKING.id, title: "x" });
@@ -314,7 +314,7 @@ describe("reorderTask", () => {
 
   it("shifts only the same column on the same day", async () => {
     tasksFindFirst.mockResolvedValueOnce(task({ order: 0 })).mockResolvedValueOnce(task({ order: 2 }));
-    selectRows.mockReturnValueOnce([{}, {}, {}]);
+    selectRows.mockReturnValueOnce([{ total: 3 }]);
 
     await reorderTask("t-1", USER_ID, TODO.id, 2);
 
@@ -328,7 +328,7 @@ describe("reorderTask", () => {
   it("clamps a drop past the end of the list", async () => {
     tasksFindFirst.mockResolvedValueOnce(task({ order: 0 })).mockResolvedValueOnce(task());
     columnsFindFirst.mockResolvedValueOnce(WORKING);
-    selectRows.mockReturnValueOnce([{}, {}]);
+    selectRows.mockReturnValueOnce([{ total: 2 }]);
 
     await reorderTask("t-1", USER_ID, WORKING.id, 40);
 
@@ -520,7 +520,7 @@ describe("setTaskDone", () => {
       .mockResolvedValueOnce(task({ columnId: DONE.id }));
     columnsFindMany.mockResolvedValueOnce([TODO, WORKING, DONE]);
     columnsFindFirst.mockResolvedValueOnce(DONE);
-    selectRows.mockReturnValueOnce([{}, {}]);
+    selectRows.mockReturnValueOnce([{ total: 2 }]);
 
     await setTaskDone("t-1", USER_ID, true);
 

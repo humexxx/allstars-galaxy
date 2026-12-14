@@ -1,10 +1,10 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-vi.mock("next/cache", () => ({ revalidatePath: vi.fn() }));
+vi.mock("next/cache", () => ({ refresh: vi.fn(), revalidatePath: vi.fn() }));
 vi.mock("@/lib/services/auth-server", () => ({ requireAdminCached: vi.fn() }));
 vi.mock("@/lib/services/ai-service", () => ({ updateAiSettings: vi.fn() }));
 
-import { revalidatePath } from "next/cache";
+import { refresh, revalidatePath } from "next/cache";
 import { updateAiSettings } from "@/lib/services/ai-service";
 import { requireAdminCached } from "@/lib/services/auth-server";
 
@@ -24,7 +24,8 @@ describe("updateAiSettingsAction", () => {
     const result = await updateAiSettingsAction({ model: "claude-haiku-5-5" });
     expect(result).toEqual({ success: true, data: { model: "claude-haiku-5-5", effort: "low", featureModels: {}, featureEfforts: {}, apiKeyExpiresOn: null } });
     expect(updateAiSettings).toHaveBeenCalledWith("admin-1", { model: "claude-haiku-5-5" });
-    expect(revalidatePath).toHaveBeenCalledWith("/portal", "layout");
+    expect(refresh).toHaveBeenCalled();
+    expect(revalidatePath).not.toHaveBeenCalled();
   });
 
   it("refuses a model that is not on the list", async () => {

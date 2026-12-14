@@ -90,7 +90,7 @@ error (or your success message) and hands back `{ ok, data }`:
 ```typescript
 const result = await runAction(createThingAction(values), {
   success: "Thing created",
-  error: "Failed to create the thing",
+  failure: "Failed to create the thing",
 });
 if (result.ok) onCreated(result.data);
 ```

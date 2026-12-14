@@ -5,6 +5,7 @@ import { matchDay } from "@/lib/sports/match-days";
 import { fromF1Wire } from "@/lib/sports/news";
 import type { SportPayload } from "@/lib/sports/payload";
 import { addDays, featuredTournament, justFinished, seasonOf } from "@/lib/sports/racquet";
+import { isCalendarDay } from "@/lib/utils/date";
 import type {
   BracketMatch,
   BracketRound,
@@ -546,7 +547,7 @@ const WHEN_PARTS: Intl.DateTimeFormatOptions = {
 
 /** An instant on the reader's clock, "2026-10-25 20:00"; a calendar day stays as it is. */
 function when(value: string, timeZone: string): string {
-  if (/^\d{4}-\d{2}-\d{2}$/.test(value)) return value;
+  if (isCalendarDay(value)) return value;
   const date = new Date(value);
   if (Number.isNaN(date.getTime())) return value;
   const parts = Object.fromEntries(

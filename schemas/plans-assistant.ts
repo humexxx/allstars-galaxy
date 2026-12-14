@@ -1,7 +1,7 @@
 import { z } from "zod";
 
 import { idSchema, isoDateSchema, moneySchema } from "@/schemas/common";
-import { DEBT_PAYMENT_TYPES, DEBT_STRATEGIES, RECURRENCE_TYPES } from "@/types/finance";
+import { DEBT_PAYMENT_TYPES, DEBT_STRATEGIES, LINE_KINDS, RECURRENCE_TYPES } from "@/types/finance";
 
 /**
  * What the plans assistant may propose, and what Apply re-checks.
@@ -89,7 +89,7 @@ const recurrence = {
 const lineFields = {
   name: z.string().trim().min(1).max(120).optional(),
   monthlyAmount: money.optional().describe("The amount of each occurrence (despite the name, not only monthly lines)"),
-  kind: z.enum(["recurring", "one_time"]).optional(),
+  kind: z.enum(LINE_KINDS).optional(),
   dayOfMonth: z.number().int().min(1).max(31).nullable().optional().describe("Day it lands, for monthly_day lines"),
   date: isoDateSchema.nullable().optional().describe("The day of a one_time line, YYYY-MM-DD"),
   ...recurrence,

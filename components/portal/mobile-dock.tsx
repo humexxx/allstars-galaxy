@@ -261,7 +261,7 @@ export function MobileDock({
 }
 
 const dockItemClass =
-  "flex min-w-0 flex-1 cursor-pointer flex-col items-center justify-center gap-0.5 rounded-full outline-none focus-visible:ring-2 focus-visible:ring-ring";
+  "group/dock flex min-w-0 flex-1 cursor-pointer flex-col items-center justify-center gap-0.5 rounded-full outline-none focus-visible:ring-2 focus-visible:ring-ring";
 
 const tileClass =
   "flex h-16 flex-col items-center justify-center gap-1.5 rounded-2xl bg-muted/60 px-2";
@@ -284,7 +284,9 @@ function DockMark({
     <span
       className={cn(
         "flex h-7 w-12 items-center justify-center rounded-full transition-colors",
-        active ? "bg-primary/15 text-primary" : "text-muted-foreground",
+        active
+          ? "bg-primary/15 text-primary group-active/dock:bg-primary/25"
+          : "text-muted-foreground group-active/dock:bg-muted group-active/dock:text-foreground",
       )}
     >
       <Icon aria-hidden="true" className="size-5" />

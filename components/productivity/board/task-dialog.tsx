@@ -5,6 +5,7 @@ import { Controller, useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { Button } from "@/components/ui/button";
 import { DateField } from "@/components/ui/date-field";
+import { isCalendarDay } from "@/lib/utils/date";
 import {
   Dialog,
   DialogContent,
@@ -42,7 +43,7 @@ function toDay(value: Date | string | null | undefined): string {
 
 /** The other way, at local noon so a timezone cannot walk it back a day. */
 function fromDay(day: string): Date | null {
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(day)) return null;
+  if (!isCalendarDay(day)) return null;
   const [y, m, d] = day.split("-").map(Number);
   return new Date(y, m - 1, d, 12);
 }

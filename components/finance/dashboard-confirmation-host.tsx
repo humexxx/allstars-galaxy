@@ -1,4 +1,5 @@
 import { listUserPlansWithLines } from "@/lib/services/finance-plan-service";
+import { UTC_MONTH_YEAR_LONG, UTC_SHORT_DAY } from "@/lib/utils/date";
 import { getConfirmationStatus } from "@/lib/services/finance-confirmation-service";
 import { periodRangeFor } from "@/lib/finance/period";
 import { getRequestToday } from "@/lib/utils/request-today";
@@ -7,19 +8,11 @@ import { ConfirmationPrompt } from "./confirmation-prompt";
 
 // UTC-anchored — monthAnchor is generated at UTC midnight, so local formatting
 // would shift a month in negative-offset timezones.
-const MONTH_LABEL = new Intl.DateTimeFormat("en-US", {
-  month: "long",
-  year: "numeric",
-  timeZone: "UTC",
-});
+const MONTH_LABEL = UTC_MONTH_YEAR_LONG;
 
 // Period-mode label shows the actual window (e.g. "Jun 15 – Jul 14") so the
 // popup matches the plan editor's dialog instead of collapsing to a month name.
-const DAY_LABEL = new Intl.DateTimeFormat("en-US", {
-  month: "short",
-  day: "numeric",
-  timeZone: "UTC",
-});
+const DAY_LABEL = UTC_SHORT_DAY;
 
 /**
  * Resolves on the server whether the user's MAIN plan is due for monthly

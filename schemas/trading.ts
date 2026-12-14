@@ -36,9 +36,11 @@ const pnlSchema = z
   .max(LARGEST, "P&L is too large")
   .refine((n) => Math.round(n * 100) / 100 === n, "P&L has at most 2 decimals");
 
+export const tradeSideSchema = z.enum(["long", "short"]);
+
 const tradeFields = z.object({
   symbol: symbolSchema,
-  side: z.enum(["long", "short"]),
+  side: tradeSideSchema,
   quantity: positive("Quantity"),
   multiplier: positive("Multiplier").default(1),
   entryPrice: nonNegative("Entry price"),

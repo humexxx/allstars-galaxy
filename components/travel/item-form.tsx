@@ -60,6 +60,7 @@ import {
   type PayingTraveller,
 } from "@/lib/travel/discount";
 import { moneyRange } from "@/lib/travel/format";
+import { isOptimizablePhoto } from "@/lib/travel/photo-host";
 
 type FormErrors = Partial<Record<"title" | "price" | "priceMax" | "endsOn" | "link" | "videoUrl", string>>;
 
@@ -788,7 +789,7 @@ export function ItemForm({
                   fill
                   sizes="80px"
                   className="object-cover"
-                  unoptimized
+                  unoptimized={!isOptimizablePhoto(photo.url)}
                 />
                 {photo.id === null ? (
                   <Button

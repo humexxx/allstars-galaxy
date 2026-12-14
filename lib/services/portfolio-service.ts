@@ -219,7 +219,7 @@ export const getPortfolioAssets = cache(async function getPortfolioAssets(
  * This is a READ-ONLY aggregate. It never feeds net worth: third-party capital
  * is not the admin's patrimony.
  */
-export async function getMethodInvestors(
+export const getMethodInvestors = cache(async function getMethodInvestors(
   ownerUserId: string
 ): Promise<MethodInvestors[]> {
   const rows = await db
@@ -293,7 +293,7 @@ export async function getMethodInvestors(
   }
 
   return [...byMethod.values()].sort((a, b) => b.totalHolding - a.totalHolding);
-}
+});
 
 export type InvestorTransaction = {
   id: string;

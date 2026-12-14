@@ -1,11 +1,22 @@
 import "server-only";
 
+import { z } from "zod";
+
 /**
  * The most one assistant request may carry. A conversation is text and image
  * URLs, never the images themselves, so half a megabyte is a very long one;
  * past it the body is refused before it is parsed or sent on to the model.
  */
 export const MAX_ASSISTANT_BODY_BYTES = 512 * 1024;
+
+/**
+ * The conversation every assistant route takes. The shapes are the API's to
+ * check; this only bounds what one request carries.
+ */
+export const assistantMessagesSchema = z
+  .array(z.looseObject({ role: z.enum(["user", "assistant", "system"]), content: z.unknown() }))
+  .min(1)
+  .max(400);
 
 export type AssistantBody = { tooLarge: true } | { tooLarge: false; json: unknown };
 

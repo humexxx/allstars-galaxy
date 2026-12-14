@@ -13,6 +13,8 @@ import type { F1Race } from "@/types/sports";
 type Props = { params: Promise<{ round: string }>; searchParams: Promise<{ tab?: string }> };
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
+  // The same gate as the page: an account without Sports reads no feed for a title.
+  await requireModulePage("sports");
   const round = f1RoundSchema.safeParse((await params).round);
   const detail = round.success ? await loadF1Race(round.data) : null;
   // No detail is the page's notFound(), which keeps this title: name the miss, not the sport.

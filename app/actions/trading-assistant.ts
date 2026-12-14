@@ -33,7 +33,6 @@ export async function applyTradingChangesAction(
         entityTable: "trading_trades",
         metadata: { summary: parsed.data.summary, lines: applied.lines },
       });
-      revalidatePath("/portal/finance/trading");
       revalidatePath("/portal/finance/plans", "layout");
       refresh();
       return { success: true, data: applied.after };

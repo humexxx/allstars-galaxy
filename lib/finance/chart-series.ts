@@ -1,4 +1,5 @@
 import type { PlanSummary, Projection, TodayState } from "@/types/finance";
+import { UTC_MONTH_YEAR } from "@/lib/utils/date";
 import { moneySign } from "@/lib/utils/format";
 
 import { nextPeriodStart, periodIndexForDate, periodStartFor } from "./period";
@@ -574,11 +575,7 @@ export function summaryDebtFree(summary: PlanSummary): DebtFreeStatus {
   return { kind: "on-track", months: summary.monthsToDebtFree, date: summary.debtFreeDate };
 }
 
-const DEBT_FREE_MONTH = new Intl.DateTimeFormat("en-US", {
-  month: "short",
-  year: "numeric",
-  timeZone: "UTC",
-});
+const DEBT_FREE_MONTH = UTC_MONTH_YEAR;
 
 /** "Jan 2027": the payoff month, read in UTC like the projection that dated it. */
 export function formatDebtFreeMonth(date: Date): string {

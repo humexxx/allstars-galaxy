@@ -1,6 +1,7 @@
 import { z } from "zod";
 
 import { idSchema } from "@/schemas/common";
+import { tradeSideSchema } from "@/schemas/trading";
 
 /**
  * What the trading assistant may propose, and what Apply re-checks.
@@ -24,7 +25,7 @@ const tradeTarget = { tradeId: idSchema.describe("The trade's id, from get_journ
 
 const opening = {
   symbol: z.string().trim().min(1).max(24).describe('The ticker or contract, e.g. "AAPL", "BTC", "ES"'),
-  side: z.enum(["long", "short"]).describe("long profits when the price rises, short when it falls"),
+  side: tradeSideSchema.describe("long profits when the price rises, short when it falls"),
   quantity: z.number().positive().describe("Shares, coins or contracts"),
   multiplier: z
     .number()

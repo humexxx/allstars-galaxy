@@ -5,6 +5,7 @@ import { RESCHEDULE_MARGIN_MONTHS, rescheduleWithinReach } from "@/lib/finance/s
 import {
   DEBT_PAYMENT_TYPES,
   DEBT_STRATEGIES,
+  LINE_KINDS,
   OVERRIDE_ACTIONS,
   OVERRIDE_SIDES,
   RECURRENCE_TYPES,
@@ -33,7 +34,7 @@ const share = rate.refine((v) => parseFloat(v) <= 1, SHARE_TOO_HIGH);
 
 const isoDate = isoDateSchema;
 
-const lineKind = z.enum(["recurring", "one_time"]);
+const lineKind = z.enum(LINE_KINDS);
 
 // Recurrence model shared by income / expense / debt. monthly_day is the
 // historical behaviour (and the default) so existing rows keep working with no

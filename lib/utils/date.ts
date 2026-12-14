@@ -129,6 +129,25 @@ export function formatMonth(value: DateInput): string {
   return MONTH.format(toDay(value));
 }
 
+/**
+ * The plans' dates are UTC-midnight days and months, so they are printed in
+ * UTC whoever reads them. One instance of each shape: the finance screens
+ * each used to build their own.
+ */
+/** "Sep 2026" */
+export const UTC_MONTH_YEAR = new Intl.DateTimeFormat("en-US", { month: "short", year: "numeric", timeZone: "UTC" });
+/** "September 2026" */
+export const UTC_MONTH_YEAR_LONG = new Intl.DateTimeFormat("en-US", { month: "long", year: "numeric", timeZone: "UTC" });
+/** "Sep 3" */
+export const UTC_SHORT_DAY = new Intl.DateTimeFormat("en-US", { month: "short", day: "numeric", timeZone: "UTC" });
+/** "Sep 3, 2026" */
+export const UTC_DAY = new Intl.DateTimeFormat("en-US", {
+  month: "short",
+  day: "numeric",
+  year: "numeric",
+  timeZone: "UTC",
+});
+
 const UTC_MONTH = new Intl.DateTimeFormat("en-US", { month: "short", timeZone: "UTC" });
 
 /**

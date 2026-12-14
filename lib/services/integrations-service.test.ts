@@ -1,11 +1,12 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const selects: unknown[][] = [];
+const inserted: unknown[][] = [];
 const calls = { insert: [] as unknown[], conflict: [] as unknown[], update: [] as unknown[], delete: 0 };
 
 function chain(rows: unknown[]) {
   const c: Record<string, unknown> = {};
-  for (const m of ["from", "where", "orderBy", "onConflictDoNothing"]) c[m] = vi.fn(() => c);
+  for (const m of ["from", "where", "orderBy", "onConflictDoNothing", "returning"]) c[m] = vi.fn(() => c);
   c.values = vi.fn((v: unknown) => {
     calls.insert.push(v);
     return c;
@@ -25,7 +26,7 @@ function chain(rows: unknown[]) {
 vi.mock("@/db", () => ({
   db: {
     select: vi.fn(() => chain(selects.shift() ?? [])),
-    insert: vi.fn(() => chain([])),
+    insert: vi.fn(() => chain(inserted.shift() ?? [])),
     update: vi.fn(() => chain([])),
     delete: vi.fn(() => {
       calls.delete += 1;
@@ -94,6 +95,7 @@ beforeEach(() => {
 
 afterEach(() => {
   selects.length = 0;
+  inserted.length = 0;
   calls.insert.length = 0;
   calls.conflict.length = 0;
   calls.update.length = 0;
@@ -122,18 +124,23 @@ describe("listUserIntegrations", () => {
 });
 
 describe("addIntegration", () => {
-  it("adds the row for this account and reads it back", async () => {
-    selects.push([row()]);
+  it("adds the row for this account and answers with it", async () => {
+    inserted.push([row()]);
     const added = await addIntegration(USER, KEY);
     expect(calls.insert[0]).toEqual({ userId: USER, integrationKey: KEY });
     expect(added.connected).toBe(false);
+  });
+
+  it("answers with the row already there when it was added before", async () => {
+    selects.push([row({ accountEmail: "j@example.com", credentialsSealed: "sealed" })]);
+    expect((await addIntegration(USER, KEY)).connected).toBe(true);
   });
 });
 
 describe("connectIntegration", () => {
   it("checks the login with the shop, then stores the password sealed", async () => {
     vi.mocked(bewe.login).mockResolvedValueOnce({ token: "t", client: {} as never });
-    selects.push([row({ accountEmail: "j@example.com", credentialsSealed: "sealed" })]);
+    inserted.push([row({ accountEmail: "j@example.com", credentialsSealed: "sealed" })]);
     await connectIntegration(USER, { key: KEY, email: "j@example.com", password: "pw" });
     expect(bewe.login).toHaveBeenCalledWith(CENTER, "j@example.com", "pw");
     const stored = calls.insert[0] as { credentialsSealed: string; accountEmail: string };

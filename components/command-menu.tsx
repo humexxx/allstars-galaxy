@@ -1,23 +1,29 @@
 "use client";
 
 import * as React from "react";
+import dynamic from "next/dynamic";
 import { useRouter } from "next/navigation";
 
 import { SearchIcon } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
-import {
-  Command,
-  CommandDialog,
-  CommandEmpty,
-  CommandGroup,
-  CommandInput,
-  CommandItem,
-  CommandList,
-} from "@/components/ui/command";
 import { visibleSections } from "@/components/portal/nav-config";
 import type { AppModule } from "@/lib/access/modules";
 import type { UserRole } from "@/types/user";
+
+// The palette and cmdk are fetched the first time the menu opens: every portal
+// page carries this header, and most visits never search.
+const loadDialog = (): Promise<typeof import("@/components/command-menu-dialog")> =>
+  import("@/components/command-menu-dialog");
+const CommandMenuDialog = dynamic(
+  () =>
+    loadDialog()
+      .then((mod) => mod.CommandMenuDialog)
+      // Offline, the menu simply does not open: a failed fetch thrown here
+      // would replace the whole portal with its error page.
+      .catch(() => () => null),
+  { ssr: false }
+);
 
 type CommandMenuProps = {
   role?: UserRole;
@@ -40,6 +46,8 @@ export function CommandMenu({
 }: CommandMenuProps) {
   const router = useRouter();
   const [open, setOpen] = React.useState(false);
+  const [everOpened, setEverOpened] = React.useState(false);
+  if (open && !everOpened) setEverOpened(true);
 
   React.useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
@@ -49,9 +57,13 @@ export function CommandMenu({
       }
     };
     const onAsk = (): void => setOpen(true);
+    // Fetched once the page is idle, so the first ⌘K opens at once and the
+    // keys typed after it land in the palette.
+    const warm = window.setTimeout(() => void loadDialog().catch(() => undefined), 2000);
     document.addEventListener("keydown", onKeyDown);
     window.addEventListener(OPEN_COMMAND_MENU, onAsk);
     return () => {
+      window.clearTimeout(warm);
       document.removeEventListener("keydown", onKeyDown);
       window.removeEventListener(OPEN_COMMAND_MENU, onAsk);
     };
@@ -86,36 +98,9 @@ export function CommandMenu({
         <SearchIcon />
       </Button>
 
-      <CommandDialog
-        open={open}
-        onOpenChange={setOpen}
-        title="Search"
-        description="Search the portal and jump to a page"
-      >
-        <Command>
-          <CommandInput placeholder="Search pages…" />
-          <CommandList>
-            <CommandEmpty>No results found.</CommandEmpty>
-            {sections.map((section, idx) => (
-              <CommandGroup
-                key={section.label ?? `section-${idx}`}
-                heading={section.label ?? "General"}
-              >
-                {section.items.map((item) => (
-                  <CommandItem
-                    key={item.url}
-                    value={`${section.label ?? ""} ${item.title}`}
-                    onSelect={() => go(item.url)}
-                  >
-                    <item.icon aria-hidden="true" />
-                    {item.title}
-                  </CommandItem>
-                ))}
-              </CommandGroup>
-            ))}
-          </CommandList>
-        </Command>
-      </CommandDialog>
+      {everOpened && (
+        <CommandMenuDialog open={open} onOpenChange={setOpen} sections={sections} onGo={go} />
+      )}
     </>
   );
 }

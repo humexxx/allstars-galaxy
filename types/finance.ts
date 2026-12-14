@@ -22,6 +22,8 @@ export type FinancePlanLineOverride =
  */
 export const OVERRIDE_SIDES = ["income", "expense", "debt"] as const;
 export type OverrideSide = (typeof OVERRIDE_SIDES)[number];
+export const LINE_KINDS = ["recurring", "one_time"] as const;
+export type LineKind = (typeof LINE_KINDS)[number];
 export const OVERRIDE_ACTIONS = ["skip", "reschedule", "amount"] as const;
 export type OverrideAction = (typeof OVERRIDE_ACTIONS)[number];
 

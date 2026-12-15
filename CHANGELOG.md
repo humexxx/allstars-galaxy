@@ -1,5 +1,18 @@
 # Changelog
 
+## [0.26.2](https://github.com/humexxx/allstars-galaxy/compare/v0.26.1...v0.26.2) (2026-12-15)
+
+
+### Bug Fixes
+
+* **portal:** what the pre-merge review found in the follow-up ([74dbee4](https://github.com/humexxx/allstars-galaxy/commit/74dbee4bd3bb224863f1f10366d6b82056bc6778))
+
+
+### Performance
+
+* one read per fact on the portfolio, forms fetched on open, shared helpers ([b4b208a](https://github.com/humexxx/allstars-galaxy/commit/b4b208ac15d9134f4871d39ab9c883dfec2a8ed9))
+* portfolio reads once, forms load on first use, redundant indexes dropped ([a3b1b46](https://github.com/humexxx/allstars-galaxy/commit/a3b1b463cd17c5ab4c403fb617d0d0e9ce5fa33c))
+
 ## [0.26.1](https://github.com/humexxx/allstars-galaxy/compare/v0.26.0...v0.26.1) (2026-12-14)
 
 

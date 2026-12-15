@@ -13,8 +13,8 @@ import {
 } from "@/components/ui/table";
 import { EmptyState } from "@/components/ui/empty-state";
 import { Eyebrow, Mono, Text } from "@/components/ui/typography";
-import { maskValue, statToneClass } from "@/components/ui/stat-card";
-import { formatCurrency, formatSignedPercent } from "@/lib/utils/format";
+import { statToneClass, maskedCurrency } from "@/components/ui/stat-card";
+import { formatSignedPercent } from "@/lib/utils/format";
 import { cn } from "@/lib/utils";
 import type { TransactionTableRow } from "@/types/portfolio";
 import { TransactionsTable } from "./transactions-table";
@@ -69,10 +69,7 @@ export function InvestorSummaryTable({
     );
   }
 
-  const money = (v: number): string => {
-    const formatted = formatCurrency(v);
-    return hideValues ? maskValue(formatted) : formatted;
-  };
+  const money = (v: number): string => maskedCurrency(v, hideValues);
 
   const share = (value: number, base: number, tone: boolean) =>
     base > 0 && (

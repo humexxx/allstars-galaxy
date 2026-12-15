@@ -2,7 +2,7 @@ import { z } from "zod";
 import { EXPIRY_IN_PAST } from "@/lib/travel/share-expiry";
 import { embeddedVideo } from "@/lib/travel/video";
 import { TRIP_ITEM_CATEGORIES, TRIP_PHOTO_SOURCES, TRIP_PRICE_UNITS } from "@/types/travel";
-import { idSchema, isoDateSchema, moneySchema, httpUrlSchema } from "@/schemas/common";
+import { colorSchema, idSchema, isoDateSchema, moneySchema, httpUrlSchema } from "@/schemas/common";
 
 // ISO 4217 currency code, 3 uppercase letters.
 const currency = z
@@ -17,50 +17,36 @@ export const tripPhotoSourceSchema = z.enum(TRIP_PHOTO_SOURCES);
 
 // ---------- trips ----------
 
-export const createTripSchema = z
-  .object({
-    // A sentence, because the trip form prints it under the field.
-    title: z.string().trim().min(1, "Give the trip a name").max(120),
-    destination: z.string().max(200).optional().nullable(),
-    description: z.string().max(2000).optional().nullable(),
-    startDate: isoDateSchema,
-    endDate: isoDateSchema.nullable().optional(),
-    coverPhotoUrl: httpUrlSchema.nullable().optional(),
-    currency: currency.default("USD"),
-    color: z.string().min(1).max(60).default("var(--chart-1)"),
-  })
-  .superRefine((val, ctx) => {
-    if (val.endDate && val.endDate < val.startDate) {
-      ctx.addIssue({
-        code: "custom",
-        path: ["endDate"],
-        message: "End date must be on or after start date",
-      });
-    }
-  });
+const tripFields = {
+  // A sentence, because the trip form prints it under the field.
+  title: z.string().trim().min(1, "Give the trip a name").max(120),
+  destination: z.string().max(200).optional().nullable(),
+  description: z.string().max(2000).optional().nullable(),
+  startDate: isoDateSchema,
+  endDate: isoDateSchema.nullable().optional(),
+  coverPhotoUrl: httpUrlSchema.nullable().optional(),
+  currency: currency.default("USD"),
+  color: colorSchema.default("var(--chart-1)"),
+};
+
+function endsAfterItStarts(
+  val: { startDate: string; endDate?: string | null },
+  ctx: z.RefinementCtx
+): void {
+  if (val.endDate && val.endDate < val.startDate) {
+    ctx.addIssue({
+      code: "custom",
+      path: ["endDate"],
+      message: "End date must be on or after start date",
+    });
+  }
+}
+
+export const createTripSchema = z.object(tripFields).superRefine(endsAfterItStarts);
 
 export const updateTripSchema = z
-  .object({
-    id: idSchema,
-    // A sentence, because the trip form prints it under the field.
-    title: z.string().trim().min(1, "Give the trip a name").max(120),
-    destination: z.string().max(200).optional().nullable(),
-    description: z.string().max(2000).optional().nullable(),
-    startDate: isoDateSchema,
-    endDate: isoDateSchema.nullable().optional(),
-    coverPhotoUrl: httpUrlSchema.nullable().optional(),
-    currency: currency.default("USD"),
-    color: z.string().min(1).max(60).default("var(--chart-1)"),
-  })
-  .superRefine((val, ctx) => {
-    if (val.endDate && val.endDate < val.startDate) {
-      ctx.addIssue({
-        code: "custom",
-        path: ["endDate"],
-        message: "End date must be on or after start date",
-      });
-    }
-  });
+  .object({ id: idSchema, ...tripFields })
+  .superRefine(endsAfterItStarts);
 
 // ---------- trip items ----------
 

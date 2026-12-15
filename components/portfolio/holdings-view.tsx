@@ -13,7 +13,7 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { EmptyState } from "@/components/ui/empty-state";
-import { maskValue, statToneClass } from "@/components/ui/stat-card";
+import { maskValue, statToneClass, maskedCurrency } from "@/components/ui/stat-card";
 import {
   Table,
   TableBody,
@@ -56,7 +56,7 @@ export function HoldingsView({
   const [openId, setOpenId] = useState<string | null>(null);
   const open = holdings.find((h) => h.id === openId) ?? null;
 
-  const money = (n: number): string => (hideValues ? maskValue(formatCurrency(n)) : formatCurrency(n));
+  const money = (n: number): string => maskedCurrency(n, hideValues);
   // A gain's percentage says how it went without saying how much money it is.
   const gained = (n: number, percent: number): string =>
     hideValues ? formatSignedPercent(percent) : formatSignedCurrency(n);

@@ -34,34 +34,35 @@ export async function createPortfolio(userId: string, name?: string): Promise<Po
   return portfolio;
 }
 
-export const getPortfolioStats = cache(async function getPortfolioStats(
-  portfolioId: string
-): Promise<PortfolioStats> {
-  // Every settled row: buys carry the holding and the cost basis, withdrawals
-  // the money already taken out. A buy drained by withdrawals flips to
-  // "closed" — its cost basis is still real, and dropping it while keeping its
-  // withdrawals counted the cash taken out of it as pure profit.
-  const approvedTransactions = await db
-    .select()
-    .from(transactions)
-    .where(
-      and(
-        eq(transactions.portfolioId, portfolioId),
-        inArray(transactions.status, ["approved", "closed"])
-      )
-    );
-  const buyTransactions = approvedTransactions.filter((t) => t.type === "buy");
-  const totalWithdrawn = approvedTransactions
+type StatsRow = {
+  type: TransactionType;
+  status: TransactionStatus;
+  total: string | null;
+  initialValue: string | null;
+  currentValue: string | null;
+  investmentMethodId: string;
+};
+
+/**
+ * The portfolio's figures from its rows, so a page that already loaded the
+ * transactions does not read them a second time.
+ *
+ * Only settled rows count: buys carry the holding and the cost basis,
+ * withdrawals the money already taken out. A buy drained by withdrawals flips
+ * to "closed" — its cost basis is still real, and dropping it while keeping
+ * its withdrawals counted the cash taken out of it as pure profit.
+ */
+export function portfolioStatsOf(rows: readonly StatsRow[]): PortfolioStats {
+  const settled = rows.filter((t) => t.status === "approved" || t.status === "closed");
+  const buyTransactions = settled.filter((t) => t.type === "buy");
+  const totalWithdrawn = settled
     .filter((t) => t.type === "withdrawal")
     .reduce((sum, t) => sum + parseFloat(t.total || "0"), 0);
 
-  // Calculate totalValue (sum of currentValue)
   const totalValue = buyTransactions.reduce(
     (sum, t) => sum + parseFloat(t.currentValue || "0"),
     0
   );
-
-  // Calculate costBasis (sum of initialValue)
   const costBasis = buyTransactions.reduce(
     (sum, t) => sum + parseFloat(t.initialValue || "0"),
     0
@@ -72,15 +73,7 @@ export const getPortfolioStats = cache(async function getPortfolioStats(
   const allTimeProfit = totalValue + totalWithdrawn - costBasis;
   const allTimeProfitPercentage = costBasis > 0 ? (allTimeProfit / costBasis) * 100 : 0;
 
-  // Get unique investment methods count
-  const uniqueInvestmentMethods = new Set(
-    buyTransactions
-      .filter(t => t.status !== "closed")
-      .map(t => t.investmentMethodId)
-  ).size;
-
-  // Count active transactions (approved buys that are not closed)
-  const activeTransactionsCount = buyTransactions.filter(t => t.status !== "closed").length;
+  const open = buyTransactions.filter((t) => t.status !== "closed");
 
   return {
     totalValue,
@@ -88,9 +81,31 @@ export const getPortfolioStats = cache(async function getPortfolioStats(
     totalWithdrawn,
     allTimeProfit,
     allTimeProfitPercentage,
-    totalInvestmentMethods: uniqueInvestmentMethods,
-    activeTransactions: activeTransactionsCount,
+    totalInvestmentMethods: new Set(open.map((t) => t.investmentMethodId)).size,
+    activeTransactions: open.length,
   };
+}
+
+export const getPortfolioStats = cache(async function getPortfolioStats(
+  portfolioId: string
+): Promise<PortfolioStats> {
+  const rows = await db
+    .select({
+      type: transactions.type,
+      status: transactions.status,
+      total: transactions.total,
+      initialValue: transactions.initialValue,
+      currentValue: transactions.currentValue,
+      investmentMethodId: transactions.investmentMethodId,
+    })
+    .from(transactions)
+    .where(
+      and(
+        eq(transactions.portfolioId, portfolioId),
+        inArray(transactions.status, ["approved", "closed"])
+      )
+    );
+  return portfolioStatsOf(rows);
 });
 
 export async function getPortfolioTransactions(portfolioId: string): Promise<PortfolioTransaction[]> {

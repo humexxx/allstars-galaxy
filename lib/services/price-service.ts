@@ -145,6 +145,16 @@ export async function getLatestPrices(assetIds: string[]): Promise<Map<string, n
   return new Map(rows.map((r) => [r.assetId, parseFloat(r.price)]));
 }
 
+export type LatestQuote = { price: number; fetchedAt: Date };
+
+/** Latest quote per asset with the time it was fetched, keyed by asset id. */
+export async function getLatestQuotes(assetIds: string[]): Promise<Map<string, LatestQuote>> {
+  const rows = await latestQuoteRows(assetIds);
+  return new Map(
+    rows.map((r) => [r.assetId, { price: parseFloat(r.price), fetchedAt: r.fetchedAt }])
+  );
+}
+
 /** An asset behind somebody's book and when its newest quote was fetched. */
 export type HeldQuote = {
   assetId: string;
@@ -159,6 +169,29 @@ export type HeldQuote = {
  * newest quote time — exactly the prices the owner's page values.
  */
 export async function getHeldQuotes(ownerUserId: string): Promise<HeldQuote[]> {
+  const held = await getHeldAssets(ownerUserId);
+  if (held.length === 0) return [];
+
+  const lastSeen = await latestQuoteTimes(held.map((a) => a.id));
+  return held.map((a) => {
+    const at = lastSeen.get(a.id);
+    return {
+      assetId: a.id,
+      symbol: a.symbol,
+      source: a.source,
+      fetchedAt: at === undefined ? null : new Date(at),
+    };
+  });
+}
+
+export type HeldAsset = Pick<PriceAsset, "id" | "symbol" | "source">;
+
+/**
+ * Every asset the contributions to `ownerUserId`'s methods bought, by ticker.
+ * For a caller that already holds the latest quotes and needs no second read
+ * of them.
+ */
+export async function getHeldAssets(ownerUserId: string): Promise<HeldAsset[]> {
   const held = await db
     .selectDistinct({ id: priceAssets.id, symbol: priceAssets.symbol, source: priceAssets.source })
     .from(transactionAllocations)
@@ -171,20 +204,7 @@ export async function getHeldQuotes(ownerUserId: string): Promise<HeldQuote[]> {
         inArray(transactions.status, ["approved", "closed"])
       )
     );
-  if (held.length === 0) return [];
-
-  const lastSeen = await latestQuoteTimes(held.map((a) => a.id));
-  return held
-    .map((a) => {
-      const at = lastSeen.get(a.id);
-      return {
-        assetId: a.id,
-        symbol: a.symbol,
-        source: a.source,
-        fetchedAt: at === undefined ? null : new Date(at),
-      };
-    })
-    .sort((a, b) => a.symbol.localeCompare(b.symbol));
+  return held.sort((a, b) => a.symbol.localeCompare(b.symbol));
 }
 
 const PRICE_CRON_PATH = "/api/cron/prices";

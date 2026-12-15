@@ -177,7 +177,6 @@ export const priceQuotes = pgTable(
     fetchedAt: timestamp("fetched_at", { withTimezone: true }).defaultNow().notNull(),
   },
   (t) => [
-    index("price_quotes_asset_id_idx").on(t.assetId),
     index("price_quotes_fetched_at_idx").on(t.fetchedAt),
     // Serves the "newest quote per asset" DISTINCT ON in price-service.
     index("price_quotes_asset_id_fetched_at_idx").on(t.assetId, t.fetchedAt.desc()),
@@ -208,7 +207,6 @@ export const methodAllocations = pgTable(
     updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow().notNull(),
   },
   (t) => [
-    index("method_allocations_method_id_idx").on(t.methodId),
     uniqueIndex("method_allocations_method_asset_uq").on(t.methodId, t.assetId),
   ]
 ).enableRLS();
@@ -245,7 +243,6 @@ export const transactionAllocations = pgTable(
     createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
   },
   (t) => [
-    index("transaction_allocations_transaction_id_idx").on(t.transactionId),
     index("transaction_allocations_asset_id_idx").on(t.assetId),
     uniqueIndex("transaction_allocations_tx_asset_uq").on(t.transactionId, t.assetId),
   ]
@@ -287,7 +284,6 @@ export const tripItemStops = pgTable(
     createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
   },
   (t) => [
-    index("trip_item_stops_item_id_idx").on(t.itemId),
     uniqueIndex("trip_item_stops_item_day_uq").on(t.itemId, t.dayNumber),
   ]
 ).enableRLS();
@@ -356,7 +352,6 @@ export const tripItemAttendees = pgTable(
       .references(() => tripMembers.id, { onDelete: "cascade" }),
   },
   (t) => [
-    index("trip_item_attendees_item_id_idx").on(t.itemId),
     uniqueIndex("trip_item_attendees_item_member_uq").on(t.itemId, t.memberId),
   ]
 ).enableRLS();
@@ -376,7 +371,6 @@ export const tripItemPayers = pgTable(
     sharePercent: numeric("share_percent", { precision: 6, scale: 3 }),
   },
   (t) => [
-    index("trip_item_payers_item_id_idx").on(t.itemId),
     uniqueIndex("trip_item_payers_item_member_uq").on(t.itemId, t.memberId),
   ]
 ).enableRLS();
@@ -402,7 +396,6 @@ export const tripItemDiscounts = pgTable(
     createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
   },
   (t) => [
-    index("trip_item_discounts_item_id_idx").on(t.itemId),
     uniqueIndex("trip_item_discounts_item_member_uq").on(t.itemId, t.memberId),
     check("trip_item_discounts_percent_chk", sql`${t.percent} >= 0 AND ${t.percent} <= 100`),
   ]
@@ -509,7 +502,6 @@ export const portfolioSnapshots = pgTable(
     createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
   },
   (t) => [
-    index("portfolio_snapshots_portfolio_id_idx").on(t.portfolioId),
     index("portfolio_snapshots_date_idx").on(t.date),
     // A portfolio's history, newest first: what every chart and "latest
     // snapshot" read asks for. From migration 0007, like the one above.
@@ -844,7 +836,6 @@ export const financePlanConfirmations = pgTable(
   (t) => [
     uniqueIndex("finance_plan_confirmations_plan_month_uniq").on(t.planId, t.confirmationMonth),
     uniqueIndex("finance_plan_confirmations_user_month_uniq").on(t.userId, t.confirmationMonth),
-    index("finance_plan_confirmations_plan_id_idx").on(t.planId),
     // No >= 0 check on confirmed_savings: a deficit is carried as negative
     // savings, and the auto-confirm cron records it as such.
     check("finance_plan_confirmations_investments_chk", sql`${t.confirmedInvestments} >= 0`),
@@ -1070,10 +1061,16 @@ export const boardTasks = pgTable(
     updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow().notNull(),
   },
   (t) => [
-    index("board_tasks_user_id_idx").on(t.userId),
     index("board_tasks_column_id_idx").on(t.columnId),
     index("board_tasks_road_path_id_idx").on(t.roadPathId),
     index("board_tasks_user_board_date_idx").on(t.userId, t.boardDate),
+    // What the board offers to carry over: open, not a habit's, not already
+    // declined. The history only grows; this stays the size of what is open.
+    index("board_tasks_carry_over_idx")
+      .on(t.userId, t.boardDate)
+      .where(
+        sql`${t.completedAt} IS NULL AND ${t.roadPathId} IS NULL AND ${t.carryOverDeclinedAt} IS NULL`
+      ),
     // One task per habit per day, however many tabs load the board at once.
     uniqueIndex("board_tasks_road_path_day_uq")
       .on(t.roadPathId, t.boardDate)
@@ -1571,7 +1568,6 @@ export const userSportsPreferences = pgTable(
   },
   (t) => [
     uniqueIndex("user_sports_preferences_user_sport_uniq").on(t.userId, t.sportId),
-    index("user_sports_preferences_user_id_idx").on(t.userId),
   ]
 ).enableRLS();
 

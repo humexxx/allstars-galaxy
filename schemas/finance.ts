@@ -1,6 +1,6 @@
 import { z } from "zod";
 
-import { idSchema, isoDateSchema, moneySchema } from "@/schemas/common";
+import { colorSchema, idSchema, isoDateSchema, moneySchema } from "@/schemas/common";
 import { RESCHEDULE_MARGIN_MONTHS, rescheduleWithinReach } from "@/lib/finance/schedule";
 import {
   DEBT_PAYMENT_TYPES,
@@ -129,21 +129,17 @@ export const createFinancePlanSchema = z.object({
     .default(1),
   // Left out, a new plan takes the first palette slot the user's other plans
   // aren't wearing (`nextPlanColor`).
-  color: z.string().min(1).max(60).optional(),
+  color: colorSchema.optional(),
 });
 
 /**
  * Colour-only update, so the rail's swatch picker doesn't have to round-trip
  * the whole plan through `updateFinancePlanSchema` (which requires every
- * field). Restricted to a theme token or a 6-digit hex: the value is written
- * straight into a `style` attribute and an SVG `stroke`, so arbitrary CSS has
- * no business there.
+ * field).
  */
 export const planColorSchema = z.object({
   id: idSchema,
-  color: z
-    .string()
-    .regex(/^(#[0-9a-fA-F]{6}|var\(--chart-[1-5]\))$/, "Unsupported colour"),
+  color: colorSchema,
 });
 
 export const updateFinancePlanSchema = createFinancePlanSchema.extend({

@@ -14,16 +14,7 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { useRef, useState } from "react";
-import {
-  AlertDialog,
-  AlertDialogAction,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-} from "@/components/ui/alert-dialog";
+import { ConfirmAction } from "@/components/ui/confirm-action";
 import { Input } from "@/components/ui/input";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import type { BoardColumn as BoardColumnType, BoardTask } from "@/types";
@@ -268,29 +259,15 @@ export function BoardColumn({
         ) : null}
       </div>
 
-      <AlertDialog open={confirmingDelete} onOpenChange={setConfirmingDelete}>
-        <AlertDialogContent>
-          <AlertDialogHeader>
-            <AlertDialogTitle>Delete “{column.name}”?</AlertDialogTitle>
-            <AlertDialogDescription>
-              Its tasks on every day go with it, not only the ones shown here. This cannot be
-              undone.
-            </AlertDialogDescription>
-          </AlertDialogHeader>
-          <AlertDialogFooter>
-            <AlertDialogCancel>Keep it</AlertDialogCancel>
-            {/* Closing on click is right here: the delete is optimistic, so
-                the column (and this dialog) leaves the board at once and a
-                failure puts it back with a toast. */}
-            <AlertDialogAction
-              variant="destructive"
-              onClick={() => void onDeleteColumn(column.id)}
-            >
-              Delete
-            </AlertDialogAction>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
+      <ConfirmAction
+        open={confirmingDelete}
+        onOpenChange={setConfirmingDelete}
+        title={<>Delete “{column.name}”?</>}
+        description="Its tasks on every day go with it, not only the ones shown here. This cannot be undone."
+        // Optimistic: the column (and this question) leaves the board at once
+        // and a failure puts it back with a toast.
+        onConfirm={() => onDeleteColumn(column.id)}
+      />
     </div>
   );
 }

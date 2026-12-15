@@ -189,7 +189,9 @@ sensible markup:
 - `Card` clips its children. A badge meant to straddle its edge must be a
   sibling, not a child, or it renders sliced in half.
 - A control that deletes, revokes or resets in one click is wrapped in
-  `ConfirmAction` (`components/ui/confirm-action.tsx`); a control hidden until
+  `ConfirmAction` (`components/ui/confirm-action.tsx`; pass `open` when a menu
+  item asks, `pending` when the question should stay up until the delete
+  lands); a control hidden until
   hover uses `pointer-fine:` so a touch screen still shows it.
 - **Nothing lifts on hover, anywhere in the app.** No `hover:shadow-*`, no
   `hover:-translate-y-*`, no card that grows: elevation on hover is out. What

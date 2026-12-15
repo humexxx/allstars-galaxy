@@ -5,7 +5,7 @@ import { randomUUID } from "node:crypto";
 import { describeDebtFree, formatDebtFree } from "@/lib/finance/chart-series";
 import { compareDebtStrategies } from "@/lib/finance/projection";
 import { nextPlanColor } from "@/lib/finance/plan-colors";
-import { formatCurrency } from "@/lib/utils/format";
+import { formatCurrency, roundCents } from "@/lib/utils/format";
 import {
   createFinancePlanSchema,
   planDebtSchema,
@@ -77,19 +77,18 @@ async function outlookOf(
   const in12 = projection.months[Math.min(projection.months.length - 1, fromToday + 12)];
   const last = projection.months.at(-1);
   return {
-    netWorthToday: round(today?.netWorth ?? 0),
-    cashToday: round(today?.savings ?? 0),
-    debtToday: round(today?.totalDebt ?? 0),
-    owedToUserToday: round(today?.receivables ?? 0),
+    netWorthToday: roundCents(today?.netWorth ?? 0),
+    cashToday: roundCents(today?.savings ?? 0),
+    debtToday: roundCents(today?.totalDebt ?? 0),
+    owedToUserToday: roundCents(today?.receivables ?? 0),
     debtFree: formatDebtFree(status),
-    netWorthIn12Months: round(in12?.netWorth ?? 0),
-    netWorthAtEnd: round(last?.netWorth ?? 0),
+    netWorthIn12Months: roundCents(in12?.netWorth ?? 0),
+    netWorthAtEnd: roundCents(last?.netWorth ?? 0),
     endMonth: last ? last.date.toISOString().slice(0, 7) : null,
-    interestStillToPay: round(projection.totalInterestPaid),
+    interestStillToPay: roundCents(projection.totalInterestPaid),
   };
 }
 
-const round = (n: number): number => Math.round(n * 100) / 100;
 
 // ---------- reads ----------
 
@@ -149,9 +148,9 @@ export async function compareAssistantStrategies(c: PlanOperationContext, planId
   const { baseline, options } = await loadCalibratedView(plan, c.userId, c.today, { timeZone: c.timeZone });
   const cmp = compareDebtStrategies(baseline, baseline.incomes, baseline.expenses, baseline.debts, options);
   const row = (o: typeof cmp.avalanche) => ({
-    interestPaid: round(o.totalInterestPaid),
+    interestPaid: roundCents(o.totalInterestPaid),
     debtFreeMonth: o.debtFreeDate ? o.debtFreeDate.toISOString().slice(0, 7) : null,
-    netWorthAtEnd: round(o.endingNetWorth),
+    netWorthAtEnd: roundCents(o.endingNetWorth),
   });
   return {
     current: plan.debtStrategy,

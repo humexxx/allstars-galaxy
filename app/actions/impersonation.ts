@@ -14,6 +14,15 @@ import { idSchema } from "@/schemas/common";
 import { impersonationSchema } from "@/schemas/impersonation";
 
 /**
+ * Pages the browser already holds were drawn for the other account. Any
+ * revalidation makes it drop them all, so this names one page instead of the
+ * root layout: that also expired every cached provider feed, for every user.
+ */
+function dropBrowserCache(): void {
+  revalidatePath("/portal/admin/users");
+}
+
+/**
  * Throws and redirects rather than returning an `ActionResult`: this is a
  * `<form action>` target, so a failure lands on the admin error boundary.
  */
@@ -53,7 +62,7 @@ export async function startImpersonationAction(formData: FormData): Promise<neve
     path: "/",
     maxAge: 30 * 60,
   });
-  revalidatePath("/", "layout");
+  dropBrowserCache();
   redirect("/portal");
 }
 
@@ -70,6 +79,6 @@ export async function stopImpersonationAction(): Promise<never> {
     );
   }
 
-  revalidatePath("/", "layout");
+  dropBrowserCache();
   redirect("/portal/admin/users");
 }

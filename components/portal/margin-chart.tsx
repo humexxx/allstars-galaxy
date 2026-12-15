@@ -24,7 +24,7 @@ import { ChartContainer, ChartTooltip, ChartTooltipContent } from "@/components/
 import { useChartDraw } from "@/components/ui/chart-motion";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { Eyebrow, Mono, Text } from "@/components/ui/typography";
-import { maskValue } from "@/components/ui/stat-card";
+import { maskValue, maskedCurrency } from "@/components/ui/stat-card";
 import { DeltaChip } from "@/components/finance/delta-chip";
 import { formatCurrency, formatCurrencyCompact, formatSignedCurrency } from "@/lib/utils/format";
 import { formatMonthLong } from "@/lib/utils/date";
@@ -142,8 +142,7 @@ export function MarginChart({
   const since = previous
     ? { month: shortMonth(previous.month), label: formatMonthLong(`${previous.month}-01`) }
     : null;
-  const money = (v: number): string =>
-    hideValues ? maskValue(formatCurrency(v)) : formatCurrency(v);
+  const money = (v: number): string => maskedCurrency(v, hideValues);
   const signedMoney = (v: number): string =>
     hideValues ? `${v < 0 ? "-" : "+"}${maskValue(formatCurrency(v))}` : formatSignedCurrency(v);
 

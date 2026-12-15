@@ -1,7 +1,7 @@
 # Auth
 
 > **Status:** Active
-> **Last reviewed:** 2026-12-08
+> **Last reviewed:** 2026-12-15
 
 ## Overview
 Supabase-backed authentication: email/password login, signup, password reset,
@@ -74,6 +74,7 @@ All four use `Alert` for form-level errors and `Field` + `FieldError` with
   change while a session is live, and without the second check a promotion
   would leave the cookie granting admin-as-admin access for the rest of its
   30-minute life.
+- **Starting or stopping an impersonation revalidates one page**, `/portal/admin/users`, not the root layout: any revalidation makes the browser drop every page it holds (they were drawn for the other account), while the root layout also expired every cached provider feed for every user.
 - **Signing out ends impersonation.** `signOutAction` deletes `cg_impersonating`
   itself: Supabase's `signOut` clears only its own cookies, so an admin who
   signed back in within the cookie's 30 minutes silently resumed impersonating.

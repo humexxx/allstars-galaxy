@@ -1,7 +1,7 @@
 "use client";
 
-import { StatCard, maskValue } from "@/components/ui/stat-card";
-import { formatCurrency, formatPercent } from "@/lib/utils/format";
+import { StatCard, maskedCurrency } from "@/components/ui/stat-card";
+import { formatPercent } from "@/lib/utils/format";
 
 export type OwnerKpis = {
   /** Cash everyone put in, the owner's included. */
@@ -36,10 +36,7 @@ export function OwnerKpiGrid({
   priced?: boolean;
   hideValues: boolean;
 }) {
-  const money = (v: number): string => {
-    const formatted = formatCurrency(v);
-    return hideValues ? maskValue(formatted) : formatted;
-  };
+  const money = (v: number): string => maskedCurrency(v, hideValues);
 
   const coverage = kpis.liability > 0 ? (kpis.deployed / kpis.liability) * 100 : null;
   // A share still reads when the amount is masked.

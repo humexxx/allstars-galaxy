@@ -9,7 +9,7 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { Eyebrow, Mono, Text } from "@/components/ui/typography";
-import { maskValue, statToneClass } from "@/components/ui/stat-card";
+import { maskValue, statToneClass, maskedCurrency } from "@/components/ui/stat-card";
 import { useReaderTimeZone } from "@/components/reader-time-zone";
 import { formatDay } from "@/lib/utils/date";
 import { formatCurrency, formatSignedPercent } from "@/lib/utils/format";
@@ -98,8 +98,7 @@ export function TransactionsTable({
     if (v === null || v === undefined) return "—";
     const n = typeof v === "string" ? parseFloat(v) : v;
     if (!Number.isFinite(n)) return "—";
-    const formatted = formatCurrency(n);
-    return hideValues ? maskValue(formatted) : formatted;
+    return maskedCurrency(n, hideValues);
   };
 
   const derived = rows.map(derive);

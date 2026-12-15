@@ -89,7 +89,7 @@ describe("startImpersonationAction", () => {
         maxAge: 30 * 60,
       }),
     );
-    expect(revalidatePath).toHaveBeenCalledWith("/", "layout");
+    expect(revalidatePath).toHaveBeenCalledWith("/portal/admin/users");
     expect(redirect).toHaveBeenCalledWith("/portal");
   });
 
@@ -191,7 +191,7 @@ describe("stopImpersonationAction", () => {
       "22222222-2222-4222-8222-222222222222",
       "session.stop"
     );
-    expect(revalidatePath).toHaveBeenCalledWith("/", "layout");
+    expect(revalidatePath).toHaveBeenCalledWith("/portal/admin/users");
     expect(redirect).toHaveBeenCalledWith("/portal/admin/users");
   });
 

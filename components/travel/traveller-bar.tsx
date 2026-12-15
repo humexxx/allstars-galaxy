@@ -12,6 +12,7 @@ import { cn } from "@/lib/utils";
 import type { TripWithRelations } from "@/types/travel";
 
 import { usePendingMark, usePendingProposal, useSettledKeys } from "./assistant/pending-preview";
+import { initialsOf } from "@/lib/utils/format";
 
 export type TravellerView = {
   id: string;
@@ -27,15 +28,6 @@ export type TravellerView = {
    *  which pair of initials is theirs. */
   isYou?: boolean;
 };
-
-function initials(name: string): string {
-  return name
-    .split(/\s+/)
-    .filter(Boolean)
-    .slice(0, 2)
-    .map((p) => p[0]?.toUpperCase() ?? "")
-    .join("");
-}
 
 type Named = { id: string; name: string };
 const membersOf = (trip: TripWithRelations): Named[] => trip.members;
@@ -168,7 +160,7 @@ export function TravellerBar({
                     t.isYou && selected !== t.id && "ring-2 ring-white/70"
                   )}
                 >
-                  {initials(t.name)}
+                  {initialsOf(t.name)}
                 </button>
               </TooltipTrigger>
               <TooltipContent side="bottom">
@@ -195,7 +187,7 @@ export function TravellerBar({
               aria-label={`${g.name} (leaving the trip)`}
               className="assistant-ghost grid size-8 animate-in fade-in place-items-center rounded-full bg-destructive/70 text-2xs font-semibold text-white line-through ring-2 ring-destructive"
             >
-              {initials(g.name)}
+              {initialsOf(g.name)}
             </span>
           ))}
         </div>

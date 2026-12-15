@@ -9,16 +9,6 @@ import {
   deleteCashMovementAction,
   deleteTradeAction,
 } from "@/app/actions/trading-journal";
-import {
-  AlertDialog,
-  AlertDialogAction,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-} from "@/components/ui/alert-dialog";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
@@ -207,30 +197,15 @@ export function JournalTradesTable({
             </TableBody>
           </Table>
       </div>
-      <AlertDialog
+      <ConfirmAction
         open={confirmingDelete}
         onOpenChange={setConfirmingDelete}
-      >
-        <AlertDialogContent>
-          <AlertDialogHeader>
-            <AlertDialogTitle className="break-words">Delete the {pendingDelete?.symbol} trade?</AlertDialogTitle>
-            <AlertDialogDescription>
-              Its result leaves the journal&apos;s balance and stats. This cannot be undone.
-            </AlertDialogDescription>
-          </AlertDialogHeader>
-          <AlertDialogFooter>
-            <AlertDialogCancel>Keep it</AlertDialogCancel>
-            <AlertDialogAction
-              variant="destructive"
-              onClick={() => {
-                if (pendingDelete) remove(pendingDelete);
-              }}
-            >
-              Delete
-            </AlertDialogAction>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
+        title={<>Delete the {pendingDelete?.symbol} trade?</>}
+        description="Its result leaves the journal's balance and stats. This cannot be undone."
+        onConfirm={() => {
+          if (pendingDelete) remove(pendingDelete);
+        }}
+      />
     </div>
   );
 }

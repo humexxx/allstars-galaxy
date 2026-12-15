@@ -17,6 +17,9 @@ vi.mock("@/app/actions/allocations", () => ({
 }));
 vi.mock("@/app/actions/price-refresh", () => ({ refreshPricesAction: vi.fn() }));
 
+import { holdingsOf } from "@/components/portfolio/holdings";
+import type { PortfolioTransaction } from "@/types/portfolio";
+
 import PortfolioClientPage from "./portfolio-client";
 
 type Data = ComponentProps<typeof PortfolioClientPage>["data"];
@@ -46,7 +49,9 @@ const EMPTY_STATS = {
 const base: Data = {
   portfolio: { id: "p1", name: "My Main Portfolio" },
   stats: EMPTY_STATS,
-  transactions: [],
+  transactionCount: 0,
+  pendingCount: 0,
+  holdings: [],
   chartData: [],
   cashFlows: [],
   recentGain: { gain: 0, percent: 0 },
@@ -165,7 +170,7 @@ describe("PortfolioClientPage — an empty book is the same page at zero", () =>
   });
 
   it("keeps what is held on its own tab, apart from the movements", () => {
-    const held = (id: string, methodId: string, name: string, put: string, worth: string): Data["transactions"][number] =>
+    const held = (id: string, methodId: string, name: string, put: string, worth: string): PortfolioTransaction =>
       ({
         id,
         type: "buy",
@@ -179,7 +184,7 @@ describe("PortfolioClientPage — an empty book is the same page at zero", () =>
         notes: null,
         sourceTransactionId: null,
         investmentMethod: { ...METHOD, id: methodId, name },
-      }) as Data["transactions"][number];
+      }) as PortfolioTransaction;
     const transactions = [
       held("t1", "m1", "Steady Income", "3000.00", "3300.00"),
       held("t2", "m2", "Growth", "1000.00", "1100.00"),
@@ -188,7 +193,8 @@ describe("PortfolioClientPage — an empty book is the same page at zero", () =>
       <PortfolioClientPage
         data={{
           ...base,
-          transactions,
+          transactionCount: transactions.length,
+          holdings: holdingsOf(transactions),
           transactionRows: transactions.map((t) => ({
             id: t.id,
             date: t.date.toISOString(),
@@ -248,22 +254,8 @@ describe("PortfolioClientPage — an empty book is the same page at zero", () =>
       <PortfolioClientPage
         data={{
           ...base,
-          transactions: [
-            {
-              id: "t1",
-              type: "buy",
-              amount: "100.00",
-              fee: "0.00",
-              total: "100.00",
-              initialValue: null,
-              currentValue: null,
-              date: new Date("2026-09-30T15:00:00Z"),
-              status: "pending",
-              notes: null,
-              sourceTransactionId: null,
-              investmentMethod: METHOD,
-            },
-          ],
+          transactionCount: 1,
+          pendingCount: 1,
         }}
       />
     );

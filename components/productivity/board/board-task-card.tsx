@@ -7,16 +7,7 @@ import { CSS } from "@dnd-kit/utilities";
 import { Button } from "@/components/ui/button";
 import { Heading, Mono, Text } from "@/components/ui/typography";
 import { GripVertical, MoreHorizontal, Calendar, Repeat } from "lucide-react";
-import {
-  AlertDialog,
-  AlertDialogAction,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-} from "@/components/ui/alert-dialog";
+import { ConfirmAction } from "@/components/ui/confirm-action";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -263,22 +254,14 @@ export function BoardTaskCard({
       {onDelete ? (
         // The column asks before it deletes; a card went at the first click
         // with no way back.
-        <AlertDialog open={confirmingDelete} onOpenChange={setConfirmingDelete}>
-          <AlertDialogContent>
-            <AlertDialogHeader>
-              <AlertDialogTitle className="break-words">Delete “{task.title}”?</AlertDialogTitle>
-              <AlertDialogDescription>This cannot be undone.</AlertDialogDescription>
-            </AlertDialogHeader>
-            <AlertDialogFooter>
-              <AlertDialogCancel>Keep it</AlertDialogCancel>
-              {/* The delete is optimistic: the card leaves at once and a
-                  failure puts it back with a toast. */}
-              <AlertDialogAction variant="destructive" onClick={() => void onDelete(task.id)}>
-                Delete
-              </AlertDialogAction>
-            </AlertDialogFooter>
-          </AlertDialogContent>
-        </AlertDialog>
+        <ConfirmAction
+          open={confirmingDelete}
+          onOpenChange={setConfirmingDelete}
+          title={<>Delete “{task.title}”?</>}
+          // Optimistic: the card leaves at once and a failure puts it back
+          // with a toast.
+          onConfirm={() => onDelete(task.id)}
+        />
       ) : null}
     </div>
   );

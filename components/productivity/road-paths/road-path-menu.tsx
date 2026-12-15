@@ -4,16 +4,7 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { MoreHorizontal, Pencil } from "lucide-react";
 
-import {
-  AlertDialog,
-  AlertDialogAction,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-} from "@/components/ui/alert-dialog";
+import { ConfirmAction } from "@/components/ui/confirm-action";
 import { Button } from "@/components/ui/button";
 import {
   DropdownMenu,
@@ -21,7 +12,6 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
-import { Spinner } from "@/components/ui/spinner";
 import { deleteRoadPathAction } from "@/app/actions/road-path";
 import { runAction } from "@/lib/actions/run";
 import type { RoadPath } from "@/types";
@@ -88,33 +78,14 @@ export function RoadPathMenu({ roadPath, variant = "card", afterDeleteHref, move
 
       <RoadPathDialog roadPath={roadPath} open={editing} onOpenChange={setEditing} />
 
-      <AlertDialog open={confirmingDelete} onOpenChange={setConfirmingDelete}>
-        <AlertDialogContent>
-          <AlertDialogHeader>
-            <AlertDialogTitle className="break-words">Delete “{roadPath.title}”?</AlertDialogTitle>
-            <AlertDialogDescription>
-              Its milestones, progress entries and the record of the days it was done go with it.
-              Its tasks stay on the board. This cannot be undone.
-            </AlertDialogDescription>
-          </AlertDialogHeader>
-          <AlertDialogFooter>
-            <AlertDialogCancel disabled={deleting}>Keep it</AlertDialogCancel>
-            <AlertDialogAction
-              variant="destructive"
-              disabled={deleting}
-              onClick={(e) => {
-                // Stay open until the delete settles, so the pending state
-                // and any failure show in the dialog that asked for it.
-                e.preventDefault();
-                void handleDelete();
-              }}
-            >
-              {deleting && <Spinner />}
-              {deleting ? "Deleting…" : "Delete"}
-            </AlertDialogAction>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
+      <ConfirmAction
+        open={confirmingDelete}
+        onOpenChange={setConfirmingDelete}
+        title={<>Delete “{roadPath.title}”?</>}
+        description="Its milestones, progress entries and the record of the days it was done go with it. Its tasks stay on the board. This cannot be undone."
+        pending={deleting}
+        onConfirm={handleDelete}
+      />
     </>
   );
 }

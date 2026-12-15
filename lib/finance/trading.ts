@@ -14,6 +14,7 @@ import type {
   TradingJournalRows,
   TradingTradeRow,
 } from "@/types/trading";
+import { roundCents } from "@/lib/utils/format";
 
 const MS_PER_DAY = 24 * 60 * 60 * 1000;
 const WEEKDAYS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"] as const;
@@ -27,7 +28,6 @@ export const GROWTH_MONTHS = 6;
 export const MAX_MONTHLY_RETURN = 1;
 
 const num = (v: string | null): number => (v == null ? 0 : parseFloat(v));
-const round2 = (n: number): number => Math.round(n * 100) / 100;
 const round8 = (n: number): number => Math.round(n * 1e8) / 1e8;
 
 /** Days between two YYYY-MM-DD calendar days. */
@@ -42,7 +42,7 @@ function daysBetween(from: string, to: string): number {
 export function tradePnl(t: TradeLegs): number | null {
   if (t.exitPrice == null) return null;
   const direction = t.side === "long" ? 1 : -1;
-  return round2(direction * (t.exitPrice - t.entryPrice) * t.quantity * t.multiplier - t.fees);
+  return roundCents(direction * (t.exitPrice - t.entryPrice) * t.quantity * t.multiplier - t.fees);
 }
 
 /**
@@ -181,7 +181,7 @@ export function balanceBefore(
   const made = trades
     .filter((t) => t.id !== exceptId && t.closedAt != null && t.closedAt < at)
     .reduce((s, t) => s + (t.pnl ?? 0), 0);
-  return round2(moved + adjusted + made);
+  return roundCents(moved + adjusted + made);
 }
 
 /** What the account held at `at`, everything dated that instant counted. */
@@ -192,7 +192,7 @@ export function balanceAt(
   at: string
 ): number {
   const made = trades.filter((t) => t.closedAt === at).reduce((s, t) => s + (t.pnl ?? 0), 0);
-  return round2(balanceBefore(trades, cash, adjustments, at) + made);
+  return roundCents(balanceBefore(trades, cash, adjustments, at) + made);
 }
 
 /**
@@ -216,7 +216,7 @@ export function returnsOnBalance(
   for (let i = 0; i < closed.length; ) {
     const at = closed[i].closedAt ?? "";
     for (; next < moves.length && moves[next].occurredAt <= at; next++) balance += moves[next].amount;
-    const base = round2(balance);
+    const base = roundCents(balance);
     for (; i < closed.length && closed[i].closedAt === at; i++) {
       returns.set(closed[i].id, base > 0 ? closed[i].pnl / base : null);
       balance += closed[i].pnl;
@@ -252,9 +252,9 @@ export function journalStats(trades: readonly JournalTrade[]): JournalStats {
 
   const holds = closed.map((t) => t.holdDays ?? 0);
   return {
-    netPnl: round2(netPnl),
-    grossProfit: round2(grossProfit),
-    grossLoss: round2(grossLoss),
+    netPnl: roundCents(netPnl),
+    grossProfit: roundCents(grossProfit),
+    grossLoss: roundCents(grossLoss),
     trades: closed.length,
     wins: wins.length,
     losses: losses.length,
@@ -265,7 +265,7 @@ export function journalStats(trades: readonly JournalTrade[]): JournalStats {
     avgLoss: losses.length > 0 ? grossLoss / losses.length : 0,
     largestWin: wins.reduce((m, t) => Math.max(m, t.pnl), 0),
     largestLoss: losses.reduce((m, t) => Math.max(m, -t.pnl), 0),
-    maxDrawdown: round2(maxDrawdown),
+    maxDrawdown: roundCents(maxDrawdown),
     avgHoldDays: holds.length > 0 ? holds.reduce((s, h) => s + h, 0) / holds.length : null,
     bestStreak,
     worstStreak,
@@ -277,7 +277,7 @@ export function journalDays(trades: readonly JournalTrade[]): JournalDay[] {
   const byDay = new Map<string, JournalDay>();
   for (const t of closedInOrder(trades)) {
     const d = byDay.get(t.closedDay) ?? { day: t.closedDay, pnl: 0, trades: 0, wins: 0, losses: 0 };
-    d.pnl = round2(d.pnl + t.pnl);
+    d.pnl = roundCents(d.pnl + t.pnl);
     d.trades += 1;
     if (t.pnl > 0) d.wins += 1;
     if (t.pnl < 0) d.losses += 1;
@@ -326,7 +326,7 @@ export function equityCurve(
     .map(([day, f]) => {
       balance += f.cashIn - f.cashOut + f.pnl;
       cumulativePnl += f.pnl;
-      return { day, balance: round2(balance), cumulativePnl: round2(cumulativePnl) };
+      return { day, balance: roundCents(balance), cumulativePnl: roundCents(cumulativePnl) };
     });
 }
 
@@ -338,7 +338,7 @@ function breakdown(
   for (const t of closedInOrder(trades)) {
     const key = keyOf(t);
     const r = rows.get(key) ?? { key, pnl: 0, trades: 0, wins: 0 };
-    r.pnl = round2(r.pnl + t.pnl);
+    r.pnl = roundCents(r.pnl + t.pnl);
     r.trades += 1;
     if (t.pnl > 0) r.wins += 1;
     rows.set(key, r);
@@ -397,7 +397,7 @@ export function journalMonths(
   for (let month = monthOf(days[0]); month <= last; month = nextMonth(month)) {
     const m = byMonth.get(month) ?? { cashIn: 0, cashOut: 0, pnl: 0 };
     const base = opening + m.cashIn;
-    out.push({ month, pnl: round2(m.pnl), returnPct: base > 0 ? m.pnl / base : null });
+    out.push({ month, pnl: roundCents(m.pnl), returnPct: base > 0 ? m.pnl / base : null });
     opening = opening + m.cashIn - m.cashOut + m.pnl;
   }
   return out;
@@ -447,12 +447,12 @@ export function buildJournal(rows: TradingJournalRows, dayOf: (d: Date) => strin
     trades,
     cash,
     adjustments,
-    balance: round2(deposited - withdrawn + realizedPnl + adjusted),
-    deposited: round2(deposited),
-    withdrawn: round2(withdrawn),
-    realizedPnl: round2(realizedPnl),
-    adjusted: round2(adjusted),
-    openExposure: round2(
+    balance: roundCents(deposited - withdrawn + realizedPnl + adjusted),
+    deposited: roundCents(deposited),
+    withdrawn: roundCents(withdrawn),
+    realizedPnl: roundCents(realizedPnl),
+    adjusted: roundCents(adjusted),
+    openExposure: roundCents(
       trades
         .filter((t) => t.status === "open")
         .reduce((s, t) => s + t.entryPrice * t.quantity * t.multiplier, 0)

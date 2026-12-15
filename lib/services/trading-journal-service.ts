@@ -8,7 +8,7 @@ import { tradingBalanceAdjustments, tradingCashMovements, tradingTrades } from "
 import { balanceAt, buildJournal, legsForResult, toJournalAdjustment, toJournalTrade, tradeLegs } from "@/lib/finance/trading";
 import { isoDay } from "@/lib/finance/schedule";
 import { calendarDayInTimeZone } from "@/lib/utils/date";
-import { formatCurrency, formatSignedCurrency } from "@/lib/utils/format";
+import { formatCurrency, formatSignedCurrency, roundCents } from "@/lib/utils/format";
 import type {
   BalanceAdjustmentData,
   CashMovementData,
@@ -243,7 +243,7 @@ export async function adjustBalance(userId: string, data: BalanceAdjustmentData)
   return withJournalLock(userId, async (tx) => {
     const journal = buildJournal(await getJournalRows(userId, tx), utcDay, utcDay(new Date()));
     const { balance } = journal;
-    const amount = Math.round((data.balance - balance) * 100) / 100;
+    const amount = roundCents(data.balance - balance);
     if (amount === 0) {
       throw new TradingJournalError(`The journal already matches: ${formatCurrency(balance)} is in the account`);
     }

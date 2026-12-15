@@ -55,7 +55,6 @@ import { Eyebrow, Mono, Text } from "@/components/ui/typography";
 import { useRegisterDevTool } from "@/components/dev-tools/dev-tools-context";
 import { runDailySnapshotsAction } from "@/app/actions/dev-tools";
 
-import { ConfirmationDialog } from "./confirmation-dialog";
 import { PlanSheetCard } from "./sheet/plan-sheet-card";
 import { ConfirmationWarningButton, useDailyConfirmation } from "./confirmation-due";
 import { FinancialHealthDonut } from "./financial-health-donut";
@@ -83,6 +82,12 @@ import {
 const PlanCalendar = dynamic(
   () => import("./plan-calendar").then((mod) => mod.PlanCalendar),
   { loading: () => <Skeleton className="min-h-80 w-full" /> }
+);
+
+// Asked for once a period: fetched when it is due, not with every plan page.
+const ConfirmationDialog = dynamic(
+  () => import("./confirmation-dialog").then((mod) => mod.ConfirmationDialog),
+  { ssr: false }
 );
 
 const ProjectionTable = dynamic(

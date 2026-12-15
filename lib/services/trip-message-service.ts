@@ -4,6 +4,7 @@ import { and, desc, eq, isNull } from "drizzle-orm";
 
 import { db } from "@/db";
 import { tripMessageCopies, trips } from "@/db/schema";
+import { Refusal } from "@/lib/errors/refusal";
 import { messageSnapshot } from "@/lib/travel/share-message";
 import type { RecordTripMessageCopyData } from "@/schemas/travel";
 import type { TripMessageCopy } from "@/types/travel";
@@ -32,12 +33,14 @@ export async function listTripMessageCopies(tripId: string, userId: string): Pro
  * what the next message is compared against.
  */
 export async function recordTripMessageCopy(userId: string, data: RecordTripMessageCopyData): Promise<void> {
+  // Read outside the transaction: its ten reads share the pool there, and one
+  // after another on a transaction's single connection.
+  const trip = await loadTripWithRelations(db, data.tripId, userId);
+  if (!trip) throw new Error("Trip not found");
+  if (data.memberId && !trip.members.some((m) => m.id === data.memberId)) {
+    throw new Refusal(TRAVELLER_NOT_ON_TRIP);
+  }
   await db.transaction(async (tx) => {
-    const trip = await loadTripWithRelations(tx, data.tripId, userId);
-    if (!trip) throw new Error("Trip not found");
-    if (data.memberId && !trip.members.some((m) => m.id === data.memberId)) {
-      throw new Error(TRAVELLER_NOT_ON_TRIP);
-    }
     await tx
       .delete(tripMessageCopies)
       .where(

@@ -22,16 +22,7 @@ import {
 } from "@/app/actions/plan-sheet";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
-import {
-  AlertDialog,
-  AlertDialogAction,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-} from "@/components/ui/alert-dialog";
+import { ConfirmAction } from "@/components/ui/confirm-action";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -473,26 +464,20 @@ export function PlanSheetCard({
         )}
       </CardContent>
 
-      <AlertDialog open={confirming !== null} onOpenChange={(open) => !open && setConfirming(null)}>
-        <AlertDialogContent>
-          <AlertDialogHeader>
-            <AlertDialogTitle>
-              {confirming === "disconnect" ? "Disconnect Google?" : "Remove this spreadsheet from the plan?"}
-            </AlertDialogTitle>
-            <AlertDialogDescription>
-              {confirming === "disconnect"
-                ? "The app loses access to your spreadsheets. Any spreadsheet attached to a plan stays attached but cannot be checked until you connect again."
-                : "The plan stops checking it. The spreadsheet itself and the plan's entries stay as they are."}
-            </AlertDialogDescription>
-          </AlertDialogHeader>
-          <AlertDialogFooter>
-            <AlertDialogCancel>Keep it</AlertDialogCancel>
-            <AlertDialogAction variant="destructive" onClick={confirming === "disconnect" ? disconnect : remove}>
-              {confirming === "disconnect" ? "Disconnect" : "Remove"}
-            </AlertDialogAction>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
+      <ConfirmAction
+        open={confirming !== null}
+        onOpenChange={(open) => {
+          if (!open) setConfirming(null);
+        }}
+        title={confirming === "disconnect" ? "Disconnect Google?" : "Remove this spreadsheet from the plan?"}
+        description={
+          confirming === "disconnect"
+            ? "The app loses access to your spreadsheets. Any spreadsheet attached to a plan stays attached but cannot be checked until you connect again."
+            : "The plan stops checking it. The spreadsheet itself and the plan's entries stay as they are."
+        }
+        confirmLabel={confirming === "disconnect" ? "Disconnect" : "Remove"}
+        onConfirm={confirming === "disconnect" ? disconnect : remove}
+      />
       {review && <SheetReviewDialog key={review.planId} review={review} onClose={closeReview} />}
       {run && (
         <SheetCheckDialog

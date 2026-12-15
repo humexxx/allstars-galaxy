@@ -26,20 +26,10 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
-import {
-  AlertDialog,
-  AlertDialogAction,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-} from "@/components/ui/alert-dialog";
+import { ConfirmAction } from "@/components/ui/confirm-action";
 import { Heading, Mono } from "@/components/ui/typography";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { Spinner } from "@/components/ui/spinner";
 
 import { deleteTripAction } from "@/app/actions/travel";
 import {
@@ -670,33 +660,20 @@ export function TripDetail({
         </DialogContent>
       </Dialog>
 
-      <AlertDialog open={confirmDelete} onOpenChange={setConfirmDelete}>
-        <AlertDialogContent>
-          <AlertDialogHeader>
-            <AlertDialogTitle>Delete this trip?</AlertDialogTitle>
-            <AlertDialogDescription>
-              <strong>{trip.title}</strong> and all its items, photos and share links will be
-              permanently removed. This cannot be undone.
-            </AlertDialogDescription>
-          </AlertDialogHeader>
-          <AlertDialogFooter>
-            <AlertDialogCancel disabled={isDeleting}>Cancel</AlertDialogCancel>
-            <AlertDialogAction
-              variant="destructive"
-              // Radix closes the dialog on click; held open so the pending
-              // label shows and a failure has somewhere to land.
-              onClick={(e) => {
-                e.preventDefault();
-                handleDelete();
-              }}
-              disabled={isDeleting}
-            >
-              {isDeleting && <Spinner />}
-              {isDeleting ? "Deleting…" : "Delete"}
-            </AlertDialogAction>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
+      <ConfirmAction
+        open={confirmDelete}
+        onOpenChange={setConfirmDelete}
+        title="Delete this trip?"
+        description={
+          <>
+            <strong>{trip.title}</strong> and all its items, photos and share links will be
+            permanently removed. This cannot be undone.
+          </>
+        }
+        cancelLabel="Cancel"
+        pending={isDeleting}
+        onConfirm={handleDelete}
+      />
     </section>
     </PendingMarks>
   );

@@ -9,7 +9,7 @@ import { Eyebrow, Heading, Mono, Text } from "@/components/ui/typography";
 import { isResultOnly } from "@/lib/finance/trading";
 import { cn } from "@/lib/utils";
 import { UTC_MONTH_YEAR_LONG, formatDay } from "@/lib/utils/date";
-import { formatCurrencyCompact, formatSignedCurrency, moneySign } from "@/lib/utils/format";
+import { formatCurrencyCompact, formatSignedCurrency, moneySign, roundCents } from "@/lib/utils/format";
 import type { JournalAdjustment, JournalDay, JournalTrade } from "@/types/trading";
 
 const WEEKDAY_HEADS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
@@ -98,7 +98,7 @@ const toneText = (n: number): string =>
 /** Each day's balance adjustments, summed; a day whose adjustments cancel out is left out. */
 function adjustedByDay(adjustments: readonly JournalAdjustment[]): Map<string, number> {
   const byDay = new Map<string, number>();
-  for (const a of adjustments) byDay.set(a.day, Math.round(((byDay.get(a.day) ?? 0) + a.amount) * 100) / 100);
+  for (const a of adjustments) byDay.set(a.day, roundCents((byDay.get(a.day) ?? 0) + a.amount));
   for (const [day, net] of byDay) if (moneySign(net) === 0) byDay.delete(day);
   return byDay;
 }

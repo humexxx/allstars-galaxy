@@ -1,7 +1,7 @@
 "use client";
 
 import dynamic from "next/dynamic";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { ArrowDownLeft, ArrowUpRight, CalendarDays, Info, LineChart, List, Plus, Scale } from "lucide-react";
 
 import { CountUpCurrency } from "@/components/finance/count-up";
@@ -25,7 +25,6 @@ import {
   JournalCalendarSide,
   type CalendarState,
 } from "./journal-calendar";
-import { AdjustBalanceDialog, CashDialog, CloseTradeDialog, TradeDialog } from "./journal-dialogs";
 import { JournalCashCard, JournalTradesTable, TradeFilterControl, type TradeFilter } from "./journal-trades";
 import { ThumbBar } from "@/components/portal/thumb-bar";
 
@@ -38,6 +37,17 @@ const JournalAnalyticsMain = dynamic(
 const JournalAnalyticsSide = dynamic(
   () => import("./journal-analytics").then((mod) => mod.JournalAnalyticsSide),
   { loading: () => <Skeleton className="min-h-80 w-full xl:flex-1" /> }
+);
+
+const loadDialogs = (): Promise<typeof import("./journal-dialogs")> => import("./journal-dialogs");
+const TradeDialog = dynamic(() => loadDialogs().then((mod) => mod.TradeDialog), { ssr: false });
+const CloseTradeDialog = dynamic(() => loadDialogs().then((mod) => mod.CloseTradeDialog), {
+  ssr: false,
+});
+const CashDialog = dynamic(() => loadDialogs().then((mod) => mod.CashDialog), { ssr: false });
+const AdjustBalanceDialog = dynamic(
+  () => loadDialogs().then((mod) => mod.AdjustBalanceDialog),
+  { ssr: false }
 );
 
 const VIEW_ICON = { calendar: CalendarDays, analytics: LineChart, trades: List } as const;
@@ -72,6 +82,17 @@ export function TradingJournalView({
   const [closing, setClosing] = useState<JournalTrade | null>(null);
   const [cashKind, setCashKind] = useState<TradingCashKind | null>(null);
   const [adjusting, setAdjusting] = useState(false);
+  // The four forms are fetched the first time one is asked for, then stay
+  // mounted so they close with their animation.
+  const [dialogsWanted, setDialogsWanted] = useState(false);
+  if (!dialogsWanted && (tradeOpen || closing !== null || cashKind !== null || adjusting)) {
+    setDialogsWanted(true);
+  }
+  // Fetched once the page is idle, so the first "New trade" opens at once.
+  useEffect(() => {
+    const warm = window.setTimeout(() => void loadDialogs().catch(() => undefined), 2000);
+    return () => window.clearTimeout(warm);
+  }, []);
 
   const month = journal.months.at(-1);
   const monthPnl = month && month.month === journal.today.slice(0, 7) ? month.pnl : 0;
@@ -263,24 +284,28 @@ export function TradingJournalView({
         </div>
       </div>
 
-      <TradeDialog
-        open={tradeOpen}
-        onOpenChange={setTradeOpen}
-        trade={editing}
-        trades={journal.trades}
-        cash={journal.cash}
-        adjustments={journal.adjustments}
-        linked={linkedInstruments}
-      />
-      <CloseTradeDialog
-        trade={closing}
-        onOpenChange={(o) => !o && setClosing(null)}
-        trades={journal.trades}
-        cash={journal.cash}
-        adjustments={journal.adjustments}
-      />
-      <CashDialog kind={cashKind} onOpenChange={(o) => !o && setCashKind(null)} balance={journal.balance} />
-      <AdjustBalanceDialog open={adjusting} onOpenChange={setAdjusting} balance={journal.balance} />
+      {dialogsWanted ? (
+        <>
+          <TradeDialog
+            open={tradeOpen}
+            onOpenChange={setTradeOpen}
+            trade={editing}
+            trades={journal.trades}
+            cash={journal.cash}
+            adjustments={journal.adjustments}
+            linked={linkedInstruments}
+          />
+          <CloseTradeDialog
+            trade={closing}
+            onOpenChange={(o) => !o && setClosing(null)}
+            trades={journal.trades}
+            cash={journal.cash}
+            adjustments={journal.adjustments}
+          />
+          <CashDialog kind={cashKind} onOpenChange={(o) => !o && setCashKind(null)} balance={journal.balance} />
+          <AdjustBalanceDialog open={adjusting} onOpenChange={setAdjusting} balance={journal.balance} />
+        </>
+      ) : null}
     </div>
   );
 }

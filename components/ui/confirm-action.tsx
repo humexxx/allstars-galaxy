@@ -1,6 +1,6 @@
 "use client";
 
-import type { ReactElement, ReactNode } from "react";
+import type { ComponentProps, ReactElement, ReactNode } from "react";
 
 import {
   AlertDialog,
@@ -13,16 +13,31 @@ import {
   AlertDialogTitle,
   AlertDialogTrigger,
 } from "@/components/ui/alert-dialog";
+import { Spinner } from "@/components/ui/spinner";
 
 type ConfirmActionProps = {
-  /** The control that asks: a single element that takes a ref and click. */
-  children: ReactElement;
+  /**
+   * The control that asks: a single element that takes a ref and click. Left
+   * out when something else opens the question (a menu item) through `open`.
+   */
+  children?: ReactElement;
+  open?: boolean;
+  onOpenChange?: (open: boolean) => void;
   /** The question, naming what is lost: `Delete “Rent”?` */
   title: ReactNode;
   description?: ReactNode;
   confirmLabel?: string;
   cancelLabel?: string;
+  /**
+   * Given at all (even `false`), the question stays open after the click so
+   * the pending label shows and a failure has somewhere to land; the caller
+   * closes it. Left out, it closes on the click, which suits an optimistic
+   * action.
+   */
+  pending?: boolean;
+  pendingLabel?: string;
   onConfirm: () => void | Promise<void>;
+  onCloseAutoFocus?: ComponentProps<typeof AlertDialogContent>["onCloseAutoFocus"];
 };
 
 /**
@@ -31,24 +46,38 @@ type ConfirmActionProps = {
  */
 export function ConfirmAction({
   children,
+  open,
+  onOpenChange,
   title,
   description = "This cannot be undone.",
   confirmLabel = "Delete",
   cancelLabel = "Keep it",
+  pending,
+  pendingLabel = "Deleting…",
   onConfirm,
+  onCloseAutoFocus,
 }: ConfirmActionProps): ReactElement {
+  const held = pending !== undefined;
   return (
-    <AlertDialog>
-      <AlertDialogTrigger asChild>{children}</AlertDialogTrigger>
-      <AlertDialogContent>
+    <AlertDialog open={open} onOpenChange={onOpenChange}>
+      {children ? <AlertDialogTrigger asChild>{children}</AlertDialogTrigger> : null}
+      <AlertDialogContent onCloseAutoFocus={onCloseAutoFocus}>
         <AlertDialogHeader>
           <AlertDialogTitle className="break-words">{title}</AlertDialogTitle>
           <AlertDialogDescription>{description}</AlertDialogDescription>
         </AlertDialogHeader>
         <AlertDialogFooter>
-          <AlertDialogCancel>{cancelLabel}</AlertDialogCancel>
-          <AlertDialogAction variant="destructive" onClick={() => void onConfirm()}>
-            {confirmLabel}
+          <AlertDialogCancel disabled={pending}>{cancelLabel}</AlertDialogCancel>
+          <AlertDialogAction
+            variant="destructive"
+            disabled={pending}
+            onClick={(event) => {
+              if (held) event.preventDefault();
+              void onConfirm();
+            }}
+          >
+            {pending ? <Spinner /> : null}
+            {pending ? pendingLabel : confirmLabel}
           </AlertDialogAction>
         </AlertDialogFooter>
       </AlertDialogContent>

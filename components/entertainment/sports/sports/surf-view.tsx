@@ -31,6 +31,7 @@ import {
   TileSection,
   useRevealEarlier,
 } from "../shared/tile-section";
+import { initialsOf } from "@/lib/utils/format";
 
 type SurfViewProps = {
   data: SurfData;
@@ -306,15 +307,6 @@ function EventTile({ event }: { event: SurfEvent }): React.ReactElement {
       )}
     </div>
   );
-}
-
-function initialsOf(name: string): string {
-  return name
-    .split(/\s+/)
-    .filter(Boolean)
-    .map((part) => part[0]?.toUpperCase() ?? "")
-    .slice(0, 2)
-    .join("");
 }
 
 /**

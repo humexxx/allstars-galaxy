@@ -1,7 +1,7 @@
 # Productivity
 
 > **Status:** Active
-> **Last reviewed:** 2026-12-13
+> **Last reviewed:** 2026-12-15
 
 ## Overview
 Two surfaces: a *daily* kanban board — each day its own, with what was left
@@ -56,7 +56,7 @@ getter actions were deleted — pages read through the services.
 
 ## DB tables — `db/schema.ts`
 - `board_columns` — kanban columns per user; `is_done` flags the one Done column (partial unique index per user)
-- `board_tasks` — tasks on a day's board (`board_date`), optionally a road path's (unique per path and day); `carry_over_declined_at` once left behind
+- `board_tasks` — tasks on a day's board (`board_date`), optionally a road path's (unique per path and day); `carry_over_declined_at` once left behind. `board_tasks_carry_over_idx` is partial over exactly what `getCarryOverCandidates` asks for (open, not a habit's, not declined)
 - `road_paths` — habits; `schedule_days` (0 = Sunday), `schedule_since`, `position` (migration 0066; null until dragged). `target_value` / `current_value` / `unit` / `target_date`, `auto_create_tasks` / `task_frequency` are unused, kept for production's old code
 - `road_path_check_ins` — a day a habit was done (unique per path and day; `task_id` set null when the task is deleted)
 - `road_path_milestones`, `road_path_progress` — unused since road paths are habits only (both empty), kept for production's old code; drop them in a release after this one ships

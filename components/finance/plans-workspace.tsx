@@ -20,7 +20,6 @@ import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { EmptyState } from "@/components/ui/empty-state";
 import { Skeleton } from "@/components/ui/skeleton";
-import { Spinner } from "@/components/ui/spinner";
 import {
   Select,
   SelectContent,
@@ -36,16 +35,7 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
-import {
-  AlertDialog,
-  AlertDialogAction,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-} from "@/components/ui/alert-dialog";
+import { ConfirmAction } from "@/components/ui/confirm-action";
 
 import {
   clonePlanAction,
@@ -554,45 +544,28 @@ export function PlansWorkspace({
         </Card>
       </div>
 
-      <AlertDialog
+      <ConfirmAction
         open={pendingDelete !== null}
         onOpenChange={(open) => {
           if (!open) setPendingDelete(null);
         }}
-      >
-        <AlertDialogContent
-          onCloseAutoFocus={(e) => {
-            if (!deletedRef.current) return;
-            deletedRef.current = false;
-            e.preventDefault();
-            listHeadingRef.current?.focus();
-          }}
-        >
-          <AlertDialogHeader>
-            <AlertDialogTitle>Delete this plan?</AlertDialogTitle>
-            <AlertDialogDescription>
-              <strong>{pendingDelete?.name}</strong> and all its income, expense
-              and debt rows will be permanently removed. This cannot be undone.
-            </AlertDialogDescription>
-          </AlertDialogHeader>
-          <AlertDialogFooter>
-            <AlertDialogCancel disabled={isPending}>Cancel</AlertDialogCancel>
-            {/* preventDefault keeps the dialog open until the delete lands, so
-                the pending state is visible and a failure has somewhere to be. */}
-            <AlertDialogAction
-              variant="destructive"
-              onClick={(e) => {
-                e.preventDefault();
-                handleDelete();
-              }}
-              disabled={isPending}
-            >
-              {isPending && <Spinner />}
-              {isPending ? "Deleting…" : "Delete"}
-            </AlertDialogAction>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
+        title="Delete this plan?"
+        description={
+          <>
+            <strong>{pendingDelete?.name}</strong> and all its income, expense and debt rows will
+            be permanently removed. This cannot be undone.
+          </>
+        }
+        cancelLabel="Cancel"
+        pending={isPending}
+        onConfirm={handleDelete}
+        onCloseAutoFocus={(e) => {
+          if (!deletedRef.current) return;
+          deletedRef.current = false;
+          e.preventDefault();
+          listHeadingRef.current?.focus();
+        }}
+      />
     </>
   );
 }

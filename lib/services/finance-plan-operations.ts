@@ -1,5 +1,7 @@
 import "server-only";
 
+import { after } from "next/server";
+
 import type { OpeningBalanceEdits } from "@/lib/finance/opening-balances";
 import { logImpersonatedMutation } from "@/lib/services/impersonation";
 import { getRequestTimeZone } from "@/lib/utils/request-today";
@@ -106,12 +108,50 @@ async function restatementFor(
   return restateOpeningBalances(plan, c.userId, c.today, edits, c.timeZone);
 }
 
-/** Where the plan stands after the change, for the dashboard. Never fails the change. */
-export async function recordPlanMovement(c: PlanOperationContext, planId: string): Promise<void> {
+const movementQueued = new Map<string, number>();
+// A queued write that has not started by now never will (its request died):
+// the next change queues its own instead of waiting on it for ever.
+const MOVEMENT_QUEUE_MS = 60_000;
+const movementRunning = new Map<string, Promise<void>>();
+
+async function writePlanMovement(c: PlanOperationContext, planId: string): Promise<void> {
   try {
     await recordMovementSnapshot(planId, c.userId, c.today, c.timeZone);
   } catch (error) {
     console.error(`[finance-plans] movement snapshot for ${planId} failed:`, error);
+  }
+}
+
+/**
+ * Where the plan stands after the change. Never fails the change, and never
+ * makes it wait: the snapshot re-reads the whole plan and its history, and
+ * nothing on screen depends on it, so it is written once the response is out.
+ * Several changes in one request (an assistant turn) write one snapshot, of
+ * the plan as they left it.
+ */
+export async function recordPlanMovement(c: PlanOperationContext, planId: string): Promise<void> {
+  const key = `${c.userId}:${planId}`;
+  const queuedAt = movementQueued.get(key);
+  if (queuedAt !== undefined && Date.now() - queuedAt < MOVEMENT_QUEUE_MS) return;
+  movementQueued.set(key, Date.now());
+  const write = (): Promise<void> => {
+    // One at a time per plan: two writers would each clear the day and both
+    // insert it.
+    const run = (movementRunning.get(key) ?? Promise.resolve()).then(() => {
+      movementQueued.delete(key);
+      return writePlanMovement(c, planId);
+    });
+    movementRunning.set(key, run);
+    void run.finally(() => {
+      if (movementRunning.get(key) === run) movementRunning.delete(key);
+    });
+    return run;
+  };
+  try {
+    after(write);
+  } catch {
+    // Outside a request (a script, a test) there is no response to wait for.
+    await write();
   }
 }
 

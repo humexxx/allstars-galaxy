@@ -34,3 +34,12 @@ export const httpUrlSchema = z
   .max(2000)
   .refine((value) => /^https?:\/\//i.test(value), "Must be an http(s) address");
 export type HttpUrlData = z.infer<typeof httpUrlSchema>;
+
+/**
+ * A plan's or a trip's colour: a palette slot or a 6-digit hex. The value is
+ * written straight into a `style` attribute and an SVG `stroke`, so arbitrary
+ * CSS has no business there.
+ */
+export const colorSchema = z
+  .string()
+  .regex(/^(#[0-9a-fA-F]{6}|var\(--chart-[1-5]\))$/, "Unsupported colour");

@@ -31,15 +31,13 @@ import {
 import { Spinner } from "@/components/ui/spinner";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { InvestmentMethodsView } from "@/components/portfolio/investment-methods-view";
-import { holdingsOf } from "@/components/portfolio/holdings";
+import type { Holding } from "@/components/portfolio/holdings";
 import { HoldingsView } from "@/components/portfolio/holdings-view";
 import type { NextInterest } from "@/components/portfolio/next-interest";
-import { MethodEditorDialog } from "@/components/portfolio/method-editor-dialog";
-import { AllocationDialog } from "@/components/portal/allocation-dialog";
 import { OwnerKpiGrid } from "@/components/portal/owner-kpi-grid";
 import { PageHeader } from "@/components/portal/page-header";
 
-import { StatCard, maskValue, statToneClass } from "@/components/ui/stat-card";
+import { StatCard, maskValue, statToneClass, maskedCurrency } from "@/components/ui/stat-card";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Heading, Text } from "@/components/ui/typography";
 import {
@@ -61,7 +59,6 @@ import {
 import { formatShortDay } from "@/lib/utils/date";
 
 import { AddTransactionDialog } from "@/components/portfolio/add-transaction-dialog";
-import { ManualSnapshotDialog } from "@/components/portfolio/manual-snapshot-dialog";
 import { TransactionsTable } from "@/components/portfolio/transactions-table";
 import { InvestorSummaryTable } from "@/components/portfolio/investor-summary-table";
 import { PriceFreshness } from "@/components/portfolio/price-freshness";
@@ -93,12 +90,12 @@ import type {
   InvestmentMethod,
   Portfolio,
   PortfolioStats,
-  PortfolioTransaction,
   MethodInvestors,
   PriceFreshnessData,
   TransactionTableRow,
 } from "@/types/portfolio";
 import { ThumbBar } from "@/components/portal/thumb-bar";
+import { deferred, useWarm } from "@/components/ui/deferred";
 
 type User = {
   id: string;
@@ -109,7 +106,10 @@ type User = {
 type PortfolioData = {
   portfolio: Pick<Portfolio, "id" | "name"> | null;
   stats: PortfolioStats | null;
-  transactions: PortfolioTransaction[];
+  transactionCount: number;
+  pendingCount: number;
+  /** What the account holds, worked out on the server from its rows. */
+  holdings: Holding[];
   chartData: ChartDataPoint[];
   /** Approved cash in (+) and out (-), so the performance chart can tell a
    *  deposit from a gain. */
@@ -157,6 +157,19 @@ const MarginChart = dynamic(
     ssr: false,
     loading: () => <Skeleton className="h-80 w-full rounded-xl" />,
   }
+);
+
+// Owner and admin forms: fetched when one is opened, not with the page every
+// investor loads.
+const loadMethodEditor = (): Promise<typeof import("@/components/portfolio/method-editor-dialog")> =>
+  import("@/components/portfolio/method-editor-dialog");
+const loadAllocation = (): Promise<typeof import("@/components/portal/allocation-dialog")> =>
+  import("@/components/portal/allocation-dialog");
+const loadOwnerForms = (): Promise<unknown> => Promise.all([loadMethodEditor(), loadAllocation()]);
+const MethodEditorDialog = deferred(() => loadMethodEditor().then((mod) => mod.MethodEditorDialog));
+const AllocationDialog = deferred(() => loadAllocation().then((mod) => mod.AllocationDialog));
+const ManualSnapshotDialog = deferred(() =>
+  import("@/components/portfolio/manual-snapshot-dialog").then((mod) => mod.ManualSnapshotDialog)
 );
 
 const PerformanceChart = dynamic(
@@ -414,9 +427,10 @@ export default function PortfolioClientPage({ data }: { data: PortfolioData }) {
   // The file carries the investors' rows too, so an owner with no movements
   // of their own still has something to export.
   const hasTransactions =
-    data.transactions.length > 0 || data.investorTransactions.length > 0;
-  const pendingCount = data.transactions.filter((t) => t.status === "pending").length;
-  const holdings = holdingsOf(data.transactions);
+    data.transactionCount > 0 || data.investorTransactions.length > 0;
+  const { pendingCount, holdings } = data;
+  // Only someone who runs a method can open them.
+  useWarm(loadOwnerForms, data.methodInvestors.length > 0);
   const exportLabel = (
     <>
       <Download /> Export CSV
@@ -810,7 +824,7 @@ function PortfolioKpiGrid({
   recentGain: { gain: number; percent: number };
   nextInterest: NextInterest | null;
 }): React.ReactElement {
-  const money = (v: number): string => (hideValues ? maskValue(formatCurrency(v)) : formatCurrency(v));
+  const money = (v: number): string => maskedCurrency(v, hideValues);
   const toneOf = (n: number): "positive" | "negative" | undefined =>
     moneySign(n) > 0 ? "positive" : moneySign(n) < 0 ? "negative" : undefined;
   const direction = (n: number, percent: number, tone: ReturnType<typeof toneOf>): React.ReactElement => (

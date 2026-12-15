@@ -3,6 +3,7 @@ import type { ReactNode } from "react";
 import { Card, CardAction, CardContent, CardHeader } from "@/components/ui/card";
 import { Eyebrow, Mono, Text } from "@/components/ui/typography";
 import { cn } from "@/lib/utils";
+import { formatCurrency } from "@/lib/utils/format";
 
 type StatCardTone = "positive" | "negative" | "neutral";
 
@@ -34,6 +35,12 @@ type StatCardProps = {
  */
 export function maskValue(value: string): string {
   return "•".repeat(Math.max(3, value.replace(/[^\d]/g, "").length));
+}
+
+/** A dollar figure, or its mask when the reader hid the amounts. */
+export function maskedCurrency(value: number, hide: boolean): string {
+  const formatted = formatCurrency(value);
+  return hide ? maskValue(formatted) : formatted;
 }
 
 export function statToneClass(tone?: StatCardTone): string {

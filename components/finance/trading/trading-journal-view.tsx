@@ -25,9 +25,9 @@ import {
   JournalCalendarSide,
   type CalendarState,
 } from "./journal-calendar";
-import { AdjustBalanceDialog, CashDialog, CloseTradeDialog, TradeDialog } from "./journal-dialogs";
 import { JournalCashCard, JournalTradesTable, TradeFilterControl, type TradeFilter } from "./journal-trades";
 import { ThumbBar } from "@/components/portal/thumb-bar";
+import { deferred, useWarm } from "@/components/ui/deferred";
 
 // The analytics are the charting library and the page opens on the calendar,
 // so they load when the reader asks for them.
@@ -39,6 +39,12 @@ const JournalAnalyticsSide = dynamic(
   () => import("./journal-analytics").then((mod) => mod.JournalAnalyticsSide),
   { loading: () => <Skeleton className="min-h-80 w-full xl:flex-1" /> }
 );
+
+const loadDialogs = (): Promise<typeof import("./journal-dialogs")> => import("./journal-dialogs");
+const TradeDialog = deferred(() => loadDialogs().then((mod) => mod.TradeDialog));
+const CloseTradeDialog = deferred(() => loadDialogs().then((mod) => mod.CloseTradeDialog));
+const CashDialog = deferred(() => loadDialogs().then((mod) => mod.CashDialog));
+const AdjustBalanceDialog = deferred(() => loadDialogs().then((mod) => mod.AdjustBalanceDialog));
 
 const VIEW_ICON = { calendar: CalendarDays, analytics: LineChart, trades: List } as const;
 const VIEW_LABEL = { calendar: "Calendar", analytics: "Analytics", trades: "Trades" } as const;
@@ -72,6 +78,13 @@ export function TradingJournalView({
   const [closing, setClosing] = useState<JournalTrade | null>(null);
   const [cashKind, setCashKind] = useState<TradingCashKind | null>(null);
   const [adjusting, setAdjusting] = useState(false);
+  // The four forms are fetched the first time one is asked for, then stay
+  // mounted so they close with their animation.
+  const [dialogsWanted, setDialogsWanted] = useState(false);
+  if (!dialogsWanted && (tradeOpen || closing !== null || cashKind !== null || adjusting)) {
+    setDialogsWanted(true);
+  }
+  useWarm(loadDialogs);
 
   const month = journal.months.at(-1);
   const monthPnl = month && month.month === journal.today.slice(0, 7) ? month.pnl : 0;
@@ -263,24 +276,28 @@ export function TradingJournalView({
         </div>
       </div>
 
-      <TradeDialog
-        open={tradeOpen}
-        onOpenChange={setTradeOpen}
-        trade={editing}
-        trades={journal.trades}
-        cash={journal.cash}
-        adjustments={journal.adjustments}
-        linked={linkedInstruments}
-      />
-      <CloseTradeDialog
-        trade={closing}
-        onOpenChange={(o) => !o && setClosing(null)}
-        trades={journal.trades}
-        cash={journal.cash}
-        adjustments={journal.adjustments}
-      />
-      <CashDialog kind={cashKind} onOpenChange={(o) => !o && setCashKind(null)} balance={journal.balance} />
-      <AdjustBalanceDialog open={adjusting} onOpenChange={setAdjusting} balance={journal.balance} />
+      {dialogsWanted ? (
+        <>
+          <TradeDialog
+            open={tradeOpen}
+            onOpenChange={setTradeOpen}
+            trade={editing}
+            trades={journal.trades}
+            cash={journal.cash}
+            adjustments={journal.adjustments}
+            linked={linkedInstruments}
+          />
+          <CloseTradeDialog
+            trade={closing}
+            onOpenChange={(o) => !o && setClosing(null)}
+            trades={journal.trades}
+            cash={journal.cash}
+            adjustments={journal.adjustments}
+          />
+          <CashDialog kind={cashKind} onOpenChange={(o) => !o && setCashKind(null)} balance={journal.balance} />
+          <AdjustBalanceDialog open={adjusting} onOpenChange={setAdjusting} balance={journal.balance} />
+        </>
+      ) : null}
     </div>
   );
 }

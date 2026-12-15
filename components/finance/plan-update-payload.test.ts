@@ -19,7 +19,7 @@ const plan = {
   autoInvestMethodId: null,
   autoInvestCustomRate: "0.010000",
   confirmationDayOfMonth: 5,
-  color: "chart-1",
+  color: "var(--chart-1)",
 } as FinancePlan;
 
 describe("planUpdatePayload", () => {

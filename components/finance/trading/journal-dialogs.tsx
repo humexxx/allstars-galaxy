@@ -35,7 +35,7 @@ import { Text } from "@/components/ui/typography";
 import { balanceBefore, positionLabel } from "@/lib/finance/trading";
 import { cn } from "@/lib/utils";
 import { formatDay } from "@/lib/utils/date";
-import { formatCurrency, formatSignedCurrency, moneySign } from "@/lib/utils/format";
+import { formatCurrency, formatSignedCurrency, moneySign, roundCents } from "@/lib/utils/format";
 import type {
   JournalAdjustment,
   JournalCashMovement,
@@ -565,7 +565,7 @@ export function AdjustBalanceDialog({
   }
 
   const target = num(actual);
-  const difference = Number.isFinite(target) ? Math.round((target - balance) * 100) / 100 : null;
+  const difference = Number.isFinite(target) ? roundCents(target - balance) : null;
   const sign = difference == null ? 0 : moneySign(difference);
   const looksLikeDeposit = difference != null && difference > Math.max(DEPOSIT_SIZED, balance * 0.1);
 

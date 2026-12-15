@@ -1,7 +1,7 @@
 # Portfolio
 
 > **Status:** Active (page redesigned to mirror plan-editor layout)
-> **Last reviewed:** 2026-12-08
+> **Last reviewed:** 2026-12-15
 
 ## Overview
 Tracks the user's real portfolio: transactions (buys/withdrawals), historical
@@ -27,7 +27,7 @@ Every action returns `ActionResult<X>` (see `app/actions/AGENTS.md`).
 - `snapshot-service.ts` — snapshot persistence/queries
 - `interest-service.ts` — ROI math (shared with [Finance](./finance.md)); `applyMonthlyInterest(forMonth, beforeDate?)` claims the month and compounds in one transaction. The compounding is a single `UPDATE` with the arithmetic in Postgres (`round(current_value * (1 + roi / 100), 2)`): a read-then-write overwrote a withdrawal approved in between with a value computed from the old balance, and `numeric` rounds exactly where `toFixed` on a float could miss a cent
 - `chart-service.ts` — chart data shaping (shared utility)
-- `price-service.ts` — quote storage + provider dispatch (`refreshPrices({ assetIds? })`, `getLatestPrices`, `listPriceAssets`, `getPriceAsset`, `createPriceAsset`, `insertManualQuote`); `getHeldQuotes` (the owner's held assets + newest quote time), `refreshHeldPrices` (on-demand refresh, see Notes), `priceCronSchedule` (the price cron, read from `vercel.json`)
+- `price-service.ts` — quote storage + provider dispatch (`refreshPrices({ assetIds? })`, `getLatestPrices`, `getLatestQuotes` (price and fetch time in one read), `listPriceAssets`, `getPriceAsset`, `createPriceAsset`, `insertManualQuote`); `getHeldAssets` (the assets behind the owner's book) and `getHeldQuotes` (the same with each one's newest quote time), `refreshHeldPrices` (on-demand refresh, see Notes), `priceCronSchedule` (the price cron, read from `vercel.json`)
 - `price-providers/` — one module per source: `massive.ts`, `coingecko.ts`, shared `types.ts`
 - `margin-service.ts` — margin maths over derived positions (never stored); its shapes live in `types/margin.ts`
 - `investment-method-service.ts` — `listAllInvestmentMethods`, `isMethodOwner`, `ownsAnyMethod`, `isAssetOnlyInOwnMethods`, `updateInvestmentMethod` (owner-scoped WHERE, one transaction returning `{ before, after }`) — the queries `allocations.ts` and the portfolio page used to run against `db` directly
@@ -77,6 +77,14 @@ Removed as dead in the 2026-09-29 pass: `types/api.ts`, `types/snapshot.ts`, `li
   in `portfolio-client.tsx`, so an investor's bundle does not carry the owner
   dashboard. `getUserPortfolio` / `getPortfolioStats` /
   `getPortfolioAssets` are request-cached — every plan projection asks for them.
+- **The page reads each thing once (2026-12-15).** Its figures come from
+  `portfolioStatsOf(rows)`, the pure half of `getPortfolioStats`, over the
+  transactions it already loaded; one `getLatestQuotes` read gives both the
+  prices and how old they are. The browser receives the holdings worked out
+  on the server (`holdingsOf`) and the table rows, not the raw transactions a
+  second time, and an admin's user picker gets id, name and email only. The
+  method editor, the allocation dialog and the manual-snapshot dialog are
+  `next/dynamic`.
 - **Methods have an owner.** `investment_methods.owner_user_id` (nullable, FK
   SET NULL) is the admin who runs the method; other users invest through them.
   NULL keeps the old global-catalogue behaviour, and is now also the only case

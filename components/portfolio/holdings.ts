@@ -1,6 +1,7 @@
 import type { PortfolioTransaction } from "@/types/portfolio";
 
 import { monthlyCredit } from "./next-interest";
+import { roundCents } from "@/lib/utils/format";
 
 /** What a holding is. One kind today; a new kind is a new builder, not a new page. */
 export type HoldingKind = "method";
@@ -36,7 +37,6 @@ export type Holding = {
   lots: HoldingLot[];
 };
 
-const round = (n: number): number => Math.round(n * 100) / 100;
 
 /**
  * What an account holds today, biggest first: its settled buys grouped by
@@ -86,7 +86,7 @@ export function holdingsOf(transactions: readonly PortfolioTransaction[]): Holdi
       contributed,
       withdrawn,
       value,
-      gain: round(value + withdrawn - contributed),
+      gain: roundCents(value + withdrawn - contributed),
     });
     byMethod.set(holding.id, holding);
   }
@@ -95,13 +95,13 @@ export function holdingsOf(transactions: readonly PortfolioTransaction[]): Holdi
   const total = held.reduce((sum, h) => sum + h.value, 0);
   return held
     .map((h) => {
-      const gain = round(h.value + h.withdrawn - h.contributed);
+      const gain = roundCents(h.value + h.withdrawn - h.contributed);
       return {
         ...h,
-        value: round(h.value),
-        contributed: round(h.contributed),
-        withdrawn: round(h.withdrawn),
-        nextCredit: round(h.nextCredit),
+        value: roundCents(h.value),
+        contributed: roundCents(h.contributed),
+        withdrawn: roundCents(h.withdrawn),
+        nextCredit: roundCents(h.nextCredit),
         gain,
         gainPercent: h.contributed > 0 ? (gain / h.contributed) * 100 : 0,
         share: total > 0 ? h.value / total : 0,

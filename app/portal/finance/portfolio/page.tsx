@@ -3,7 +3,7 @@ import { Suspense } from "react";
 import { isActingAdmin } from "@/lib/access/acting-admin";
 import {
   getUserPortfolio,
-  getPortfolioStats,
+  portfolioStatsOf,
   getPortfolioTransactions,
   getMethodInvestors,
   getInvestorTransactions,
@@ -13,8 +13,8 @@ import { getManagedOverview } from "@/lib/services/margin-service";
 import { getAllocationsByTransaction } from "@/lib/services/allocation-service";
 import { listAllInvestmentMethods } from "@/lib/services/investment-method-service";
 import {
-  getHeldQuotes,
-  getLatestPrices,
+  getHeldAssets,
+  getLatestQuotes,
   listPriceAssets,
   priceCronSchedule,
 } from "@/lib/services/price-service";
@@ -23,6 +23,7 @@ import { requireModulePage } from "@/lib/services/module-access-service";
 import type { ChartDataPoint } from "@/types/chart";
 import type { PortfolioStats, PortfolioTransaction } from "@/types/portfolio";
 import { getRequestTodayIso } from "@/lib/utils/request-today";
+import { holdingsOf } from "@/components/portfolio/holdings";
 import { nextInterest } from "@/components/portfolio/next-interest";
 import PortfolioClientPage from "@/components/portal/portfolio-client";
 import { performanceSeries, recentGain } from "@/components/portfolio/performance-series";
@@ -67,20 +68,20 @@ export default async function PortfolioPage() {
   // The quotes need only the assets, so they leave as soon as those are back
   // instead of behind the two stages below. Awaited last; the empty catch
   // keeps an earlier throw from leaving this one unhandled.
-  const latestPricesPromise = priceAssetsPromise.then((assets) =>
-    getLatestPrices(assets.map((a) => a.id))
+  const latestQuotesPromise = priceAssetsPromise.then((assets) =>
+    getLatestQuotes(assets.map((a) => a.id))
   );
-  latestPricesPromise.catch(() => {});
-  // The prices behind the owner's margin, and how old they are. Empty for
-  // anyone who runs no method: an investor's value is a fixed return.
-  const heldQuotesPromise = getHeldQuotes(userId);
+  latestQuotesPromise.catch(() => {});
+  // The assets behind the owner's margin; how old their prices are comes from
+  // the quotes above. Empty for anyone who runs no method: an investor's
+  // value is a fixed return.
+  const heldAssetsPromise = getHeldAssets(userId);
   // The viewer's own figures need only the portfolio's id, so they leave as
   // soon as it is back, not after everything the Managed tab reads.
   const portfolioPromise = getUserPortfolio(userId);
   const ownPromise = portfolioPromise.then((own) =>
     own
       ? Promise.all([
-          getPortfolioStats(own.id),
           getPortfolioTransactions(own.id),
           getPortfolioPerformanceData(own.id, "All"),
         ])
@@ -95,7 +96,7 @@ export default async function PortfolioPage() {
     managedOverview,
     priceAssets,
     investorTransactions,
-    heldQuotes,
+    heldAssets,
   ] = await Promise.all([
     portfolioPromise,
     // ALL methods, enabled or not: the Methods tab renders
@@ -108,7 +109,7 @@ export default async function PortfolioPage() {
     managedOverviewPromise,
     priceAssetsPromise,
     investorTxPromise,
-    heldQuotesPromise,
+    heldAssetsPromise,
   ]);
 
   let stats = null;
@@ -117,7 +118,11 @@ export default async function PortfolioPage() {
 
   const own = await ownPromise;
   if (own) {
-    [stats, transactions, chartData] = own;
+    [transactions, chartData] = own;
+    // From the rows just read: the same figures a second query would return.
+    stats = portfolioStatsOf(
+      transactions.map((t) => ({ ...t, investmentMethodId: t.investmentMethod.id }))
+    );
     chartData = performanceSeries(chartData, transactions, stats.totalValue, new Date());
   }
   // A portfolio with nothing in it yet is the same page at zero: the figures
@@ -144,12 +149,12 @@ export default async function PortfolioPage() {
       .map((t) => t.id),
     ...investorTransactions.map((t) => t.id),
   ];
-  const [allocationsByTx, latestPrices] = await Promise.all([
+  const [allocationsByTx, latestQuotes] = await Promise.all([
     getAllocationsByTransaction(allTxIds),
-    latestPricesPromise,
+    latestQuotesPromise,
   ]);
   const priceBySymbol = new Map(
-    priceAssets.map((a) => [a.symbol, latestPrices.get(a.id) ?? null])
+    priceAssets.map((a) => [a.symbol, latestQuotes.get(a.id)?.price ?? null])
   );
   const withPrices = (txId: string) =>
     (allocationsByTx.get(txId) ?? []).map((a) => ({
@@ -181,7 +186,9 @@ export default async function PortfolioPage() {
   const data = {
     portfolio,
     stats: stats ?? EMPTY_STATS,
-    transactions,
+    transactionCount: transactions.length,
+    pendingCount: transactions.filter((t) => t.status === "pending").length,
+    holdings: holdingsOf(transactions),
     chartData,
     cashFlows,
     // Worked out here, once: the server and the browser each asking "30 days
@@ -190,7 +197,7 @@ export default async function PortfolioPage() {
     nextInterest: nextInterest(transactions, new Date().toISOString().slice(0, 10)),
     methods,
     isAdmin,
-    users,
+    users: users.map((u) => ({ id: u.id, fullName: u.fullName, email: u.email })),
     methodInvestors,
     methodAllocations: managedOverview.allocations,
     marginHistory: managedOverview.history,
@@ -233,10 +240,10 @@ export default async function PortfolioPage() {
       source: a.source,
     })),
     priceFreshness: {
-      quotes: heldQuotes.map((q) => ({
-        symbol: q.symbol,
-        source: q.source,
-        fetchedAt: q.fetchedAt?.toISOString() ?? null,
+      quotes: heldAssets.map((a) => ({
+        symbol: a.symbol,
+        source: a.source,
+        fetchedAt: latestQuotes.get(a.id)?.fetchedAt.toISOString() ?? null,
       })),
       schedule: priceCronSchedule(),
     },

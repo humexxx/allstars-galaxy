@@ -27,6 +27,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
 import { ConfirmAction } from "@/components/ui/confirm-action";
+import { deferred, useWarm } from "@/components/ui/deferred";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -85,10 +86,9 @@ const PlanCalendar = dynamic(
 );
 
 // Asked for once a period: fetched when it is due, not with every plan page.
-const ConfirmationDialog = dynamic(
-  () => import("./confirmation-dialog").then((mod) => mod.ConfirmationDialog),
-  { ssr: false }
-);
+const loadConfirmation = (): Promise<typeof import("./confirmation-dialog")> =>
+  import("./confirmation-dialog");
+const ConfirmationDialog = deferred(() => loadConfirmation().then((mod) => mod.ConfirmationDialog));
 
 const ProjectionTable = dynamic(
   () => import("./projection-table").then((mod) => mod.ProjectionTable),
@@ -511,6 +511,7 @@ export function PlanEditor({
   // as on the dashboard: a skip there or here holds for both until tomorrow.
   const confirmation = useDailyConfirmation(plan.id, plan.isMain && confirmationDue);
   const confirmOpen = confirmation.open;
+  useWarm(loadConfirmation);
   const openConfirmation = confirmation.show;
   const [forceConfirmationTool] = useState(() => ({
     id: "finance:force-confirmation",

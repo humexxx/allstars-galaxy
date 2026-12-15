@@ -108,7 +108,10 @@ async function restatementFor(
   return restateOpeningBalances(plan, c.userId, c.today, edits, c.timeZone);
 }
 
-const movementQueued = new Set<string>();
+const movementQueued = new Map<string, number>();
+// A queued write that has not started by now never will (its request died):
+// the next change queues its own instead of waiting on it for ever.
+const MOVEMENT_QUEUE_MS = 60_000;
 const movementRunning = new Map<string, Promise<void>>();
 
 async function writePlanMovement(c: PlanOperationContext, planId: string): Promise<void> {
@@ -128,8 +131,9 @@ async function writePlanMovement(c: PlanOperationContext, planId: string): Promi
  */
 export async function recordPlanMovement(c: PlanOperationContext, planId: string): Promise<void> {
   const key = `${c.userId}:${planId}`;
-  if (movementQueued.has(key)) return;
-  movementQueued.add(key);
+  const queuedAt = movementQueued.get(key);
+  if (queuedAt !== undefined && Date.now() - queuedAt < MOVEMENT_QUEUE_MS) return;
+  movementQueued.set(key, Date.now());
   const write = (): Promise<void> => {
     // One at a time per plan: two writers would each clear the day and both
     // insert it.

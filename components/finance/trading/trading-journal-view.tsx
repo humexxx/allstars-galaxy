@@ -1,7 +1,7 @@
 "use client";
 
 import dynamic from "next/dynamic";
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { ArrowDownLeft, ArrowUpRight, CalendarDays, Info, LineChart, List, Plus, Scale } from "lucide-react";
 
 import { CountUpCurrency } from "@/components/finance/count-up";
@@ -27,6 +27,7 @@ import {
 } from "./journal-calendar";
 import { JournalCashCard, JournalTradesTable, TradeFilterControl, type TradeFilter } from "./journal-trades";
 import { ThumbBar } from "@/components/portal/thumb-bar";
+import { deferred, useWarm } from "@/components/ui/deferred";
 
 // The analytics are the charting library and the page opens on the calendar,
 // so they load when the reader asks for them.
@@ -40,15 +41,10 @@ const JournalAnalyticsSide = dynamic(
 );
 
 const loadDialogs = (): Promise<typeof import("./journal-dialogs")> => import("./journal-dialogs");
-const TradeDialog = dynamic(() => loadDialogs().then((mod) => mod.TradeDialog), { ssr: false });
-const CloseTradeDialog = dynamic(() => loadDialogs().then((mod) => mod.CloseTradeDialog), {
-  ssr: false,
-});
-const CashDialog = dynamic(() => loadDialogs().then((mod) => mod.CashDialog), { ssr: false });
-const AdjustBalanceDialog = dynamic(
-  () => loadDialogs().then((mod) => mod.AdjustBalanceDialog),
-  { ssr: false }
-);
+const TradeDialog = deferred(() => loadDialogs().then((mod) => mod.TradeDialog));
+const CloseTradeDialog = deferred(() => loadDialogs().then((mod) => mod.CloseTradeDialog));
+const CashDialog = deferred(() => loadDialogs().then((mod) => mod.CashDialog));
+const AdjustBalanceDialog = deferred(() => loadDialogs().then((mod) => mod.AdjustBalanceDialog));
 
 const VIEW_ICON = { calendar: CalendarDays, analytics: LineChart, trades: List } as const;
 const VIEW_LABEL = { calendar: "Calendar", analytics: "Analytics", trades: "Trades" } as const;
@@ -88,11 +84,7 @@ export function TradingJournalView({
   if (!dialogsWanted && (tradeOpen || closing !== null || cashKind !== null || adjusting)) {
     setDialogsWanted(true);
   }
-  // Fetched once the page is idle, so the first "New trade" opens at once.
-  useEffect(() => {
-    const warm = window.setTimeout(() => void loadDialogs().catch(() => undefined), 2000);
-    return () => window.clearTimeout(warm);
-  }, []);
+  useWarm(loadDialogs);
 
   const month = journal.months.at(-1);
   const monthPnl = month && month.month === journal.today.slice(0, 7) ? month.pnl : 0;

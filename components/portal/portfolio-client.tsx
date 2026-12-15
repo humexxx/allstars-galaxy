@@ -95,6 +95,7 @@ import type {
   TransactionTableRow,
 } from "@/types/portfolio";
 import { ThumbBar } from "@/components/portal/thumb-bar";
+import { deferred, useWarm } from "@/components/ui/deferred";
 
 type User = {
   id: string;
@@ -160,18 +161,15 @@ const MarginChart = dynamic(
 
 // Owner and admin forms: fetched when one is opened, not with the page every
 // investor loads.
-const MethodEditorDialog = dynamic(
-  () => import("@/components/portfolio/method-editor-dialog").then((mod) => mod.MethodEditorDialog),
-  { ssr: false }
-);
-const AllocationDialog = dynamic(
-  () => import("@/components/portal/allocation-dialog").then((mod) => mod.AllocationDialog),
-  { ssr: false }
-);
-const ManualSnapshotDialog = dynamic(
-  () =>
-    import("@/components/portfolio/manual-snapshot-dialog").then((mod) => mod.ManualSnapshotDialog),
-  { ssr: false }
+const loadMethodEditor = (): Promise<typeof import("@/components/portfolio/method-editor-dialog")> =>
+  import("@/components/portfolio/method-editor-dialog");
+const loadAllocation = (): Promise<typeof import("@/components/portal/allocation-dialog")> =>
+  import("@/components/portal/allocation-dialog");
+const loadOwnerForms = (): Promise<unknown> => Promise.all([loadMethodEditor(), loadAllocation()]);
+const MethodEditorDialog = deferred(() => loadMethodEditor().then((mod) => mod.MethodEditorDialog));
+const AllocationDialog = deferred(() => loadAllocation().then((mod) => mod.AllocationDialog));
+const ManualSnapshotDialog = deferred(() =>
+  import("@/components/portfolio/manual-snapshot-dialog").then((mod) => mod.ManualSnapshotDialog)
 );
 
 const PerformanceChart = dynamic(
@@ -431,6 +429,8 @@ export default function PortfolioClientPage({ data }: { data: PortfolioData }) {
   const hasTransactions =
     data.transactionCount > 0 || data.investorTransactions.length > 0;
   const { pendingCount, holdings } = data;
+  // Only someone who runs a method can open them.
+  useWarm(loadOwnerForms, data.methodInvestors.length > 0);
   const exportLabel = (
     <>
       <Download /> Export CSV

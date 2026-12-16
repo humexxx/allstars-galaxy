@@ -669,14 +669,17 @@ export async function applyPlanChanges(
     try {
       await applyChange(at, change);
     } catch (err) {
-      if (err instanceof PlanOperationError) {
-        throw new PlanChangeError(
-          i === 0
-            ? `Nothing was saved: ${err.message}`
-            : `Saved the first ${i} change${i === 1 ? "" : "s"}, then stopped at changes.${i} (${change.op}): ${err.message}`
-        );
-      }
-      throw err;
+      const refused = err instanceof PlanOperationError;
+      // An unexpected failure after earlier changes landed must say so too:
+      // reported as a plain failure, a retry would write those changes twice.
+      if (!refused && i === 0) throw err;
+      if (!refused) console.error(`[plans-assistant] changes.${i} (${change.op}) failed:`, err);
+      const why = refused ? err.message : "it could not be saved";
+      throw new PlanChangeError(
+        i === 0
+          ? `Nothing was saved: ${why}`
+          : `Saved the first ${i} change${i === 1 ? "" : "s"}, then stopped at changes.${i} (${change.op}): ${why}`
+      );
     }
   }
   return { lines: w.lines, createdPlans };

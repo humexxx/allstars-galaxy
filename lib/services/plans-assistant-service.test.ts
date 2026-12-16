@@ -344,4 +344,31 @@ describe("applyPlanChanges", () => {
       })
     ).rejects.toThrow("Saved the first 1 change, then stopped at changes.1 (update_debt): That debt is gone");
   });
+
+  it("says what was saved when a later write fails for a reason of its own", async () => {
+    const logged = vi.spyOn(console, "error").mockImplementation(() => {});
+    vi.mocked(updateDebtOperation).mockRejectedValueOnce(new Error("connection lost"));
+    const attempt = applyPlanChanges(c, {
+      summary: "Two steps",
+      changes: [
+        { op: "update_plan", planId: PLAN, settings: { name: "Renamed" } },
+        { op: "update_debt", planId: PLAN, debtId: DEBT, changes: { monthlyPayment: 900 } },
+      ],
+    });
+    await expect(attempt).rejects.toBeInstanceOf(PlanChangeError);
+    await expect(attempt).rejects.toThrow(
+      "Saved the first 1 change, then stopped at changes.1 (update_debt): it could not be saved"
+    );
+    logged.mockRestore();
+  });
+
+  it("lets an unexpected failure of the first write through as it is", async () => {
+    vi.mocked(updatePlanOperation).mockRejectedValueOnce(new Error("connection lost"));
+    await expect(
+      applyPlanChanges(c, {
+        summary: "One step",
+        changes: [{ op: "update_plan", planId: PLAN, settings: { name: "Renamed" } }],
+      })
+    ).rejects.toThrow("connection lost");
+  });
 });

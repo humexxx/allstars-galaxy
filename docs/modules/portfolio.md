@@ -1,7 +1,7 @@
 # Portfolio
 
 > **Status:** Active (page redesigned to mirror plan-editor layout)
-> **Last reviewed:** 2026-12-15
+> **Last reviewed:** 2026-12-16
 
 ## Overview
 Tracks the user's real portfolio: transactions (buys/withdrawals), historical
@@ -61,7 +61,7 @@ Removed as dead in the 2026-09-29 pass: `types/api.ts`, `types/snapshot.ts`, `li
 - `transactions` — buy/withdrawal transactions with approval workflow; `source_transaction_id` (the buy a withdrawal draws from) is a foreign key to the table itself since migration 0074, set null on delete
 - `portfolio_snapshots` — historical portfolio value; `idx_snapshots_lookup` `(portfolio_id, date desc)` serves every chart and latest-snapshot read (hand-written in migration 0007, declared in `db/schema.ts` since 0074)
 - `investment_methods` — investment vehicles with risk/ROI metadata; `owner_user_id` indexed, `updated_at` set by `updateMethodAction`. `monthly_roi` is the fixed return promised to clients; `expected_monthly_roi` (nullable; migration `0063_quiet_spiral`) is what the owner expects the capital to really earn — private to the owner (`methodColumnsFor` in `lib/services/method-columns.ts` returns it only on the viewer's own methods, NULL elsewhere, so a client's portfolio never carries it), edited in the method dialog, and the rate the owner's finance plans grow the managed assets at
-- `price_assets` — catalogue of quotable assets (`symbol`, `external_id`, `source`)
+- `price_assets` — catalogue of quotable assets (`symbol`, `external_id`, `source`, `last_attempt_at`)
 - `price_quotes` — append-only price history, one row per fetch; `(asset_id, fetched_at desc)` index serves the `DISTINCT ON` latest-price read
 - `method_allocations` — the policy: what share of incoming money goes to which asset
 - `transaction_allocations` — what each contribution actually bought, at that day's price (immutable)
@@ -289,7 +289,10 @@ Removed as dead in the 2026-09-29 pass: `types/api.ts`, `types/snapshot.ts`, `li
   in ONE grouped daily-bar call; everything else is quoted per ticker via
   `/prev` (which resolves the last *trading* day itself, so weekends aren't a
   hole). Assets are ordered stalest-first, and anything past the per-run budget
-  is reported in `skipped` rather than dropped silently.
+  is reported in `skipped` rather than dropped silently. "Stalest" is by when
+  the asset was last ASKED about (`price_assets.last_attempt_at`, migration
+  0081), not last answered: a ticker the provider cannot price used to head
+  every run for ever, and four or five of them took the whole budget.
 - **Verification pass (2026-10-01), against a hand calculation of every figure.**
   Fixed: *Contributed* was summed from the priced allocations, so a book with
   nothing priced read "$0.00 100%" — it now comes from the transactions

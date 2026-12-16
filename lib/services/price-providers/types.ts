@@ -11,6 +11,8 @@ export type ProviderResult = {
   prices: Map<string, number>;
   /** Assets the provider was asked for but did not reach this run. */
   skipped: number;
+  /** Ids the provider never asked about this run; absent when it asked about all of them. */
+  deferred?: string[];
   errors: string[];
 };
 

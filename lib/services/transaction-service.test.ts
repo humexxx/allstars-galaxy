@@ -26,6 +26,7 @@ const selectMock = vi.fn<(...args: unknown[]) => unknown>(() => ({
   from: selectFrom,
 }));
 
+const updateReturning = vi.fn<(...args: unknown[]) => unknown>();
 const updateWhere = vi.fn<(...args: unknown[]) => unknown>();
 const updateSet = vi.fn<(...args: unknown[]) => unknown>(() => ({
   where: updateWhere,
@@ -155,7 +156,10 @@ beforeEach(() => {
   selectFrom.mockReturnValue({ where: selectWhere });
   selectMock.mockReturnValue({ from: selectFrom });
 
-  updateWhere.mockResolvedValue(undefined);
+  updateReturning.mockResolvedValue([{ id: TX_ID }]);
+  updateWhere.mockImplementation(() =>
+    Object.assign(Promise.resolve(undefined), { returning: updateReturning })
+  );
   updateSet.mockReturnValue({ where: updateWhere });
   updateMock.mockReturnValue({ set: updateSet });
 
@@ -481,5 +485,18 @@ describe("rejectTransactionById", () => {
     expect(payload.updatedAt).toBeInstanceOf(Date);
 
     expect(result).toEqual({ portfolioId: PORTFOLIO_ID });
+  });
+
+  it("refuses when somebody else settled it between the read and the write", async () => {
+    findFirst.mockResolvedValueOnce({
+      id: TX_ID,
+      portfolioId: PORTFOLIO_ID,
+      status: "pending",
+    });
+    updateReturning.mockResolvedValueOnce([]);
+
+    await expect(rejectTransactionById(ADMIN_ID, TX_ID)).rejects.toThrow(
+      /no longer pending/
+    );
   });
 });

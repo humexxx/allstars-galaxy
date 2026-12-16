@@ -1,5 +1,7 @@
 import "server-only";
 
+import { DAILY_AI_LIMIT_USD } from "@/lib/ai/models";
+import { getAiSpendSince } from "@/lib/services/ai-service";
 import type { EffectiveContext } from "@/lib/services/impersonation";
 import { getEnabledFeatures } from "@/lib/services/module-access-service";
 
@@ -17,4 +19,28 @@ export async function canUseAssistant(ctx: Pick<EffectiveContext, "realRole" | "
   if (!process.env.ANTHROPIC_API_KEY) return false;
   if (ctx.realRole === "admin") return true;
   return (await getEnabledFeatures(ctx.realUser.id)).includes("ai");
+}
+
+const DAY_MS = 24 * 60 * 60 * 1000;
+
+/**
+ * Whether the account has spent its 24 hours' worth (`DAILY_AI_LIMIT_USD`).
+ * Asked before a request that calls the model; a request already running
+ * finishes, so the ceiling is overshot by one request at most.
+ */
+export async function aiLimitReached(
+  ctx: Pick<EffectiveContext, "realRole" | "realUser">,
+  now: Date = new Date()
+): Promise<boolean> {
+  if (ctx.realRole === "admin") return false;
+  const spent = await getAiSpendSince(ctx.realUser.id, new Date(now.getTime() - DAY_MS));
+  return spent >= DAILY_AI_LIMIT_USD;
+}
+
+/** The answer to a request from an account at its ceiling. */
+export function aiLimitResponse(): Response {
+  return Response.json(
+    { error: "You have reached today's AI limit. It frees up over the next 24 hours." },
+    { status: 429 }
+  );
 }

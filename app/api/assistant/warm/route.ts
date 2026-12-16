@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
 
-import { canUseAssistant } from "@/lib/ai/assistant/access";
+import { aiLimitReached, aiLimitResponse, canUseAssistant } from "@/lib/ai/assistant/access";
 import { assistantClient, warmAssistant } from "@/lib/ai/assistant/converse";
 import { ASSISTANT_KINDS, ASSISTANT_PREFIX } from "@/lib/ai/assistant/warm";
 import { claimWarmUp, releaseWarmUp } from "@/lib/ai/assistant/warm-claim";
@@ -28,6 +28,7 @@ export async function POST(request: Request): Promise<Response> {
   if (!(await isModuleEnabled(ctx.effectiveUserId, prefix.module)) || !(await canUseAssistant(ctx))) {
     return NextResponse.json({ error: "The assistant is not available" }, { status: 403 });
   }
+  if (await aiLimitReached(ctx)) return aiLimitResponse();
 
   const settings = await getAiSettings();
   const model = featureModel(settings, `${kind}-assistant`);

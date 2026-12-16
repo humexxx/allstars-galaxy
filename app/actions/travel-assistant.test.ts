@@ -12,6 +12,7 @@ vi.mock("@/lib/services/travel-assistant-service", () => {
   return { TravelChangeError, applyTravelChanges: vi.fn(), undoTravelChanges: vi.fn() };
 });
 
+vi.mock("@/lib/services/ai-service", () => ({ getAiSpendSince: vi.fn(async () => 0) }));
 vi.mock("@/lib/utils/request-today", () => ({
   getRequestTodayIso: vi.fn(async () => "2026-12-02"),
 }));

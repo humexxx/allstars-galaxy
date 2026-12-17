@@ -357,18 +357,22 @@ describe("applyPlanChanges", () => {
     });
     await expect(attempt).rejects.toBeInstanceOf(PlanChangeError);
     await expect(attempt).rejects.toThrow(
-      "Saved the first 1 change, then stopped at changes.1 (update_debt): it could not be saved"
+      "Saved the first 1 change, then stopped at changes.1 (update_debt), which may or may not have been saved."
     );
     logged.mockRestore();
   });
 
-  it("lets an unexpected failure of the first write through as it is", async () => {
+  it("does not claim a first write that failed unexpectedly left nothing behind", async () => {
+    const logged = vi.spyOn(console, "error").mockImplementation(() => {});
     vi.mocked(updatePlanOperation).mockRejectedValueOnce(new Error("connection lost"));
-    await expect(
-      applyPlanChanges(c, {
-        summary: "One step",
-        changes: [{ op: "update_plan", planId: PLAN, settings: { name: "Renamed" } }],
-      })
-    ).rejects.toThrow("connection lost");
+    const attempt = applyPlanChanges(c, {
+      summary: "One step",
+      changes: [{ op: "update_plan", planId: PLAN, settings: { name: "Renamed" } }],
+    });
+    await expect(attempt).rejects.toBeInstanceOf(PlanChangeError);
+    await expect(attempt).rejects.toThrow(
+      "Stopped at changes.0 (update_plan), which may or may not have been saved. Look at your plans before applying this again."
+    );
+    logged.mockRestore();
   });
 });

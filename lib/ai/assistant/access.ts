@@ -25,8 +25,9 @@ const DAY_MS = 24 * 60 * 60 * 1000;
 
 /**
  * Whether the account has spent its 24 hours' worth (`DAILY_AI_LIMIT_USD`).
- * Asked before a request that calls the model; a request already running
- * finishes, so the ceiling is overshot by one request at most.
+ * Asked before a request that calls the model, against what is already
+ * booked: requests running at that moment are not counted, so the ceiling
+ * stops a run of requests, not a burst sent at once.
  */
 export async function aiLimitReached(
   ctx: Pick<EffectiveContext, "realRole" | "realUser">,

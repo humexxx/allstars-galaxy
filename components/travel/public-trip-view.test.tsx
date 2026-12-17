@@ -24,7 +24,8 @@ const SHARE: TripShare = {
 const FLIGHT: PublicTripItem = {
   id: "f", title: "SJO ⇄ MCO", category: "flight", link: "https://example.com/booking",
   videoUrl: "https://youtu.be/dQw4w9WgXcQ", fromCode: "SJO", toCode: "MCO",
-  roundTrip: true, scheduledOn: "2027-01-15", endsOn: "2027-01-24",
+  roundTrip: true,
+      tentative: false, scheduledOn: "2027-01-15", endsOn: "2027-01-24",
   stops: [], photos: [], cost: { low: 300, high: 400 }, rate: null,
   notes: "Seat 14C",
 };

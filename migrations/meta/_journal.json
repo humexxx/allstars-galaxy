@@ -575,6 +575,20 @@
       "when": 1797462953888,
       "tag": "0081_unique_doorman",
       "breakpoints": true
+    },
+    {
+      "idx": 82,
+      "version": "7",
+      "when": 1797538511969,
+      "tag": "0082_famous_whistler",
+      "breakpoints": true
+    },
+    {
+      "idx": 83,
+      "version": "7",
+      "when": 1797548894250,
+      "tag": "0083_lyrical_kinsey_walden",
+      "breakpoints": true
     }
   ]
 }

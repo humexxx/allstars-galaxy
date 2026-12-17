@@ -74,6 +74,10 @@ const itemFields = z.object({
     .boolean()
     .optional()
     .describe("Flights only: one booking that also comes back, on endsOn"),
+  tentative: z
+    .boolean()
+    .optional()
+    .describe("True for something still undecided (a maybe, an option): it stays on the plan and out of every total"),
   price: money.nullable().optional().describe("The price, or the low end of an estimate"),
   priceMax: money.nullable().optional().describe("The high end of an estimate"),
   priceUnit: tripPriceUnitSchema

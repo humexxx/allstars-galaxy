@@ -233,6 +233,11 @@ export function PublicTripViewRenderer({ view }: { view: PublicTripView }) {
                                   className="col-span-2 row-start-1 line-clamp-2 break-words sm:col-span-1"
                                 >
                                   {item.title}
+                                  {item.tentative && (
+                                    <Badge variant="outline" className="ml-2 align-middle text-2xs font-normal">
+                                      Maybe
+                                    </Badge>
+                                  )}
                                 </Text>
                                 {item.cost && (
                                   <span className="col-start-2 row-start-2 text-right sm:row-span-2 sm:row-start-1">

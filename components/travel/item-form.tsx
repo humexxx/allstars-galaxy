@@ -26,6 +26,12 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { Text } from "@/components/ui/typography";
 import { MoneyInput } from "@/components/ui/money-input";
+import {
+  CurrencyFields,
+  initialMoneyChoice,
+  moneyPayload,
+  rateError,
+} from "@/components/travel/currency-fields";
 
 import {
   addTripItemAction,
@@ -62,7 +68,9 @@ import {
 import { moneyRange } from "@/lib/travel/format";
 import { isOptimizablePhoto } from "@/lib/travel/photo-host";
 
-type FormErrors = Partial<Record<"title" | "price" | "priceMax" | "endsOn" | "link" | "videoUrl", string>>;
+type FormErrors = Partial<
+  Record<"title" | "price" | "priceMax" | "endsOn" | "link" | "videoUrl" | "exchangeRate", string>
+>;
 
 const isWebAddress = (text: string): boolean => {
   try {
@@ -171,14 +179,14 @@ export function ItemForm({
   tripId,
   item,
   defaultDate,
-  currency,
+  currency: tripCurrency,
   travellers = [],
   onDone,
 }: {
   tripId: string;
   item?: TripItemWithStops;
   defaultDate?: string | null;
-  /** Drives the symbol shown inside the amount fields. */
+  /** The trip's currency; a price can be typed in another one. */
   currency: string;
   /** Who is on the trip, so this item can name who is covering it. */
   travellers?: Traveller[];
@@ -190,12 +198,16 @@ export function ItemForm({
   const [category, setCategory] = useState<TripItemCategory>(item?.category ?? "activity");
   const [link, setLink] = useState(item?.link ?? "");
   const [price, setPrice] = useState(item?.price ?? "");
+  const [money, setMoney] = useState(() => initialMoneyChoice(item, tripCurrency));
+  // Everything this form prints is in the currency the price is typed in.
+  const currency = money.currency;
   const [priceMax, setPriceMax] = useState(item?.priceMax ?? "");
   const [fromCode, setFromCode] = useState(item?.fromCode ?? "");
   const [toCode, setToCode] = useState(item?.toCode ?? "");
   const [scheduledOn, setScheduledOn] = useState(item?.scheduledOn ?? defaultDate ?? "");
   const [endsOn, setEndsOn] = useState(item?.endsOn ?? "");
   const [roundTrip, setRoundTrip] = useState(item?.roundTrip ?? false);
+  const [tentative, setTentative] = useState(item?.tentative ?? false);
   const [editingStops, setEditingStops] = useState(false);
   const [priceUnit, setPriceUnit] = useState<TripPriceUnit>(
     item?.priceUnit ?? itemFields(item?.category ?? "activity").defaultPriceUnit
@@ -285,13 +297,15 @@ export function ItemForm({
       : deriveTitle(category, { fromCode, toCode, roundTrip }, categoryMeta(category).label);
     // Reported beside the field that is wrong, not in a toast that vanishes
     // and names no field.
-    const money = /^\d+(\.\d{1,2})?$/;
+    const moneyShape = /^\d+(\.\d{1,2})?$/;
     const found: FormErrors = {};
     if (!effectiveTitle) found.title = "Item needs a title";
-    if (price && !money.test(price)) {
+    if (price && !moneyShape.test(price)) {
       found.price = "A non-negative number with up to 2 decimals";
     }
-    if (priceMax && !money.test(priceMax)) {
+    const badRate = price.trim() ? rateError(money, tripCurrency) : null;
+    if (badRate) found.exchangeRate = badRate;
+    if (priceMax && !moneyShape.test(priceMax)) {
       found.priceMax = "A non-negative number with up to 2 decimals";
     } else if (price && priceMax && parseFloat(priceMax) < parseFloat(price)) {
       // A range that runs backwards is a typo, and silently storing it would
@@ -330,9 +344,12 @@ export function ItemForm({
         price: price.trim() || null,
         priceMax: priceMax.trim() || null,
         priceUnit,
+        // A currency with no price is nothing to convert.
+        ...(price.trim() ? moneyPayload(money, tripCurrency) : { currency: null, exchangeRate: null }),
         fromCode: fromCode.trim() || null,
         toCode: toCode.trim() || null,
         roundTrip,
+        tentative,
         scheduledOn: scheduledOn || null,
         // The field is hidden for categories without a stay (and one-way
         // flights); the old value must not ride along invisibly.
@@ -613,6 +630,30 @@ export function ItemForm({
             </SelectContent>
           </Select>
         </Field>
+        <label
+          htmlFor={`maybe-${item?.id ?? "new"}`}
+          className="col-span-2 flex cursor-pointer items-center gap-2 rounded-md border px-3 py-2 sm:col-span-3"
+        >
+          <Checkbox
+            id={`maybe-${item?.id ?? "new"}`}
+            checked={tentative}
+            onCheckedChange={(v) => setTentative(v === true)}
+          />
+          <span className="text-xs">
+            Still a maybe
+            <span className="ml-1.5 text-muted-foreground">
+              — on the plan, in no total and nobody&apos;s share until you decide.
+            </span>
+          </span>
+        </label>
+        <CurrencyFields
+          id={`money-${item?.id ?? "new"}`}
+          tripCurrency={tripCurrency}
+          value={money}
+          onChange={setMoney}
+          error={errors.exchangeRate}
+          className="col-span-2 sm:col-span-3"
+        />
         </div>
 
       </div>

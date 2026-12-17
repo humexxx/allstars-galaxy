@@ -1,7 +1,7 @@
 # Entertainment
 
 > **Status:** In progress (travel shipped + dashboard card; sports UI shipped, favourites end-to-end on DB; LoL, F1, football, World Cup, padel, tennis, NBA and NFL wired to free live providers)
-> **Last reviewed:** 2026-12-16
+> **Last reviewed:** 2026-12-17
 
 ## Overview
 Two sub-modules: Travel Planner (trips, items, photos, public sharing) and
@@ -624,6 +624,31 @@ from `new Date()` and hydration-failed every evening west of UTC.
   Payments card follows the same selected traveller the itinerary does, and
   progress is measured against the **low** estimate — the high one would leave
   a fully-settled trip reading as short.
+- **An item can still be a maybe** (2026-12-17, migration 0083:
+  `trip_items.tentative`). It stays on the plan with a dashed *Maybe* badge
+  and what it would add (`+ £400`), and counts in no total, subtotal or
+  share: `listCost` returns zero for it (with the would-be figure in
+  `ItemCost.maybe`), so nothing that adds costs up has to remember. Whoever
+  builds a `splitTrip` input by hand must pass `tentative` along with
+  `currency` and `exchangeRate`. Public links show the badge and no price;
+  the message says "maybe" / "en veremos". The assistant can set it.
+- **A price or a payment can be in another currency than the trip's**
+  (2026-12-17, migration 0082: `trip_items.currency` / `exchange_rate`, the
+  same pair on `trip_contributions`; both null means the trip's own). The
+  rate is what one unit is worth in the trip's currency, and a trip has **one
+  rate per currency**: saving a row in euros moves every other euro item and
+  payment of the trip to that rate (`alignTripRate` in `travel-service.ts`),
+  so paying exactly what something costs leaves nothing owed. Everything that
+  adds up (`lib/travel/pricing.ts`, `split.ts`, the payments card, share
+  links, the message) works in the trip's currency through
+  `lib/travel/currency.ts`; a row shows its own currency with the converted
+  figure under it. The forms share `components/travel/currency-fields.tsx`
+  (`CurrencyFields`, `TripRatesProvider`); the rate starts from the trip's
+  own for that currency, else from `suggestExchangeRateAction`
+  (`lib/services/exchange-rate-service.ts`, open.er-api.com, key-less, a
+  suggestion only). A trip's currency cannot change while it holds rows in
+  another one. The assistant keeps an item's currency but cannot set one.
+  The payments card also lists each traveller's paid / owed.
 - **A share link can be scoped to one traveller** (`trip_shares.member_id`,
   `ON DELETE SET NULL`). Its form has a **Prices and payments** switch
   (2026-12-17, on by default; also on the several-trips link, where

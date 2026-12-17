@@ -283,10 +283,9 @@ export function TripItinerary({
             // A day the proposal empties goes with its last row, heading and all.
             data-pending-leaving={shown.length === 0 ? "" : undefined}
           >
-            {/* Nothing is reserved at the right of a row any more — the row
-                itself is the control — so the subtotal and the prices it adds
-                up share one edge with no spacer to keep in step. */}
-            <div className="-mx-2 flex items-baseline justify-between gap-2 rounded-md bg-muted/60 px-3 py-1.5">
+            {/* The band has the rows' own inset, so the subtotal and the
+                prices it adds up share one edge. */}
+            <div className="-mx-2 flex items-baseline justify-between gap-2 rounded-md bg-muted/60 px-2 py-1.5">
               <Heading level="h6" as="h3">{group.label}</Heading>
               {group.high > 0 && (
                 <Mono className="shrink-0 text-xs font-medium text-muted-foreground">
@@ -546,7 +545,7 @@ function ItemRow({
                 // A block of text with the arrow in its line, not a flex row: a
                 // flex row takes its baseline from the arrow, which sat the
                 // rest of the grid row two pixels lower until the chip left.
-                <Mono className="assistant-now ml-auto block w-fit whitespace-nowrap rounded-md bg-primary/10 px-1.5 py-0.5 text-xs font-medium text-primary ring-1 ring-inset ring-primary/25 dark:bg-primary/15">
+                <Mono className="assistant-now ml-auto block w-fit whitespace-nowrap rounded-md bg-primary/10 px-1.5 py-0.5 text-sm font-medium text-primary ring-1 ring-inset ring-primary/25 dark:bg-primary/15">
                   {priceWas && mine.high !== priceWas.high && (
                     <>
                       {mine.high < priceWas.high ? (
@@ -571,7 +570,7 @@ function ItemRow({
               )}
               {priceWas && (
                 <Mono className="assistant-was mt-0.5 block whitespace-nowrap text-2xs text-muted-foreground">
-                  was <span className="line-through">{moneyRange(priceWas.low, priceWas.high, currency)}</span>
+                  was <span className="line-through">{inOwn(priceWas.low, priceWas.high)}</span>
                 </Mono>
               )}
               {discount && (

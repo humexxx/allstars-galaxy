@@ -39,10 +39,14 @@ export function tripRates(rows: Converted[]): Record<string, number> {
   return rates;
 }
 
-/** Offered first when picking a currency; any ISO code can be typed. */
+/** Offered first when picking a currency, ahead of the rest of the list. */
 export const COMMON_CURRENCIES = ["USD", "EUR", "GBP", "CRC", "MXN", "CAD", "CHF", "JPY", "EGP", "COP"] as const;
 
-/** "1.1734" — a rate as it is shown and stored, without trailing zeros. */
+/**
+ * A rate as it is typed and saved: six significant figures, no trailing
+ * zeros. By significance, not by decimals — one colón is 0.0021 dollars, and
+ * four decimals of that is a rate a fifth off.
+ */
 export function formatRate(rate: number): string {
-  return String(Number(rate.toFixed(rate >= 10 ? 2 : 4)));
+  return String(Number(rate.toPrecision(6)));
 }

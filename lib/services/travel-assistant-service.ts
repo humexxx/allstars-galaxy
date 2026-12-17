@@ -43,6 +43,7 @@ import type { TripItemCategory, VisitPlace } from "@/types/travel";
 
 import {
   getTripWithRelations,
+  ensureCurrencyCanChange,
   itemRowValues,
   nextItemOrder,
   loadTripWithRelations,
@@ -224,6 +225,7 @@ export async function getAssistantTrip(userId: string, tripId: string): Promise<
       id: c.id,
       memberId: c.memberId,
       amount: c.amount,
+      ...(c.currency ? { currency: c.currency, exchangeRate: c.exchangeRate } : {}),
       paidOn: c.paidOn,
       note: c.note,
     })),
@@ -239,6 +241,7 @@ export async function getAssistantTrip(userId: string, tripId: string): Promise<
       price: i.price,
       priceMax: i.priceMax,
       priceUnit: i.priceUnit,
+      ...(i.currency ? { currency: i.currency, exchangeRate: i.exchangeRate } : {}),
       link: i.link,
       notes: i.notes,
       attendeeIds: i.attendeeIds,
@@ -399,6 +402,7 @@ async function runChanges(
       case "update_trip": {
         const current = await ownedTrip(tx, userId, change.tripId, where);
         const data = valid(updateTripSchema, { ...tripInput(current), ...change.changes, id: current.id }, where);
+        await ensureCurrencyCanChange(tx, current.id, data.currency);
         const [trip] = await tx
           .update(trips)
           .set({ ...tripRowValues(data), updatedAt: new Date() })

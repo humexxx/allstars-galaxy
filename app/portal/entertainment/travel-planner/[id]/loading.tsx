@@ -17,7 +17,7 @@ export default function TripDetailLoading() {
         <Skeleton className="h-9 w-24 sm:h-8" />
         <Skeleton className="h-10 w-18 sm:h-8 sm:w-38" />
       </div>
-      <Skeleton className="-mx-4 h-75.5 rounded-none sm:mx-0 sm:h-auto sm:aspect-21/9 sm:rounded-xl" />
+      <Skeleton className="-mx-4 h-56 rounded-none sm:mx-0 sm:h-60 sm:rounded-xl lg:h-64" />
       <div className="grid gap-6 lg:grid-cols-[5fr_3fr]">
         <Card>
           <CardHeader>

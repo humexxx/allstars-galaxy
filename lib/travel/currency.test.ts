@@ -50,10 +50,13 @@ describe("tripRates", () => {
 });
 
 describe("formatRate", () => {
-  it("drops trailing zeros and keeps four decimals of a small rate", () => {
+  it("keeps six significant figures, whatever the size of the rate", () => {
     expect(formatRate(1.1)).toBe("1.1");
-    expect(formatRate(1.069222)).toBe("1.0692");
-    expect(formatRate(473.861154)).toBe("473.86");
+    expect(formatRate(1.069222)).toBe("1.06922");
+    expect(formatRate(473.861154)).toBe("473.861");
+    // One colón, one peso: four decimals of these would be a fifth off.
+    expect(formatRate(0.00211032)).toBe("0.00211032");
+    expect(formatRate(0.00024)).toBe("0.00024");
   });
 });
 

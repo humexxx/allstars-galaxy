@@ -57,7 +57,7 @@ describe("a payment in another currency", () => {
     expect(screen.getByText("€113")).toBeInTheDocument();
     expect(screen.getByText("≈ $124.30")).toBeInTheDocument();
     // The headline is the trip's money.
-    expect(screen.getByText("$124.30")).toBeInTheDocument();
+    expect(screen.getAllByText("$124.30").length).toBeGreaterThan(0);
   });
 });
 
@@ -81,6 +81,18 @@ describe("who has paid what", () => {
     fireEvent.click(within(list).getByRole("button", { name: /Bruno/ }));
     expect(onSelect).toHaveBeenCalledWith("b");
   });
+
+  it("keeps the row that was pressed, and a second press goes back to everybody", () => {
+    const onSelect = vi.fn();
+    render(
+      <TripPayments tripId="t1" currency="USD" travellers={TRAVELLERS} contributions={CONTRIBUTIONS} selected="b" onSelect={onSelect} />
+    );
+
+    const row = within(screen.getByRole("list", { name: "Paid by traveller" })).getByRole("button", { name: /Bruno/ });
+    expect(row).toHaveAttribute("aria-pressed", "true");
+    fireEvent.click(row);
+    expect(onSelect).toHaveBeenCalledWith(null);
+  });
 });
 
 describe("TripPayments", () => {
@@ -94,11 +106,10 @@ describe("TripPayments", () => {
   it("narrows to one traveller's payments when they are selected", () => {
     renderCard("b");
 
-    // Twice: the headline, and the single row that makes it up.
-    expect(screen.getAllByText("$300")).toHaveLength(2);
+    const rows = screen.getByRole("list", { name: "Payments" });
+    expect(within(rows).getAllByText("$300")).toHaveLength(1);
+    expect(within(rows).queryByText("$500")).not.toBeInTheDocument();
     expect(screen.getByText("of $2,300 ~ $2,500")).toBeInTheDocument();
-    // Jason's $500 belongs to Jason.
-    expect(screen.queryByText("$500")).not.toBeInTheDocument();
   });
 
   it("shows what a payment leaves outstanding", () => {
@@ -119,13 +130,14 @@ describe("TripPayments", () => {
   it("names who paid only when the list mixes people", () => {
     const mixed = renderCard(null);
     expect(
-      within(mixed.container.querySelector("ul")!).getByText("Bruno Fabián")
+      within(within(mixed.container).getByRole("list", { name: "Payments" })).getByText("Bruno Fabián")
     ).toBeInTheDocument();
+    mixed.unmount();
 
     const focused = renderCard("b");
     // The rows carry no name: the card already says whose list this is.
     expect(
-      within(focused.container.querySelector("ul")!).queryByText("Bruno Fabián")
+      within(within(focused.container).getByRole("list", { name: "Payments" })).queryByText("Bruno Fabián")
     ).toBeNull();
   });
 
@@ -199,7 +211,7 @@ describe("TripPayments records", () => {
   it("opens the record when it is tapped", () => {
     renderCard("b");
 
-    fireEvent.click(screen.getByRole("button", { name: /\$300/ }));
+    fireEvent.click(within(screen.getByRole("list", { name: "Payments" })).getByRole("button", { name: /\$300/ }));
     expect(screen.getByRole("dialog")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: /delete/i })).toBeInTheDocument();
   });

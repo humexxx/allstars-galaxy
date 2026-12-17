@@ -201,6 +201,8 @@ export function TripDetail({
           price: i.price,
           priceMax: i.priceMax,
           priceUnit: i.priceUnit,
+          currency: i.currency,
+          exchangeRate: i.exchangeRate,
           scheduledOn: i.scheduledOn,
           endsOn: i.endsOn,
           payerIds: i.payerIds,

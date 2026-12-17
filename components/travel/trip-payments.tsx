@@ -56,6 +56,7 @@ import {
 } from "@/components/travel/currency-fields";
 import { isoDay } from "@/lib/travel/calendar";
 import { formatDay } from "@/lib/utils/date";
+import { initialsOf } from "@/lib/utils/format";
 import { cn } from "@/lib/utils";
 import {
   PendingBadge,
@@ -107,7 +108,7 @@ export function TripPayments({
   /** Traveller in focus, or null for everybody. */
   selected: string | null;
   /** Puts one traveller in focus, here and across the page. */
-  onSelect?: (memberId: string) => void;
+  onSelect?: (memberId: string | null) => void;
   /** Opens the travellers' list: the way out of a trip with nobody on it. */
   onManageTravellers?: () => void;
 }) {
@@ -154,11 +155,11 @@ export function TripPayments({
   const rates = Object.entries(useTripRates());
   // Who is behind and who is square, while nobody is singled out. Somebody
   // who owes nothing and paid nothing has no line to read.
-  const standing = focus
-    ? []
-    : travellers
-        .map((t) => ({ ...t, paid: byMember.get(t.id) ?? 0 }))
-        .filter((t) => t.owedHigh > 0 || t.paid > 0);
+  // It stays while one of them is in focus: the row pressed must not vanish
+  // from under the finger, and pressing it again is the way back.
+  const standing = travellers
+    .map((t) => ({ ...t, paid: byMember.get(t.id) ?? 0 }))
+    .filter((t) => t.owedHigh > 0 || t.paid > 0);
 
   const nameOf = (memberId: string) =>
     travellers.find((t) => t.id === memberId)?.name ?? "Someone";
@@ -250,29 +251,38 @@ export function TripPayments({
                     <li key={t.id}>
                       <button
                         type="button"
-                        onClick={() => onSelect?.(t.id)}
-                        className="grid w-full cursor-pointer grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-x-2.5 gap-y-1.5 rounded-md px-2 py-2 text-left transition-colors hover:bg-muted/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                        onClick={() => onSelect?.(t.id === selected ? null : t.id)}
+                        aria-pressed={t.id === selected}
+                        aria-label={`${t.name}: paid ${formatTripMoney(t.paid, currency)} of ${formatTripMoney(t.owedLow, currency)}. Show only ${t.isYou ? "your" : "their"} part`}
+                        className={cn(
+                          "grid w-full cursor-pointer grid-cols-[auto_minmax(0,1fr)] items-center gap-x-2.5 gap-y-1.5 rounded-md px-2 py-2 text-left transition-colors hover:bg-muted/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                          t.id === selected && "bg-muted/60"
+                        )}
                       >
                         <span
                           aria-hidden
                           className={cn(
                             "row-span-2 grid size-8 place-items-center rounded-full text-2xs font-semibold uppercase",
-                            settled ? "bg-success/15 text-success" : "bg-muted text-muted-foreground"
+                            settled ? "bg-success/10 text-success dark:bg-success/20" : "bg-muted text-muted-foreground"
                           )}
                         >
-                          {settled ? <Check className="size-4" /> : t.name.slice(0, 1)}
+                          {settled ? <Check className="size-4" /> : initialsOf(t.name)}
                         </span>
-                        <Text weight="medium" className="truncate">
-                          {t.isYou ? `${t.name} (you)` : t.name}
-                        </Text>
-                        <Mono className="whitespace-nowrap text-xs tabular-nums">
-                          {formatTripMoney(t.paid, currency)}
-                          <span className="text-muted-foreground"> / {formatTripMoney(t.owedLow, currency)}</span>
-                        </Mono>
+                        {/* Wraps: in the narrow aside the figures took the
+                            row and left the name one letter. */}
+                        <span className="flex min-w-0 flex-wrap items-baseline justify-between gap-x-2">
+                          <Text weight="medium" className="truncate">
+                            {t.isYou ? `${t.name} (you)` : t.name}
+                          </Text>
+                          <Mono className="text-xs tabular-nums">
+                            {formatTripMoney(t.paid, currency)}
+                            <span className="text-muted-foreground"> / {formatTripMoney(t.owedLow, currency)}</span>
+                          </Mono>
+                        </span>
                         <Progress
                           value={t.owedLow > 0 ? Math.min(100, (t.paid / t.owedLow) * 100) : 0}
-                          aria-label={`${t.name}: paid so far`}
-                          className="col-span-2 col-start-2 h-1"
+                          aria-hidden
+                          className="col-start-2 h-1"
                         />
                       </button>
                     </li>
@@ -301,7 +311,7 @@ export function TripPayments({
                 }
               />
             ) : (
-              <ul className="-mx-2 divide-y">
+              <ul className="-mx-2 divide-y" aria-label="Payments">
                 {[...shown, ...ghosts].map((c, i) => (
                   <PaymentRow
                     key={keyOf(c.id)}
@@ -586,7 +596,10 @@ function PaymentDialog({
             id="payment"
             tripCurrency={currency}
             value={money}
-            onChange={setMoney}
+            onChange={(next) => {
+              setMoney(next);
+              setMoneyError(null);
+            }}
             error={moneyError}
           />
           <Field className="gap-1.5">

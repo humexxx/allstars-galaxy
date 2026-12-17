@@ -1,6 +1,6 @@
 "use client";
 
-import { createContext, useContext, useState, useTransition } from "react";
+import { createContext, useContext, useMemo, useRef, useState, useTransition } from "react";
 
 import { Field, FieldError, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
@@ -46,8 +46,18 @@ export function initialMoneyChoice(
   tripCurrency: string
 ): MoneyChoice {
   return row?.currency
-    ? { currency: row.currency, rate: formatRate(Number(row.exchangeRate ?? 1)) }
+    ? // The stored rate itself: reopening a row must not round what saving it writes to every other.
+      { currency: row.currency, rate: String(Number(row.exchangeRate ?? 1)) }
     : { currency: tripCurrency, rate: "" };
+}
+
+/** Every currency the browser knows, for the ones past the common few. */
+function everyCurrency(): string[] {
+  try {
+    return Intl.supportedValuesOf("currency");
+  } catch {
+    return [];
+  }
 }
 
 const RATE = /^\d{1,9}(\.\d{1,8})?$/;
@@ -92,16 +102,28 @@ export function CurrencyFields({
   const [looking, startLookup] = useTransition();
   const [typed, setTyped] = useState(false);
   const foreign = value.currency !== tripCurrency;
-  const options = [...new Set([tripCurrency, value.currency, ...Object.keys(known), ...COMMON_CURRENCIES])];
+  // What the form shows right now: a suggestion that lands after the user
+  // picked something else, or typed a rate, has nothing left to answer.
+  const current = useRef({ currency: value.currency, typed: false });
+  const options = useMemo(
+    () => [
+      ...new Set([tripCurrency, value.currency, ...Object.keys(known), ...COMMON_CURRENCIES, ...everyCurrency()]),
+    ],
+    [tripCurrency, value.currency, known]
+  );
 
   const pick = (currency: string): void => {
-    if (currency === tripCurrency) return onChange({ currency, rate: "" });
-    if (known[currency]) return onChange({ currency, rate: formatRate(known[currency]) });
-    onChange({ currency, rate: "" });
+    current.current = { currency, typed: false };
     setTyped(false);
+    if (currency === tripCurrency) return onChange({ currency, rate: "" });
+    if (known[currency]) return onChange({ currency, rate: String(known[currency]) });
+    onChange({ currency, rate: "" });
     startLookup(async () => {
       const res = await suggestExchangeRateAction(currency, tripCurrency);
-      if (res.success && res.data.rate) onChange({ currency, rate: formatRate(res.data.rate) });
+      const now = current.current;
+      if (res.success && res.data.rate && now.currency === currency && !now.typed) {
+        onChange({ currency, rate: formatRate(res.data.rate) });
+      }
     });
   };
 
@@ -136,24 +158,29 @@ export function CurrencyFields({
             <div className="relative">
               <Input
                 id={`${id}-rate`}
+                name="exchange-rate"
+                autoComplete="off"
                 inputMode="decimal"
                 value={value.rate}
+                aria-describedby={`${id}-rate-hint`}
                 onChange={(e) => {
+                  current.current = { currency: value.currency, typed: true };
                   setTyped(true);
-                  onChange({ currency: value.currency, rate: e.target.value.trim() });
+                  // A comma-decimal keypad has no period to offer.
+                  onChange({ currency: value.currency, rate: e.target.value.trim().replace(",", ".") });
                 }}
                 placeholder={looking ? "" : "1.00"}
                 className="font-mono tabular-nums"
                 aria-invalid={!!error}
               />
-              {looking && <Spinner className="absolute left-3 top-1/2 -translate-y-1/2" />}
+              {looking && <Spinner className="absolute right-3 top-1/2 -translate-y-1/2" />}
             </div>
             <FieldError>{error}</FieldError>
           </Field>
         )}
       </div>
       {foreign && (
-        <p className="mt-1.5 text-pretty text-2xs text-muted-foreground">
+        <p id={`${id}-rate-hint`} className="mt-1.5 text-pretty text-2xs text-muted-foreground">
           {known[value.currency] && !typed
             ? `The rate this trip already uses for ${value.currency}.`
             : `One rate per currency on a trip: saving this one moves everything else in ${value.currency} to it.`}

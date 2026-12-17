@@ -373,7 +373,7 @@ export async function updateTrip(
   data: UpdateTripData
 ): Promise<Trip> {
   await ensureTripOwnership(data.id, userId);
-  await ensureCurrencyCanChange(data.id, data.currency);
+  await ensureCurrencyCanChange(db, data.id, data.currency);
   const [trip] = await db
     .update(trips)
     .set({ ...tripRowValues(data), updatedAt: new Date() })
@@ -389,15 +389,25 @@ export async function updateTrip(
  * Every rate on a trip says what another currency is worth in the trip's, so
  * the trip's currency cannot change under them.
  */
-async function ensureCurrencyCanChange(tripId: string, currency: string | undefined): Promise<void> {
+export async function ensureCurrencyCanChange(
+  exec: typeof db | Tx,
+  tripId: string,
+  currency: string | undefined
+): Promise<void> {
   if (!currency) return;
-  const [trip] = await db.select({ currency: trips.currency }).from(trips).where(eq(trips.id, tripId));
+  const [trip] = await exec.select({ currency: trips.currency }).from(trips).where(eq(trips.id, tripId));
   if (!trip || trip.currency === currency) return;
-  const [items, payments] = await Promise.all([
-    db.$count(tripItems, and(eq(tripItems.tripId, tripId), isNotNull(tripItems.currency))),
-    db.$count(tripContributions, and(eq(tripContributions.tripId, tripId), isNotNull(tripContributions.currency))),
-  ]);
-  if (items + payments > 0) {
+  const [item] = await exec
+    .select({ id: tripItems.id })
+    .from(tripItems)
+    .where(and(eq(tripItems.tripId, tripId), isNotNull(tripItems.currency)))
+    .limit(1);
+  const [payment] = await exec
+    .select({ id: tripContributions.id })
+    .from(tripContributions)
+    .where(and(eq(tripContributions.tripId, tripId), isNotNull(tripContributions.currency)))
+    .limit(1);
+  if (item || payment) {
     throw new Refusal(
       "This trip has prices or payments in other currencies. Put them in the trip's currency before changing it."
     );
@@ -797,8 +807,11 @@ export async function updateTripContribution(
   data: UpdateTripContributionData
 ): Promise<TripContribution> {
   await ensureTripOwnership(tripId, userId);
-  const money = await alignTripRate(db, tripId, moneyColumns(data));
-  const [row] = await db
+  // One transaction: a payment deleted in another tab must not leave the
+  // trip's other rows moved to a rate whose save failed.
+  return db.transaction(async (tx) => {
+  const money = await alignTripRate(tx, tripId, moneyColumns(data));
+  const [row] = await tx
     .update(tripContributions)
     .set({
       amount: data.amount,
@@ -817,6 +830,7 @@ export async function updateTripContribution(
     .returning();
   if (!row) throw new Error("Payment not found on this trip");
   return row;
+  });
 }
 
 export async function deleteTripContribution(
@@ -1193,6 +1207,8 @@ function buildScope(
       price: i.price,
       priceMax: i.priceMax,
       priceUnit: i.priceUnit,
+      currency: i.currency,
+      exchangeRate: i.exchangeRate,
       scheduledOn: i.scheduledOn,
       endsOn: i.endsOn,
       payerIds: i.payerIds,

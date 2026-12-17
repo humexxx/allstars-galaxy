@@ -94,4 +94,27 @@ describe("TripShareMessage", () => {
     fireEvent.click(screen.getByRole("switch", { name: "Prices and payments" }));
     expect(message()).not.toContain("$");
   });
+
+  it("does not close a message without the money with a link that shows it", () => {
+    const priced = {
+      ...TRIP,
+      shares: [{ id: "s1", token: "bill", memberId: "ana", revokedAt: null, expiresAt: null, showPrices: true }],
+    } as unknown as TripWithRelations;
+    const { rerender } = render(<TripShareMessage trip={priced} baseUrl="https://x.test/" scopeToMemberId="ana" />);
+    expect(message()).toContain("https://x.test/trips/bill");
+
+    fireEvent.click(screen.getByRole("switch", { name: "Prices and payments" }));
+    expect(message()).not.toContain("https://");
+    expect(screen.getByRole("switch", { name: "End with the link" })).toBeDisabled();
+
+    const both = {
+      ...TRIP,
+      shares: [
+        ...priced.shares,
+        { id: "s2", token: "plan", memberId: "ana", revokedAt: null, expiresAt: null, showPrices: false },
+      ],
+    } as unknown as TripWithRelations;
+    rerender(<TripShareMessage trip={both} baseUrl="https://x.test/" scopeToMemberId="ana" />);
+    expect(message()).toContain("https://x.test/trips/plan");
+  });
 });

@@ -65,8 +65,9 @@ export async function createTripShareBundle(
         bundleToken: token,
         inviteeEmail: data.inviteeEmail ?? null,
         memberId: t.memberId,
-        // As a single link does: one made for a traveller is their bill.
-        showPrices: Boolean(t.memberId),
+        // As a single link does: one made for a traveller is their bill,
+        // unless the owner asked for the plans alone.
+        showPrices: Boolean(t.memberId) && data.showPrices !== false,
         expiresAt: data.expiresAt ?? null,
       }))
     )

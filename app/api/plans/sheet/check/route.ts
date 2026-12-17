@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
 
-import { canUseAssistant } from "@/lib/ai/assistant/access";
+import { aiLimitReached, aiLimitResponse, canUseAssistant } from "@/lib/ai/assistant/access";
 import { Refusal } from "@/lib/errors/refusal";
 import { googleConfig } from "@/lib/google/oauth";
 import { planOperationContext } from "@/lib/services/finance-plan-operations";
@@ -43,6 +43,7 @@ export async function POST(request: Request): Promise<Response> {
   if (ctx.isImpersonating || !googleConfig() || !(await canUseAssistant(ctx))) {
     return NextResponse.json({ error: "Spreadsheet checks are not available" }, { status: 403 });
   }
+  if (await aiLimitReached(ctx)) return aiLimitResponse();
 
   const parsed = bodySchema.safeParse(await request.json().catch(() => null));
   if (!parsed.success) return NextResponse.json({ error: "Invalid request" }, { status: 400 });

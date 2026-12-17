@@ -154,6 +154,8 @@ function BundleLinks({
   const timeZone = useReaderTimeZone();
   const context: ShareExpiryContext = { trip: { endDate: lastDay(trips) }, timeZone, now };
   const [expiry, setExpiry] = useState<ShareExpiryDraft>(() => defaultShareExpiry(context.trip, timeZone, now));
+  // A traveller's link is their bill unless the owner wants the plans alone.
+  const [prices, setPrices] = useState(true);
 
   const create = (event: React.FormEvent): void => {
     event.preventDefault();
@@ -171,6 +173,7 @@ function BundleLinks({
       const res = await createTripShareBundleAction({
         trips: trips.map((trip) => ({ tripId: trip.id, memberId: person?.memberIds[trip.id] ?? null })),
         inviteeEmail: label || null,
+        ...(person ? { showPrices: prices } : {}),
         expiresAt: target.expiresAt,
       });
       if (!res.success) {
@@ -197,6 +200,17 @@ function BundleLinks({
           </FieldLabel>
           <ShareExpiryField id="trips-share-expiry" value={expiry} onChange={setExpiry} context={context} disabled={creating} />
         </Field>
+        {person && (
+          <div className="rounded-lg border">
+            <OptionRow
+              id="trips-share-prices"
+              label="Prices and payments"
+              hint={prices ? `${person.name.split(" ")[0]}'s part of each thing` : "The itineraries alone"}
+            >
+              <Switch id="trips-share-prices" checked={prices} onCheckedChange={setPrices} disabled={creating} />
+            </OptionRow>
+          </div>
+        )}
         <Field className="gap-1.5">
           <FieldLabel htmlFor="trips-share-email" className="text-xs">
             Label <span className="text-muted-foreground">(optional)</span>
@@ -224,6 +238,12 @@ function BundleLinks({
         <Text variant="small">
           {match ? (
             <>A link for these trips{person ? ` and ${person.name}` : ""} already exists below. Creating makes another.</>
+          ) : person && !prices ? (
+            <>
+              One link to {trips.length === 2 ? "both trips" : `all ${trips.length} trips`}, showing{" "}
+              <span className="font-medium text-foreground">{person.name}&apos;s</span> itineraries without any prices
+              or payments.
+            </>
           ) : person ? (
             <>
               One link to {trips.length === 2 ? "both trips" : `all ${trips.length} trips`}, showing{" "}

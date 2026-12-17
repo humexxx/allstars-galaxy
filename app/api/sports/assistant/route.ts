@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
 
-import { canUseAssistant } from "@/lib/ai/assistant/access";
+import { aiLimitReached, aiLimitResponse, canUseAssistant } from "@/lib/ai/assistant/access";
 import { assistantMessagesSchema, bodyTooLarge, readAssistantBody } from "@/lib/ai/assistant/body";
 import { assistantClient, converse } from "@/lib/ai/assistant/converse";
 import { streamAssistantTurn } from "@/lib/ai/assistant/respond";
@@ -44,6 +44,7 @@ export async function POST(request: Request): Promise<Response> {
   if (!(await canUseAssistant(ctx))) {
     return NextResponse.json({ error: "The sports assistant is not available" }, { status: 403 });
   }
+  if (await aiLimitReached(ctx)) return aiLimitResponse();
 
   const body = await readAssistantBody(request);
   if (body.tooLarge) return bodyTooLarge();

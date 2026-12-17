@@ -27,6 +27,8 @@ let lastClaimAt: Date | null = null;
 const assetQueries: unknown[][] = [];
 const insertedQuotes: Row[] = [];
 const claims: Row[] = [];
+const attempted: unknown[][] = [];
+let attemptAt: Record<string, Date> = {};
 
 const ASSETS: Row[] = [
   { id: ADA, symbol: "ADA", source: "massive", externalId: "X:ADAUSD" },
@@ -58,7 +60,10 @@ vi.mock("@/db", () => ({
           if (getTableName(table) !== "price_assets") throw new Error("unexpected table");
           const asked = paramsOf(where);
           assetQueries.push(asked);
-          return ASSETS.filter((a) => asked.includes(a.id));
+          return ASSETS.filter((a) => asked.includes(a.id)).map((a) => ({
+            ...a,
+            lastAttemptAt: attemptAt[a.id as string] ?? null,
+          }));
         }),
     }),
     insert: (table: PgTable) => ({
@@ -70,6 +75,13 @@ vi.mock("@/db", () => ({
         claims.push(values as Row);
         return { onConflictDoUpdate: () => ({ returning: async () => claimRows }) };
       },
+    }),
+    update: () => ({
+      set: () => ({
+        where: async (predicate: SQL) => {
+          attempted.push(paramsOf(predicate));
+        },
+      }),
     }),
     query: {
       appState: { findFirst: async () => (lastClaimAt ? { updatedAt: lastClaimAt } : undefined) },
@@ -104,6 +116,8 @@ afterEach(() => {
   assetQueries.length = 0;
   insertedQuotes.length = 0;
   claims.length = 0;
+  attempted.length = 0;
+  attemptAt = {};
 });
 
 describe("refreshHeldPrices", () => {
@@ -171,6 +185,31 @@ describe("refreshPrices", () => {
     await refreshPrices({ assetIds: [SPY], massiveCalls: 2 });
 
     expect(vi.mocked(fetchMassivePrices).mock.calls[0][2]).toBe(2);
+  });
+  it("asks about an asset no provider could price after the ones it has not asked about since", async () => {
+    quotes = [{ assetId: ADA, price: "0.2", fetchedAt: new Date("2026-10-18T00:30:00Z") }];
+    // SPY has never had a quote, and was asked about yesterday.
+    attemptAt = { [SPY]: new Date("2026-10-19T00:30:00Z") };
+
+    await refreshPrices({ assetIds: [ADA, SPY] });
+
+    expect(vi.mocked(fetchMassivePrices).mock.calls[0][0].map((a) => a.id)).toEqual([ADA, SPY]);
+  });
+
+  it("notes the assets a provider was asked about, and not the ones it deferred", async () => {
+    quotes = [];
+    vi.mocked(fetchMassivePrices).mockResolvedValueOnce({
+      prices: new Map(),
+      skipped: 1,
+      deferred: [SPY],
+      errors: ["ADA: not found"],
+    });
+
+    await refreshPrices({ assetIds: [ADA, SPY] });
+
+    expect(attempted).toHaveLength(1);
+    expect(attempted[0]).toContain(ADA);
+    expect(attempted[0]).not.toContain(SPY);
   });
 });
 

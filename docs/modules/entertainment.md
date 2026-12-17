@@ -624,6 +624,14 @@ from `new Date()` and hydration-failed every evening west of UTC.
   Payments card follows the same selected traveller the itinerary does, and
   progress is measured against the **low** estimate — the high one would leave
   a fully-settled trip reading as short.
+- **An item can still be a maybe** (2026-12-17, migration 0083:
+  `trip_items.tentative`). It stays on the plan with a dashed *Maybe* badge
+  and what it would add (`+ £400`), and counts in no total, subtotal or
+  share: `listCost` returns zero for it (with the would-be figure in
+  `ItemCost.maybe`), so nothing that adds costs up has to remember. Whoever
+  builds a `splitTrip` input by hand must pass `tentative` along with
+  `currency` and `exchangeRate`. Public links show the badge and no price;
+  the message says "maybe" / "en veremos". The assistant can set it.
 - **A price or a payment can be in another currency than the trip's**
   (2026-12-17, migration 0082: `trip_items.currency` / `exchange_rate`, the
   same pair on `trip_contributions`; both null means the trip's own). The

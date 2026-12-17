@@ -203,6 +203,7 @@ export function TripDetail({
           priceUnit: i.priceUnit,
           currency: i.currency,
           exchangeRate: i.exchangeRate,
+          tentative: i.tentative,
           scheduledOn: i.scheduledOn,
           endsOn: i.endsOn,
           payerIds: i.payerIds,

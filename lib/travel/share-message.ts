@@ -69,6 +69,7 @@ const WORDS = {
     leftShort: "to go",
     seePlan: "The full plan",
     roundTrip: "round trip",
+    maybe: "maybe",
     trips: (n: number, name: string | null) => (name ? `${n} trips for ${name}` : `${n} trips`),
     together: (n: number) => (n === 2 ? "Both trips" : `All ${n} trips`),
     seeAll: "All the plans",
@@ -97,6 +98,7 @@ const WORDS = {
     leftShort: "falta",
     seePlan: "El plan completo",
     roundTrip: "ida y vuelta",
+    maybe: "en veremos",
     trips: (n: number, name: string | null) => (name ? `${n} viajes para ${name}` : `${n} viajes`),
     together: (n: number) => (n === 2 ? "Los 2 viajes" : `Los ${n} viajes`),
     seeAll: "Todos los planes",
@@ -156,6 +158,7 @@ function moneyOf(trip: MessageTrip): { shares: ReturnType<typeof splitTrip>; pai
       priceUnit: i.priceUnit,
       currency: i.currency,
       exchangeRate: i.exchangeRate,
+      tentative: i.tentative,
       scheduledOn: i.scheduledOn,
       endsOn: i.endsOn,
       payerIds: i.payerIds,
@@ -338,6 +341,7 @@ export function tripMessage(trip: MessageTrip, options: TripMessageOptions): str
     let when = itemWhen(item, language);
     if (item.scheduledOn && item.category === "flight" && item.roundTrip) when += ` (${words.roundTrip})`;
     parts.push(when);
+    if (item.tentative) parts.push(words.maybe);
     if (prices && cost) parts.push(money(cost.low, cost.high, trip.currency));
     lines.push(parts.join(" · "));
   }

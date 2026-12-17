@@ -104,3 +104,30 @@ describe("an item priced in another currency", () => {
     expect(ana.owedLow).toBeCloseTo((113 + 2217) * 1.1);
   });
 });
+
+describe("an item that is still a maybe", () => {
+  const maybe = {
+    price: "450.00",
+    priceMax: null,
+    priceUnit: "per_person" as const,
+    scheduledOn: null,
+    endsOn: null,
+    tentative: true,
+    currency: "GBP",
+    exchangeRate: "1.25",
+  };
+
+  it("counts in no total, and still says what it would add", () => {
+    const cost = itemCost(maybe, 2);
+    expect(cost.low).toBe(0);
+    expect(cost.maybe).toEqual({ low: 1125, high: 1125 });
+    expect(tripCost([maybe], 2).high).toBe(0);
+  });
+
+  it("is on nobody's share", () => {
+    const members: SplitMember[] = [{ id: "a", name: "Ana", sharePercent: null }];
+    const [ana] = splitTrip([{ ...maybe, id: "w", title: "Wing walk", payerIds: [] }], members);
+    expect(ana.owedHigh).toBe(0);
+    expect(ana.lines).toHaveLength(0);
+  });
+});

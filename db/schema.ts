@@ -1338,6 +1338,9 @@ export const tripItems = pgTable(
     // the price is unambiguous — with two rows somebody has to decide which
     // one carries the fare and the other reads as free.
     roundTrip: boolean("round_trip").notNull().default(false),
+    // Still a maybe: on the plan, in no total and nobody's share until it is
+    // decided. See `listCost` in lib/travel/pricing.ts.
+    tentative: boolean("tentative").notNull().default(false),
     // Upper end of an estimate. `price` is the low/expected figure and this is
     // optional — an unbooked flight is honestly "$400-600", and forcing a
     // single number would make the trip total look more certain than it is.

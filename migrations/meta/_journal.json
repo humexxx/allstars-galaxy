@@ -582,6 +582,13 @@
       "when": 1797538511969,
       "tag": "0082_famous_whistler",
       "breakpoints": true
+    },
+    {
+      "idx": 83,
+      "version": "7",
+      "when": 1797548894250,
+      "tag": "0083_lyrical_kinsey_walden",
+      "breakpoints": true
     }
   ]
 }

@@ -207,6 +207,7 @@ export function ItemForm({
   const [scheduledOn, setScheduledOn] = useState(item?.scheduledOn ?? defaultDate ?? "");
   const [endsOn, setEndsOn] = useState(item?.endsOn ?? "");
   const [roundTrip, setRoundTrip] = useState(item?.roundTrip ?? false);
+  const [tentative, setTentative] = useState(item?.tentative ?? false);
   const [editingStops, setEditingStops] = useState(false);
   const [priceUnit, setPriceUnit] = useState<TripPriceUnit>(
     item?.priceUnit ?? itemFields(item?.category ?? "activity").defaultPriceUnit
@@ -348,6 +349,7 @@ export function ItemForm({
         fromCode: fromCode.trim() || null,
         toCode: toCode.trim() || null,
         roundTrip,
+        tentative,
         scheduledOn: scheduledOn || null,
         // The field is hidden for categories without a stay (and one-way
         // flights); the old value must not ride along invisibly.
@@ -628,6 +630,22 @@ export function ItemForm({
             </SelectContent>
           </Select>
         </Field>
+        <label
+          htmlFor={`maybe-${item?.id ?? "new"}`}
+          className="col-span-2 flex cursor-pointer items-center gap-2 rounded-md border px-3 py-2 sm:col-span-3"
+        >
+          <Checkbox
+            id={`maybe-${item?.id ?? "new"}`}
+            checked={tentative}
+            onCheckedChange={(v) => setTentative(v === true)}
+          />
+          <span className="text-xs">
+            Still a maybe
+            <span className="ml-1.5 text-muted-foreground">
+              — on the plan, in no total and nobody&apos;s share until you decide.
+            </span>
+          </span>
+        </label>
         <CurrencyFields
           id={`money-${item?.id ?? "new"}`}
           tripCurrency={tripCurrency}

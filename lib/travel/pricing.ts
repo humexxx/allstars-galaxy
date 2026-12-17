@@ -8,6 +8,8 @@ export type PricedItem = {
   /** Set when the price is in another currency than the trip's. */
   currency?: string | null;
   exchangeRate?: string | number | null;
+  /** Still a maybe: it costs nothing until it is decided. */
+  tentative?: boolean;
   scheduledOn: string | null;
   endsOn: string | null;
   /** Who is on it. Empty (or absent) means the whole party. */
@@ -67,6 +69,8 @@ export type ItemCost = {
   ranged: boolean;
   /** What the discounts took off; zero on an item without one. */
   saved: { low: number; high: number };
+  /** What a maybe would cost if it went ahead; absent on anything decided. */
+  maybe?: { low: number; high: number };
 };
 
 /** An item's cost with its discounts taken off: what the trip really pays. */
@@ -91,7 +95,7 @@ export function listCost(item: PricedItem, partySize: number): ItemCost {
   const times = multiplier(item, partySize);
   const rate = rateOf(item);
 
-  return {
+  const cost: ItemCost = {
     unitLow: Number.isFinite(unitLow as number) ? unitLow : null,
     unitHigh: unitHigh !== null && Number.isFinite(unitHigh) ? unitHigh : null,
     rate,
@@ -101,6 +105,11 @@ export function listCost(item: PricedItem, partySize: number): ItemCost {
     ranged: high > low,
     saved: { low: 0, high: 0 },
   };
+  // Zero here, where every total, subtotal and share starts, so nothing that
+  // adds costs up has to remember to leave a maybe out.
+  return item.tentative
+    ? { ...cost, low: 0, high: 0, ranged: false, maybe: { low: cost.low, high: cost.high } }
+    : cost;
 }
 
 export type TripCost = {

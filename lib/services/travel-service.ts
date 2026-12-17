@@ -162,6 +162,7 @@ export function itemRowValues(
     fromCode: data.fromCode ?? null,
     toCode: data.toCode ?? null,
     roundTrip: data.roundTrip ?? false,
+    tentative: data.tentative ?? false,
     priceMax: data.priceMax ?? null,
     priceUnit: data.priceUnit ?? "total",
     endsOn: data.endsOn ?? null,
@@ -1029,7 +1030,7 @@ function toPublicItem(
 ): PublicTripItem {
   let cost: PublicTripItem["cost"] = null;
   let rate: PublicTripItem["rate"] = null;
-  if (pricing && item.price !== null) {
+  if (pricing && item.price !== null && !item.tentative) {
     if ("lines" in pricing) {
       cost = pricing.lines.get(item.id) ?? { low: 0, high: 0 };
     } else {
@@ -1057,6 +1058,7 @@ function toPublicItem(
     fromCode: item.fromCode,
     toCode: item.toCode,
     roundTrip: item.roundTrip,
+    tentative: item.tentative,
     scheduledOn: item.scheduledOn,
     endsOn: item.endsOn,
     stops: item.stops,
@@ -1209,6 +1211,7 @@ function buildScope(
       priceUnit: i.priceUnit,
       currency: i.currency,
       exchangeRate: i.exchangeRate,
+      tentative: i.tentative,
       scheduledOn: i.scheduledOn,
       endsOn: i.endsOn,
       payerIds: i.payerIds,

@@ -519,6 +519,11 @@ function ItemRow({
             >
               {item.title}
             </span>
+            {item.tentative && (
+              <Badge variant="outline" className="ml-2 border-dashed align-middle text-2xs font-normal text-muted-foreground">
+                Maybe
+              </Badge>
+            )}
             {pending && (
               <PendingBadge
                 mark={pending.mark}
@@ -537,7 +542,20 @@ function ItemRow({
               </span>
             )}
           </button>
-          {item.price && (
+          {item.price && cost.maybe && (
+            // What it would add, set apart from the prices that count.
+            <span className="col-start-2 row-start-2 text-right sm:row-span-2 sm:row-start-1">
+              <Mono className="block whitespace-nowrap text-sm text-muted-foreground">
+                + {inOwn(cost.maybe.low, cost.maybe.high)}
+              </Mono>
+              {foreign && (
+                <Mono className="block whitespace-nowrap text-2xs text-muted-foreground">
+                  ≈ {moneyRange(cost.maybe.low, cost.maybe.high, currency)}
+                </Mono>
+              )}
+            </span>
+          )}
+          {item.price && !cost.maybe && (
             <span className="col-start-2 row-start-2 text-right sm:row-span-2 sm:row-start-1">
               {repriced ? (
                 // A soft chip in the proposal's own blue, with which way the

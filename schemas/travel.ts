@@ -103,6 +103,7 @@ export const tripItemBaseSchema = z.object({
   fromCode: z.string().trim().max(60).nullable().optional(),
   toCode: z.string().trim().max(60).nullable().optional(),
   roundTrip: z.boolean().optional(),
+  tentative: z.boolean().optional(),
   price: moneySchema.nullable().optional(),
   priceMax: moneySchema.nullable().optional(),
   priceUnit: tripPriceUnitSchema.optional(),

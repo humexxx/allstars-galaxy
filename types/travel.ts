@@ -152,6 +152,7 @@ export type PublicTripItem = Pick<
   | "fromCode"
   | "toCode"
   | "roundTrip"
+  | "tentative"
   | "scheduledOn"
   | "endsOn"
   | "stops"

@@ -382,6 +382,44 @@ describe("addTripItem", () => {
   });
 });
 
+describe("an item priced in another currency", () => {
+  const input = (over: Record<string, unknown>): Parameters<typeof addTripItem>[2] =>
+    ({ title: "Pass", category: "activity", price: "100.00", ...over }) as unknown as Parameters<typeof addTripItem>[2];
+
+  it("moves the trip's other rows in that currency to the rate it is saved with", async () => {
+    queueSelect([{ userId: USER_ID }]);
+    queueSelect([{ currency: "USD" }]);
+    queueUpdate([]);
+    queueUpdate([]);
+    queueInsert([{ id: "i-new" }]);
+
+    await addTripItem(USER_ID, TRIP_ID, input({ currency: "EUR", exchangeRate: "1.07" }));
+
+    // The trip's items and its payments, before the item itself is written.
+    expect(dbMock.update).toHaveBeenCalledTimes(2);
+    expect(dbMock.insert).toHaveBeenCalledOnce();
+  });
+
+  it("is plain when the currency named is the trip's own", async () => {
+    queueSelect([{ userId: USER_ID }]);
+    queueSelect([{ currency: "USD" }]);
+    queueInsert([{ id: "i-new" }]);
+
+    await addTripItem(USER_ID, TRIP_ID, input({ currency: "USD", exchangeRate: "1" }));
+
+    expect(dbMock.update).not.toHaveBeenCalled();
+  });
+
+  it("refuses a currency that comes with no rate", async () => {
+    queueSelect([{ userId: USER_ID }]);
+
+    await expect(addTripItem(USER_ID, TRIP_ID, input({ currency: "EUR" }))).rejects.toThrow(
+      "Say what one EUR is worth"
+    );
+    expect(dbMock.insert).not.toHaveBeenCalled();
+  });
+});
+
 describe("updateTripItem", () => {
   it("updates the item scoped to the trip after ownership check", async () => {
     queueSelect([{ userId: USER_ID }]);

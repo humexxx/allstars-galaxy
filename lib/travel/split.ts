@@ -158,8 +158,8 @@ export function splitTrip(items: SplitItem[], members: SplitMember[]): MemberSha
     if (item.priceUnit === "per_person") {
       // A per-person price is already one person's cost. Whoever it applies to
       // owes the whole unit price, not a slice of the multiplied total.
-      const low = cost.unitLow ?? 0;
-      const high = cost.unitHigh !== null && cost.unitHigh > low ? cost.unitHigh : low;
+      const low = (cost.unitLow ?? 0) * cost.rate;
+      const high = cost.unitHigh !== null && cost.unitHigh * cost.rate > low ? cost.unitHigh * cost.rate : low;
       const targets = payers.length > 0 ? payers : members.map((m) => m.id);
       // Named payers covering more seats than their own: the item is priced
       // per attendee, so the payers split the attendees' total between them

@@ -1,3 +1,4 @@
+import { paidAmount } from "./currency";
 import { formatTripMoney } from "./format";
 import { itemCost, nightsBetween, tripCost } from "./pricing";
 import { itemConcerns, splitTrip } from "./split";
@@ -162,7 +163,7 @@ function moneyOf(trip: MessageTrip): { shares: ReturnType<typeof splitTrip>; pai
     trip.members.map((m) => ({ id: m.id, name: m.name, sharePercent: m.sharePercent, discountPercent: m.discountPercent }))
   );
   const paidBy = new Map<string, number>();
-  for (const c of trip.contributions) paidBy.set(c.memberId, (paidBy.get(c.memberId) ?? 0) + parseFloat(c.amount));
+  for (const c of trip.contributions) paidBy.set(c.memberId, (paidBy.get(c.memberId) ?? 0) + paidAmount(c));
   return { shares, paidBy };
 }
 

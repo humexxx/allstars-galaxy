@@ -35,7 +35,10 @@ import {
   updateTripContribution,
   deleteTripContribution,
 } from "@/lib/services/travel-service";
+import { lookUpExchangeRate } from "@/lib/services/exchange-rate-service";
 import { recordTripMessageCopy } from "@/lib/services/trip-message-service";
+import { z } from "zod";
+
 import { idSchema } from "@/schemas/common";
 import {
   createTripSchema,
@@ -542,6 +545,21 @@ export async function setTripMembersAction(
 }
 
 // ---------- contributions ----------
+
+const currencyCodeSchema = z.string().regex(/^[A-Z]{3}$/);
+
+/** Today's rate between two currencies, to start the rate field from. */
+export async function suggestExchangeRateAction(
+  from: string,
+  to: string
+): Promise<ActionResult<{ rate: number | null }>> {
+  return safe("travel", async () => {
+    await requireModuleContext("travel");
+    const parsed = z.tuple([currencyCodeSchema, currencyCodeSchema]).safeParse([from, to]);
+    if (!parsed.success) return { success: false, error: "Invalid input" };
+    return { success: true, data: { rate: await lookUpExchangeRate(parsed.data[0], parsed.data[1]) } };
+  });
+}
 
 export async function addTripContributionAction(
   tripId: string,

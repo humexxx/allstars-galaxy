@@ -8,6 +8,7 @@ import { cache } from "react";
 import { and, asc, desc, eq, inArray, isNotNull, isNull, notInArray, sql, type SQL } from "drizzle-orm";
 
 import { db } from "@/db";
+import { paidAmount } from "@/lib/travel/currency";
 import { itemCost } from "@/lib/travel/pricing";
 
 /** `[{ itemId, memberId }]` → `Map<itemId, memberId[]>`, for payers and attendees alike. */
@@ -165,9 +166,45 @@ export function itemRowValues(
     priceUnit: data.priceUnit ?? "total",
     endsOn: data.endsOn ?? null,
     price: data.price ?? null,
+    ...moneyColumns(data),
     scheduledOn: data.scheduledOn ?? null,
     notes: data.notes ?? null,
   };
+}
+
+/** The currency columns of an item or a payment: both null for the trip's own currency. */
+export function moneyColumns(data: {
+  currency?: string | null;
+  exchangeRate?: string | null;
+}): { currency: string | null; exchangeRate: string | null } {
+  if (!data.currency) return { currency: null, exchangeRate: null };
+  if (!data.exchangeRate) throw new Refusal(`Say what one ${data.currency} is worth in the trip's currency`);
+  return { currency: data.currency, exchangeRate: data.exchangeRate };
+}
+
+/**
+ * One rate per currency per trip: a row saved in a currency sets what every
+ * other item and payment of the trip in that currency converts at. An item in
+ * euros and the payment that covers it must not drift apart by the day each
+ * was typed in. A row saved in the trip's own currency is plainly that.
+ */
+async function alignTripRate(
+  exec: typeof db | Tx,
+  tripId: string,
+  money: { currency: string | null; exchangeRate: string | null }
+): Promise<{ currency: string | null; exchangeRate: string | null }> {
+  if (!money.currency || !money.exchangeRate) return { currency: null, exchangeRate: null };
+  const [trip] = await exec.select({ currency: trips.currency }).from(trips).where(eq(trips.id, tripId));
+  if (!trip || trip.currency === money.currency) return { currency: null, exchangeRate: null };
+  await exec
+    .update(tripItems)
+    .set({ exchangeRate: money.exchangeRate })
+    .where(and(eq(tripItems.tripId, tripId), eq(tripItems.currency, money.currency)));
+  await exec
+    .update(tripContributions)
+    .set({ exchangeRate: money.exchangeRate })
+    .where(and(eq(tripContributions.tripId, tripId), eq(tripContributions.currency, money.currency)));
+  return money;
 }
 
 // ---------- trip CRUD ----------
@@ -336,6 +373,7 @@ export async function updateTrip(
   data: UpdateTripData
 ): Promise<Trip> {
   await ensureTripOwnership(data.id, userId);
+  await ensureCurrencyCanChange(data.id, data.currency);
   const [trip] = await db
     .update(trips)
     .set({ ...tripRowValues(data), updatedAt: new Date() })
@@ -345,6 +383,25 @@ export async function updateTrip(
     .returning();
   if (!trip) throw new Error("Trip not found");
   return trip;
+}
+
+/**
+ * Every rate on a trip says what another currency is worth in the trip's, so
+ * the trip's currency cannot change under them.
+ */
+async function ensureCurrencyCanChange(tripId: string, currency: string | undefined): Promise<void> {
+  if (!currency) return;
+  const [trip] = await db.select({ currency: trips.currency }).from(trips).where(eq(trips.id, tripId));
+  if (!trip || trip.currency === currency) return;
+  const [items, payments] = await Promise.all([
+    db.$count(tripItems, and(eq(tripItems.tripId, tripId), isNotNull(tripItems.currency))),
+    db.$count(tripContributions, and(eq(tripContributions.tripId, tripId), isNotNull(tripContributions.currency))),
+  ]);
+  if (items + payments > 0) {
+    throw new Refusal(
+      "This trip has prices or payments in other currencies. Put them in the trip's currency before changing it."
+    );
+  }
 }
 
 export async function deleteTrip(userId: string, tripId: string): Promise<void> {
@@ -451,9 +508,10 @@ export async function addTripItem(
   // the item written and its member lists half-replaced — the item silently
   // becoming everybody's while the user was told the save failed.
   return db.transaction(async (tx) => {
+  const money = await alignTripRate(tx, tripId, moneyColumns(data));
   const [row] = await tx
     .insert(tripItems)
-    .values({ tripId, ...itemRowValues(data), sortOrder: data.sortOrder ?? nextItemOrder(tripId) })
+    .values({ tripId, ...itemRowValues(data), ...money, sortOrder: data.sortOrder ?? nextItemOrder(tripId) })
     .returning();
   // A brand-new row has nothing to clear, so only a named list is worth a
   // round trip here. On update it is unconditional — clearing is meaningful.
@@ -475,9 +533,10 @@ export async function updateTripItem(
 ): Promise<TripItem> {
   await ensureTripOwnership(tripId, userId);
   return db.transaction(async (tx) => {
+  const money = await alignTripRate(tx, tripId, moneyColumns(data));
   const [row] = await tx
     .update(tripItems)
-    .set({ ...itemRowValues(data), sortOrder: data.sortOrder, updatedAt: new Date() })
+    .set({ ...itemRowValues(data), ...money, sortOrder: data.sortOrder, updatedAt: new Date() })
     .where(and(eq(tripItems.id, data.id), eq(tripItems.tripId, tripId)))
     .returning();
   // The item can be gone — deleted in another tab while this dialog was open.
@@ -715,17 +774,21 @@ export async function addTripContribution(
   await ensureTripOwnership(tripId, userId);
   await ensureMemberBelongsToTrip(data.memberId, tripId);
 
-  const [row] = await db
-    .insert(tripContributions)
-    .values({
-      tripId,
-      memberId: data.memberId,
-      amount: data.amount,
-      note: data.note ?? null,
-      paidOn: data.paidOn ?? today,
-    })
-    .returning();
-  return row;
+  return db.transaction(async (tx) => {
+    const money = await alignTripRate(tx, tripId, moneyColumns(data));
+    const [row] = await tx
+      .insert(tripContributions)
+      .values({
+        tripId,
+        memberId: data.memberId,
+        amount: data.amount,
+        ...money,
+        note: data.note ?? null,
+        paidOn: data.paidOn ?? today,
+      })
+      .returning();
+    return row;
+  });
 }
 
 export async function updateTripContribution(
@@ -734,10 +797,12 @@ export async function updateTripContribution(
   data: UpdateTripContributionData
 ): Promise<TripContribution> {
   await ensureTripOwnership(tripId, userId);
+  const money = await alignTripRate(db, tripId, moneyColumns(data));
   const [row] = await db
     .update(tripContributions)
     .set({
       amount: data.amount,
+      ...money,
       note: data.note ?? null,
       // No `?? today` here, unlike the insert: on an update, null means
       // "no date recorded", and defaulting it re-stamped a payment with today
@@ -957,10 +1022,11 @@ function toPublicItem(
       const c = itemCost(item, pricing.partySize);
       cost = { low: c.low, high: c.high };
       if (item.priceUnit !== "total") {
-        const low = c.unitLow ?? 0;
+        // A public page is in the trip's currency throughout.
+        const low = (c.unitLow ?? 0) * c.rate;
         rate = {
           low,
-          high: Math.max(low, c.unitHigh ?? low),
+          high: Math.max(low, (c.unitHigh ?? 0) * c.rate),
           unit: item.priceUnit,
           times: c.times,
         };
@@ -1002,7 +1068,7 @@ type SplitMemberRow = {
 
 type ScopeRows = {
   members: SplitMemberRow[];
-  paidRows: { amount: string }[];
+  paidRows: { amount: string; currency: string | null; exchangeRate: string | null }[];
 };
 
 function toSplitMember(m: SplitMemberRow): SplitMember {
@@ -1077,7 +1143,11 @@ async function loadScopeRows(
   const [members, paidRows] = await Promise.all([
     loadSplitMembers(tripId),
     db
-      .select({ amount: tripContributions.amount })
+      .select({
+        amount: tripContributions.amount,
+        currency: tripContributions.currency,
+        exchangeRate: tripContributions.exchangeRate,
+      })
       .from(tripContributions)
       .where(
         and(
@@ -1140,7 +1210,7 @@ function buildScope(
       memberName: me.name,
       owedLow: mine.owedLow,
       owedHigh: mine.owedHigh,
-      paid: paidRows.reduce((sum, r) => sum + parseFloat(r.amount ?? "0"), 0),
+      paid: paidRows.reduce((sum, r) => sum + paidAmount(r), 0),
     },
     lines: new Map(mine.lines.map((l) => [l.itemId, { low: l.low, high: l.high }])),
   };

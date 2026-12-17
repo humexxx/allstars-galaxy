@@ -63,6 +63,7 @@ import { itemCost } from "@/lib/travel/pricing";
 import { reorderDay, withDayOrder } from "@/lib/travel/reorder";
 import { formatShortDay } from "@/lib/utils/date";
 import { CategoryIcon, categoryMeta } from "@/components/travel/category";
+import { currencyOf, isForeign } from "@/lib/travel/currency";
 import { ItemForm } from "@/components/travel/item-form";
 import { TripPhoto } from "@/components/travel/trip-photo";
 import { readerCost, viewerItems, type ItineraryViewer } from "@/lib/travel/viewer";
@@ -285,10 +286,10 @@ export function TripItinerary({
             {/* Nothing is reserved at the right of a row any more — the row
                 itself is the control — so the subtotal and the prices it adds
                 up share one edge with no spacer to keep in step. */}
-            <div className="flex items-end justify-between gap-2 border-b pb-1">
+            <div className="-mx-2 flex items-baseline justify-between gap-2 rounded-md bg-muted/60 px-3 py-1.5">
               <Heading level="h6" as="h3">{group.label}</Heading>
               {group.high > 0 && (
-                <Mono className="shrink-0 text-xs text-muted-foreground">
+                <Mono className="shrink-0 text-xs font-medium text-muted-foreground">
                   {moneyRange(group.low, group.high, trip.currency)}
                 </Mono>
               )}
@@ -401,6 +402,11 @@ function ItemRow({
   const moved = (field: string): boolean => Boolean(before && pending?.fields.includes(field));
   const meta = categoryMeta(item.category);
   const cost = itemCost(item, partySize);
+  // A price in another currency is read in that currency, as it was paid;
+  // what it comes to in the trip's goes underneath.
+  const foreign = isForeign(item, currency);
+  const own = currencyOf(item, currency);
+  const inOwn = (low: number, high: number): string => moneyRange(low / cost.rate, high / cost.rate, own);
 
   // The row leads with whatever the day subtotal is adding up, or the two
   // disagree on screen and neither can be checked against the other.
@@ -551,11 +557,16 @@ function ItemRow({
                       <span className="sr-only">{mine.high < priceWas.high ? "Down to" : "Up to"}</span>
                     </>
                   )}
-                  {moneyRange(mine.low, mine.high, currency)}
+                  {inOwn(mine.low, mine.high)}
                 </Mono>
               ) : (
-                <Mono className="block whitespace-nowrap text-xs font-medium">
-                  {moneyRange(mine.low, mine.high, currency)}
+                <Mono className="block whitespace-nowrap text-sm font-medium">
+                  {inOwn(mine.low, mine.high)}
+                </Mono>
+              )}
+              {foreign && (
+                <Mono className="block whitespace-nowrap text-2xs text-muted-foreground">
+                  ≈ {moneyRange(mine.low, mine.high, currency)}
                 </Mono>
               )}
               {priceWas && (
@@ -566,14 +577,14 @@ function ItemRow({
               {discount && (
                 <Mono className="block whitespace-nowrap text-2xs text-success">
                   {discount.percent === null ? "" : `${formatDiscount(discount.percent)} off · `}
-                  saves {moneyRange(discount.low, discount.high, currency)}
+                  saves {inOwn(discount.low, discount.high)}
                 </Mono>
               )}
               {viewer ? (
                 // Their share leads, but the booking price is what you would
                 // actually see on the hotel's site, so it stays in view.
                 <Mono className="block whitespace-nowrap text-2xs text-muted-foreground">
-                  of {moneyRange(cost.low, cost.high, currency)}
+                  of {inOwn(cost.low, cost.high)}
                 </Mono>
               ) : (
                 <UnitArithmetic
@@ -581,7 +592,7 @@ function ItemRow({
                   high={cost.unitHigh ?? 0}
                   unit={item.priceUnit}
                   times={cost.times}
-                  currency={currency}
+                  currency={own}
                 />
               )}
             </span>

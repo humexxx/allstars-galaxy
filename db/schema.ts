@@ -423,6 +423,10 @@ export const tripContributions = pgTable(
       .notNull()
       .references(() => tripMembers.id, { onDelete: "cascade" }),
     amount: numeric("amount", { precision: 20, scale: 2 }).notNull(),
+    // Set only for a payment made in another currency than the trip's; see
+    // lib/travel/currency.ts.
+    currency: text("currency"),
+    exchangeRate: numeric("exchange_rate", { precision: 18, scale: 8 }),
     note: text("note"),
     paidOn: date("paid_on"),
     createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
@@ -1339,9 +1343,13 @@ export const tripItems = pgTable(
     // single number would make the trip total look more certain than it is.
     priceMax: numeric("price_max", { precision: 20, scale: 2 }),
     priceUnit: tripPriceUnitEnum("price_unit").notNull().default("total"),
-    // Optional price. Null = "not estimated yet". Currency lives on the parent
-    // trip — multi-currency itineraries are out of scope for v1.
+    // Optional price. Null = "not estimated yet".
     price: numeric("price", { precision: 20, scale: 2 }),
+    // The currency `price` and `priceMax` are in when it is not the trip's,
+    // and what one unit of it is worth in the trip's. Null is the trip's own
+    // currency. See lib/travel/currency.ts.
+    currency: text("currency"),
+    exchangeRate: numeric("exchange_rate", { precision: 18, scale: 8 }),
     // Calendar day this item happens on (date-only, matches trips date columns).
     // Allows grouping by day in the UI without timezone math.
     // An activity can span days — a week-long cruise is one activity, not

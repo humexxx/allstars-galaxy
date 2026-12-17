@@ -42,6 +42,47 @@ function renderCard(selected: string | null) {
   );
 }
 
+describe("a payment in another currency", () => {
+  it("reads in the currency it was paid in and counts at the trip's rate", () => {
+    render(
+      <TripPayments
+        tripId="t1"
+        currency="USD"
+        travellers={TRAVELLERS}
+        contributions={[paid({ amount: "113.00", currency: "EUR", exchangeRate: "1.10000000" })]}
+        selected="b"
+      />
+    );
+
+    expect(screen.getByText("€113")).toBeInTheDocument();
+    expect(screen.getByText("≈ $124.30")).toBeInTheDocument();
+    // The headline is the trip's money.
+    expect(screen.getByText("$124.30")).toBeInTheDocument();
+  });
+});
+
+describe("who has paid what", () => {
+  it("lists each traveller's standing while nobody is singled out, and selects on a click", () => {
+    const onSelect = vi.fn();
+    render(
+      <TripPayments
+        tripId="t1"
+        currency="USD"
+        travellers={[...TRAVELLERS, { id: "x", name: "Guest", isYou: false, owedLow: 0, owedHigh: 0 }]}
+        contributions={CONTRIBUTIONS}
+        selected={null}
+        onSelect={onSelect}
+      />
+    );
+
+    const list = screen.getByRole("list", { name: "Paid by traveller" });
+    // Somebody who owes nothing and paid nothing has no line.
+    expect(within(list).getAllByRole("button")).toHaveLength(2);
+    fireEvent.click(within(list).getByRole("button", { name: /Bruno/ }));
+    expect(onSelect).toHaveBeenCalledWith("b");
+  });
+});
+
 describe("TripPayments", () => {
   it("adds up everybody when nobody is selected", () => {
     renderCard(null);

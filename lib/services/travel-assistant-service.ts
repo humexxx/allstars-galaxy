@@ -806,7 +806,7 @@ async function runChanges(
           title: await paymentTitle(tx, payment, trip.currency),
           detail:
             current.amount !== payment.amount
-              ? `Was ${moneyRange(Number(current.amount), Number(current.amount), trip.currency)}`
+              ? `Was ${moneyRange(Number(current.amount), Number(current.amount), current.currency || trip.currency)}`
               : paymentDetail(payment),
           tripId: trip.id,
           entityId: payment.id,
@@ -1288,7 +1288,7 @@ async function paymentTitle(tx: Tx, p: ContributionRow, currency: string): Promi
     .from(tripMembers)
     .where(eq(tripMembers.id, p.memberId));
   const amount = Number(p.amount);
-  return `${member?.name ?? "Someone"} paid ${moneyRange(amount, amount, currency)}`;
+  return `${member?.name ?? "Someone"} paid ${moneyRange(amount, amount, p.currency || currency)}`;
 }
 
 function paymentDetail(p: ContributionRow): string {
@@ -1455,6 +1455,9 @@ function itemInput(i: ItemRow): Record<string, unknown> {
     price: i.price,
     priceMax: i.priceMax,
     priceUnit: i.priceUnit,
+    // Not the assistant's to change, and not to lose on an edit of anything else.
+    currency: i.currency,
+    exchangeRate: i.exchangeRate,
     scheduledOn: i.scheduledOn,
     endsOn: i.endsOn,
     notes: i.notes,
@@ -1470,7 +1473,11 @@ function tripDetail(t: Pick<TripRow, "startDate" | "endDate" | "destination">): 
   return t.destination ? `${dates} · ${t.destination}` : dates;
 }
 
-function itemPrice(i: Pick<ItemRow, "price" | "priceMax" | "priceUnit">, currency: string): string | null {
+function itemPrice(
+  i: Pick<ItemRow, "price" | "priceMax" | "priceUnit"> & { currency?: string | null },
+  tripCurrency: string
+): string | null {
+  const currency = i.currency || tripCurrency;
   if (i.price === null) return null;
   const low = Number(i.price);
   const high = i.priceMax === null ? low : Number(i.priceMax);

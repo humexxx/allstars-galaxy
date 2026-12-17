@@ -5,8 +5,7 @@ import {
   createTripShareSchema,
   tripItemSchema,
   updateTripItemSchema,
-  updateTripShareExpirySchema,
-} from "./travel";
+  updateTripShareExpirySchema, tripContributionSchema } from "./travel";
 
 describe("a backwards date range", () => {
   const base = {
@@ -117,5 +116,21 @@ describe("a share link's expiry", () => {
     expect(
       updateTripShareExpirySchema.safeParse({ shareId: "s-1", expiresAt: null }).success
     ).toBe(false);
+  });
+});
+
+describe("money in another currency", () => {
+  const payment = { memberId: "7b5a4c0e-3f0f-4d0b-9a50-2f6c5a1e8d11", amount: "113.00" };
+
+  it("takes a currency with what it is worth", () => {
+    expect(tripContributionSchema.safeParse({ ...payment, currency: "EUR", exchangeRate: "1.0692" }).success).toBe(true);
+    expect(tripContributionSchema.safeParse(payment).success).toBe(true);
+  });
+
+  it("refuses a currency that is not a code and a rate that is not a positive number", () => {
+    expect(tripContributionSchema.safeParse({ ...payment, currency: "euro", exchangeRate: "1.07" }).success).toBe(false);
+    expect(tripContributionSchema.safeParse({ ...payment, currency: "EUR", exchangeRate: "0" }).success).toBe(false);
+    expect(tripContributionSchema.safeParse({ ...payment, currency: "EUR", exchangeRate: "-1" }).success).toBe(false);
+    expect(tripContributionSchema.safeParse({ ...payment, currency: "EUR", exchangeRate: "1,07" }).success).toBe(false);
   });
 });

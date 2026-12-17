@@ -1,5 +1,21 @@
 # Changelog
 
+## [0.27.0](https://github.com/humexxx/allstars-galaxy/compare/v0.26.2...v0.27.0) (2026-12-17)
+
+
+### Features
+
+* **travel:** share a traveller's link without prices ([405c2f6](https://github.com/humexxx/allstars-galaxy/commit/405c2f63cc35f1d866fb7b2314a3e731b79ec048))
+
+
+### Bug Fixes
+
+* **finance:** never claim an unexpected failure left a change unsaved ([78434ba](https://github.com/humexxx/allstars-galaxy/commit/78434bab8057af2fe60baabc2efdf3cb9c9c5cd9))
+* **finance:** say what was saved when a plan proposal stops part-way ([39e6b82](https://github.com/humexxx/allstars-galaxy/commit/39e6b82299ce54168e529e2b951bfcafef1e9973))
+* **portal:** hold a granted account to a daily AI spend ([1dd1497](https://github.com/humexxx/allstars-galaxy/commit/1dd1497eec1770c3f0cd07a4c1026a1fc932f5dc))
+* **portfolio:** refuse a lost reject, stop unpriceable assets heading every price run ([1e5f8b2](https://github.com/humexxx/allstars-galaxy/commit/1e5f8b2a2a5bb6b482d2b7c8eacf5f1d3bea6600))
+* security upgrades, honest partial saves, AI spend limit; traveller links without prices ([4b4dba5](https://github.com/humexxx/allstars-galaxy/commit/4b4dba5f9474f7629e3f86fd51b759e992cd40ed))
+
 ## [0.26.2](https://github.com/humexxx/allstars-galaxy/compare/v0.26.1...v0.26.2) (2026-12-15)
 
 

@@ -269,3 +269,40 @@ describe("TripSharePanel — expired links", () => {
     expect(screen.getByRole("button", { name: /^Delete the record/ })).toBeInTheDocument();
   });
 });
+
+describe("TripSharePanel — what a traveller's link shows", () => {
+  const withAna = (): TripWithRelations =>
+    trip({ members: [{ id: "ana", name: "Ana Ruiz" }] } as unknown as Partial<TripWithRelations>);
+
+  it("asks nothing about prices for a link to the whole trip, which never has them", async () => {
+    renderPanel(withAna());
+    expect(screen.queryByRole("switch", { name: "Prices and payments" })).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Create" }));
+    await waitFor(() => expect(createTripShareAction).toHaveBeenCalled());
+    expect(vi.mocked(createTripShareAction).mock.calls[0][1]).not.toHaveProperty("showPrices");
+  });
+
+  it("makes a traveller's link their bill, or the itinerary alone when switched off", async () => {
+    renderPanel(withAna());
+    choose(screen.getByLabelText("Who is this link for?"), "Ana Ruiz");
+    fireEvent.click(screen.getByRole("button", { name: "For Ana" }));
+    await waitFor(() =>
+      expect(createTripShareAction).toHaveBeenLastCalledWith(
+        TRIP_ID,
+        expect.objectContaining({ memberId: "ana", showPrices: true })
+      )
+    );
+
+    // The form is held while the first link is being made.
+    await waitFor(() => expect(screen.getByRole("switch", { name: "Prices and payments" })).toBeEnabled());
+    fireEvent.click(screen.getByRole("switch", { name: "Prices and payments" }));
+    expect(screen.getByText(/itinerary without any prices or payments/)).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "For Ana" }));
+    await waitFor(() =>
+      expect(createTripShareAction).toHaveBeenLastCalledWith(
+        TRIP_ID,
+        expect.objectContaining({ memberId: "ana", showPrices: false })
+      )
+    );
+  });
+});

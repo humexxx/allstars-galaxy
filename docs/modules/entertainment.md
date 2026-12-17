@@ -625,7 +625,12 @@ from `new Date()` and hydration-failed every evening west of UTC.
   progress is measured against the **low** estimate — the high one would leave
   a fully-settled trip reading as short.
 - **A share link can be scoped to one traveller** (`trip_shares.member_id`,
-  `ON DELETE SET NULL`). The split is computed server-side in `buildScope` and
+  `ON DELETE SET NULL`). Its form has a **Prices and payments** switch
+  (2026-12-17, on by default; also on the several-trips link, where
+  `createTripShareBundleSchema` takes `showPrices`): off, the link is that
+  traveller's itinerary alone — their items, no figures, no payments. The
+  message's "End with the link" only offers a link that shows what the message
+  shows: a message without the money never closes with a link that has it. The split is computed server-side in `buildScope` and
   only that traveller's figures cross the boundary: every member is needed to
   work out the split, but sending the member list to the page and filtering
   there would put the other travellers in the payload of a link created to hide

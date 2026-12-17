@@ -57,6 +57,10 @@ describe("formatRate", () => {
     // One colón, one peso: four decimals of these would be a fifth off.
     expect(formatRate(0.00211032)).toBe("0.00211032");
     expect(formatRate(0.00024)).toBe("0.00024");
+    // Never more decimals than a saved rate takes, never an exponent.
+    expect(formatRate(0.000720772668)).toBe("0.00072077");
+    expect(formatRate(1 / 25432.5)).toBe("0.00003932");
+    expect(formatRate(100)).toBe("100");
   });
 });
 

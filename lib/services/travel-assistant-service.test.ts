@@ -584,6 +584,8 @@ describe("undoTravelChanges", () => {
 
     it("refuses once the row was edited after the Apply, rather than overwrite the edit", async () => {
       const token = await renameReceipt();
+      // The currency guard reads the trip first: same currency, nothing to refuse.
+      selects.push([{ currency: tripRow().currency }]);
       // The conditional update matches nothing; the trip is still there.
       selects.push([{ id: TRIP }]);
       await expect(undoTravelChanges(USER, token)).rejects.toThrow(

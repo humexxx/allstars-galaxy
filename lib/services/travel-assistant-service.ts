@@ -924,6 +924,9 @@ async function runUndo(tx: Tx, userId: string, op: UndoOp): Promise<void> {
     case "restore_trip": {
       const before = revive(op.trip);
       if (!op.appliedAt) throw changedSince(`"${op.trip.title}"`);
+      // Rows in another currency added since carry rates into the currency
+      // the trip has now; it cannot go back under them.
+      await ensureCurrencyCanChange(tx, before.id, before.currency);
       const [row] = await tx
         .update(trips)
         .set({
@@ -999,9 +1002,12 @@ async function runUndo(tx: Tx, userId: string, op: UndoOp): Promise<void> {
           fromCode: before.fromCode,
           toCode: before.toCode,
           roundTrip: before.roundTrip,
+          tentative: before.tentative,
           price: before.price,
           priceMax: before.priceMax,
           priceUnit: before.priceUnit,
+          currency: before.currency,
+          exchangeRate: before.exchangeRate,
           scheduledOn: before.scheduledOn,
           endsOn: before.endsOn,
           notes: before.notes,
@@ -1524,6 +1530,7 @@ function itemDiff(before: ItemRow, after: ItemRow, currency: string): string {
   if (before.fromCode !== after.fromCode || before.toCode !== after.toCode || before.roundTrip !== after.roundTrip) {
     parts.push("Route");
   }
+  if (before.tentative !== after.tentative) parts.push(after.tentative ? "Now a maybe" : "Decided");
   if (before.notes !== after.notes) parts.push("Notes");
   if (before.link !== after.link) parts.push("Link");
   return parts.join(" · ") || "Travellers";

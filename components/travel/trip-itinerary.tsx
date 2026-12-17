@@ -553,6 +553,10 @@ function ItemRow({
                   ≈ {moneyRange(cost.maybe.low, cost.maybe.high, currency)}
                 </Mono>
               )}
+              {/* Nobody's share is worked out for something undecided. */}
+              {viewer && (
+                <Mono className="block whitespace-nowrap text-2xs text-muted-foreground">for everybody</Mono>
+              )}
             </span>
           )}
           {item.price && !cost.maybe && (

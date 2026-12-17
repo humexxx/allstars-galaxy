@@ -15,7 +15,7 @@ import {
 import { Spinner } from "@/components/ui/spinner";
 import { Mono } from "@/components/ui/typography";
 import { suggestExchangeRateAction } from "@/app/actions/travel";
-import { COMMON_CURRENCIES, formatRate } from "@/lib/travel/currency";
+import { COMMON_CURRENCIES, formatRate, plainRate } from "@/lib/travel/currency";
 
 /** The rate each other currency already has on the open trip. */
 const TripRatesContext = createContext<Record<string, number>>({});
@@ -47,7 +47,7 @@ export function initialMoneyChoice(
 ): MoneyChoice {
   return row?.currency
     ? // The stored rate itself: reopening a row must not round what saving it writes to every other.
-      { currency: row.currency, rate: String(Number(row.exchangeRate ?? 1)) }
+      { currency: row.currency, rate: plainRate(Number(row.exchangeRate ?? 1)) }
     : { currency: tripCurrency, rate: "" };
 }
 
@@ -116,7 +116,7 @@ export function CurrencyFields({
     current.current = { currency, typed: false };
     setTyped(false);
     if (currency === tripCurrency) return onChange({ currency, rate: "" });
-    if (known[currency]) return onChange({ currency, rate: String(known[currency]) });
+    if (known[currency]) return onChange({ currency, rate: plainRate(known[currency]) });
     onChange({ currency, rate: "" });
     startLookup(async () => {
       const res = await suggestExchangeRateAction(currency, tripCurrency);

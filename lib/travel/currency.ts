@@ -48,5 +48,10 @@ export const COMMON_CURRENCIES = ["USD", "EUR", "GBP", "CRC", "MXN", "CAD", "CHF
  * four decimals of that is a rate a fifth off.
  */
 export function formatRate(rate: number): string {
-  return String(Number(rate.toPrecision(6)));
+  return plainRate(Number(rate.toPrecision(6)));
+}
+
+/** A rate in plain digits, within the eight decimals a saved rate can have. */
+export function plainRate(rate: number): string {
+  return rate.toFixed(8).replace(/\.?0+$/, "");
 }

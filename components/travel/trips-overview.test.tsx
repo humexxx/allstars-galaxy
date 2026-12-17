@@ -134,6 +134,21 @@ describe("TripsCalendar", () => {
 });
 
 describe("TripsOverview", () => {
+  it("says on a trip's card how much of it is paid", () => {
+    render(
+      <TripsOverview
+        trips={[CHARLOTTE, ORLANDO]}
+        today="2027-01-05"
+        progress={{ [CHARLOTTE.id]: { low: 4000, high: 4500, paid: 1000 } }}
+      />
+    );
+    const bar = screen.getByRole("progressbar", { name: `${CHARLOTTE.title}: paid so far` });
+    expect(bar).toBeInTheDocument();
+    expect(bar.parentElement).toHaveTextContent(/1[,.]?000.*paid.*4[,.]?000/);
+    // A trip with nothing priced carries no bar.
+    expect(screen.getAllByRole("progressbar")).toHaveLength(1);
+  });
+
   it("puts the List / Calendar switch and the one New trip in the header", () => {
     render(<TripsOverview trips={[CHARLOTTE, ORLANDO]} today="2027-01-05" />);
     const header = screen.getByRole("banner");

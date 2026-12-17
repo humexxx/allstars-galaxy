@@ -344,4 +344,35 @@ describe("applyPlanChanges", () => {
       })
     ).rejects.toThrow("Saved the first 1 change, then stopped at changes.1 (update_debt): That debt is gone");
   });
+
+  it("says what was saved when a later write fails for a reason of its own", async () => {
+    const logged = vi.spyOn(console, "error").mockImplementation(() => {});
+    vi.mocked(updateDebtOperation).mockRejectedValueOnce(new Error("connection lost"));
+    const attempt = applyPlanChanges(c, {
+      summary: "Two steps",
+      changes: [
+        { op: "update_plan", planId: PLAN, settings: { name: "Renamed" } },
+        { op: "update_debt", planId: PLAN, debtId: DEBT, changes: { monthlyPayment: 900 } },
+      ],
+    });
+    await expect(attempt).rejects.toBeInstanceOf(PlanChangeError);
+    await expect(attempt).rejects.toThrow(
+      "Saved the first 1 change, then stopped at changes.1 (update_debt), which may or may not have been saved."
+    );
+    logged.mockRestore();
+  });
+
+  it("does not claim a first write that failed unexpectedly left nothing behind", async () => {
+    const logged = vi.spyOn(console, "error").mockImplementation(() => {});
+    vi.mocked(updatePlanOperation).mockRejectedValueOnce(new Error("connection lost"));
+    const attempt = applyPlanChanges(c, {
+      summary: "One step",
+      changes: [{ op: "update_plan", planId: PLAN, settings: { name: "Renamed" } }],
+    });
+    await expect(attempt).rejects.toBeInstanceOf(PlanChangeError);
+    await expect(attempt).rejects.toThrow(
+      "Stopped at changes.0 (update_plan), which may or may not have been saved. Look at your plans before applying this again."
+    );
+    logged.mockRestore();
+  });
 });

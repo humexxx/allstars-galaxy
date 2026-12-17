@@ -244,6 +244,7 @@ export async function fetchMassivePrices(
     return {
       prices: new Map(),
       skipped: assets.length,
+      deferred: assets.map((a) => a.id),
       errors: assets.length > 0 ? ["MASSIVE_API_KEY is not set"] : [],
     };
   }
@@ -255,6 +256,7 @@ export async function fetchMassivePrices(
     return {
       prices,
       skipped: assets.length,
+      deferred: assets.map((a) => a.id),
       errors: assets.length > 0 ? [deferredMessage(assets.length)] : [],
     };
   }
@@ -294,7 +296,7 @@ export async function fetchMassivePrices(
 
   if (overflow > 0) errors.push(deferredMessage(overflow));
 
-  return { prices, skipped: overflow, errors };
+  return { prices, skipped: overflow, deferred: rest.slice(budget).map((a) => a.id), errors };
 }
 
 function deferredMessage(count: number): string {

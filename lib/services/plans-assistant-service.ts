@@ -669,14 +669,21 @@ export async function applyPlanChanges(
     try {
       await applyChange(at, change);
     } catch (err) {
-      if (err instanceof PlanOperationError) {
+      const refused = err instanceof PlanOperationError;
+      // An operation can fail after its own write (the re-read of a copy,
+      // the impersonation log), so an unexpected failure never claims the
+      // change was not saved: reported as a plain failure, a retry would
+      // write it, and every change before it, twice.
+      if (!refused) console.error(`[plans-assistant] changes.${i} (${change.op}) failed:`, err);
+      const saved = i === 0 ? "" : `Saved the first ${i} change${i === 1 ? "" : "s"}, then stopped`;
+      if (refused) {
         throw new PlanChangeError(
-          i === 0
-            ? `Nothing was saved: ${err.message}`
-            : `Saved the first ${i} change${i === 1 ? "" : "s"}, then stopped at changes.${i} (${change.op}): ${err.message}`
+          i === 0 ? `Nothing was saved: ${err.message}` : `${saved} at changes.${i} (${change.op}): ${err.message}`
         );
       }
-      throw err;
+      throw new PlanChangeError(
+        `${i === 0 ? "Stopped" : saved} at changes.${i} (${change.op}), which may or may not have been saved. Look at your plans before applying this again.`
+      );
     }
   }
   return { lines: w.lines, createdPlans };

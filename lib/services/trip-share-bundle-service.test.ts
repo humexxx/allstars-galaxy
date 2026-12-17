@@ -68,6 +68,15 @@ describe("createTripShareBundle", () => {
     expect(tokens.size).toBe(3);
   });
 
+  it("leaves the money off a traveller's link when the owner asks for the plans alone", async () => {
+    selectQueue.push([{ id: "t1" }, { id: "t2" }], [{ id: "m1", tripId: "t1" }, { id: "m2", tripId: "t2" }]);
+    await createTripShareBundle(USER, { ...data, showPrices: false });
+    expect(inserted).toEqual([
+      expect.objectContaining({ memberId: "m1", showPrices: false }),
+      expect.objectContaining({ memberId: "m2", showPrices: false }),
+    ]);
+  });
+
   it("keeps the money off a link to the trips whole", async () => {
     selectQueue.push([{ id: "t1" }, { id: "t2" }]);
     await createTripShareBundle(USER, { trips: data.trips.map((t) => ({ ...t, memberId: null })) });

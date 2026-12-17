@@ -186,7 +186,7 @@ export async function rejectTransactionById(
     throw new Refusal("Transaction is no longer pending");
   }
 
-  await db
+  const rejected = await db
     .update(transactions)
     .set({
       status: "rejected",
@@ -194,7 +194,9 @@ export async function rejectTransactionById(
       rejectedBy: adminId,
       updatedAt: new Date(),
     })
-    .where(and(eq(transactions.id, transactionId), eq(transactions.status, "pending")));
+    .where(and(eq(transactions.id, transactionId), eq(transactions.status, "pending")))
+    .returning({ id: transactions.id });
+  if (rejected.length === 0) throw new Refusal("Transaction is no longer pending");
 
   return { portfolioId: transaction.portfolioId };
 }

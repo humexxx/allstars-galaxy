@@ -237,6 +237,8 @@ export const createTripShareBundleSchema = z.object({
     .max(MAX_BUNDLE_TRIPS, `Pick up to ${MAX_BUNDLE_TRIPS} trips`)
     .refine((list) => new Set(list.map((t) => t.tripId)).size === list.length, "A trip is listed twice"),
   inviteeEmail: z.email().max(200).nullable().optional(),
+  /** As on a single link: what a traveller's link may show. Unset is their bill. */
+  showPrices: z.boolean().optional(),
   expiresAt: shareExpirySchema.optional(),
 });
 

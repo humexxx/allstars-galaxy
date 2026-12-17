@@ -15,6 +15,8 @@ import {
 } from "@/components/ui/input-group";
 import { Mono, Text } from "@/components/ui/typography";
 import { Spinner } from "@/components/ui/spinner";
+import { Switch } from "@/components/ui/switch";
+import { OptionRow } from "@/components/travel/message-option-row";
 import { Badge } from "@/components/ui/badge";
 import { Field, FieldLabel } from "@/components/ui/field";
 import {
@@ -85,6 +87,8 @@ export function TripSharePanel({
   // button — but changing your mind no longer means closing this first.
   const [scopeId, setScopeId] = useState<string>(scopeToMemberId ?? EVERYONE);
   const scopeName = trip.members.find((m) => m.id === scopeId)?.name ?? null;
+  // A traveller's link is their bill unless the owner wants the plan alone.
+  const [prices, setPrices] = useState(true);
 
   // Snapshot "now" once per mount: render-pure, and every row agrees on what
   // has passed. A link that runs out while the dialog is open stays listed
@@ -118,6 +122,7 @@ export function TripSharePanel({
       const res = await createTripShareAction(trip.id, {
         inviteeEmail: trimmed || null,
         memberId: scopeId === EVERYONE ? null : scopeId,
+        ...(scopeId === EVERYONE ? {} : { showPrices: prices }),
         expiresAt: target.expiresAt,
       });
       if (!res.success) {
@@ -195,6 +200,18 @@ export function TripSharePanel({
           />
         </Field>
 
+        {scopeName && (
+          <div className="rounded-lg border">
+            <OptionRow
+              id="share-prices"
+              label="Prices and payments"
+              hint={prices ? `${scopeName.split(" ")[0]}'s part of each thing` : "The itinerary alone"}
+            >
+              <Switch id="share-prices" checked={prices} onCheckedChange={setPrices} disabled={creating} />
+            </OptionRow>
+          </div>
+        )}
+
         <Field className="gap-1.5">
           <FieldLabel htmlFor="share-email" className="text-xs">
             Label <span className="text-muted-foreground">(optional)</span>
@@ -224,7 +241,13 @@ export function TripSharePanel({
         {/* Said before the click, not after: which traveller a link exposes is
             not something to discover from the result. */}
         <Text variant="small">
-          {scopeName ? (
+          {scopeName && !prices ? (
+            <>
+              This link shows{" "}
+              <span className="font-medium text-foreground">{scopeName}&apos;s</span>{" "}
+              itinerary without any prices or payments.
+            </>
+          ) : scopeName ? (
             <>
               This link shows{" "}
               <span className="font-medium text-foreground">{scopeName}&apos;s</span>{" "}

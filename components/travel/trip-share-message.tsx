@@ -63,11 +63,13 @@ export function TripShareMessage({
   const who = trip.members.find((m) => m.id === memberId)?.name ?? null;
   // A live link made for the same reader: the message can close with it.
   const link = useMemo(() => {
-    const share = trip.shares.find(
+    const live = trip.shares.filter(
       (s) => s.revokedAt === null && (s.expiresAt === null || new Date(s.expiresAt).getTime() > now) && s.memberId === memberId
     );
+    // A message without the money never closes with a link that shows it.
+    const share = prices ? (live.find((s) => s.showPrices) ?? live[0]) : live.find((s) => !s.showPrices);
     return share ? `${baseUrl.replace(/\/$/, "")}/trips/${share.token}` : null;
-  }, [trip.shares, memberId, baseUrl, now]);
+  }, [trip.shares, memberId, baseUrl, now, prices]);
 
   // The page's copy, not a fresh one: copying does not move it, so the changes
   // stay in the text while the same message goes to a second chat.
@@ -171,7 +173,7 @@ export function TripShareMessage({
         <OptionRow
           id="message-link"
           label="End with the link"
-          hint={link ? "The one that opens this trip" : "Create one in the Link tab first"}
+          hint={link ? "The one that opens this trip" : prices ? "Create one in the Link tab first" : "Create one without prices in the Link tab first"}
         >
           <Switch
             id="message-link"

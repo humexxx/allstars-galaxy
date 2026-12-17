@@ -125,6 +125,8 @@ describe("fetchMassivePrices", () => {
     expect(fetchMock).toHaveBeenCalledTimes(5);
     expect(result.prices.size).toBe(5);
     expect(result.skipped).toBe(2);
+    // Named, so the caller does not note them as asked about.
+    expect(result.deferred).toEqual(["a-5", "a-6"]);
     expect(result.errors.join(" ")).toContain("rate limit");
   });
 
@@ -144,6 +146,7 @@ describe("fetchMassivePrices", () => {
 
     expect(fetchMock).not.toHaveBeenCalled();
     expect(result.skipped).toBe(1);
+    expect(result.deferred).toEqual([ADA.id]);
     expect(result.errors).toEqual(["MASSIVE_API_KEY is not set"]);
   });
 
@@ -174,6 +177,7 @@ describe("fetchMassivePrices", () => {
 
     expect(fetchMock).not.toHaveBeenCalled();
     expect(result.skipped).toBe(2);
+    expect(result.deferred).toEqual([ADA.id, SPX.id]);
     expect(result.errors.join(" ")).toContain("rate limit");
   });
 });

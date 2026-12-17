@@ -85,6 +85,14 @@ export const AI_MODEL_IDS = AI_MODELS.map((m) => m.id) as [string, ...string[]];
 /** What the plan's API credit gives each month (Max 5x). */
 export const MONTHLY_AI_CREDIT_USD = 100;
 
+/**
+ * What one granted account may spend in any 24 hours. The credit is the
+ * owner's and each request can run to several model calls, so a granted
+ * account (or a stolen session of one) gets a ceiling. Admins are not held
+ * to it.
+ */
+export const DAILY_AI_LIMIT_USD = 5;
+
 export function aiModel(id: string | null | undefined): AiModel {
   return (
     AI_MODELS.find((m) => m.id === id) ?? AI_MODELS.find((m) => m.id === DEFAULT_AI_MODEL) ?? AI_MODELS[0]

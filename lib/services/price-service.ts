@@ -67,13 +67,14 @@ export async function refreshPrices(
     return { fetched: 0, skipped, errors: [] };
   }
 
-  // Stalest first. It only changes the outcome when a provider has to defer
-  // work under a rate limit, but then it is what stops the same assets being
-  // starved every single run.
+  // Stalest first, by when it was last asked about, not last answered: an
+  // asset no provider can price would otherwise head every run. It only
+  // changes the outcome when a provider has to defer work under a rate limit,
+  // but then it is what stops the same assets being starved every single run.
   const lastSeen = await latestQuoteTimes(priceable.map((a) => a.id));
-  const ordered = [...priceable].sort(
-    (a, b) => (lastSeen.get(a.id) ?? 0) - (lastSeen.get(b.id) ?? 0)
-  );
+  const lastTouched = (a: (typeof priceable)[number]): number =>
+    Math.max(lastSeen.get(a.id) ?? 0, a.lastAttemptAt?.getTime() ?? 0);
+  const ordered = [...priceable].sort((a, b) => lastTouched(a) - lastTouched(b));
 
   const bySource = new Map<string, PriceableAsset[]>();
   for (const a of ordered) {
@@ -98,6 +99,15 @@ export async function refreshPrices(
 
     skipped += result.skipped;
     errors.push(...result.errors);
+
+    const deferred = new Set(result.deferred);
+    const asked = list.filter((a) => !deferred.has(a.id)).map((a) => a.id);
+    if (asked.length > 0) {
+      await db
+        .update(priceAssets)
+        .set({ lastAttemptAt: new Date() })
+        .where(inArray(priceAssets.id, asked));
+    }
 
     const rows = [...result.prices].map(([assetId, price]) => ({
       assetId,

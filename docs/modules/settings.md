@@ -1,7 +1,7 @@
 # Settings
 
 > **Status:** Active
-> **Last reviewed:** 2026-12-09
+> **Last reviewed:** 2026-12-16
 
 ## Overview
 Personal portal preferences. Appearance holds the decorative module mascot (a
@@ -26,7 +26,7 @@ Road Paths, playing the sport on screen on Sports, reading a map on Travel.
 
 ## Services — `/lib/services/`
 - `user-preferences-service.ts` — `getUserPreferences` (returns defaults when the user has no row) / `setShowContextAvatar` / `setMascotCharacter` (upserts; a stored character the app no longer knows reads as the default)
-- `ai-service.ts` — `getAiSettings` (defaults when there is no row; a retired model reads as the default, `DEFAULT_AI_MODEL`: Claude Haiku 5.5 since 2026-12-09; a call answered by a model outside the list is priced at the dearest rates, `aiRates`), `updateAiSettings` (upsert of the one row), `recordAiUsage` (one Claude call's tokens and cost), `getAiUsageSummary(timeZone, today)` (today and the last six calendar months, reader's zone)
+- `ai-service.ts` — `getAiSettings` (defaults when there is no row; a retired model reads as the default, `DEFAULT_AI_MODEL`: Claude Haiku 5.5 since 2026-12-09; a call answered by a model outside the list is priced at the dearest rates, `aiRates`), `updateAiSettings` (upsert of the one row), `recordAiUsage` (one Claude call's tokens and cost), `getAiSpendSince(userId, since)` (what an account has spent, for the daily limit), `getAiUsageSummary(timeZone, today)` (today and the last six calendar months, reader's zone)
 
 ## Schemas — `/schemas/`
 - `user-preferences.ts` — `setShowContextAvatarSchema` / `SetShowContextAvatarData`, `setMascotCharacterSchema` / `SetMascotCharacterData` (one of `MASCOT_CHARACTERS`)

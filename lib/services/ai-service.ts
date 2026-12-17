@@ -1,6 +1,6 @@
 import "server-only";
 
-import { eq, sql, type SQL } from "drizzle-orm";
+import { and, eq, gte, sql, type SQL } from "drizzle-orm";
 import { cache } from "react";
 
 import { db } from "@/db";
@@ -112,6 +112,15 @@ export async function recordAiUsage(entry: {
     cacheReadInputTokens: entry.usage.cache_read_input_tokens ?? 0,
     costUsd: aiCost(model, entry.usage).toFixed(6),
   });
+}
+
+/** What an account's calls have cost since `since`. */
+export async function getAiSpendSince(userId: string, since: Date): Promise<number> {
+  const [row] = await db
+    .select({ costUsd: sql<string | null>`sum(${aiUsage.costUsd})` })
+    .from(aiUsage)
+    .where(and(eq(aiUsage.userId, userId), gte(aiUsage.createdAt, since)));
+  return Number(row?.costUsd ?? 0);
 }
 
 /**

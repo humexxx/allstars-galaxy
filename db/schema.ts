@@ -159,6 +159,10 @@ export const priceAssets = pgTable("price_assets", {
   /** Which source refreshes this. "manual" means only a human writes prices,
    *  which is the escape hatch for anything the provider doesn't cover. */
   source: text("source").notNull().default("coingecko"),
+  /** When a provider was last asked for this asset, answered or not. An asset
+   *  it cannot price would otherwise stay the stalest for ever and take a
+   *  place in every run's request budget. */
+  lastAttemptAt: timestamp("last_attempt_at", { withTimezone: true }),
   createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
 }).enableRLS();
 

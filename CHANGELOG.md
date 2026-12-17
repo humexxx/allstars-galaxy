@@ -1,5 +1,20 @@
 # Changelog
 
+## [0.28.0](https://github.com/humexxx/allstars-galaxy/compare/v0.27.0...v0.28.0) (2026-12-17)
+
+
+### Features
+
+* **travel:** an item can still be a maybe ([e77a1b1](https://github.com/humexxx/allstars-galaxy/commit/e77a1b1954e73213a9603df719e9227957851c24))
+* **travel:** other currencies, items that are still a maybe, a shorter trip banner ([a3ae8a2](https://github.com/humexxx/allstars-galaxy/commit/a3ae8a2050ff51a7f114ea03215cdfdb78011a21))
+* **travel:** price and pay in other currencies, a shorter banner ([eb5e311](https://github.com/humexxx/allstars-galaxy/commit/eb5e31170b83a2f33b72954aec6a9c380474af71))
+
+
+### Bug Fixes
+
+* **travel:** convert each traveller's share, keep a rate exact, tell the assistant ([f72f6f7](https://github.com/humexxx/allstars-galaxy/commit/f72f6f7cbce2fad82b54ce72dda27922ca5a4cbf))
+* **travel:** undo restores a maybe and its currency, a rate never exceeds what saves ([d417e91](https://github.com/humexxx/allstars-galaxy/commit/d417e9143e2f85cda2f84b76be1b1cb0fb78b487))
+
 ## [0.27.0](https://github.com/humexxx/allstars-galaxy/compare/v0.26.2...v0.27.0) (2026-12-17)
 
 

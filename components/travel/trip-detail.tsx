@@ -70,6 +70,8 @@ import {
 import { cn } from "@/lib/utils";
 import { tripCost } from "@/lib/travel/pricing";
 import { TravellerBar } from "@/components/travel/traveller-bar";
+import { TripRatesProvider } from "@/components/travel/currency-fields";
+import { tripRates } from "@/lib/travel/currency";
 // Behind a dialog nobody opens on most visits, and it carries the QR encoder.
 const TripSharePanel = dynamic(
   () => import("./trip-share-panel").then((m) => m.TripSharePanel),
@@ -199,6 +201,9 @@ export function TripDetail({
           price: i.price,
           priceMax: i.priceMax,
           priceUnit: i.priceUnit,
+          currency: i.currency,
+          exchangeRate: i.exchangeRate,
+          tentative: i.tentative,
           scheduledOn: i.scheduledOn,
           endsOn: i.endsOn,
           payerIds: i.payerIds,
@@ -279,6 +284,11 @@ export function TripDetail({
     };
   }, [selected, shares, youId]);
 
+  const rates = useMemo(
+    () => tripRates([...trip.items, ...trip.contributions]),
+    [trip.items, trip.contributions]
+  );
+
   const handleDelete = () => {
     startDelete(async () => {
       const res = await deleteTripAction(trip.id);
@@ -294,6 +304,7 @@ export function TripDetail({
 
   return (
     <PendingMarks preview={preview}>
+    <TripRatesProvider rates={rates}>
     <section className="flex flex-col gap-6">
       <div className="flex items-center gap-2">
         {/* The same back link as \`PageHeader\`'s — this page has a photo hero
@@ -328,10 +339,10 @@ export function TripDetail({
         )}
       >
         <div
-          // 21/9 leaves 167px on a 390px phone, and the pill, the buttons and
-          // the title all landed on top of each other. The floor wins on a
-          // phone, the ratio wins from tablet up.
-          className="relative flex min-h-72 w-full flex-col bg-muted sm:aspect-21/9 sm:min-h-auto"
+          // A band, not a poster: at 21/9 the photo took half a laptop screen
+          // and the plan started below the fold. These are floors — the
+          // banner still grows when a long name needs it.
+          className="relative flex min-h-56 w-full flex-col bg-muted sm:min-h-60 lg:min-h-64"
           // The trip colour under the photo too: it is what shows if the
           // cover link has died.
           style={{ backgroundColor: trip.color }}
@@ -566,6 +577,7 @@ export function TripDetail({
             }))}
             contributions={trip.contributions}
             selected={selected}
+            onSelect={setSelected}
           />
         </div>
       </div>
@@ -675,6 +687,7 @@ export function TripDetail({
         onConfirm={handleDelete}
       />
     </section>
+    </TripRatesProvider>
     </PendingMarks>
   );
 }

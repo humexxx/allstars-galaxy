@@ -9,6 +9,23 @@ const currency = z
   .string()
   .regex(/^[A-Z]{3}$/, "Must be a 3-letter currency code (e.g. USD)");
 
+/**
+ * A price or a payment in another currency than the trip's: the currency, and
+ * what one unit of it is worth in the trip's. Both or neither — a currency
+ * with no rate cannot be added to anything. Left out, the figure is in the
+ * trip's own currency.
+ */
+const exchangeRateSchema = z
+  .string()
+  .trim()
+  .regex(/^\d{1,9}(\.\d{1,8})?$/, "Enter a rate like 1.17")
+  .refine((v) => parseFloat(v) > 0, "A rate has to be more than zero");
+const foreignMoney = {
+  currency: currency.nullable().optional(),
+  exchangeRate: exchangeRateSchema.nullable().optional(),
+};
+
+
 export const tripItemCategorySchema = z.enum(TRIP_ITEM_CATEGORIES);
 
 export const tripPriceUnitSchema = z.enum(TRIP_PRICE_UNITS);
@@ -86,9 +103,11 @@ export const tripItemBaseSchema = z.object({
   fromCode: z.string().trim().max(60).nullable().optional(),
   toCode: z.string().trim().max(60).nullable().optional(),
   roundTrip: z.boolean().optional(),
+  tentative: z.boolean().optional(),
   price: moneySchema.nullable().optional(),
   priceMax: moneySchema.nullable().optional(),
   priceUnit: tripPriceUnitSchema.optional(),
+  ...foreignMoney,
   scheduledOn: isoDateSchema.nullable().optional(),
   endsOn: isoDateSchema.nullable().optional(),
   notes: z.string().max(2000).nullable().optional(),
@@ -253,6 +272,7 @@ export const tripContributionSchema = z.object({
   memberId: idSchema,
   amount: moneySchema
     .refine((v) => parseFloat(v) > 0, "A payment of nothing is not a payment"),
+  ...foreignMoney,
   note: z.string().max(500).nullable().optional(),
   // Day, not timestamp: nobody remembers the hour they sent a transfer, and
   // storing one invites a timezone bug for no gain.

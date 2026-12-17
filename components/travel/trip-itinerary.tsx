@@ -63,6 +63,7 @@ import { itemCost } from "@/lib/travel/pricing";
 import { reorderDay, withDayOrder } from "@/lib/travel/reorder";
 import { formatShortDay } from "@/lib/utils/date";
 import { CategoryIcon, categoryMeta } from "@/components/travel/category";
+import { currencyOf, isForeign } from "@/lib/travel/currency";
 import { ItemForm } from "@/components/travel/item-form";
 import { TripPhoto } from "@/components/travel/trip-photo";
 import { readerCost, viewerItems, type ItineraryViewer } from "@/lib/travel/viewer";
@@ -282,13 +283,12 @@ export function TripItinerary({
             // A day the proposal empties goes with its last row, heading and all.
             data-pending-leaving={shown.length === 0 ? "" : undefined}
           >
-            {/* Nothing is reserved at the right of a row any more — the row
-                itself is the control — so the subtotal and the prices it adds
-                up share one edge with no spacer to keep in step. */}
-            <div className="flex items-end justify-between gap-2 border-b pb-1">
+            {/* The band has the rows' own inset, so the subtotal and the
+                prices it adds up share one edge. */}
+            <div className="-mx-2 flex items-baseline justify-between gap-2 rounded-md bg-muted/60 px-2 py-1.5">
               <Heading level="h6" as="h3">{group.label}</Heading>
               {group.high > 0 && (
-                <Mono className="shrink-0 text-xs text-muted-foreground">
+                <Mono className="shrink-0 text-xs font-medium text-muted-foreground">
                   {moneyRange(group.low, group.high, trip.currency)}
                 </Mono>
               )}
@@ -401,6 +401,11 @@ function ItemRow({
   const moved = (field: string): boolean => Boolean(before && pending?.fields.includes(field));
   const meta = categoryMeta(item.category);
   const cost = itemCost(item, partySize);
+  // A price in another currency is read in that currency, as it was paid;
+  // what it comes to in the trip's goes underneath.
+  const foreign = isForeign(item, currency);
+  const own = currencyOf(item, currency);
+  const inOwn = (low: number, high: number): string => moneyRange(low / cost.rate, high / cost.rate, own);
 
   // The row leads with whatever the day subtotal is adding up, or the two
   // disagree on screen and neither can be checked against the other.
@@ -514,6 +519,11 @@ function ItemRow({
             >
               {item.title}
             </span>
+            {item.tentative && (
+              <Badge variant="outline" className="ml-2 border-dashed align-middle text-2xs font-normal text-muted-foreground">
+                Maybe
+              </Badge>
+            )}
             {pending && (
               <PendingBadge
                 mark={pending.mark}
@@ -532,7 +542,24 @@ function ItemRow({
               </span>
             )}
           </button>
-          {item.price && (
+          {item.price && cost.maybe && (
+            // What it would add, set apart from the prices that count.
+            <span className="col-start-2 row-start-2 text-right sm:row-span-2 sm:row-start-1">
+              <Mono className="block whitespace-nowrap text-sm text-muted-foreground">
+                + {inOwn(cost.maybe.low, cost.maybe.high)}
+              </Mono>
+              {foreign && (
+                <Mono className="block whitespace-nowrap text-2xs text-muted-foreground">
+                  ≈ {moneyRange(cost.maybe.low, cost.maybe.high, currency)}
+                </Mono>
+              )}
+              {/* Nobody's share is worked out for something undecided. */}
+              {viewer && (
+                <Mono className="block whitespace-nowrap text-2xs text-muted-foreground">for everybody</Mono>
+              )}
+            </span>
+          )}
+          {item.price && !cost.maybe && (
             <span className="col-start-2 row-start-2 text-right sm:row-span-2 sm:row-start-1">
               {repriced ? (
                 // A soft chip in the proposal's own blue, with which way the
@@ -540,7 +567,7 @@ function ItemRow({
                 // A block of text with the arrow in its line, not a flex row: a
                 // flex row takes its baseline from the arrow, which sat the
                 // rest of the grid row two pixels lower until the chip left.
-                <Mono className="assistant-now ml-auto block w-fit whitespace-nowrap rounded-md bg-primary/10 px-1.5 py-0.5 text-xs font-medium text-primary ring-1 ring-inset ring-primary/25 dark:bg-primary/15">
+                <Mono className="assistant-now ml-auto block w-fit whitespace-nowrap rounded-md bg-primary/10 px-1.5 py-0.5 text-sm font-medium text-primary ring-1 ring-inset ring-primary/25 dark:bg-primary/15">
                   {priceWas && mine.high !== priceWas.high && (
                     <>
                       {mine.high < priceWas.high ? (
@@ -551,29 +578,34 @@ function ItemRow({
                       <span className="sr-only">{mine.high < priceWas.high ? "Down to" : "Up to"}</span>
                     </>
                   )}
-                  {moneyRange(mine.low, mine.high, currency)}
+                  {inOwn(mine.low, mine.high)}
                 </Mono>
               ) : (
-                <Mono className="block whitespace-nowrap text-xs font-medium">
-                  {moneyRange(mine.low, mine.high, currency)}
+                <Mono className="block whitespace-nowrap text-sm font-medium">
+                  {inOwn(mine.low, mine.high)}
+                </Mono>
+              )}
+              {foreign && (
+                <Mono className="block whitespace-nowrap text-2xs text-muted-foreground">
+                  ≈ {moneyRange(mine.low, mine.high, currency)}
                 </Mono>
               )}
               {priceWas && (
                 <Mono className="assistant-was mt-0.5 block whitespace-nowrap text-2xs text-muted-foreground">
-                  was <span className="line-through">{moneyRange(priceWas.low, priceWas.high, currency)}</span>
+                  was <span className="line-through">{inOwn(priceWas.low, priceWas.high)}</span>
                 </Mono>
               )}
               {discount && (
                 <Mono className="block whitespace-nowrap text-2xs text-success">
                   {discount.percent === null ? "" : `${formatDiscount(discount.percent)} off · `}
-                  saves {moneyRange(discount.low, discount.high, currency)}
+                  saves {inOwn(discount.low, discount.high)}
                 </Mono>
               )}
               {viewer ? (
                 // Their share leads, but the booking price is what you would
                 // actually see on the hotel's site, so it stays in view.
                 <Mono className="block whitespace-nowrap text-2xs text-muted-foreground">
-                  of {moneyRange(cost.low, cost.high, currency)}
+                  of {inOwn(cost.low, cost.high)}
                 </Mono>
               ) : (
                 <UnitArithmetic
@@ -581,7 +613,7 @@ function ItemRow({
                   high={cost.unitHigh ?? 0}
                   unit={item.priceUnit}
                   times={cost.times}
-                  currency={currency}
+                  currency={own}
                 />
               )}
             </span>

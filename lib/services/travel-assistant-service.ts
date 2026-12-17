@@ -43,6 +43,7 @@ import type { TripItemCategory, VisitPlace } from "@/types/travel";
 
 import {
   getTripWithRelations,
+  ensureCurrencyCanChange,
   itemRowValues,
   nextItemOrder,
   loadTripWithRelations,
@@ -224,6 +225,7 @@ export async function getAssistantTrip(userId: string, tripId: string): Promise<
       id: c.id,
       memberId: c.memberId,
       amount: c.amount,
+      ...(c.currency ? { currency: c.currency, exchangeRate: c.exchangeRate } : {}),
       paidOn: c.paidOn,
       note: c.note,
     })),
@@ -236,9 +238,11 @@ export async function getAssistantTrip(userId: string, tripId: string): Promise<
       fromCode: i.fromCode,
       toCode: i.toCode,
       roundTrip: i.roundTrip,
+      ...(i.tentative ? { tentative: true } : {}),
       price: i.price,
       priceMax: i.priceMax,
       priceUnit: i.priceUnit,
+      ...(i.currency ? { currency: i.currency, exchangeRate: i.exchangeRate } : {}),
       link: i.link,
       notes: i.notes,
       attendeeIds: i.attendeeIds,
@@ -399,6 +403,7 @@ async function runChanges(
       case "update_trip": {
         const current = await ownedTrip(tx, userId, change.tripId, where);
         const data = valid(updateTripSchema, { ...tripInput(current), ...change.changes, id: current.id }, where);
+        await ensureCurrencyCanChange(tx, current.id, data.currency);
         const [trip] = await tx
           .update(trips)
           .set({ ...tripRowValues(data), updatedAt: new Date() })
@@ -806,7 +811,7 @@ async function runChanges(
           title: await paymentTitle(tx, payment, trip.currency),
           detail:
             current.amount !== payment.amount
-              ? `Was ${moneyRange(Number(current.amount), Number(current.amount), trip.currency)}`
+              ? `Was ${moneyRange(Number(current.amount), Number(current.amount), current.currency || trip.currency)}`
               : paymentDetail(payment),
           tripId: trip.id,
           entityId: payment.id,
@@ -919,6 +924,9 @@ async function runUndo(tx: Tx, userId: string, op: UndoOp): Promise<void> {
     case "restore_trip": {
       const before = revive(op.trip);
       if (!op.appliedAt) throw changedSince(`"${op.trip.title}"`);
+      // Rows in another currency added since carry rates into the currency
+      // the trip has now; it cannot go back under them.
+      await ensureCurrencyCanChange(tx, before.id, before.currency);
       const [row] = await tx
         .update(trips)
         .set({
@@ -994,9 +1002,12 @@ async function runUndo(tx: Tx, userId: string, op: UndoOp): Promise<void> {
           fromCode: before.fromCode,
           toCode: before.toCode,
           roundTrip: before.roundTrip,
+          tentative: before.tentative,
           price: before.price,
           priceMax: before.priceMax,
           priceUnit: before.priceUnit,
+          currency: before.currency,
+          exchangeRate: before.exchangeRate,
           scheduledOn: before.scheduledOn,
           endsOn: before.endsOn,
           notes: before.notes,
@@ -1288,7 +1299,7 @@ async function paymentTitle(tx: Tx, p: ContributionRow, currency: string): Promi
     .from(tripMembers)
     .where(eq(tripMembers.id, p.memberId));
   const amount = Number(p.amount);
-  return `${member?.name ?? "Someone"} paid ${moneyRange(amount, amount, currency)}`;
+  return `${member?.name ?? "Someone"} paid ${moneyRange(amount, amount, p.currency || currency)}`;
 }
 
 function paymentDetail(p: ContributionRow): string {
@@ -1452,9 +1463,13 @@ function itemInput(i: ItemRow): Record<string, unknown> {
     fromCode: i.fromCode,
     toCode: i.toCode,
     roundTrip: i.roundTrip,
+    tentative: i.tentative,
     price: i.price,
     priceMax: i.priceMax,
     priceUnit: i.priceUnit,
+    // Not the assistant's to change, and not to lose on an edit of anything else.
+    currency: i.currency,
+    exchangeRate: i.exchangeRate,
     scheduledOn: i.scheduledOn,
     endsOn: i.endsOn,
     notes: i.notes,
@@ -1470,7 +1485,11 @@ function tripDetail(t: Pick<TripRow, "startDate" | "endDate" | "destination">): 
   return t.destination ? `${dates} · ${t.destination}` : dates;
 }
 
-function itemPrice(i: Pick<ItemRow, "price" | "priceMax" | "priceUnit">, currency: string): string | null {
+function itemPrice(
+  i: Pick<ItemRow, "price" | "priceMax" | "priceUnit"> & { currency?: string | null },
+  tripCurrency: string
+): string | null {
+  const currency = i.currency || tripCurrency;
   if (i.price === null) return null;
   const low = Number(i.price);
   const high = i.priceMax === null ? low : Number(i.priceMax);
@@ -1511,6 +1530,7 @@ function itemDiff(before: ItemRow, after: ItemRow, currency: string): string {
   if (before.fromCode !== after.fromCode || before.toCode !== after.toCode || before.roundTrip !== after.roundTrip) {
     parts.push("Route");
   }
+  if (before.tentative !== after.tentative) parts.push(after.tentative ? "Now a maybe" : "Decided");
   if (before.notes !== after.notes) parts.push("Notes");
   if (before.link !== after.link) parts.push("Link");
   return parts.join(" · ") || "Travellers";

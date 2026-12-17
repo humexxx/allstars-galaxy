@@ -1,9 +1,15 @@
+import { rateOf } from "./currency";
 import type { TripPriceUnit } from "@/types/travel";
 
 export type PricedItem = {
   price: string | null;
   priceMax: string | null;
   priceUnit: TripPriceUnit;
+  /** Set when the price is in another currency than the trip's. */
+  currency?: string | null;
+  exchangeRate?: string | number | null;
+  /** Still a maybe: it costs nothing until it is decided. */
+  tentative?: boolean;
   scheduledOn: string | null;
   endsOn: string | null;
   /** Who is on it. Empty (or absent) means the whole party. */
@@ -51,16 +57,20 @@ export function multiplier(item: PricedItem, partySize: number): number {
 }
 
 export type ItemCost = {
-  /** Unit price as entered. */
+  /** Unit price as entered, in the item's own currency. */
   unitLow: number | null;
   unitHigh: number | null;
-  /** What it actually costs once the unit is applied, discounts taken off. */
+  /** What one unit of the item's currency is worth in the trip's. */
+  rate: number;
+  /** What it actually costs once the unit is applied, discounts taken off — in the trip's currency. */
   low: number;
   high: number;
   times: number;
   ranged: boolean;
   /** What the discounts took off; zero on an item without one. */
   saved: { low: number; high: number };
+  /** What a maybe would cost if it went ahead; absent on anything decided. */
+  maybe?: { low: number; high: number };
 };
 
 /** An item's cost with its discounts taken off: what the trip really pays. */
@@ -83,16 +93,23 @@ export function listCost(item: PricedItem, partySize: number): ItemCost {
   const high =
     unitHigh !== null && Number.isFinite(unitHigh) && unitHigh > low ? unitHigh : low;
   const times = multiplier(item, partySize);
+  const rate = rateOf(item);
 
-  return {
+  const cost: ItemCost = {
     unitLow: Number.isFinite(unitLow as number) ? unitLow : null,
     unitHigh: unitHigh !== null && Number.isFinite(unitHigh) ? unitHigh : null,
-    low: low * times,
-    high: high * times,
+    rate,
+    low: low * times * rate,
+    high: high * times * rate,
     times,
     ranged: high > low,
     saved: { low: 0, high: 0 },
   };
+  // Zero here, where every total, subtotal and share starts, so nothing that
+  // adds costs up has to remember to leave a maybe out.
+  return item.tentative
+    ? { ...cost, low: 0, high: 0, ranged: false, maybe: { low: cost.low, high: cost.high } }
+    : cost;
 }
 
 export type TripCost = {

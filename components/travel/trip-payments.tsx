@@ -1,7 +1,7 @@
 "use client";
 
 import { useMemo, useRef, useState, useTransition } from "react";
-import { Plus, Receipt, Trash2, Users } from "lucide-react";
+import { Check, Plus, Receipt, Trash2, Users } from "lucide-react";
 import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
@@ -46,8 +46,17 @@ import {
 } from "@/app/actions/travel";
 import type { TripContribution, TripWithRelations } from "@/types/travel";
 import { formatTripMoney, moneyRange } from "@/lib/travel/format";
+import { currencyOf, formatRate, isForeign, paidAmount } from "@/lib/travel/currency";
+import {
+  CurrencyFields,
+  initialMoneyChoice,
+  moneyPayload,
+  rateError,
+  useTripRates,
+} from "@/components/travel/currency-fields";
 import { isoDay } from "@/lib/travel/calendar";
 import { formatDay } from "@/lib/utils/date";
+import { initialsOf } from "@/lib/utils/format";
 import { cn } from "@/lib/utils";
 import {
   PendingBadge,
@@ -69,7 +78,8 @@ export type PaymentsTraveller = {
 
 const contributionsOf = (trip: TripWithRelations): TripContribution[] => trip.contributions;
 /** Not by who paid: a traveller the same proposal adds has a preview id too. */
-const contributionSign = (c: TripContribution): string => [c.amount, c.paidOn ?? "", c.note ?? ""].join("\u0000");
+const contributionSign = (c: TripContribution): string =>
+  [c.amount, c.currency ?? "", c.paidOn ?? "", c.note ?? ""].join("\u0000");
 
 /**
  * What has actually been handed over, against what is estimated.
@@ -88,6 +98,7 @@ export function TripPayments({
   travellers,
   contributions,
   selected,
+  onSelect,
   onManageTravellers,
 }: {
   tripId: string;
@@ -96,6 +107,8 @@ export function TripPayments({
   contributions: TripContribution[];
   /** Traveller in focus, or null for everybody. */
   selected: string | null;
+  /** Puts one traveller in focus, here and across the page. */
+  onSelect?: (memberId: string | null) => void;
   /** Opens the travellers' list: the way out of a trip with nobody on it. */
   onManageTravellers?: () => void;
 }) {
@@ -107,7 +120,7 @@ export function TripPayments({
   const byMember = useMemo(() => {
     const paid = new Map<string, number>();
     for (const c of contributions) {
-      paid.set(c.memberId, (paid.get(c.memberId) ?? 0) + parseFloat(c.amount));
+      paid.set(c.memberId, (paid.get(c.memberId) ?? 0) + paidAmount(c));
     }
     return paid;
   }, [contributions]);
@@ -139,6 +152,14 @@ export function TripPayments({
   const left = Math.max(0, owedLow - paid);
 
   const open = contributions.find((c) => c.id === openId) ?? null;
+  const rates = Object.entries(useTripRates());
+  // Who is behind and who is square, while nobody is singled out. Somebody
+  // who owes nothing and paid nothing has no line to read.
+  // It stays while one of them is in focus: the row pressed must not vanish
+  // from under the finger, and pressing it again is the way back.
+  const standing = travellers
+    .map((t) => ({ ...t, paid: byMember.get(t.id) ?? 0 }))
+    .filter((t) => t.owedHigh > 0 || t.paid > 0);
 
   const nameOf = (memberId: string) =>
     travellers.find((t) => t.id === memberId)?.name ?? "Someone";
@@ -222,6 +243,64 @@ export function TripPayments({
               </Text>
             </div>
 
+            {standing.length > 1 && (
+              <ul className="-mx-2 flex flex-col" aria-label="Paid by traveller">
+                {standing.map((t) => {
+                  const settled = t.owedLow > 0 && t.paid >= t.owedLow - 0.005;
+                  return (
+                    <li key={t.id}>
+                      <button
+                        type="button"
+                        onClick={() => onSelect?.(t.id === selected ? null : t.id)}
+                        aria-pressed={t.id === selected}
+                        aria-label={`${t.name}: paid ${formatTripMoney(t.paid, currency)} of ${formatTripMoney(t.owedLow, currency)}. Show only ${t.isYou ? "your" : "their"} part`}
+                        className={cn(
+                          "grid w-full cursor-pointer grid-cols-[auto_minmax(0,1fr)] items-center gap-x-2.5 gap-y-1.5 rounded-md px-2 py-2 text-left transition-colors hover:bg-muted/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                          t.id === selected && "bg-muted/60"
+                        )}
+                      >
+                        <span
+                          aria-hidden
+                          className={cn(
+                            "row-span-2 grid size-8 place-items-center rounded-full text-2xs font-semibold uppercase",
+                            settled ? "bg-success/10 text-success dark:bg-success/20" : "bg-muted text-muted-foreground"
+                          )}
+                        >
+                          {settled ? <Check className="size-4" /> : initialsOf(t.name)}
+                        </span>
+                        {/* Wraps: in the narrow aside the figures took the
+                            row and left the name one letter. */}
+                        <span className="flex min-w-0 flex-wrap items-baseline justify-between gap-x-2">
+                          <Text weight="medium" className="truncate">
+                            {t.isYou ? `${t.name} (you)` : t.name}
+                          </Text>
+                          <Mono className="text-xs tabular-nums">
+                            {formatTripMoney(t.paid, currency)}
+                            <span className="text-muted-foreground"> / {formatTripMoney(t.owedLow, currency)}</span>
+                          </Mono>
+                        </span>
+                        <Progress
+                          value={t.owedLow > 0 ? Math.min(100, (t.paid / t.owedLow) * 100) : 0}
+                          aria-hidden
+                          className="col-start-2 h-1"
+                        />
+                      </button>
+                    </li>
+                  );
+                })}
+              </ul>
+            )}
+
+            {rates.length > 0 && (
+              <div className="flex flex-wrap gap-1.5">
+                {rates.map(([code, rate]) => (
+                  <Badge key={code} variant="outline" className="font-mono text-2xs font-normal tabular-nums">
+                    1 {code} = {formatRate(rate)} {currency}
+                  </Badge>
+                ))}
+              </div>
+            )}
+
             {shown.length + ghosts.length === 0 ? (
               <EmptyState
                 icon={Receipt}
@@ -232,7 +311,7 @@ export function TripPayments({
                 }
               />
             ) : (
-              <ul className="-mx-2 divide-y">
+              <ul className="-mx-2 divide-y" aria-label="Payments">
                 {[...shown, ...ghosts].map((c, i) => (
                   <PaymentRow
                     key={keyOf(c.id)}
@@ -321,7 +400,7 @@ function PaymentRow({
             {pending && <PendingBadge mark={pending.mark} />}
           </Text>
           <Mono className="shrink-0 whitespace-nowrap text-sm font-medium tabular-nums">
-            {formatTripMoney(parseFloat(contribution.amount), currency)}
+            {formatTripMoney(parseFloat(contribution.amount), currencyOf(contribution, currency))}
           </Mono>
         </span>
         <span className="flex flex-wrap items-center gap-x-2 text-xs text-muted-foreground">
@@ -331,6 +410,11 @@ function PaymentRow({
             </Mono>
           )}
           {who && contribution.note && <span className="truncate">{contribution.note}</span>}
+          {isForeign(contribution, currency) && (
+            <Mono className="ml-auto shrink-0 text-2xs">
+              ≈ {formatTripMoney(paidAmount(contribution), currency)}
+            </Mono>
+          )}
         </span>
       </button>
     </li>
@@ -395,6 +479,8 @@ function PaymentDialog({
   );
 
   const [amountError, setAmountError] = useState<string | null>(null);
+  const [money, setMoney] = useState(() => initialMoneyChoice(contribution, currency));
+  const [moneyError, setMoneyError] = useState<string | null>(null);
 
   const busy = saving || deleting;
   const payer = travellers.find((t) => t.id === (contribution?.memberId ?? memberId));
@@ -406,6 +492,9 @@ function PaymentDialog({
       return;
     }
     setAmountError(null);
+    const badRate = rateError(money, currency);
+    setMoneyError(badRate);
+    if (badRate) return;
     if (!contribution && !memberId) {
       toast.error("Pick who paid");
       return;
@@ -415,12 +504,14 @@ function PaymentDialog({
         ? await updateTripContributionAction(tripId, {
             id: contribution.id,
             amount,
+            ...moneyPayload(money, currency),
             note: note.trim() || null,
             paidOn: paidOn || null,
           })
         : await addTripContributionAction(tripId, {
             memberId,
             amount,
+            ...moneyPayload(money, currency),
             note: note.trim() || null,
             paidOn: paidOn || null,
           });
@@ -484,7 +575,7 @@ function PaymentDialog({
                 id="edit-amount"
                 value={amount}
                 onChange={setAmount}
-                currency={currency}
+                currency={money.currency}
                 placeholder="0.00"
                 aria-invalid={!!amountError}
               />
@@ -501,6 +592,16 @@ function PaymentDialog({
               />
             </Field>
           </div>
+          <CurrencyFields
+            id="payment"
+            tripCurrency={currency}
+            value={money}
+            onChange={(next) => {
+              setMoney(next);
+              setMoneyError(null);
+            }}
+            error={moneyError}
+          />
           <Field className="gap-1.5">
             <FieldLabel htmlFor="edit-note" className="text-xs">
               Note <span className="text-muted-foreground">(optional)</span>

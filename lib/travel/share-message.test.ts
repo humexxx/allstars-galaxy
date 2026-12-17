@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import type { TripWithRelations } from "@/types/travel";
 
-import { messageChanges, messageDays, messageSnapshot, tripMessage, tripsBill, tripsMessage } from "./share-message";
+import { messageChanges, messageDays, messageSnapshot, tripBill, tripMessage, tripsBill, tripsMessage } from "./share-message";
 
 type Trip = Parameters<typeof tripMessage>[0];
 const item = (over: Record<string, unknown>): Trip["items"][number] =>
@@ -30,6 +30,22 @@ const TRIP: Trip = {
     item({ id: "x", title: "Souvenirs", category: "shopping" }),
   ],
 };
+
+describe("a bill with an item in another currency", () => {
+  const trip: Trip = {
+    ...TRIP,
+    contributions: [
+      { id: "c1", memberId: "ana", amount: "500.00", currency: "EUR", exchangeRate: "1.2" },
+    ] as unknown as Trip["contributions"],
+    items: [item({ id: "p", title: "Pass", price: "1000.00", currency: "EUR", exchangeRate: "1.2" })],
+  };
+
+  it("owes and pays in the trip's currency alike", () => {
+    // Half of 1000 EUR at 1.2, paid with 500 EUR: square, not $100 over.
+    expect(tripBill(trip, "ana")).toMatchObject({ low: 600, high: 600, paid: 600 });
+    expect(tripBill(trip, null)).toMatchObject({ low: 1200, high: 1200 });
+  });
+});
 
 describe("messageDays", () => {
   it("writes a run of days once, in the language asked", () => {

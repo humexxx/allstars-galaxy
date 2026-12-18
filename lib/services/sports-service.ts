@@ -1231,7 +1231,14 @@ function f1Highlight(data: F1Data, now: number, timeZone = "UTC"): F1DashboardHi
     nextSession: next,
     nextSessionIn: next ? startsIn(next.startsAt, now) : undefined,
     champions: f1TitleHolders(data),
-    upNext: upNext && !opener ? { season: upNext.season, calendarOut: upNext.rounds > 0 } : undefined,
+    upNext:
+      upNext && !opener
+        ? {
+            season: upNext.season,
+            calendarOut: upNext.rounds > 0,
+            startsAt: upNext.opener?.startsAt ?? upNext.opener?.date,
+          }
+        : undefined,
   };
 }
 
@@ -1241,14 +1248,18 @@ function f1Highlight(data: F1Data, now: number, timeZone = "UTC"): F1DashboardHi
  * it, so nothing here.
  */
 function f1TitleHolders(data: F1Data): F1DashboardHighlight["champions"] {
+  // Last season's tables stand until the provider counts the new one's first
+  // race, hours after it: by then nobody is "between seasons" any more.
+  const underWay = data.standingsSeason !== undefined && data.races.some((r) => r.status !== "upcoming");
   const between = data.nextSeason !== undefined || data.standingsSeason !== undefined;
-  if (!between) return undefined;
+  if (!between || underWay) return undefined;
   const { driver, constructorName } = f1Champions(data);
   const holder = data.drivers.find((d) => d.code === driver);
   if (!holder && !constructorName) return undefined;
   return {
     season: data.standingsSeason ?? data.season,
-    driver: holder?.shortName ?? holder?.name,
+    // The code, as the race's winner is written: a name ran over the circuit on a phone.
+    driver: holder?.code,
     team: holder?.team,
     constructorName,
   };

@@ -651,7 +651,7 @@ export type F1DashboardHighlight = {
    */
   champions?: { season: number; driver?: string; team?: string; constructorName?: string };
   /** The season after the one just finished, while `race` is still its last. */
-  upNext?: { season: number; calendarOut: boolean };
+  upNext?: { season: number; calendarOut: boolean; startsAt?: string };
 };
 
 export type F1Data = {

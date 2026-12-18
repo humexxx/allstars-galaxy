@@ -79,8 +79,8 @@ export function F1NextRace({
           )}
           {upNext && (
             <span className="truncate text-2xs text-muted-foreground">
-              {upNext.calendarOut
-                ? `The ${upNext.season} calendar is out`
+              {upNext.startsAt
+                ? `The ${upNext.season} season starts ${format.shortDay(upNext.startsAt)}`
                 : `The ${upNext.season} calendar is not out yet`}
             </span>
           )}

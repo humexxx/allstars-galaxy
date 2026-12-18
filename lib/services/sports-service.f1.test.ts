@@ -249,7 +249,7 @@ describe("getF1DashboardHighlight between two seasons", () => {
     races: [{ ...singapore, winner: { code: "NOR", team: "McLaren" } }, finale],
     nextSeason,
   });
-  const titles = { season: 2026, driver: "L. Norris", team: "McLaren", constructorName: "Ferrari" };
+  const titles = { season: 2026, driver: "NOR", team: "McLaren", constructorName: "Ferrari" };
 
   it("stays on the last race, names both champions and says the next calendar is not out", async () => {
     vi.mocked(getF1Data).mockResolvedValue(over({ season: 2027, rounds: 0 }));
@@ -260,7 +260,7 @@ describe("getF1DashboardHighlight between two seasons", () => {
     expect(highlight?.season).toBe(2026);
     expect(highlight?.race).toBe(finale);
     expect(highlight?.champions).toEqual(titles);
-    expect(highlight?.upNext).toEqual({ season: 2027, calendarOut: false });
+    expect(highlight?.upNext).toEqual({ season: 2027, calendarOut: false, startsAt: undefined });
   });
 
   it("keeps the finale its two days when the opener is known, saying the calendar is out", async () => {
@@ -272,7 +272,8 @@ describe("getF1DashboardHighlight between two seasons", () => {
     expect(highlight?.season).toBe(2026);
     expect(highlight?.race).toBe(finale);
     expect(highlight?.champions).toEqual(titles);
-    expect(highlight?.upNext).toEqual({ season: 2027, calendarOut: true });
+    expect(highlight?.upNext).toMatchObject({ season: 2027, calendarOut: true });
+    expect(highlight?.upNext?.startsAt).toBeDefined();
   });
 
   it("then leads with next season's opener, the champions still named", async () => {
@@ -314,6 +315,23 @@ describe("getF1DashboardHighlight between two seasons", () => {
     expect(highlight?.upNext).toBeUndefined();
   });
 
+  it("stops naming them once the new season's first race is on or run, its tables still last year's", async () => {
+    for (const status of ["live", "completed"] as const) {
+      vi.mocked(getF1Data).mockResolvedValue({
+        season: 2027,
+        standingsSeason: 2026,
+        drivers,
+        constructors,
+        races: [{ ...opener, status }],
+      });
+      vi.mocked(getF1SeasonWinners).mockResolvedValue({});
+
+      const highlight = await getF1DashboardHighlight(at(opener.startsAt ?? `${opener.date}T12:00:00Z`) + 3_600_000);
+
+      expect(highlight?.champions).toBeUndefined();
+    }
+  });
+
   it("names nobody during a season, a title already out of reach included", async () => {
     // Two races left and 300 clear: the standings say it, not the card.
     vi.mocked(getF1Data).mockResolvedValue({
@@ -341,6 +359,6 @@ describe("getF1DashboardHighlight between two seasons", () => {
     expect(highlight?.race).toBe(finale);
     // 10 clear with a race's 25 still to score.
     expect(highlight?.champions).toBeUndefined();
-    expect(highlight?.upNext).toEqual({ season: 2027, calendarOut: false });
+    expect(highlight?.upNext).toEqual({ season: 2027, calendarOut: false, startsAt: undefined });
   });
 });

@@ -24,19 +24,28 @@ import {
   SPORT_CARD_ROWS,
   SPORT_CARD_SECTION,
 } from "@/components/entertainment/sports/shared/dashboard-card-rows";
-import { matchTimeFormat } from "@/components/entertainment/sports/shared/match-time";
+import { matchTimeFormat, type MatchTimeFormat } from "@/components/entertainment/sports/shared/match-time";
 import { NewsRail } from "@/components/entertainment/sports/shared/news-rail";
 import { fromF1Wire } from "@/lib/sports/news";
 import { sportPath } from "@/lib/sports/paths";
-import { formatDay } from "@/lib/utils/date";
-import type { F1DashboardHighlight } from "@/types/sports";
+import type { F1DashboardHighlight, F1DashboardStandings } from "@/types/sports";
 
 /** Under the title: the championship, and between two of them which one and since when. */
-function f1CardContext(highlight: F1DashboardHighlight): string {
+function f1CardContext(highlight: F1DashboardHighlight, format: MatchTimeFormat): string {
   const { champions, race, season } = highlight;
   if (!champions) return `${season} World Championship`;
   if (race.status === "completed") return `${season} season · final standings`;
-  return `${season} season · starts ${formatDay(race.date)}`;
+  return `${season} season · starts ${format.shortDay(race.startsAt ?? race.date)}`;
+}
+
+/**
+ * The season a table still on last year's points is the final one of. Only a
+ * table somebody scored in: a new season's zeros have no champion on top.
+ */
+function scoredFinalOf(standings: F1DashboardStandings, highlight: F1DashboardHighlight | null): number | undefined {
+  const champions = highlight?.champions;
+  if (!champions?.driver || !((standings.drivers[0]?.points ?? 0) > 0)) return undefined;
+  return champions.season;
 }
 
 /** A slider, so more than fits is fine — but not so many nobody reaches the end. */
@@ -97,7 +106,7 @@ export async function DashboardF1Card({ userId }: { userId: string }): Promise<R
           Formula 1
         </CardTitle>
         {highlight && (
-          <CardDescription className="truncate">{f1CardContext(highlight)}</CardDescription>
+          <CardDescription className="truncate">{f1CardContext(highlight, format)}</CardDescription>
         )}
         <CardAction>
           <Button variant="outline" size="sm" asChild>
@@ -117,7 +126,7 @@ export async function DashboardF1Card({ userId }: { userId: string }): Promise<R
           <F1StandingsTabs
             drivers={standings.drivers}
             constructors={standings.constructors}
-            finalOf={standings.finalOf ?? highlight?.champions?.season}
+            finalOf={standings.finalOf ?? scoredFinalOf(standings, highlight)}
           />
         )}
       </div>

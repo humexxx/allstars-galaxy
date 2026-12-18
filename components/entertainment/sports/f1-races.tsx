@@ -12,7 +12,6 @@ import { Eyebrow, Heading, Mono, Text } from "@/components/ui/typography";
 import { isRaceWeekend, racesTabGroups, weekendPhrase } from "@/lib/sports/f1-weekend";
 import { cn } from "@/lib/utils";
 import { f1RacePath } from "@/lib/sports/paths";
-import { formatDay } from "@/lib/utils/date";
 import type { F1Data, F1Race, F1SessionResult, F1WeekendResults } from "@/types/sports";
 
 import { F1CircuitOutline } from "./f1-circuit-outline";
@@ -55,6 +54,7 @@ export function F1Races({
    */
   justRunRound?: number;
 }): React.ReactElement {
+  const format = useMatchTime();
   const groups = useMemo(() => racesTabGroups(data.races), [data.races]);
   const justRun = data.races.find((r) => r.round === justRunRound && r.status === "completed");
   const [onToNext, setOnToNext] = useState(false);
@@ -97,7 +97,7 @@ export function F1Races({
           <EmptyState
             icon={Flag}
             title={`The ${data.season} season is over`}
-            description={seasonOverNote(data)}
+            description={seasonOverNote(data, format.shortDay)}
           />
         )}
       </section>
@@ -257,10 +257,12 @@ function RaceTile({ race }: { race: F1Race }): React.ReactElement {
 }
 
 /** Under "the season is over": when the next one starts, once that is known. */
-function seasonOverNote(data: F1Data): string {
+function seasonOverNote(data: F1Data, shortDay: (value: string) => string): string {
   const next = data.nextSeason;
   const opener = next?.opener;
   if (!next) return "Every round is under Earlier races below.";
-  if (!opener) return `The ${next.season} calendar is not out yet. Every round is under Earlier races below.`;
-  return `${next.season} starts ${formatDay(opener.date)} with the ${opener.name}, the first of ${next.rounds} rounds.`;
+  if (!opener) {
+    return `The ${next.season} calendar is not out yet. Every ${data.season} round is under Earlier races below.`;
+  }
+  return `The ${next.season} season starts ${shortDay(opener.startsAt ?? opener.date)} with the ${opener.name}, the first of ${next.rounds} rounds.`;
 }

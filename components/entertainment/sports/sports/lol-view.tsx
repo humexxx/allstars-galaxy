@@ -510,7 +510,7 @@ function LolMatchCard({
     match.awayScore > match.homeScore;
 
   return (
-    <li className="grid grid-cols-[1fr_auto] items-center gap-3 rounded-lg border bg-card px-3 py-2.5">
+    <li className="grid grid-cols-[1fr_auto] items-center gap-3 rounded-xl bg-card px-3 py-2.5">
       <div className="flex min-w-0 flex-col gap-1.5">
         {match.stageLabel && (
           <Eyebrow size="sm" as="div">

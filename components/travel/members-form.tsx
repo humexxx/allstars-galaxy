@@ -1,5 +1,6 @@
 "use client";
 
+import { sheetFooter } from "@/components/ui/dialog";
 import { useState, useTransition } from "react";
 import { Percent, Plus, Trash2 } from "lucide-react";
 import { toast } from "sonner";
@@ -228,13 +229,13 @@ export function MembersForm({
             )}
           </div>
 
-          <Text className="text-2xs text-muted-foreground">
+          <Text variant="small">
             Removing somebody also removes them as a payer on any activity they
             were covering. A discount on one item is set on that item.
           </Text>
         </div>
 
-        <div className="flex justify-end gap-2">
+        <div className={cn("flex justify-end gap-2", sheetFooter)}>
           <Button type="button" variant="outline" onClick={onClose} disabled={isPending}>
             Cancel
           </Button>

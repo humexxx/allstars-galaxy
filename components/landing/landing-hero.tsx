@@ -31,7 +31,7 @@ export function LandingHero({ signupsOpen }: { signupsOpen: boolean }): React.Re
         }}
       />
 
-      <div className="relative mx-auto max-w-6xl px-6 pt-20 pb-12 text-center sm:pt-28">
+      <div className="relative mx-auto max-w-6xl px-6 pt-12 pb-12 text-center sm:pt-28">
         <Link
           href="#modules"
           className="mx-auto mb-8 inline-flex items-center gap-2 rounded-full bg-card px-4 py-1.5 text-xs text-muted-foreground transition-colors hover:text-foreground"
@@ -78,7 +78,7 @@ export function LandingHero({ signupsOpen }: { signupsOpen: boolean }): React.Re
       </div>
 
       {/* The dashboard, drawn: a frame of tone holding the day's tiles. */}
-      <div className="relative mx-auto max-w-6xl px-4 pb-20 sm:px-6 sm:pb-28">
+      <div className="relative mx-auto max-w-6xl px-4 pb-12 sm:px-6 sm:pb-24">
         <div className="rounded-3xl bg-card p-3 motion-safe:animate-in motion-safe:fade-in-0 motion-safe:slide-in-from-bottom-6 motion-safe:duration-700 sm:p-4">
           <div className="flex items-center justify-between px-3 pt-2 pb-4 sm:px-4">
             <span className="text-lg font-semibold tracking-tight sm:text-xl">Good evening</span>

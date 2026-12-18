@@ -6,7 +6,7 @@ import { NewsRailTrack } from "./news-rail-track";
 import { StoryFoot, StoryImage, StoryLink } from "./story-parts";
 
 const CARD =
-  "flex w-44 shrink-0 snap-start flex-col gap-2 rounded-lg border bg-card p-2 transition-colors focus-visible:outline-hidden hover:border-foreground/25 focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset";
+  "flex w-44 shrink-0 snap-start flex-col gap-2 rounded-xl bg-card p-2 transition-colors focus-visible:outline-hidden hover:bg-muted/40 focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset";
 
 /**
  * A dashboard card's "Latest news": a rail of small cards, picture over

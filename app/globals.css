@@ -126,6 +126,18 @@
   --radius-4xl: calc(var(--radius) + 16px);
 }
 
+/* A card's padding and the gap between its parts: 24px, 16px on a phone and
+   in a small card. A variable, so a caller's own `py-0` or `gap-3` still wins
+   at every width. */
+:root {
+  --card-pad: --spacing(6);
+}
+@media (width < 40rem) {
+  :root {
+    --card-pad: --spacing(4);
+  }
+}
+
 :root {
   /* 12px. Cards land at rounded-xl = 16px, fields at rounded-md = 10px, menus
      at rounded-lg = 12px; buttons, chips and switches are pills (rounded-full)
@@ -368,6 +380,12 @@ body {
      docs/SPACING.md. */
   [data-sport-tabs] ~ * * {
     scroll-margin-top: --spacing(12);
+  }
+  /* Under a sport on a phone the app's top bar is pinned above the tabs. */
+  @media (width < 48rem) {
+    [data-sport-tabs][data-under-phone-header] ~ * * {
+      scroll-margin-top: --spacing(26);
+    }
   }
 
   /* Tabular numerals for numeric/data-heavy surfaces. Opt-in via the

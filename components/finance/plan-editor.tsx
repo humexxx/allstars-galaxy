@@ -20,9 +20,11 @@ import {
   Table2,
   Unlink,
   Zap,
+  Plus,
 } from "lucide-react";
 
 import { PageHeader } from "@/components/portal/page-header";
+import { PhoneHeader } from "@/components/portal/phone-header";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
@@ -477,6 +479,9 @@ export function PlanEditor({
   const [tab, setTab] = useState<"overview" | "setup" | "settings">(initialTab);
   const setupTabRef = useRef<HTMLButtonElement>(null);
   const phoneSetupTabRef = useRef<HTMLButtonElement>(null);
+  const addIncome = useRef<() => void>(null);
+  const addExpense = useRef<() => void>(null);
+  const addDebt = useRef<() => void>(null);
 
   // The payoff comparison is drawn inside the Settings form's Debt
   // acceleration card and saves on its own, so its handler is owned here.
@@ -546,6 +551,37 @@ export function PlanEditor({
     },
   }));
   useRegisterDevTool(runSnapshotsTool);
+  // The description sits behind an icon: under the title it was a line of
+  // help pushing the chart down on every visit.
+  const about = (
+    <Tooltip>
+      <TooltipTrigger asChild>
+        <span
+          tabIndex={0}
+          className="relative inline-flex size-6 shrink-0 cursor-help items-center justify-center rounded-md text-muted-foreground outline-none focus-visible:ring-2 focus-visible:ring-ring/50 pointer-coarse:after:absolute pointer-coarse:after:-inset-1.5"
+        >
+          <Info className="size-3" aria-hidden="true" />
+          <span className="sr-only">About this plan: {description}</span>
+        </span>
+      </TooltipTrigger>
+      <TooltipContent className="max-w-xs">{description}</TooltipContent>
+    </Tooltip>
+  );
+  const moreMenu = (variant: "outline" | "ghost"): React.ReactElement => (
+    <DropdownMenu>
+      <DropdownMenuTrigger asChild>
+        <Button variant={variant} size="icon" aria-label="More plan actions">
+          <MoreHorizontal />
+        </Button>
+      </DropdownMenuTrigger>
+      <DropdownMenuContent align="end">
+        <DropdownMenuItem disabled={isPending} onSelect={() => settle(handleCreateScenario())}>
+          <GitBranch />
+          Create scenario
+        </DropdownMenuItem>
+      </DropdownMenuContent>
+    </DropdownMenu>
+  );
   return (
     <Tabs
       value={tab}
@@ -554,26 +590,37 @@ export function PlanEditor({
     >
       {/* Title, tabs and the rest of the plan's actions share one header row
           so the chart starts higher; it wraps to two rows on phones. */}
+      {backHref && (
+        <PhoneHeader back={{ href: backHref, label: "Plans" }} title={title} heading>
+          {about}
+          {moreMenu("ghost")}
+        </PhoneHeader>
+      )}
+      {/* On a phone the top bar has the way back, the name and the menu; what
+          is left of this header there is the plan's two side notes. */}
+      {backHref && (ghost || periodLabel) && (
+        <div className="flex flex-wrap items-center gap-2 md:hidden">
+          {ghost && (
+            <Badge variant="outline" className="max-w-full min-w-0">
+              <GitBranch />
+              <span className="truncate">Based on: {ghost.name}</span>
+            </Badge>
+          )}
+          {periodLabel && (
+            <Text variant="small" as="span" className="tabular-nums">
+              Current period · {periodLabel}
+            </Text>
+          )}
+        </div>
+      )}
       <PageHeader
         size="compact"
+        className={backHref ? "max-md:hidden" : undefined}
         back={backHref ? { href: backHref, label: "Plans" } : undefined}
         title={title}
         badge={
           <>
-            {/* The description sits behind an icon: under the title it was a
-                line of help pushing the chart down on every visit. */}
-            <Tooltip>
-              <TooltipTrigger asChild>
-                <span
-                  tabIndex={0}
-                  className="relative inline-flex size-6 shrink-0 cursor-help items-center justify-center rounded-md text-muted-foreground outline-none focus-visible:ring-2 focus-visible:ring-ring/50 pointer-coarse:after:absolute pointer-coarse:after:-inset-1.5"
-                >
-                  <Info className="size-3" aria-hidden="true" />
-                  <span className="sr-only">About this plan: {description}</span>
-                </span>
-              </TooltipTrigger>
-              <TooltipContent className="max-w-xs">{description}</TooltipContent>
-            </Tooltip>
+            {about}
             {ghost && (
               <Badge variant="outline" className="max-w-full min-w-0">
                 <GitBranch />
@@ -598,28 +645,29 @@ export function PlanEditor({
             {/* A phone switches part of the plan from where the thumb is,
                 whatever it has scrolled to. */}
             <ThumbBar phoneOnly>
-              <TabsList className="w-full shadow-lg">
-                <TabsTrigger value="overview">Overview</TabsTrigger>
-                <TabsTrigger ref={phoneSetupTabRef} value="setup">Setup</TabsTrigger>
-                <TabsTrigger value="settings">Settings</TabsTrigger>
+              <TabsList className="h-12 min-w-0 flex-1 shadow-lg">
+                <TabsTrigger value="overview" className="px-2">Overview</TabsTrigger>
+                <TabsTrigger ref={phoneSetupTabRef} value="setup" className="px-2">Setup</TabsTrigger>
+                <TabsTrigger value="settings" className="px-2">Settings</TabsTrigger>
               </TabsList>
+              {/* Setup's three tables each have an Add at their own top; the
+                  thumb gets one, and asks which. */}
+              {tab === "setup" && (
+                <DropdownMenu>
+                  <DropdownMenuTrigger asChild>
+                    <Button size="icon" className="w-12" aria-label="Add income, an expense or a debt">
+                      <Plus />
+                    </Button>
+                  </DropdownMenuTrigger>
+                  <DropdownMenuContent align="end" side="top">
+                    <DropdownMenuItem onSelect={() => addIncome.current?.()}>Income</DropdownMenuItem>
+                    <DropdownMenuItem onSelect={() => addExpense.current?.()}>Expense</DropdownMenuItem>
+                    <DropdownMenuItem onSelect={() => addDebt.current?.()}>Debt</DropdownMenuItem>
+                  </DropdownMenuContent>
+                </DropdownMenu>
+              )}
             </ThumbBar>
-            <DropdownMenu>
-              <DropdownMenuTrigger asChild>
-                <Button variant="outline" size="icon" aria-label="More plan actions">
-                  <MoreHorizontal />
-                </Button>
-              </DropdownMenuTrigger>
-              <DropdownMenuContent align="end">
-                <DropdownMenuItem
-                  disabled={isPending}
-                  onSelect={() => settle(handleCreateScenario())}
-                >
-                  <GitBranch />
-                  Create scenario
-                </DropdownMenuItem>
-              </DropdownMenuContent>
-            </DropdownMenu>
+            {moreMenu("outline")}
           </>
         }
       />
@@ -691,7 +739,7 @@ export function PlanEditor({
             {/* No min-h-0: the column may grow past the main panel rather
                 than clip this card (the fixed-height column cut off Total
                 debt and Surplus once the strategy card grew). */}
-            <div className="relative flex flex-col lg:row-span-2 xl:flex-1">
+            <div className="relative flex flex-col md:row-span-2 xl:flex-1">
               {isPreview && (
                 <div
                   aria-hidden="true"
@@ -865,6 +913,7 @@ export function PlanEditor({
           <CardContent>
             <PlanLineEditor
               variant="income"
+              adder={addIncome}
               title="Income"
               description="Recurring income or one-time receipts."
               emptyLabel="No income sources yet"
@@ -887,6 +936,7 @@ export function PlanEditor({
           <CardContent>
             <PlanLineEditor
               variant="expense"
+              adder={addExpense}
               title="Expenses"
               description="Recurring expenses or one-time payments."
               emptyLabel="No expense categories yet"
@@ -907,6 +957,7 @@ export function PlanEditor({
         <Card>
           <CardContent>
             <PlanDebtEditor
+              adder={addDebt}
               debts={plan.debts}
               onAdd={(input) =>
                 wrap(() => addPlanDebtAction(plan.id, input))
@@ -1723,7 +1774,7 @@ function ProjectionPanel({
           {changeFrom && sinceClose !== null && <DeltaChip delta={sinceClose} since={changeFrom.since} />}
         </div>
         {todayState && todayState.receivables > 0 && (
-          <Text variant="small" as="p" className="text-2xs">
+          <Text variant="small" as="p">
             incl. {formatCurrency(todayState.receivables)} owed to you
           </Text>
         )}
@@ -1847,7 +1898,7 @@ function ProjectionPanel({
       {/* flex column so the figures card (xl:flex-1, set by the parent) absorbs
           the leftover height and the sidebar's bottom edge lines up with the
           main panel's. */}
-      <div className="grid min-w-0 items-start gap-3 lg:grid-cols-2 xl:flex xl:min-h-[max(40rem,calc(100svh-11.5rem))] xl:flex-col xl:items-stretch xl:gap-4">
+      <div className="grid min-w-0 items-start gap-4 md:grid-cols-2 xl:flex xl:min-h-[max(40rem,calc(100svh-11.5rem))] xl:flex-col xl:items-stretch">
         {sidebar}
       </div>
 

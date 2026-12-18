@@ -173,6 +173,11 @@ to another offset.
   its edge — a chip at `-top-2.5`, a notch, a floating label — renders sliced in
   half if it is a *child*. Make it a sibling instead: wrap the card in a
   `relative` container and position the badge against that.
+- On a phone (`max-sm`) every card pads 16px, not 24px, and its parts sit
+  16px apart: 48px of side padding in a 343px card was a seventh of the
+  screen. It is in the primitive, as `--card-pad` (`app/globals.css`); do not
+  repeat it per card. It is a variable and not a `max-sm:` class because a
+  breakpoint class beats a caller's plain `pt-0` or `gap-3` on a phone.
 - **Never add `pt-6` to `CardContent`.** `Card` already carries the vertical
   padding (`py-6`, or `py-4` at `size="sm"`); `CardContent` supplies only the
   horizontal `px-6`. Adding `pt-6` therefore *doubles* the top gap to 48px
@@ -278,7 +283,9 @@ to another offset.
   action goes in `ThumbBar` (`components/portal/thumb-bar.tsx`): in place
   from `md` up, floating above the dock's corner on a phone, one copy either
   way. One action per page; secondary actions stay in the header. A sheet's
-  submit row that can scroll away is `max-sm:sticky max-sm:bottom-0`.
+  submit row that can scroll away is `max-sm:sticky max-sm:bottom-0`
+  (`sheetFooter` from `components/ui/dialog.tsx` is that row). A confirmation
+  (`AlertDialog`) is a bottom sheet on a phone too.
 - **A calendar on a phone is a month to pick from, not to read.** A 45px
   cell cannot hold a name and an amount, so a narrow calendar shows the day
   number and a mark that something is there (a dot per kind, a tint for a

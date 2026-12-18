@@ -194,7 +194,7 @@ export function TripPayments({
               {/* Icon only between `lg` and `xl`: there the sidebar leaves
                   this column ~240px, and "Payments" plus the labelled button
                   ran the button past the card's padding. */}
-              <Plus /> <span className="lg:max-xl:hidden">Log payment</span>
+              <Plus /> <span className="md:max-xl:hidden">Log payment</span>
             </Button>
           </CardAction>
         )}
@@ -228,7 +228,7 @@ export function TripPayments({
                 </Mono>
               </div>
               <Progress value={pct} aria-label="Paid so far" />
-              <Text className="text-pretty text-2xs text-muted-foreground">
+              <Text variant="small" className="text-pretty">
                 {left > 0 ? (
                   <>
                     {formatTripMoney(left, currency)} still to go

@@ -1,3 +1,4 @@
+import { PhoneHeader } from "@/components/portal/phone-header";
 import type { Metadata } from "next";
 
 import { PageHeader } from "@/components/portal/page-header";
@@ -24,7 +25,10 @@ export default async function NewPlanPage() {
   ]);
   return (
     <section className="flex flex-col gap-6">
+      <PhoneHeader back={{ href: "/portal/finance/plans", label: "Plans" }} title="New plan" heading />
       <PageHeader
+        className="max-md:hidden"
+        back={{ href: "/portal/finance/plans", label: "Plans" }}
         title="New plan"
         description="Set the basics, then add income, expenses and debts on the next screen."
       />

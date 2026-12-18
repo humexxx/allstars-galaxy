@@ -118,7 +118,7 @@ export function F1RacePage({
   // Once the race is run its times are history: the podium goes ahead of them.
   const weekend = hasSessions && (
     <Section title="Weekend">
-      <div className="rounded-lg border bg-card px-3">
+      <div className="rounded-xl bg-card px-3">
         <SessionList race={race} format={format} now={now} results={sessions} drivers={drivers} />
       </div>
     </Section>
@@ -181,7 +181,7 @@ export function F1RacePage({
 
                 {race.podium && (
                   <Section title="Podium">
-                    <div className="rounded-lg border bg-card p-1">
+                    <div className="rounded-xl bg-card p-1">
                       <Podium race={race} drivers={drivers} />
                     </div>
                   </Section>
@@ -344,7 +344,7 @@ function SessionResults({
           ))}
         </ToggleGroup>
       )}
-      <div className="overflow-hidden rounded-lg border bg-card">
+      <div className="overflow-hidden rounded-xl bg-card">
         <Table aria-label={SESSION_NAME[shown.kind]}>
           <TableHeader>
             <TableRow className="bg-muted/40 hover:bg-muted/40">
@@ -399,7 +399,7 @@ function SessionResults({
 
 function Mark({ label, code, detail }: { label: string; code: string; detail?: string }): React.ReactElement {
   return (
-    <div className="flex min-w-0 flex-col gap-0.5 rounded-lg border bg-card p-2">
+    <div className="flex min-w-0 flex-col gap-0.5 rounded-xl bg-card p-2">
       <Eyebrow size="sm" asChild>
         <dt>{label}</dt>
       </Eyebrow>
@@ -414,7 +414,7 @@ function Mark({ label, code, detail }: { label: string; code: string; detail?: s
 function ClassificationTable({ rows: all }: { rows: F1ClassificationRow[] }): React.ReactElement {
   const rows = useShownRows(all);
   return (
-    <div className="overflow-hidden rounded-lg border bg-card">
+    <div className="overflow-hidden rounded-xl bg-card">
       <Table aria-label="Classification">
         <TableHeader>
           <TableRow className="bg-muted/40 hover:bg-muted/40">

@@ -186,8 +186,8 @@ function FeaturedRace({
             <Eyebrow>Round {race.round}</Eyebrow>
             {race.sprint && <SprintBadge />}
           </div>
-          <Heading level="h4" as="h3" className="flex items-center gap-3">
-            <span aria-hidden className="text-3xl leading-none">
+          <Heading level="h4" as="h3" className="flex items-center gap-2">
+            <span aria-hidden className="text-xl leading-none sm:text-2xl">
               {race.flagEmoji}
             </span>
             {race.name}

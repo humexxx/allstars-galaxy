@@ -86,6 +86,14 @@ function DialogContent({
   )
 }
 
+/**
+ * A sheet's last row on a phone: it stays at the sheet's foot while the form
+ * scrolls under it, so saving never means scrolling a keyboard-covered sheet
+ * to its end. Nothing from `sm` up.
+ */
+const sheetFooter =
+  "max-sm:sticky max-sm:bottom-0 max-sm:z-10 max-sm:-mx-6 max-sm:-mb-6 max-sm:border-t max-sm:bg-popover max-sm:px-6 max-sm:pt-3 max-sm:pb-safe-4"
+
 function DialogHeader({ className, ...props }: React.ComponentProps<"div">) {
   return (
     <div
@@ -150,6 +158,7 @@ function DialogDescription({
 }
 
 export {
+  sheetFooter,
   Dialog,
   DialogClose,
   DialogContent,

@@ -1,5 +1,7 @@
 "use client";
 
+import { cn } from "@/lib/utils";
+import { sheetFooter } from "@/components/ui/dialog";
 import { useState } from "react";
 import { useForm, useWatch } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
@@ -212,7 +214,7 @@ export function TransactionForm({
         </Mono>
       </div>
 
-      <div className="flex gap-2">
+      <div className={cn("flex gap-2", sheetFooter)}>
         <Button
           type="button"
           onClick={onCancel}

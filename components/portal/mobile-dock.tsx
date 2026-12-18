@@ -2,7 +2,9 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { useMemo, useState } from "react";
+import { useMemo, useState, useTransition } from "react";
+import { toast } from "sonner";
+import { stopImpersonationAction } from "@/app/actions/impersonation";
 import { useTheme } from "next-themes";
 import {
   ChevronDown,
@@ -11,6 +13,7 @@ import {
   Menu,
   Search,
   Settings,
+  UserCog,
   type LucideIcon,
 } from "lucide-react";
 
@@ -59,6 +62,7 @@ export function MobileDock({
   disabledModules,
 }: MobileDockProps): React.ReactElement {
   const pathname = usePathname();
+  const [isStopping, startStop] = useTransition();
   const [open, setOpen] = useState(false);
   const { theme, setTheme } = useTheme();
   const sections = useMemo(
@@ -217,6 +221,27 @@ export function MobileDock({
                 System
               </ToggleGroupItem>
             </ToggleGroup>
+            {isImpersonating && (
+              // The header's Stop scrolls away with the page on a phone.
+              <Button
+                variant="outline"
+                disabled={isStopping}
+                className="border-warning/30 bg-warning/10 text-warning hover:bg-warning/15 hover:text-warning"
+                onClick={() => {
+                  close();
+                  startStop(async () => {
+                    try {
+                      await stopImpersonationAction();
+                    } catch {
+                      toast.error("Failed to stop impersonating");
+                    }
+                  });
+                }}
+              >
+                <UserCog />
+                {isStopping ? "Stopping…" : "Stop impersonating"}
+              </Button>
+            )}
             <div className="grid grid-cols-3 gap-2">
               <Button
                 variant="secondary"

@@ -44,7 +44,7 @@ function moduleCount(): string {
 /** The modules as a mosaic: each tile says what the module does and draws it. */
 export function LandingModules(): React.ReactElement {
   return (
-    <section id="modules" className="py-20 sm:py-28">
+    <section id="modules" className="py-12 sm:py-24">
       <div className="mx-auto max-w-6xl px-4 sm:px-6">
         <div className="max-w-2xl px-2">
           <Eyebrow>The modules</Eyebrow>

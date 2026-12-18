@@ -36,9 +36,9 @@ export default function ModulesPage(): React.ReactElement {
       <SkipLink />
       <LandingNav signupsOpen={signupsOpen} />
       <main id="main-content" tabIndex={-1} className="outline-none">
-        <section className="mx-auto max-w-6xl px-6 pt-20 pb-6 sm:px-8 sm:pt-28">
+        <section className="mx-auto max-w-6xl px-6 pt-12 pb-6 sm:px-8 sm:pt-28">
           <Eyebrow>Modules</Eyebrow>
-          <Heading level="display" as="h1" className="mt-3 max-w-3xl">
+          <Heading level="h1" as="h1" className="mt-3 max-w-3xl">
             Everything in the galaxy.
           </Heading>
           <Text variant="lead" className="mt-6 max-w-2xl">

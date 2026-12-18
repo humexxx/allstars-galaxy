@@ -303,7 +303,7 @@ export async function DashboardFinanceCard({ userId }: DashboardFinanceCardProps
               )}
             </div>
             {rail && (
-              <dl className="grid grid-cols-2 gap-x-6 gap-y-4 @2xl:grid-cols-1">
+              <dl className="grid grid-cols-2 gap-x-6 gap-y-4 @xl:grid-cols-4 @2xl:grid-cols-1">
                 {breakdown.map((f) => (
                   <FigureItem key={f.label} figure={f} />
                 ))}

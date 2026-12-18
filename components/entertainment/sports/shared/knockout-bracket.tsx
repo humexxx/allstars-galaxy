@@ -508,7 +508,7 @@ function TieBox({
 }): React.ReactElement {
   if (renderMatch) return <>{renderMatch(match, teams)}</>;
   return (
-    <div className="overflow-hidden rounded-lg border bg-card">
+    <div className="overflow-hidden rounded-xl bg-card">
       <TieRows match={match} teams={teams} />
     </div>
   );

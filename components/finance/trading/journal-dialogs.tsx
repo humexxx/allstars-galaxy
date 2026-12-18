@@ -1,5 +1,6 @@
 "use client";
 
+import { sheetFooter } from "@/components/ui/dialog";
 import { useState, useTransition } from "react";
 import { Diff } from "lucide-react";
 import { toast } from "sonner";
@@ -331,7 +332,7 @@ export function TradeDialog({
 
           {error && <FieldError>{error}</FieldError>}
 
-          <DialogFooter>
+          <DialogFooter className={sheetFooter}>
             <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>
               Cancel
             </Button>

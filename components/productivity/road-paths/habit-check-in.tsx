@@ -1,7 +1,8 @@
 "use client";
 
+import { Button } from "@/components/ui/button";
 import { useState } from "react";
-import { CalendarDays } from "lucide-react";
+import { CalendarDays, Check, Undo2 } from "lucide-react";
 import { toast } from "sonner";
 
 import { setHabitDoneTodayAction } from "@/app/actions/board";
@@ -12,6 +13,8 @@ import { cn } from "@/lib/utils";
 import { TaskCheck } from "../task-check";
 
 type HabitCheckInProps = {
+  /** A labelled button in place of the tick: the phone's thumb action. */
+  asButton?: boolean;
   roadPathId: string;
   title: string;
   /** Today for this habit: still due, already done, or not a day it is due. */
@@ -25,7 +28,7 @@ type HabitCheckInProps = {
  * Where a habit stands today, and the tick that settles it: ticking finishes
  * its task on today's board, exactly as dragging the card to Done does.
  */
-export function HabitCheckIn({ roadPathId, title, status, next, className }: HabitCheckInProps): React.ReactElement | null {
+export function HabitCheckIn({ roadPathId, title, status, next, className, asButton = false }: HabitCheckInProps): React.ReactElement | null {
   // What the tick was last set to here, until the server's answer replaces it.
   const [local, setLocal] = useState<{ from: string; done: boolean } | null>(null);
   const done = local?.from === status ? local.done : status === "done";
@@ -52,6 +55,15 @@ export function HabitCheckIn({ roadPathId, title, status, next, className }: Hab
         toast.error(error instanceof Error && error.message ? error.message : "Could not update the habit");
       });
   };
+
+  if (asButton) {
+    return (
+      <Button variant={done ? "outline" : "default"} className={className} onClick={toggle}>
+        {done ? <Undo2 /> : <Check />}
+        {done ? "Undo today" : "Mark done today"}
+      </Button>
+    );
+  }
 
   return (
     <span className={cn("relative z-10 inline-flex items-center gap-2", className)}>

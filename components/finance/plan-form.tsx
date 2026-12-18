@@ -497,7 +497,7 @@ export function PlanForm({
                 <div className="flex items-end justify-between">
                   <FieldTitle>Share of the surplus to debts</FieldTitle>
                   <div className="flex items-baseline gap-2">
-                    <Mono className="text-xl font-semibold tabular-nums sm:text-2xl">
+                    <Mono className="text-base font-semibold tabular-nums sm:text-lg">
                       {surplusPct}%
                     </Mono>
                     <Text variant="small" as="span">{percentLabel(surplusPct)}</Text>
@@ -564,7 +564,7 @@ export function PlanForm({
               <div className="flex flex-col gap-3">
                 <div className="flex items-end justify-between">
                   <FieldTitle>Share invested</FieldTitle>
-                  <Mono className="text-xl font-semibold tabular-nums sm:text-2xl">
+                  <Mono className="text-base font-semibold tabular-nums sm:text-lg">
                     {investPct}%
                   </Mono>
                 </div>

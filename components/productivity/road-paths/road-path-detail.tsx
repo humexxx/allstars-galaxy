@@ -1,3 +1,4 @@
+import { ThumbBar } from "@/components/portal/thumb-bar";
 import Link from "next/link";
 
 import {
@@ -45,10 +46,13 @@ export function RoadPathDetail({ detail, today, timeZone }: RoadPathDetailProps)
   const often = frequencyLabel(habit.scheduleDays);
 
   return (
-    <div className="@container flex flex-col gap-6">
+    <div className="@container">
+      {/* Wide, the calendar and its two figures share a row: stacked, each stat
+          card was half a page holding one number. */}
+      <div className="flex flex-col gap-6 @4xl:grid @4xl:grid-cols-3 @4xl:items-start">
       {/* Two abreast from a phone up: each card is a label and one figure,
           and stacked they pushed the calendar off the first screen. */}
-      <div className="grid grid-cols-2 gap-4">
+      <div className="grid grid-cols-2 gap-4 @4xl:order-last @4xl:grid-cols-1">
         <StatCard
           label="Current streak"
           value={stats.currentStreak}
@@ -74,7 +78,7 @@ export function RoadPathDetail({ detail, today, timeZone }: RoadPathDetailProps)
         />
       </div>
 
-      <Card>
+      <Card className="@4xl:col-span-2">
         <CardHeader>
           <CardTitle as="h2">Habit</CardTitle>
           <CardDescription>
@@ -96,12 +100,23 @@ export function RoadPathDetail({ detail, today, timeZone }: RoadPathDetailProps)
           </CardDescription>
           {scheduled && roadPath.completedAt === null && (doneToday || next === today) ? (
             <CardAction>
-              <HabitCheckIn
-                roadPathId={roadPath.id}
-                title={roadPath.title}
-                status={doneToday ? "done" : "due"}
-                next={null}
-              />
+              <span className="max-md:hidden">
+                <HabitCheckIn
+                  roadPathId={roadPath.id}
+                  title={roadPath.title}
+                  status={doneToday ? "done" : "due"}
+                  next={null}
+                />
+              </span>
+              <ThumbBar phoneOnly>
+                <HabitCheckIn
+                  asButton
+                  roadPathId={roadPath.id}
+                  title={roadPath.title}
+                  status={doneToday ? "done" : "due"}
+                  next={null}
+                />
+              </ThumbBar>
             </CardAction>
           ) : null}
         </CardHeader>
@@ -109,6 +124,7 @@ export function RoadPathDetail({ detail, today, timeZone }: RoadPathDetailProps)
           <HabitCalendar habit={habit} checkIns={roadPath.checkIns.map((c) => c.day)} today={today} />
         </CardContent>
       </Card>
+      </div>
     </div>
   );
 }

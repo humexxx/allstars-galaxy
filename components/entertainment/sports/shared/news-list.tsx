@@ -15,7 +15,7 @@ import { useSavedTeamFilter } from "./team-filter-context";
 import { useMatchTime } from "./time-zone-context";
 
 const CARD =
-  "flex rounded-lg border bg-card transition-colors focus-visible:outline-hidden hover:border-foreground/25 focus-visible:ring-2 focus-visible:ring-ring";
+  "flex rounded-xl bg-card transition-colors focus-visible:outline-hidden hover:bg-muted/40 focus-visible:ring-2 focus-visible:ring-ring";
 
 /** Stories set beside the lead with their pictures, before the list. */
 const SECONDARY = 2;

@@ -6,8 +6,8 @@ import { Eyebrow, Heading, Text } from "@/components/ui/typography";
 // The closing call: one tonal panel, the manifesto and the way in.
 export function LandingCta({ signupsOpen }: { signupsOpen: boolean }) {
   return (
-    <section id="galaxy" className="px-4 pb-20 sm:px-6 sm:pb-28">
-      <div className="relative mx-auto max-w-6xl overflow-hidden rounded-3xl bg-card px-6 py-20 text-center sm:py-24">
+    <section id="galaxy" className="px-4 pb-12 sm:px-6 sm:pb-24">
+      <div className="relative mx-auto max-w-6xl overflow-hidden rounded-3xl bg-card px-6 py-12 text-center sm:py-24">
         <div
           aria-hidden
           className="pointer-events-none absolute inset-0"

@@ -6,9 +6,12 @@ import { Skeleton } from "@/components/ui/skeleton";
 export function RoadPathDetailSkeleton() {
   return (
     <>
-      <PageHeaderSkeleton back descriptionWidth="w-64" />
-      <div className="@container flex flex-col gap-6" aria-hidden="true">
-        <div className="grid grid-cols-2 gap-4">
+      <div className="max-md:hidden">
+        <PageHeaderSkeleton back descriptionWidth="w-64" />
+      </div>
+      <div className="@container" aria-hidden="true">
+      <div className="flex flex-col gap-6 @4xl:grid @4xl:grid-cols-3 @4xl:items-start">
+        <div className="grid grid-cols-2 gap-4 @4xl:order-last @4xl:grid-cols-1">
           {Array.from({ length: 2 }).map((_, i) => (
             <Card key={i} size="sm">
               <CardHeader>
@@ -21,7 +24,7 @@ export function RoadPathDetailSkeleton() {
             </Card>
           ))}
         </div>
-        <Card>
+        <Card className="@4xl:col-span-2">
           <CardHeader>
             <Skeleton className="h-6 w-24" />
             <Skeleton className="h-5 w-64" />
@@ -30,6 +33,7 @@ export function RoadPathDetailSkeleton() {
             <Skeleton className="h-72 w-full" />
           </CardContent>
         </Card>
+      </div>
       </div>
     </>
   );

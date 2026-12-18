@@ -51,7 +51,7 @@ export function PageHeader({
           the tab list, and top-aligned it sat visibly high. */}
       <div
         className={cn(
-          "flex flex-col gap-3 @2xl/page-header:flex-row @2xl/page-header:justify-between",
+          "flex flex-wrap justify-between gap-x-4 gap-y-3 @2xl/page-header:flex-nowrap",
           size === "compact" ? "@2xl/page-header:items-center" : "@2xl/page-header:items-start"
         )}
       >

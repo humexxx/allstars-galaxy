@@ -203,6 +203,11 @@ sensible markup:
   (`MobileDock`), a page's main action goes in `ThumbBar`, and anything
   pinned to the bottom uses `bottom-safe-N`, which already clears the dock.
   A new primary action left only in a page header is out of reach.
+- A page inside something (one plan, one trip) gives a phone its way back,
+  name and secondary actions through `PhoneHeader`
+  (`components/portal/phone-header.tsx`), which fills the app's top bar and
+  pins it; the page's own header row is then `max-md:hidden`. Without it the
+  bar holds a logo and scrolls away.
 - To line figures up across a row of cards, pin them to the bottom
   (`mt-auto`); never try to equalise header heights, and keep variable content
   *above* the figures.

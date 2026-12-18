@@ -368,7 +368,7 @@ export function PlansWorkspace({
             )}
           </CardHeader>
           <CardContent className="xl:min-h-0 xl:overflow-y-auto">
-            <ul className="flex flex-col gap-1">
+            <ul className="grid gap-1 md:max-xl:grid-cols-2 md:max-xl:gap-x-6">
               {plans.length === 0 && (
                 <li>
                   <Link
@@ -406,7 +406,7 @@ export function PlansWorkspace({
                     className={cn(
                       // The negative margin lets the hover surface reach past
                       // the text while the text stays on the card's gutter.
-                      "relative -mx-2 flex items-start gap-3 rounded-lg px-2 py-3 transition-colors hover:bg-muted/40 has-[a:focus-visible]:ring-2 has-[a:focus-visible]:ring-ring/50",
+                      "relative -mx-2 flex min-w-0 items-start gap-3 rounded-lg px-2 py-3 transition-colors hover:bg-muted/40 has-[a:focus-visible]:ring-2 has-[a:focus-visible]:ring-ring/50",
                       focusedId === plan.id && "bg-muted/50"
                     )}
                   >

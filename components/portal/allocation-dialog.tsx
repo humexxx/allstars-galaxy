@@ -1,5 +1,6 @@
 "use client";
 
+import { sheetFooter } from "@/components/ui/dialog";
 import { useId, useMemo, useState, useTransition, type FormEvent, type KeyboardEvent } from "react";
 import { Plus, Trash2 } from "lucide-react";
 
@@ -287,7 +288,7 @@ export function AllocationDialog({
           )}
         </form>
 
-        <DialogFooter>
+        <DialogFooter className={sheetFooter}>
           <Button type="button" variant="outline" onClick={onClose} disabled={isPending}>
             Cancel
           </Button>

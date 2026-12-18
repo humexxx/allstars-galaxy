@@ -66,7 +66,9 @@ export default function NewPlanLoading() {
       <span role="status" className="sr-only">
         Loading…
       </span>
-      <PageHeaderSkeleton descriptionWidth="w-96" />
+      <div className="max-md:hidden">
+        <PageHeaderSkeleton descriptionWidth="w-96" />
+      </div>
 
       {/* Plan basics — two-column grid of name, description, dates, savings… */}
       <FormCard titleWidth="w-28">

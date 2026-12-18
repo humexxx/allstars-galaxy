@@ -227,15 +227,16 @@ export function MobileDock({
                 variant="outline"
                 disabled={isStopping}
                 className="border-warning/30 bg-warning/10 text-warning hover:bg-warning/15 hover:text-warning"
-                onClick={() =>
+                onClick={() => {
+                  close();
                   startStop(async () => {
                     try {
                       await stopImpersonationAction();
                     } catch {
                       toast.error("Failed to stop impersonating");
                     }
-                  })
-                }
+                  });
+                }}
               >
                 <UserCog />
                 {isStopping ? "Stopping…" : "Stop impersonating"}

@@ -31,8 +31,8 @@ const EARLIER_STEP = 3;
 export const TILE_FRAME =
   "flex w-full flex-col rounded-xl bg-card p-3 text-left focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring";
 
-/** A tile that is a link: the frame, its border firming on hover. */
-export const TILE = `${TILE_FRAME} transition-colors hover:border-foreground/25`;
+/** A tile that is a link: the frame, tinted on hover. */
+export const TILE = `${TILE_FRAME} transition-colors hover:bg-muted/40`;
 
 /** What the "Earlier" pill brings in: "Show Shanghai – Paris", or one name. */
 export function showNames(list: readonly { name: string }[]): string {

@@ -175,7 +175,9 @@ to another offset.
   `relative` container and position the badge against that.
 - On a phone (`max-sm`) every card pads 16px, not 24px, and its parts sit
   16px apart: 48px of side padding in a 343px card was a seventh of the
-  screen. It is in the primitive; do not repeat it per card.
+  screen. It is in the primitive, as `--card-pad` (`app/globals.css`); do not
+  repeat it per card. It is a variable and not a `max-sm:` class because a
+  breakpoint class beats a caller's plain `pt-0` or `gap-3` on a phone.
 - **Never add `pt-6` to `CardContent`.** `Card` already carries the vertical
   padding (`py-6`, or `py-4` at `size="sm"`); `CardContent` supplies only the
   horizontal `px-6`. Adding `pt-6` therefore *doubles* the top gap to 48px

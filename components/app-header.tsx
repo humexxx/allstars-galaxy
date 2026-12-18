@@ -106,7 +106,7 @@ export function AppHeader({
         // Flat, the page's own colour, no divider: only impersonating frames
         // it, to keep that state obvious.
         isImpersonating
-          ? "border-b border-warning/30 bg-warning/10"
+          ? "border-b border-warning/30 bg-background bg-linear-to-b from-warning/10 to-warning/10"
           : "bg-background"
       )}
     >
@@ -146,7 +146,7 @@ export function AppHeader({
           impersonating it says who, at its end, beside the way out. */}
       {/* `min-w-0` down the chain so a long name truncates on a phone instead
           of pushing the header 200–300px past the screen edge. */}
-      <div className="flex min-w-0 flex-1 items-center justify-end gap-2 max-md:group-has-[[data-phone-header]:not(:empty)]/header:flex-none">
+      <div className="flex min-w-0 flex-1 items-center justify-end gap-2 max-md:group-has-[[data-phone-header]:not(:empty)]/header:max-w-1/2 max-md:group-has-[[data-phone-header]:not(:empty)]/header:flex-initial">
         {isImpersonating && (
           // One pill: who is being impersonated, and in the same shape the way
           // out. Two things side by side read as a label and a stray button.

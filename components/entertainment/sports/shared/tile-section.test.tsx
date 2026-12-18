@@ -22,7 +22,7 @@ describe("TileSection", () => {
 
   it("keeps the hover for the tiles that are links, off the frame a still tile uses", () => {
     expect(TILE.startsWith(TILE_FRAME)).toBe(true);
-    expect(TILE).toContain("hover:border-foreground/25");
+    expect(TILE).toContain("hover:bg-muted/40");
     expect(TILE_FRAME).not.toContain("hover:");
     expect(TILE_FRAME.split(" ")).toContain("focus-visible:ring-ring");
   });

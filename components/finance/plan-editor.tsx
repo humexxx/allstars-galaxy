@@ -646,18 +646,17 @@ export function PlanEditor({
                 whatever it has scrolled to. */}
             <ThumbBar phoneOnly>
               <TabsList className="h-12 min-w-0 flex-1 shadow-lg">
-                <TabsTrigger value="overview">Overview</TabsTrigger>
-                <TabsTrigger ref={phoneSetupTabRef} value="setup">Setup</TabsTrigger>
-                <TabsTrigger value="settings">Settings</TabsTrigger>
+                <TabsTrigger value="overview" className="px-2">Overview</TabsTrigger>
+                <TabsTrigger ref={phoneSetupTabRef} value="setup" className="px-2">Setup</TabsTrigger>
+                <TabsTrigger value="settings" className="px-2">Settings</TabsTrigger>
               </TabsList>
               {/* Setup's three tables each have an Add at their own top; the
                   thumb gets one, and asks which. */}
               {tab === "setup" && (
                 <DropdownMenu>
                   <DropdownMenuTrigger asChild>
-                    <Button aria-label="Add income, an expense or a debt">
+                    <Button size="icon" className="w-12" aria-label="Add income, an expense or a debt">
                       <Plus />
-                      Add
                     </Button>
                   </DropdownMenuTrigger>
                   <DropdownMenuContent align="end" side="top">

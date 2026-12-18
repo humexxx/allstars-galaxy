@@ -23,7 +23,9 @@ export default function PlanDetailLoading() {
       </span>
       {/* No line under the title: the current period sits beside it and the
           plan's description is in a tooltip. */}
-      <PageHeaderSkeleton back size="compact" actions={2} description={false} />
+      <div className="max-md:hidden">
+        <PageHeaderSkeleton back size="compact" actions={2} description={false} />
+      </div>
 
       {/* Overview hero: 3/4 main panel + 1/4 sidebar (stacked on mobile). */}
       <div className="grid gap-4 xl:grid-cols-4 xl:items-start">

@@ -100,12 +100,14 @@ export function RoadPathDetail({ detail, today, timeZone }: RoadPathDetailProps)
           </CardDescription>
           {scheduled && roadPath.completedAt === null && (doneToday || next === today) ? (
             <CardAction>
-              <HabitCheckIn
-                roadPathId={roadPath.id}
-                title={roadPath.title}
-                status={doneToday ? "done" : "due"}
-                next={null}
-              />
+              <span className="max-md:hidden">
+                <HabitCheckIn
+                  roadPathId={roadPath.id}
+                  title={roadPath.title}
+                  status={doneToday ? "done" : "due"}
+                  next={null}
+                />
+              </span>
               <ThumbBar phoneOnly>
                 <HabitCheckIn
                   asButton

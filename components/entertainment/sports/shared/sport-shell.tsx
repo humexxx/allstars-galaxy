@@ -165,7 +165,7 @@ export function SportShell({
   // name still lines up with the subtitle. Pulling the button out instead
   // capped it at the heading's width, 16px short of the name.
   const heading = (
-    <Heading level="title" as="h1" className={cn("min-w-0", titleMenu && "-mx-2")}>
+    <Heading level="title" as="h1" className={cn("min-w-0", titleMenu && "-mx-2", parent && !titleMenu && "max-md:sr-only")}>
       {titleMenu ? (
         <DropdownMenu>
           {/* The sidebar's hover step: `muted` hardly shows on the page's grey. */}
@@ -279,7 +279,10 @@ export function SportShell({
           {titleGone && (
             <span
               aria-hidden
-              className="flex max-w-40 min-w-0 shrink-0 items-center gap-2 self-center text-sm font-medium @xl:max-w-64"
+              className={cn(
+                "flex max-w-40 min-w-0 shrink-0 items-center gap-2 self-center text-sm font-medium @xl:max-w-64",
+                parent && "max-md:hidden"
+              )}
             >
               {emoji && <span className="text-base leading-none">{emoji}</span>}
               <span className={cn("truncate", emoji && "hidden @xl:block")}>{title}</span>

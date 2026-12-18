@@ -3,6 +3,7 @@ import {
   ChartCandlestick,
   HeartPulse,
   Kanban,
+  MonitorPlay,
   Plane,
   Plug,
   Target,
@@ -170,6 +171,21 @@ export const LANDING_MODULES: LandingModule[] = [
     icon: Plug,
     status: "live",
     href: "/portal/integrations",
+  },
+  {
+    area: "Entertainment",
+    name: "Videos",
+    title: "Videos",
+    description:
+      "The YouTube channels you follow, grouped into packs by subject. Their new videos land on one page each day, and a pack you share is one tap for someone else to follow.",
+    highlights: [
+      "Packs of channels: finance, growth, whatever you watch",
+      "Each day's new videos in one place, played right there",
+      "Share a pack and other members can subscribe to it",
+    ],
+    icon: MonitorPlay,
+    status: "live",
+    href: "/portal/entertainment/videos",
   },
 ];
 

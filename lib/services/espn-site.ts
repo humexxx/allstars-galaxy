@@ -2,7 +2,7 @@ import "server-only";
 
 import type { Team } from "@/types/sports";
 
-import { upstreamSignal } from "./upstream";
+import { cachedFeed, upstreamSignal } from "./upstream";
 
 /**
  * ESPN's site API — the teams list and the standings — as the US leagues read
@@ -75,3 +75,27 @@ export function standingStat(entry: EspnStandingEntry, name: string): { value: n
 export function standingValue(entry: EspnStandingEntry, name: string): number {
   return standingStat(entry, name)?.value ?? 0;
 }
+
+type EspnSeasonBoard = { leagues?: Array<{ season?: { year?: number; startDate?: string } }> };
+
+async function fetchSeasonStart(sport: string, league: string): Promise<string | null> {
+  const board = await fetchEspnJson<EspnSeasonBoard>(
+    `espn ${league} season`,
+    `https://site.api.espn.com/apis/site/v2/sports/${sport}/${league}/scoreboard?limit=1`
+  );
+  return board.leagues?.[0]?.season?.startDate ?? null;
+}
+
+/**
+ * The day ESPN's season for a league starts, preseason included: the one
+ * being played, or once that is over the next. Only a start still ahead says
+ * anything, which is for the reader of it to check against its own clock.
+ * A day's cache: the date is set months before.
+ */
+export const getEspnSeasonStart = cachedFeed(
+  "espn season start",
+  fetchSeasonStart,
+  (): string | null => null,
+  ["espn:season-start"],
+  { revalidate: 86_400 }
+);

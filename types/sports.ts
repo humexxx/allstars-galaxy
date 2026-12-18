@@ -645,6 +645,13 @@ export type F1DashboardHighlight = {
   nextSession?: F1Session;
   /** "in 3h" — how far off `nextSession` is. */
   nextSessionIn?: string;
+  /**
+   * Who holds the titles, once they are settled: from the last race of a
+   * season until the first of the next. `season` is the one they won.
+   */
+  champions?: { season: number; driver?: string; team?: string; constructorName?: string };
+  /** The season after the one just finished, while `race` is still its last. */
+  upNext?: { season: number; calendarOut: boolean };
 };
 
 export type F1Data = {
@@ -657,6 +664,16 @@ export type F1Data = {
    * points land, so this, not the calendar, says what is still to score.
    */
   standingsRound?: number;
+  /**
+   * The season both tables are from, when it is not `season`: the new
+   * calendar is out and nobody has raced, so last season's final tables stand.
+   */
+  standingsSeason?: number;
+  /**
+   * Once every round is run: the season after. Its first race is here from
+   * the day its calendar is published.
+   */
+  nextSeason?: { season: number; rounds: number; opener?: F1Race };
 };
 
 // ---------- NBA ----------
@@ -1133,6 +1150,8 @@ export type F1StandingRow = {
 export type F1DashboardStandings = {
   drivers: F1StandingRow[];
   constructors: F1StandingRow[];
+  /** The finished season these are from, when the new one has no points yet. */
+  finalOf?: number;
 };
 
 /** A driver's pictures from ESPN, with what it takes to find him in another feed. */

@@ -12,6 +12,7 @@ import { Eyebrow, Heading, Mono, Text } from "@/components/ui/typography";
 import { isRaceWeekend, racesTabGroups, weekendPhrase } from "@/lib/sports/f1-weekend";
 import { cn } from "@/lib/utils";
 import { f1RacePath } from "@/lib/sports/paths";
+import { formatDay } from "@/lib/utils/date";
 import type { F1Data, F1Race, F1SessionResult, F1WeekendResults } from "@/types/sports";
 
 import { F1CircuitOutline } from "./f1-circuit-outline";
@@ -96,7 +97,7 @@ export function F1Races({
           <EmptyState
             icon={Flag}
             title={`The ${data.season} season is over`}
-            description="Every round is under Earlier races below."
+            description={seasonOverNote(data)}
           />
         )}
       </section>
@@ -253,4 +254,13 @@ function RaceTile({ race }: { race: F1Race }): React.ReactElement {
       )}
     </Link>
   );
+}
+
+/** Under "the season is over": when the next one starts, once that is known. */
+function seasonOverNote(data: F1Data): string {
+  const next = data.nextSeason;
+  const opener = next?.opener;
+  if (!next) return "Every round is under Earlier races below.";
+  if (!opener) return `The ${next.season} calendar is not out yet. Every round is under Earlier races below.`;
+  return `${next.season} starts ${formatDay(opener.date)} with the ${opener.name}, the first of ${next.rounds} rounds.`;
 }

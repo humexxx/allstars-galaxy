@@ -373,3 +373,195 @@ describe("getF1SeasonWinners", () => {
     await expect(settle(service.getF1SeasonWinners(2025))).resolves.toEqual({});
   });
 });
+
+/** Jolpica answering these paths differently for one test. */
+async function withPayloads<T>(overrides: Record<string, unknown>, run: () => Promise<T>): Promise<T> {
+  const before = { ...PAYLOADS };
+  Object.assign(PAYLOADS, overrides);
+  try {
+    return await run();
+  } finally {
+    for (const key of Object.keys(PAYLOADS)) delete PAYLOADS[key];
+    Object.assign(PAYLOADS, before);
+  }
+}
+
+const asked = (): string[] => vi.mocked(fetch).mock.calls.map(([input]) => String(input).slice(BASE.length));
+
+const melbourne = {
+  season: "2027",
+  round: "1",
+  raceName: "Australian Grand Prix",
+  date: "2027-03-07",
+  time: "04:00:00Z",
+  Circuit: circuit("albert_park", "Australia"),
+};
+const shanghai27 = { ...shanghai, season: "2027", round: "2", date: "2027-03-14", Sprint: undefined };
+const calendar = (season: string, list: object[]) => ({ MRData: { RaceTable: { season, Races: list } } });
+const noStandings = { MRData: { StandingsTable: { StandingsLists: [] } } };
+
+describe("getF1Data once the feed's season is one nobody has raced", () => {
+  // January: "current" is 2027, a calendar with no tables. The podium lists
+  // under "current" still hold 2026 (PAYLOADS as it stands).
+  const newSeason = {
+    "/current.json": calendar("2027", [melbourne, shanghai27]),
+    "/current/driverStandings.json": noStandings,
+    "/current/constructorStandings.json": noStandings,
+    "/2026/driverStandings.json": PAYLOADS["/current/driverStandings.json"],
+    "/2026/constructorStandings.json": PAYLOADS["/current/constructorStandings.json"],
+    "/2026/results/1.json?limit=100": races([
+      { ...shanghai, Results: [row("1", "VER", "Red Bull")] },
+      { ...austin, Results: [row("1", "VER", "Red Bull")] },
+    ]),
+    "/2026/results/2.json?limit=100": races([{ ...shanghai, Results: [row("2", "LEC", "Ferrari")] }]),
+    "/2026/results/3.json?limit=100": races([{ ...shanghai, Results: [row("3", "NOR", "McLaren")] }]),
+  };
+
+  beforeEach(() => {
+    vi.setSystemTime(new Date("2027-01-10T12:00:00Z"));
+  });
+
+  it("puts last season's final tables beside the new calendar", async () => {
+    const data = await withPayloads(newSeason, () => settle(service.getF1Data()));
+
+    expect(data).not.toBe(F1_DATA);
+    expect(asked()).toEqual(
+      expect.arrayContaining(["/2026/driverStandings.json", "/2026/constructorStandings.json"])
+    );
+    expect(data.season).toBe(2027);
+    expect(data.standingsSeason).toBe(2026);
+    // No round of 2027 is counted: the table's "17" is last season's.
+    expect(data.standingsRound).toBeUndefined();
+    expect(data.races.map((r) => [r.round, r.name, r.status])).toEqual([
+      [1, "Australian Grand Prix", "upcoming"],
+      [2, "Chinese Grand Prix", "upcoming"],
+    ]);
+    expect(data.drivers[0]).toMatchObject({ code: "VER", points: 300 });
+    expect(data.constructors[0]).toMatchObject({ name: "Red Bull", points: 500 });
+    // Nothing is over, so there is no season after this one to announce.
+    expect(data.nextSeason).toBeUndefined();
+  });
+
+  it("counts the tables' podiums from last season's results, and gives the new races none", async () => {
+    const data = await withPayloads(newSeason, () => settle(service.getF1Data()));
+
+    expect(asked()).toEqual(
+      expect.arrayContaining([
+        "/2026/results/1.json?limit=100",
+        "/2026/results/2.json?limit=100",
+        "/2026/results/3.json?limit=100",
+      ])
+    );
+    // Shanghai and Austin 2026. "Current" has no 2027 result to count.
+    expect(data.drivers[0]).toMatchObject({ code: "VER", podiums: 2 });
+    expect(data.constructors[0]).toMatchObject({ name: "Red Bull", podiums: 2 });
+    // Shanghai 2026's podium under "current" is not Shanghai 2027's.
+    expect(data.races.every((r) => r.podium === undefined && r.winner === undefined)).toBe(true);
+  });
+
+  it("asks for no other season while this one has its tables", async () => {
+    vi.setSystemTime(new Date("2026-10-18T12:00:00Z"));
+    const data = await settle(service.getF1Data());
+
+    expect(data.standingsSeason).toBeUndefined();
+    expect(asked().filter((path) => path.startsWith("/2025") || path.startsWith("/2027"))).toEqual([]);
+  });
+
+  it("falls back to the sample when last season has no tables either", async () => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    try {
+      const data = await withPayloads(
+        { ...newSeason, "/2026/driverStandings.json": noStandings, "/2026/constructorStandings.json": noStandings },
+        () => settle(service.getF1Data())
+      );
+
+      expect(data).toBe(F1_DATA);
+      expect(warn).toHaveBeenCalledWith(
+        expect.stringContaining("Jolpica F1"),
+        expect.objectContaining({ message: "Jolpica returned empty standings" })
+      );
+    } finally {
+      warn.mockRestore();
+    }
+  });
+
+  it("falls back to the sample when only one of last season's tables is there", async () => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    try {
+      const data = await withPayloads({ ...newSeason, "/2026/constructorStandings.json": noStandings }, () =>
+        settle(service.getF1Data())
+      );
+
+      expect(data).toBe(F1_DATA);
+      expect(warn).toHaveBeenCalledWith(
+        expect.stringContaining("Jolpica F1"),
+        expect.objectContaining({ message: "Jolpica returned empty standings" })
+      );
+    } finally {
+      warn.mockRestore();
+    }
+  });
+});
+
+describe("getF1Data's next season", () => {
+  const december = Date.parse("2026-12-20T12:00:00Z");
+  const next = "/2027.json?limit=100";
+
+  it("is nothing while a race is still to run, and is not asked for", async () => {
+    const data = await withPayloads({ [next]: calendar("2027", [melbourne]) }, () => settle(service.getF1Data()));
+
+    expect(data.races.map((r) => r.status)).toEqual(["completed", "upcoming"]);
+    expect(data.nextSeason).toBeUndefined();
+    expect(asked()).not.toContain(next);
+  });
+
+  it("is nothing while the last race is on track", async () => {
+    // Austin started at 20:00.
+    const during = Date.parse("2026-10-25T20:30:00Z");
+    vi.setSystemTime(during);
+    const data = await withPayloads({ [next]: calendar("2027", [melbourne]) }, () =>
+      settle(service.getF1Data(during))
+    );
+
+    expect(data.races.at(-1)?.status).toBe("live");
+    expect(data.nextSeason).toBeUndefined();
+  });
+
+  it("names the season after once every race is run, with no opener before its calendar is out", async () => {
+    vi.setSystemTime(december);
+    const data = await withPayloads({ [next]: calendar("2027", []) }, () => settle(service.getF1Data(december)));
+
+    expect(data.races.map((r) => r.status)).toEqual(["completed", "completed"]);
+    expect(data.nextSeason).toEqual({ season: 2027, rounds: 0, opener: undefined });
+    // The tables are this season's own: nothing is borrowed.
+    expect(data.standingsSeason).toBeUndefined();
+  });
+
+  it("carries the first race and the number of rounds once the calendar is published", async () => {
+    vi.setSystemTime(december);
+    const data = await withPayloads({ [next]: calendar("2027", [melbourne, shanghai27]) }, () =>
+      settle(service.getF1Data(december))
+    );
+
+    expect(data.nextSeason).toMatchObject({
+      season: 2027,
+      rounds: 2,
+      opener: {
+        round: 1,
+        name: "Australian Grand Prix",
+        circuitId: "albert_park",
+        status: "upcoming",
+        startsAt: "2027-03-07T04:00:00.000Z",
+      },
+    });
+    expect(data.nextSeason?.opener?.podium).toBeUndefined();
+  });
+
+  it("does not take another season's races for the next one's calendar", async () => {
+    vi.setSystemTime(december);
+    // An answer still holding 2026 under the next season's path.
+    const data = await withPayloads({ [next]: races([shanghai, austin]) }, () => settle(service.getF1Data(december)));
+
+    expect(data.nextSeason).toEqual({ season: 2027, rounds: 0, opener: undefined });
+  });
+});

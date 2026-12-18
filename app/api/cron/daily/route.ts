@@ -4,6 +4,7 @@ import { claimAppStateDay, getAppStateValue, setAppState } from "@/lib/services/
 import { applyMonthlyInterest, LAST_INTEREST_RUN_KEY } from "@/lib/services/interest-service";
 import { createDailySnapshots } from "@/lib/services/snapshot-service";
 import { refreshF1News } from "@/lib/services/rapidapi-f1-news-service";
+import { refreshSportsFeeds } from "@/lib/services/sports-refresh-service";
 
 // Interest, the portfolio snapshots and an upstream fetch run back to back.
 // 300 s is the most a Hobby function gets (under Fluid compute, Vercel's
@@ -131,6 +132,8 @@ export async function GET(request: NextRequest): Promise<NextResponse> {
     // user confirms a period or edits the plan, never by the day. Its
     // position today is computed on every read.
     const f1News = await step("f1_news", () => processF1News(today), failed);
+    // Last: it is the one step that only reads, and the slowest to answer.
+    const sports = await step("sports_feeds", refreshSportsFeeds, failed);
 
     return NextResponse.json({
       success: failed.length === 0,
@@ -139,6 +142,7 @@ export async function GET(request: NextRequest): Promise<NextResponse> {
       interestResult: interest?.result,
       snapshotsCreated: snapshots?.snapshotsCreated ?? 0,
       f1News: f1News ?? { fetched: 0, stored: 0 },
+      sportsFeeds: sports ?? { read: 0, sample: [] },
       failedOperations: failed,
     });
   } catch (error) {

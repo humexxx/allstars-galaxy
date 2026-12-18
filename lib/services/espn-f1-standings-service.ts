@@ -108,8 +108,8 @@ function rank(entry: EspnEntry, index: number): number {
   return r > 0 ? r : index + 1;
 }
 
-async function fetchEspnStandings(): Promise<EspnStandings> {
-  const res = await fetch(URL, {
+async function fetchEspnStandings(season?: number): Promise<EspnStandings> {
+  const res = await fetch(season === undefined ? URL : `${URL}?season=${season}`, {
     signal: upstreamSignal(),
     next: { revalidate: REVALIDATE_SECONDS },
   });
@@ -136,8 +136,27 @@ function table(json: EspnStandings, needle: string): EspnEntry[] {
  * ESPN publishes no constructor logo, so those come from `TEAM_LOGOS`; a team
  * with none yet falls back to its livery colour and code.
  */
+/** A table nobody has scored in: ESPN has moved to a season not yet raced. */
+function unraced(json: EspnStandings): boolean {
+  return table(json, "driver").every((e) => stat(e, "championshipPts", "points") === 0);
+}
+
 async function fetchStandings(top: number): Promise<F1DashboardStandings> {
-  const json = await fetchEspnStandings();
+  let json = await fetchEspnStandings();
+  let finalOf: number | undefined;
+  if (table(json, "driver").length > 0 && unraced(json)) {
+    // Before a season's first race the last one's final table stands. ESPN
+    // can move on in December or in March, so both years are tried.
+    const year = new Date().getUTCFullYear();
+    for (const season of [year, year - 1]) {
+      // A failed look back costs the trophy, not the table already in hand.
+      const earlier = await fetchEspnStandings(season).catch(() => null);
+      if (!earlier || unraced(earlier)) continue;
+      json = earlier;
+      finalOf = season;
+      break;
+    }
+  }
 
   const drivers = table(json, "driver")
     .slice(0, top)
@@ -163,7 +182,7 @@ async function fetchStandings(top: number): Promise<F1DashboardStandings> {
       code: teamCode(e.team?.shortDisplayName ?? e.team?.displayName),
     }));
 
-  return { drivers, constructors };
+  return { drivers, constructors, finalOf };
 }
 
 /** Every driver ESPN lists with a face, keyed for matching onto Jolpica's table. */

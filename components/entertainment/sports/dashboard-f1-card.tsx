@@ -28,6 +28,16 @@ import { matchTimeFormat } from "@/components/entertainment/sports/shared/match-
 import { NewsRail } from "@/components/entertainment/sports/shared/news-rail";
 import { fromF1Wire } from "@/lib/sports/news";
 import { sportPath } from "@/lib/sports/paths";
+import { formatDay } from "@/lib/utils/date";
+import type { F1DashboardHighlight } from "@/types/sports";
+
+/** Under the title: the championship, and between two of them which one and since when. */
+function f1CardContext(highlight: F1DashboardHighlight): string {
+  const { champions, race, season } = highlight;
+  if (!champions) return `${season} World Championship`;
+  if (race.status === "completed") return `${season} season · final standings`;
+  return `${season} season · starts ${formatDay(race.date)}`;
+}
 
 /** A slider, so more than fits is fine — but not so many nobody reaches the end. */
 const SHOWN = 8;
@@ -87,7 +97,7 @@ export async function DashboardF1Card({ userId }: { userId: string }): Promise<R
           Formula 1
         </CardTitle>
         {highlight && (
-          <CardDescription className="truncate">{highlight.season} World Championship</CardDescription>
+          <CardDescription className="truncate">{f1CardContext(highlight)}</CardDescription>
         )}
         <CardAction>
           <Button variant="outline" size="sm" asChild>
@@ -107,6 +117,7 @@ export async function DashboardF1Card({ userId }: { userId: string }): Promise<R
           <F1StandingsTabs
             drivers={standings.drivers}
             constructors={standings.constructors}
+            finalOf={standings.finalOf ?? highlight?.champions?.season}
           />
         )}
       </div>

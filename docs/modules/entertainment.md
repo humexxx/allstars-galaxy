@@ -624,6 +624,11 @@ from `new Date()` and hydration-failed every evening west of UTC.
   Payments card follows the same selected traveller the itinerary does, and
   progress is measured against the **low** estimate — the high one would leave
   a fully-settled trip reading as short.
+- **A trip's card says how much of it is paid** (2026-12-17):
+  `listTripProgress(userId, today)` reads the trips not over yet through the
+  trip page's own loader, so the card and the page cannot disagree; the list
+  page passes it to `TripsOverview` as `progress`. Nothing priced, or a trip
+  that is over: no bar.
 - **An item can still be a maybe** (2026-12-17, migration 0083:
   `trip_items.tentative`). It stays on the plan with a dashed *Maybe* badge
   and what it would add (`+ £400`), and counts in no total, subtotal or

@@ -1,7 +1,7 @@
 # Portfolio
 
 > **Status:** Active (page redesigned to mirror plan-editor layout)
-> **Last reviewed:** 2026-12-16
+> **Last reviewed:** 2026-12-18
 
 ## Overview
 Tracks the user's real portfolio: transactions (buys/withdrawals), historical
@@ -68,6 +68,10 @@ Removed as dead in the 2026-09-29 pass: `types/api.ts`, `types/snapshot.ts`, `li
 - `app_state` — global key-value (cron state, etc.) — also touched by other modules; `last_manual_price_refresh` is the Refresh cooldown
 
 ## Notes
+
+- **The investor table draws coverage as a bar** (2026-12-18) under each
+  Owed figure: positions over owed, capped at full. The same quantity as the
+  Margin column, as a length.
 - **Module mascot**: `app/portal/finance/portfolio/page.tsx` appends `<ModuleMascot variant="portfolio" />` after the page ([`mascot/portfolio-scene.tsx`](../../components/portal/mascot/portfolio-scene.tsx): the hero waters a money tree and shakes its coins into a basket), in its own `Suspense` and gated by the `showContextAvatar` preference — see [settings.md](./settings.md).
 - **Empty is the same page at zero.** With no portfolio, or nothing approved yet, the page keeps its compact header, its three tabs and its figures at $0.00 (an owner's figures too), with a flat chart from the month's start to today (built by the page) and the transactions table's headers over one empty line. A pending first transaction adds a note above the figures. A zero is neutral, never green. The separate `EmptyPortfolio` page is gone.
 - The admin-only "add for a user" picker and the snapshot tools are off while an admin impersonates, as the transaction actions already decided.

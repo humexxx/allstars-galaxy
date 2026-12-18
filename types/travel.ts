@@ -96,6 +96,13 @@ export type TripMemberView = {
   discountPercent?: number | null;
 };
 
+/** What a trip's card says about its money, in the trip's currency. */
+export type TripProgress = {
+  low: number;
+  high: number;
+  paid: number;
+};
+
 export type TripWithRelations = Trip & {
   members: TripMemberView[];
   items: TripItemWithStops[];

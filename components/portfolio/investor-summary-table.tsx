@@ -12,9 +12,10 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { EmptyState } from "@/components/ui/empty-state";
+import { Progress } from "@/components/ui/progress";
 import { Eyebrow, Mono, Text } from "@/components/ui/typography";
 import { statToneClass, maskedCurrency } from "@/components/ui/stat-card";
-import { formatSignedPercent } from "@/lib/utils/format";
+import { formatPercent, formatSignedPercent } from "@/lib/utils/format";
 import { cn } from "@/lib/utils";
 import type { TransactionTableRow } from "@/types/portfolio";
 import { TransactionsTable } from "./transactions-table";
@@ -138,7 +139,7 @@ export function InvestorSummaryTable({
     );
   };
 
-  const cells = (r: InvestorSummaryRow) => ({
+  const cells = (r: InvestorSummaryRow, layout: "list" | "table") => ({
     worth: (
       <>
         <Mono className="text-xs tabular-nums">{money(r.positionValue)}</Mono>
@@ -149,6 +150,20 @@ export function InvestorSummaryTable({
       <>
         <Mono className="text-xs font-medium tabular-nums">{money(r.owed)}</Mono>
         {share(r.owed - r.contributed, r.contributed, true)}
+        {/* How much of the promise their positions cover today: the margin
+            column's figure, as a length. */}
+        {r.owed > 0 && (
+          <>
+            <Progress
+              value={Math.max(0, Math.min(100, (r.positionValue / r.owed) * 100))}
+              aria-label={`How much of what ${r.name} is owed their positions cover`}
+              className={cn("mt-1.5 h-1 w-16 bg-foreground/10", layout === "table" ? "ml-auto" : "mx-auto")}
+            />
+            <span className="mt-0.5 block text-2xs text-muted-foreground">
+              <Mono>{formatPercent(Math.max(0, (r.positionValue / r.owed) * 100), 0)}</Mono> covered
+            </span>
+          </>
+        )}
       </>
     ),
     margin: (
@@ -171,7 +186,7 @@ export function InvestorSummaryTable({
       {/* A list where six columns do not fit; the table where they do. */}
       <ul className="flex flex-col divide-y @2xl:hidden">
         {rows.map((r) => {
-          const c = cells(r);
+          const c = cells(r, "list");
           return (
             <li key={r.investorId} className="flex flex-col gap-3 py-3 first:pt-0 last:pb-0">
               <div className="flex items-start justify-between gap-3">
@@ -232,9 +247,9 @@ export function InvestorSummaryTable({
           </TableHeader>
           <TableBody>
             {rows.map((r) => {
-              const c = cells(r);
+              const c = cells(r, "table");
               return [
-                <TableRow key={r.investorId}>
+                <TableRow key={r.investorId} className="[&>td]:align-top">
                   <TableCell>{nameToggle(r, "table")}</TableCell>
                   <TableCell>
                     <Mono className="text-xs tabular-nums">{r.movements}</Mono>

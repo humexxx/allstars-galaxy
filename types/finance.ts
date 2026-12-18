@@ -202,6 +202,11 @@ export type PlanSummary = {
   hadDebt: boolean;
   endingNetWorth: number;
   endingDebt: number;
+  /**
+   * How much of the most the plan has owed is already paid, 0 to 1; null when
+   * the plan never carried any. See `debtPaidDown`.
+   */
+  debtPaidDown?: number | null;
   /** The period the ending figures describe (the plan's last period). */
   endDate: Date | null;
 };

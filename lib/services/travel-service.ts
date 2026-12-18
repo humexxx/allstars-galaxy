@@ -5,10 +5,11 @@ import { Refusal } from "@/lib/errors/refusal";
 import { randomBytes } from "node:crypto";
 import { cache } from "react";
 
-import { and, asc, desc, eq, inArray, isNotNull, isNull, notInArray, sql, type SQL } from "drizzle-orm";
+import { and, asc, desc, eq, gte, inArray, isNotNull, isNull, notInArray, sql, type SQL } from "drizzle-orm";
 
 import { db } from "@/db";
 import { paidAmount } from "@/lib/travel/currency";
+import { tripCost } from "@/lib/travel/pricing";
 import { itemCost } from "@/lib/travel/pricing";
 
 /** `[{ itemId, memberId }]` → `Map<itemId, memberId[]>`, for payers and attendees alike. */
@@ -50,6 +51,7 @@ import type {
   TripItemWithStops,
   TripPhoto,
   TripShare,
+  TripProgress,
   TripWithRelations,
 } from "@/types/travel";
 import type {
@@ -216,6 +218,31 @@ export async function listUserTrips(userId: string): Promise<Trip[]> {
     .from(trips)
     .where(eq(trips.userId, userId))
     .orderBy(asc(trips.startDate));
+}
+
+/**
+ * What each trip still ahead costs and how much of it is paid, by trip id.
+ *
+ * Read through the same loader the trip's own page uses, so a card can never
+ * say another figure than the page it opens. Only trips not over yet: a
+ * finished trip's card has nothing left to track.
+ */
+export async function listTripProgress(userId: string, today: string): Promise<Record<string, TripProgress>> {
+  const ahead = await db
+    .select({ id: trips.id })
+    .from(trips)
+    // A trip without an end date lasts its first day, as the cards read it.
+    .where(and(eq(trips.userId, userId), gte(sql`coalesce(${trips.endDate}, ${trips.startDate})`, today)));
+  const loaded = await Promise.all(ahead.map((t) => loadTripWithRelations(db, t.id, userId)));
+  const progress: Record<string, TripProgress> = {};
+  for (const trip of loaded) {
+    if (!trip) continue;
+    const cost = tripCost(trip.items, Math.max(1, trip.members.length));
+    if (cost.high === 0) continue;
+    const paid = trip.contributions.reduce((sum, c) => sum + paidAmount(c), 0);
+    progress[trip.id] = { low: cost.low, high: cost.high, paid };
+  }
+  return progress;
 }
 
 /**

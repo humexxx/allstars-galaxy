@@ -56,6 +56,7 @@ import { calendarDayInTimeZone, earliestCalendarDay } from "@/lib/utils/date";
 import {
   alignTimelineToday,
   buildPlanTimeline,
+  debtPaidDown,
   debtFreeMonthsFromNow,
   type PlanTimeline,
 } from "@/lib/finance/chart-series";
@@ -1108,6 +1109,10 @@ export async function loadPlanOverviews(
         hadDebt: view.projection.hadDebt,
         endingNetWorth: view.projection.endingNetWorth,
         endingDebt: view.projection.endingDebt,
+        debtPaidDown: debtPaidDown(
+          timeline,
+          plan.debts.reduce((sum, d) => sum + Number(d.initialBalance), 0)
+        ),
         endDate: view.projection.months.at(-1)?.date ?? null,
       };
       return { plan, projection: view.projection, today: view.today, timeline, summary };

@@ -26,6 +26,7 @@ import {
   CardTitle,
 } from "@/components/ui/card";
 import { EmptyState } from "@/components/ui/empty-state";
+import { Progress } from "@/components/ui/progress";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { Eyebrow, Heading, Mono, Text } from "@/components/ui/typography";
@@ -40,7 +41,8 @@ import {
 import { cn } from "@/lib/utils";
 import { formatDay, formatDayRange, formatMonthLong } from "@/lib/utils/date";
 import { MAX_BUNDLE_TRIPS } from "@/schemas/travel";
-import type { Trip } from "@/types/travel";
+import { formatTripMoney, moneyRange } from "@/lib/travel/format";
+import type { Trip, TripProgress } from "@/types/travel";
 
 import { TripPhoto } from "./trip-photo";
 import { TripsShareDialog, preloadTripsShare } from "./trips-share-dialog";
@@ -60,6 +62,8 @@ type TripsOverviewProps = {
    * side of midnight, and React threw the page's markup away over it.
    */
   today: string;
+  /** Cost and paid so far of the trips still ahead, by trip id. */
+  progress?: Record<string, TripProgress>;
 };
 
 
@@ -216,7 +220,7 @@ function SelectionActions({
  * month. The switch sits in the header row, next to the title, rather than on
  * a row of its own above the content.
  */
-export function TripsOverview({ trips, visitCount = 0, today }: TripsOverviewProps) {
+export function TripsOverview({ trips, visitCount = 0, today, progress }: TripsOverviewProps) {
   const [view, setView] = useState("list");
   const [logging, setLogging] = useState(false);
   // Bumped when a visit is logged or removed: the map on screen is out of date.
@@ -383,6 +387,7 @@ export function TripsOverview({ trips, visitCount = 0, today }: TripsOverviewPro
           <TripGrid
             trips={upcoming}
             today={today}
+            progress={progress}
             empty={{ title: "No upcoming trips", description: "Create one to start planning." }}
             picked={selecting ? picked : null}
             leaving={hasPicked && !selecting}
@@ -461,10 +466,12 @@ function TripGrid({
   picked = null,
   leaving = false,
   proposedId = null,
+  progress,
   onPick,
 }: {
   trips: Trip[];
   today: string;
+  progress?: Record<string, TripProgress>;
   empty?: { title: string; description?: string };
   dimmed?: boolean;
   /** The trips picked to share together; null while the cards open their trips. */
@@ -490,6 +497,7 @@ function TripGrid({
           proposed={trip.id === proposedId}
           trip={trip}
           today={today}
+          money={progress?.[trip.id]}
           dimmed={dimmed}
           picked={picked ? picked.has(trip.id) : null}
           leaving={leaving}
@@ -509,10 +517,13 @@ function TripCard({
   leaving = false,
   proposed = false,
   full = false,
+  money,
   onPick,
 }: {
   trip: Trip;
   today: string;
+  /** Absent on a trip with nothing priced, and on one that is over. */
+  money?: TripProgress;
   dimmed?: boolean;
   /** Whether it is picked to share; null while the card opens its trip. */
   picked?: boolean | null;
@@ -584,7 +595,7 @@ function TripCard({
             </span>
           )}
         </div>
-        <CardContent className="flex flex-col gap-2">
+        <CardContent className="flex flex-1 flex-col gap-2">
           <div className="flex items-start justify-between gap-2">
             {/* Two lines: a trip name is long by nature, and one line cut
                 "Islandia, Finlandia & Tomorrowland Winter" at the comma. */}
@@ -605,6 +616,26 @@ function TripCard({
             <CalendarDays className="size-3.5 shrink-0" />
             <Mono>{formatDayRange(trip.startDate, trip.endDate)}</Mono>
           </div>
+          {money && (
+            // Pinned to the foot, so the bars of a row line up whatever the
+            // titles above them run to.
+            <div className="mt-auto flex flex-col gap-1.5 border-t pt-3">
+              <Progress
+                value={Math.min(100, (money.paid / (money.low || money.high)) * 100)}
+                aria-label="Paid so far"
+                className="h-1 bg-foreground/10"
+              />
+              {/* Wraps rather than cuts: half a figure is worse than two lines. */}
+              <div className="flex flex-wrap items-baseline justify-between gap-x-2 gap-y-0.5 text-xs text-muted-foreground">
+                <span className="shrink-0">
+                  <Mono className="text-foreground">{formatTripMoney(money.paid, trip.currency)}</Mono> paid
+                </span>
+                <span>
+                  of <Mono>{moneyRange(money.low, money.high, trip.currency)}</Mono>
+                </span>
+              </div>
+            </div>
+          )}
         </CardContent>
       </Card>
   );

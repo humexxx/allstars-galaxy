@@ -173,7 +173,7 @@ export function DashboardToday({
               placeholder="Add a task for today"
               aria-label="Add a task for today"
               // 16px on a phone: anything smaller and iOS zooms the page in.
-              className="min-w-0 flex-1 bg-transparent text-base outline-none placeholder:text-muted-foreground sm:text-sm"
+              className="h-9 min-w-0 flex-1 bg-transparent text-base outline-none placeholder:text-muted-foreground sm:text-sm"
             />
             {draft.trim() ? (
               <Button type="submit" variant="ghost" size="xs" className="shrink-0 text-primary">
@@ -185,7 +185,7 @@ export function DashboardToday({
         {carryOverCount > 0 ? (
           <Link
             href={BOARD_PATH}
-            className="text-sm font-medium text-warning underline-offset-4 hover:underline"
+            className="relative self-start text-sm font-medium text-warning underline-offset-4 hover:underline pointer-coarse:after:absolute pointer-coarse:after:-inset-2"
           >
             {carryOverCount} unfinished from earlier days — review
           </Link>

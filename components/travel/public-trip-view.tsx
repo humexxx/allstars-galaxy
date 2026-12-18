@@ -378,7 +378,7 @@ export function PublicTripViewRenderer({ view }: { view: PublicTripView }) {
     <PublicTripViews
       banner={banner}
       list={list}
-      aside={aside}
+      aside={scope ? aside : null}
       calendar={calendar}
       viewerName={scope?.memberName ?? null}
     />

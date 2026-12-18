@@ -1,5 +1,6 @@
 "use client";
 
+import { ConfirmAction } from "@/components/ui/confirm-action";
 import { useEffect, type ReactNode, type RefObject } from "react";
 import { ChevronDown, SquarePen, X } from "lucide-react";
 import { Dialog as DialogPrimitive } from "radix-ui";
@@ -145,9 +146,17 @@ export function ChatHeader({
           <AssistantSpark thinking={busy} /> {title}
         </SheetTitle>
         {onReset && (
-          <Button size="icon-sm" variant="ghost" onClick={onReset} disabled={busy} aria-label="New chat" title="New chat">
-            <SquarePen />
-          </Button>
+          // Beside the sheet's close button: one stray tap used to lose the thread.
+          <ConfirmAction
+            title="Start a new chat?"
+            description="This conversation is cleared. Changes it already made stay."
+            confirmLabel="New chat"
+            onConfirm={onReset}
+          >
+            <Button size="icon-sm" variant="ghost" disabled={busy} aria-label="New chat" title="New chat">
+              <SquarePen />
+            </Button>
+          </ConfirmAction>
         )}
       </div>
       {/* It introduces an empty chat; a conversation needs the room. */}

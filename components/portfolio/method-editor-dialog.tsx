@@ -1,5 +1,6 @@
 "use client";
 
+import { sheetFooter } from "@/components/ui/dialog";
 import { useState, useTransition } from "react";
 import { EyeOff, SlidersHorizontal } from "lucide-react";
 
@@ -206,7 +207,7 @@ export function MethodEditorDialog({
           </div>
         </FieldGroup>
 
-        <DialogFooter>
+        <DialogFooter className={sheetFooter}>
           <Button variant="outline" onClick={onClose} disabled={isPending}>
             Cancel
           </Button>

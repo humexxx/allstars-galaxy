@@ -138,7 +138,8 @@ export function InvestmentMethodsView({
           }
         />
       ) : (
-        <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
+        <div className="@container">
+        <div className="grid gap-4 @xl:grid-cols-2 @5xl:grid-cols-3">
             {sortedMethods.map((method) => (
               <MethodCard
                 key={method.id}
@@ -155,6 +156,7 @@ export function InvestmentMethodsView({
                 }
               />
             ))}
+        </div>
         </div>
       )}
     </section>

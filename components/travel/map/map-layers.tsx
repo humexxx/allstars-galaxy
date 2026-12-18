@@ -77,7 +77,7 @@ export const CountryLayer = memo(function CountryLayer({
               },
             })}
             className={cn(
-              "cursor-pointer stroke-card outline-none transition-opacity duration-500 focus-visible:stroke-ring motion-reduce:transition-none",
+              "cursor-pointer stroke-card outline-none transition-[fill,opacity] duration-500 focus-visible:stroke-ring motion-reduce:transition-none",
               area?.pending ? PENDING_FILL[area.pending] : area ? STATE_FILL[area.state] : "fill-muted-foreground/25",
               // Its regions are drawn over it; the rest of the world steps back.
               shape.id === focus && split

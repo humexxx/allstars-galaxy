@@ -78,7 +78,7 @@ export function DrawMatchCard({
   // The bracket's own box: the same border, padding, small print and hover
   // as every other tie in the hub.
   return (
-    <div className={cn("overflow-hidden rounded-lg border bg-card", className)}>
+    <div className={cn("overflow-hidden rounded-xl bg-card", className)}>
       <MatchHover
         className="flex flex-col gap-1 px-2.5 py-1.5"
         details={

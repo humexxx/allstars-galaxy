@@ -369,6 +369,12 @@ body {
   [data-sport-tabs] ~ * * {
     scroll-margin-top: --spacing(12);
   }
+  /* Under a sport on a phone the app's top bar is pinned above the tabs. */
+  @media (width < 48rem) {
+    [data-sport-tabs][data-under-phone-header] ~ * * {
+      scroll-margin-top: --spacing(26);
+    }
+  }
 
   /* Tabular numerals for numeric/data-heavy surfaces. Opt-in via the
      `.tabular-nums` class or the `font-mono` utility. */

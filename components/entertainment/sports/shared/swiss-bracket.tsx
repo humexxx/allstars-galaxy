@@ -104,7 +104,7 @@ export function SwissBracket({
 function PoolBox({ pool, teams }: { pool: SwissPool; teams: Map<string, Team> }): React.ReactElement {
   const bestOf = pool.matches.find((m) => m.bestOf)?.bestOf;
   return (
-    <div role="group" className="relative overflow-hidden rounded-lg border bg-card" aria-label={spoken(pool)}>
+    <div role="group" className="relative overflow-hidden rounded-xl bg-card" aria-label={spoken(pool)}>
       <header className="flex items-center justify-between gap-2 border-b px-2.5 py-1">
         <Mono className="text-xs font-semibold">{label(pool)}</Mono>
         {bestOf && (

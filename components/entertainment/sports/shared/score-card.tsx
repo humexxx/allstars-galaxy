@@ -101,7 +101,7 @@ export function ScoreCard({
   return (
     <Root
       className={cn(
-        "relative grid grid-cols-[1fr_auto] items-center gap-3 rounded-lg border bg-card px-3 py-2.5",
+        "relative grid grid-cols-[1fr_auto] items-center gap-3 rounded-xl bg-card px-3 py-2.5",
         className,
       )}
     >

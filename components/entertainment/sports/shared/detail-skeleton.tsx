@@ -75,7 +75,7 @@ export function RacePageSkeleton(): React.ReactElement {
           <div className="flex min-w-0 flex-col gap-6">
             <div className="flex flex-col gap-2">
               <Skeleton className="my-1 h-3 w-16" />
-              <div className="flex flex-col gap-1 rounded-lg border bg-card p-1">
+              <div className="flex flex-col gap-1 rounded-xl bg-card p-1">
                 {Array.from({ length: 3 }).map((_, i) => (
                   <Skeleton key={i} className="h-13 w-full" />
                 ))}
@@ -87,7 +87,7 @@ export function RacePageSkeleton(): React.ReactElement {
             </div>
             <div className="flex flex-col gap-2">
               <Skeleton className="my-1 h-3 w-20" />
-              <div className="flex flex-col rounded-lg border bg-card px-3">
+              <div className="flex flex-col rounded-xl bg-card px-3">
                 {Array.from({ length: 5 }).map((_, i) => (
                   <div key={i} className="flex h-10.5 items-center justify-between border-b last:border-b-0">
                     <Skeleton className="h-4 w-24" />

@@ -29,7 +29,7 @@ const EARLIER_STEP = 3;
 
 /** A tile's frame, for one that is not a link (a surf stop); each list sets its own gap. */
 export const TILE_FRAME =
-  "flex w-full flex-col rounded-lg border bg-card p-3 text-left focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring";
+  "flex w-full flex-col rounded-xl bg-card p-3 text-left focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring";
 
 /** A tile that is a link: the frame, its border firming on hover. */
 export const TILE = `${TILE_FRAME} transition-colors hover:border-foreground/25`;

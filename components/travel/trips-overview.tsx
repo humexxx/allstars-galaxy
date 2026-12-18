@@ -708,6 +708,15 @@ export function TripsCalendar({ trips, today }: { trips: Trip[]; today: string }
   const [month, setMonth] = useState(todayMonth);
   /** The trip under the pointer, lit in every row it crosses. */
   const [lit, setLit] = useState<string | null>(null);
+  /** A phone picks a day and reads it below: a 20px bar is no target for a thumb. */
+  const [picked, setPicked] = useState<string | null>(today);
+  const pickedTrips = useMemo(
+    () =>
+      picked
+        ? trips.filter((t) => t.startDate <= picked && (t.endDate ?? t.startDate) >= picked)
+        : [],
+    [trips, picked]
+  );
 
   const weeks = useMemo(() => {
     const sorted = [...trips].sort(
@@ -787,7 +796,7 @@ export function TripsCalendar({ trips, today }: { trips: Trip[]; today: string }
               }}
             >
               {week.map((day) => (
-                <DayCell key={day} day={day} month={month} today={today} />
+                <DayCell key={day} day={day} month={month} today={today} picked={day === picked} onPick={setPicked} />
               ))}
 
               {/* The bars ride over the days on a matching seven-column
@@ -810,12 +819,50 @@ export function TripsCalendar({ trips, today }: { trips: Trip[]; today: string }
             </div>
           ))}
         </div>
+
+        {picked && picked.slice(0, 7) === month && (
+          <div className="flex flex-col gap-1 border-t pt-3 sm:hidden">
+            <Eyebrow>{formatDay(picked)}</Eyebrow>
+            {pickedTrips.map((trip) => (
+              <Link
+                key={trip.id}
+                href={tripPath(trip.id)}
+                className="-mx-2 flex min-h-11 items-center gap-3 rounded-lg px-2 outline-none hover:bg-muted/40 focus-visible:ring-2 focus-visible:ring-ring"
+              >
+                <span aria-hidden className="size-2.5 shrink-0 rounded-full" style={{ backgroundColor: trip.color }} />
+                <span className="min-w-0 flex-1 truncate text-sm font-medium">{trip.title}</span>
+                <span className="shrink-0 text-xs text-muted-foreground">
+                  {formatDayRange(trip.startDate, trip.endDate)}
+                </span>
+              </Link>
+            ))}
+            <Link
+              href={newTripWithDate(picked)}
+              className="-mx-2 flex min-h-11 items-center gap-3 rounded-lg px-2 text-sm text-muted-foreground outline-none hover:bg-muted/40 focus-visible:ring-2 focus-visible:ring-ring"
+            >
+              <Plus className="size-4" aria-hidden />
+              New trip on this day
+            </Link>
+          </div>
+        )}
       </CardContent>
     </Card>
   );
 }
 
-function DayCell({ day, month, today }: { day: string; month: string; today: string }) {
+function DayCell({
+  day,
+  month,
+  today,
+  picked,
+  onPick,
+}: {
+  day: string;
+  month: string;
+  today: string;
+  picked: boolean;
+  onPick: (day: string) => void;
+}) {
   const inMonth = day.slice(0, 7) === month;
   const isToday = day === today;
   return (
@@ -835,7 +882,19 @@ function DayCell({ day, month, today }: { day: string; month: string; today: str
         <Link
           href={newTripWithDate(day)}
           aria-label={`New trip on ${formatDay(day)}`}
-          className="absolute inset-0 outline-none transition-colors hover:bg-muted/40 focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
+          className="absolute inset-0 outline-none transition-colors hover:bg-muted/40 focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring max-sm:hidden"
+        />
+      )}
+      {inMonth && (
+        <button
+          type="button"
+          onClick={() => onPick(day)}
+          aria-pressed={picked}
+          aria-label={`Show ${formatDay(day)}`}
+          className={cn(
+            "absolute inset-0 outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring sm:hidden",
+            picked && "bg-primary/10"
+          )}
         />
       )}
       <div className="pointer-events-none relative flex items-center justify-between max-sm:justify-center">
@@ -893,7 +952,7 @@ function TripBar({
             borderColor: `color-mix(in oklch, ${trip.color} 60%, transparent)`,
           }}
           className={cn(
-            "pointer-events-auto flex min-w-0 items-center border px-1.5 text-2xs font-medium text-foreground outline-none transition-colors focus-visible:ring-2 focus-visible:ring-ring",
+            "pointer-events-auto flex min-w-0 items-center border px-1.5 text-2xs font-medium max-sm:pointer-events-none text-foreground outline-none transition-colors focus-visible:ring-2 focus-visible:ring-ring",
             // A rounded, inset end is where the trip begins or ends; a square
             // one running into the edge with no rim is where the week cut it.
             bar.opensRun ? "ml-1 rounded-l-sm" : "rounded-l-none border-l-0",

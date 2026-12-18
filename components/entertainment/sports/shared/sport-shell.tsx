@@ -1,5 +1,6 @@
 "use client";
 
+import { PhoneHeader } from "@/components/portal/phone-header";
 import {
   createContext,
   useContext,
@@ -187,6 +188,8 @@ export function SportShell({
 
   return (
     <div className={cn("@container flex flex-col", className)}>
+      {/* Under a sport, a phone's top bar is the way back and the name. */}
+      {parent && <PhoneHeader back={parent} title={title} />}
       <div
         ref={titleRef}
         // From `@5xl` the sports stay on the name's line and slide sideways
@@ -199,7 +202,7 @@ export function SportShell({
           {parent ? (
             // The way back, where the sport's emoji stands on its own page: the
             // breadcrumb's first step alone did not read as something to press.
-            <Button variant="outline" size="icon" asChild className="shrink-0">
+            <Button variant="outline" size="icon" asChild className="shrink-0 max-md:hidden">
               <Link href={parent.href} aria-label={`Back to ${parent.label}`} title={`Back to ${parent.label}`}>
                 <ArrowLeft />
               </Link>
@@ -263,7 +266,12 @@ export function SportShell({
         <div
           ref={tabsRef}
           data-sport-tabs
-          className="sticky top-0 z-20 flex h-12 min-w-0 items-end gap-4 border-b bg-background md:bg-background/75 md:backdrop-blur"
+          data-under-phone-header={parent ? "" : undefined}
+          className={cn(
+            "sticky top-0 z-20 flex h-12 min-w-0 items-end gap-4 border-b bg-background md:bg-background/75 md:backdrop-blur",
+            // The pinned top bar holds the first 56px on a phone.
+            parent && "max-md:top-14"
+          )}
         >
           {/* The name again, small, only while the row above is out of
               sight; the h1 is still there for a screen reader. On a phone the

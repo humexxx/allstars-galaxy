@@ -50,3 +50,9 @@ export type VideosOverview = {
   /** Channels whose list did not load this time. */
   unavailable: string[];
 };
+
+/** The dashboard card: the newest full videos and how many are today's. */
+export type DashboardVideos = {
+  videos: Video[];
+  newToday: number;
+};

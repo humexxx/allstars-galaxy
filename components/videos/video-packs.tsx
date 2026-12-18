@@ -10,7 +10,6 @@ import {
   subscribeToVideoPackAction,
   unsubscribeFromVideoPackAction,
 } from "@/app/actions/videos";
-import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardAction, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -21,6 +20,7 @@ import { Eyebrow, Text } from "@/components/ui/typography";
 import { runAction } from "@/lib/actions/run";
 import type { VideoChannel, VideoPack } from "@/types/videos";
 
+import { ChannelAvatar } from "./channel-avatar";
 import { PackDialog } from "./pack-dialog";
 
 const GRID = "grid gap-4 md:grid-cols-2 xl:grid-cols-3";
@@ -88,10 +88,7 @@ function ChannelRow({ channel, action }: { channel: VideoChannel; action?: React
         rel="noreferrer"
         className="-mx-2 flex min-h-12 min-w-0 flex-1 items-center gap-3 rounded-lg px-2 outline-none transition-colors hover:bg-muted/40 focus-visible:ring-2 focus-visible:ring-ring"
       >
-        <Avatar className="size-8">
-          {channel.avatarUrl && <AvatarImage src={channel.avatarUrl} alt="" />}
-          <AvatarFallback>{channel.title.slice(0, 1).toUpperCase()}</AvatarFallback>
-        </Avatar>
+        <ChannelAvatar title={channel.title} src={channel.avatarUrl} />
         <span className="flex min-w-0 flex-col">
           <span className="truncate text-sm font-medium">{channel.title}</span>
           {channel.handle && <span className="truncate text-xs text-muted-foreground">{channel.handle}</span>}

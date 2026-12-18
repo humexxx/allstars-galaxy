@@ -6,7 +6,8 @@ import { db } from "@/db";
 import { users, videoPackChannels, videoPacks, videoPackSubscriptions } from "@/db/schema";
 import { Refusal } from "@/lib/errors/refusal";
 import type { VideoPackData } from "@/schemas/videos";
-import type { Video, VideoChannel, VideoPack, VideoPackRole, VideosOverview } from "@/types/videos";
+import { dashboardVideos } from "@/lib/videos/dashboard";
+import type { DashboardVideos, Video, VideoChannel, VideoPack, VideoPackRole, VideosOverview } from "@/types/videos";
 
 import { getChannelFeed, resolveChannel } from "./youtube-service";
 
@@ -148,6 +149,12 @@ export async function videosOfPacks(packs: VideoPack[]): Promise<Pick<VideosOver
   });
   videos.sort((a, b) => b.publishedAt.localeCompare(a.publishedAt));
   return { videos, unavailable };
+}
+
+/** The dashboard card's videos; empty when the reader follows no channel. */
+export async function getDashboardVideos(userId: string, today: string, timeZone: string): Promise<DashboardVideos> {
+  const { videos } = await videosOfPacks(await listMyVideoPacks(userId));
+  return dashboardVideos(videos, today, timeZone);
 }
 
 export async function getVideosOverview(userId: string): Promise<VideosOverview> {

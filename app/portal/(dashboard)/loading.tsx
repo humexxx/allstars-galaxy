@@ -25,6 +25,7 @@ export default function DashboardLoading() {
           <DashboardCardSkeleton rail={5} />
           <DashboardCardSkeleton board />
           <DashboardCardSkeleton trips />
+          <DashboardCardSkeleton videos />
           <DashboardSportCardSkeleton />
           <DashboardSportCardSkeleton />
         </div>

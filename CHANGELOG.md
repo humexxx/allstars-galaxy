@@ -1,5 +1,18 @@
 # Changelog
 
+## [0.34.0](https://github.com/humexxx/allstars-galaxy/compare/v0.33.0...v0.34.0) (2026-12-18)
+
+
+### Features
+
+* **entertainment:** one grid for the feed, and a videos card on the dashboard ([9672a64](https://github.com/humexxx/allstars-galaxy/commit/9672a643888f564fe0b8c8b1a0c4929adecc3906))
+* **entertainment:** one grid for the videos feed, and a videos card on the dashboard ([f4a06e7](https://github.com/humexxx/allstars-galaxy/commit/f4a06e7ba73733b8f60fef1866a40c1fe1ce4a3f))
+
+
+### Bug Fixes
+
+* **entertainment:** keep a video's day in view on a phone, and what its review found ([1b03ac0](https://github.com/humexxx/allstars-galaxy/commit/1b03ac08330ecd35eb7db4d73f0f3b10f15ffb45))
+
 ## [0.33.0](https://github.com/humexxx/allstars-galaxy/compare/v0.32.0...v0.33.0) (2026-12-18)
 
 

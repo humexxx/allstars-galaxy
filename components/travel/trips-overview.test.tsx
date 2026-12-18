@@ -142,7 +142,7 @@ describe("TripsOverview", () => {
         progress={{ [CHARLOTTE.id]: { low: 4000, high: 4500, paid: 1000 } }}
       />
     );
-    const bar = screen.getByRole("progressbar", { name: `${CHARLOTTE.title}: paid so far` });
+    const bar = screen.getByRole("progressbar", { name: "Paid so far" });
     expect(bar).toBeInTheDocument();
     expect(bar.parentElement).toHaveTextContent(/1[,.]?000.*paid.*4[,.]?000/);
     // A trip with nothing priced carries no bar.

@@ -621,15 +621,18 @@ function TripCard({
             // titles above them run to.
             <div className="mt-auto flex flex-col gap-1.5 border-t pt-3">
               <Progress
-                value={money.low > 0 ? Math.min(100, (money.paid / money.low) * 100) : 0}
-                aria-label={`${trip.title}: paid so far`}
-                className="h-1"
+                value={Math.min(100, (money.paid / (money.low || money.high)) * 100)}
+                aria-label="Paid so far"
+                className="h-1 bg-foreground/10"
               />
-              <div className="flex items-baseline justify-between gap-2 text-xs text-muted-foreground">
-                <span>
+              {/* Wraps rather than cuts: half a figure is worse than two lines. */}
+              <div className="flex flex-wrap items-baseline justify-between gap-x-2 gap-y-0.5 text-xs text-muted-foreground">
+                <span className="shrink-0">
                   <Mono className="text-foreground">{formatTripMoney(money.paid, trip.currency)}</Mono> paid
                 </span>
-                <Mono className="truncate">of {moneyRange(money.low, money.high, trip.currency)}</Mono>
+                <span>
+                  of <Mono>{moneyRange(money.low, money.high, trip.currency)}</Mono>
+                </span>
               </div>
             </div>
           )}

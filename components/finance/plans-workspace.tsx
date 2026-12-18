@@ -393,7 +393,9 @@ export function PlansWorkspace({
                     ? endNetWorth - mainEnd
                     : null;
                 const debt = s ? summaryDebtFree(s) : null;
-                const paidDown = s?.debtPaidDown ?? null;
+                // Whole percents, and never "100%" while a cent is still owed.
+                const paidDown =
+                  s?.debtPaidDown == null ? null : Math.min(s.debtPaidDown < 1 ? 99 : 100, Math.round(s.debtPaidDown * 100));
                 return (
                   <li
                     key={plan.id}
@@ -481,13 +483,14 @@ export function PlansWorkspace({
                           {debt && debt.kind !== "no-debt" && paidDown !== null && paidDown > 0 && (
                             <div className="mt-1 flex items-center gap-2">
                               <Progress
-                                value={paidDown * 100}
-                                aria-label={`${plan.name}: debt paid down`}
-                                className="h-1 flex-1"
+                                value={paidDown}
+                                aria-label="Debt paid down"
+                                // The row's link is stretched over it; the bar must not take its clicks.
+                                className="pointer-events-none h-1 flex-1 bg-foreground/10"
                               />
-                              <Mono className="shrink-0 text-2xs text-muted-foreground">
-                                {formatPercent(paidDown * 100, 0)} paid down
-                              </Mono>
+                              <span className="shrink-0 text-2xs text-muted-foreground">
+                                <Mono>{formatPercent(paidDown, 0)}</Mono> paid down
+                              </span>
                             </div>
                           )}
                         </>

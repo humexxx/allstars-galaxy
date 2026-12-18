@@ -231,7 +231,8 @@ export async function listTripProgress(userId: string, today: string): Promise<R
   const ahead = await db
     .select({ id: trips.id })
     .from(trips)
-    .where(and(eq(trips.userId, userId), gte(trips.endDate, today)));
+    // A trip without an end date lasts its first day, as the cards read it.
+    .where(and(eq(trips.userId, userId), gte(sql`coalesce(${trips.endDate}, ${trips.startDate})`, today)));
   const loaded = await Promise.all(ahead.map((t) => loadTripWithRelations(db, t.id, userId)));
   const progress: Record<string, TripProgress> = {};
   for (const trip of loaded) {

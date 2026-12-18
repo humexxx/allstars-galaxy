@@ -153,11 +153,16 @@ export function InvestorSummaryTable({
         {/* How much of the promise their positions cover today: the margin
             column's figure, as a length. */}
         {r.owed > 0 && (
-          <Progress
-            value={Math.max(0, Math.min(100, (r.positionValue / r.owed) * 100))}
-            aria-label={`Positions cover ${formatPercent(Math.max(0, (r.positionValue / r.owed) * 100), 0)} of what ${r.name} is owed`}
-            className={cn("mt-1.5 h-1 w-16", layout === "table" ? "ml-auto" : "mx-auto")}
-          />
+          <>
+            <Progress
+              value={Math.max(0, Math.min(100, (r.positionValue / r.owed) * 100))}
+              aria-label={`How much of what ${r.name} is owed their positions cover`}
+              className={cn("mt-1.5 h-1 w-16 bg-foreground/10", layout === "table" ? "ml-auto" : "mx-auto")}
+            />
+            <span className="mt-0.5 block text-2xs text-muted-foreground">
+              <Mono>{formatPercent(Math.max(0, (r.positionValue / r.owed) * 100), 0)}</Mono> covered
+            </span>
+          </>
         )}
       </>
     ),

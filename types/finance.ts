@@ -203,7 +203,7 @@ export type PlanSummary = {
   endingNetWorth: number;
   endingDebt: number;
   /**
-   * How much of the highest debt on record is already paid, 0 to 1; null when
+   * How much of the most the plan has owed is already paid, 0 to 1; null when
    * the plan never carried any. See `debtPaidDown`.
    */
   debtPaidDown?: number | null;

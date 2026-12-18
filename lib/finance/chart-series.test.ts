@@ -751,12 +751,14 @@ describe("debtPaidDown", () => {
 
   it("measures today against the highest debt the past shows, not the first", async () => {
     const { debtPaidDown } = await import("./chart-series");
-    expect(debtPaidDown({ points: [at(40), at(100), at(75), at(10)], todayIndex: 2 })).toBeCloseTo(0.25);
+    expect(debtPaidDown({ points: [at(40), at(100), at(75), at(10)], todayIndex: 2 }, 0)).toBeCloseTo(0.25);
+    // The window is short: what the debts opened with counts when it is more.
+    expect(debtPaidDown({ points: [at(18), at(12)], todayIndex: 1 }, 24)).toBeCloseTo(0.5);
   });
 
   it("is null for a plan that never carried debt", async () => {
     const { debtPaidDown } = await import("./chart-series");
-    expect(debtPaidDown({ points: [at(0), at(0)], todayIndex: 1 })).toBeNull();
-    expect(debtPaidDown({ points: [at(undefined)], todayIndex: 0 })).toBeNull();
+    expect(debtPaidDown({ points: [at(0), at(0)], todayIndex: 1 }, 0)).toBeNull();
+    expect(debtPaidDown({ points: [at(undefined)], todayIndex: 0 }, 50)).toBeNull();
   });
 });

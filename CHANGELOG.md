@@ -1,5 +1,19 @@
 # Changelog
 
+## [0.29.0](https://github.com/humexxx/allstars-galaxy/compare/v0.28.0...v0.29.0) (2026-12-18)
+
+
+### Features
+
+* **finance:** debt paid down on each plan, coverage bar per investor ([10c9d08](https://github.com/humexxx/allstars-galaxy/commit/10c9d087ccb4d2b6559b31063210acf459916b4f))
+* **travel:** a trip's card says how much of it is paid ([d8b2db5](https://github.com/humexxx/allstars-galaxy/commit/d8b2db5cf92af0452edcf27d8e8c078b2580821d))
+* **ui:** progress at a glance on trips, plans and investors ([a93901d](https://github.com/humexxx/allstars-galaxy/commit/a93901ddd9322bfaec3056cfdc88c778dbbd2c24))
+
+
+### Bug Fixes
+
+* **finance:** paid down measures against what the debts opened with, review fixes ([6f42f5d](https://github.com/humexxx/allstars-galaxy/commit/6f42f5d2cf719d253bb92d295ab536b07f069560))
+
 ## [0.28.0](https://github.com/humexxx/allstars-galaxy/compare/v0.27.0...v0.28.0) (2026-12-17)
 
 

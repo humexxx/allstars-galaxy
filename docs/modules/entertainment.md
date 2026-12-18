@@ -30,7 +30,7 @@ back to its fixture only when its feed has never answered.
 - `/api/sports/assistant` — the sports assistant's chat, `POST`, streamed as NDJSON (`SportsAssistantEvent` per line); admins only, 120s max
 - `app/portal/entertainment/sports/not-found.tsx` — a tournament or race the season does not have: "Not on this season's calendar", back to Sports
 - `/news/f1/[id]` — **public** F1 article page (top-level, no auth; see *Notes*); `loading.tsx` paints its shell
-- `/portal/entertainment/videos` — Videos, module key `videos` (`requireModulePage("videos")`): a Watch tab (the latest uploads of every channel in the reader's packs, grouped by the day they went up on the reader's calendar, narrowed by a pack chip, played in a dialog) and a Packs tab (own packs, subscribed, shared by others). `loading.tsx` is the Watch tab's shape
+- `/portal/entertainment/videos` — Videos, module key `videos` (`requireModulePage("videos")`): a Watch tab (the latest uploads of every channel in the reader's packs, grouped by the day they went up on the reader's calendar, narrowed by a pack chip, played in a dialog; the last week a section a day, older under *Earlier*; a video played on this device is dimmed and marked *Watched*, kept in the browser by `useWatched`, not in the account; with no pack of the reader's the page is one invitation and whatever others share) and a Packs tab (own packs, subscribed, shared by others). `loading.tsx` is the Watch tab's shape
 
 ## Server actions — `/app/actions/`
 - `travel.ts` — trip / item / photo / member / share CRUD, plus

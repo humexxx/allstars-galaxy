@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import type { Video } from "@/types/videos";
 
-import { groupVideosByDay, videoTime } from "./days";
+import { groupVideosByDay, videoWhen } from "./days";
 
 function video(id: string, publishedAt: string): Video {
   return { id, title: id, channelId: "UC", channelTitle: "Channel", publishedAt, thumbnailUrl: "", packIds: [] };
@@ -23,7 +23,7 @@ describe("groupVideosByDay", () => {
       ["Today", ["a"]],
       ["Yesterday", ["b"]],
       [expect.stringContaining("Dec 16"), ["c"]],
-      [expect.stringContaining("Dec 10"), ["d"]],
+      ["Earlier", ["d"]],
     ]);
   });
 
@@ -33,13 +33,33 @@ describe("groupVideosByDay", () => {
     expect(days[0].key).toBe("2026-12-18");
   });
 
+  it("gives the last week a section a day and puts what is older under Earlier", () => {
+    const old = [
+      video("week", "2026-12-12T12:00:00.000Z"),
+      video("older", "2026-12-11T12:00:00.000Z"),
+      video("oldest", "2026-06-01T12:00:00.000Z"),
+    ];
+    const days = groupVideosByDay(old, "2026-12-18", "UTC");
+    expect(days.map((day) => [day.label, day.spansDays, day.videos.map((v) => v.id)])).toEqual([
+      [expect.stringContaining("Dec 12"), false, ["week"]],
+      ["Earlier", true, ["older", "oldest"]],
+    ]);
+  });
+
   it("is empty for no videos", () => {
     expect(groupVideosByDay([], "2026-12-18", "UTC")).toEqual([]);
   });
 });
 
-describe("videoTime", () => {
-  it("is the reader's clock", () => {
-    expect(videoTime("2026-12-18T17:06:00.000Z", "America/Costa_Rica")).toBe("11:06 AM");
+describe("videoWhen", () => {
+  it("is the hour inside a day and the day inside Earlier", () => {
+    const [today, earlier] = groupVideosByDay(
+      [video("a", "2026-12-18T17:06:00.000Z"), video("b", "2026-06-01T17:06:00.000Z")],
+      "2026-12-18",
+      "UTC"
+    );
+    expect(videoWhen(today.videos[0], today, "UTC")).toBe("5:06 PM");
+    expect(videoWhen(today.videos[0], today, "America/Costa_Rica")).toBe("11:06 AM");
+    expect(videoWhen(earlier.videos[0], earlier, "UTC")).toContain("Jun 1");
   });
 });

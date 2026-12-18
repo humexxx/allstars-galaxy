@@ -1,7 +1,8 @@
 "use client";
 
-import { useMemo, useState } from "react";
-import { ExternalLink, MonitorPlay, Plus } from "lucide-react";
+import { useMemo, useState, useTransition } from "react";
+import { useRouter } from "next/navigation";
+import { ExternalLink, MonitorPlay, Plus, RefreshCw } from "lucide-react";
 
 import { PageHeader } from "@/components/portal/page-header";
 import { ThumbBar } from "@/components/portal/thumb-bar";
@@ -10,12 +11,16 @@ import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { EmptyState } from "@/components/ui/empty-state";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { Eyebrow, Text } from "@/components/ui/typography";
+import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
+import { Alert, AlertDescription } from "@/components/ui/alert";
+import { Spinner } from "@/components/ui/spinner";
+import { Eyebrow } from "@/components/ui/typography";
 import { cn } from "@/lib/utils";
-import { groupVideosByDay, videoTime } from "@/lib/videos/days";
+import { groupVideosByDay, videoWhen } from "@/lib/videos/days";
 import type { Video, VideosOverview } from "@/types/videos";
 
 import { PackDialog } from "./pack-dialog";
+import { useWatched } from "./use-watched";
 import { VideoPacks } from "./video-packs";
 
 /**
@@ -25,11 +30,14 @@ import { VideoPacks } from "./video-packs";
  */
 export function VideosView({ overview, today }: { overview: VideosOverview; today: string }): React.ReactElement {
   const { packs, discover, videos, unavailable } = overview;
-  const [tab, setTab] = useState(packs.length === 0 ? "packs" : "watch");
+  const [tab, setTab] = useState("watch");
+  const router = useRouter();
+  const [retrying, retry] = useTransition();
   const [packId, setPackId] = useState<string | null>(null);
   const [playing, setPlaying] = useState<Video | null>(null);
   const [creating, setCreating] = useState(false);
   const timeZone = useReaderTimeZone();
+  const { watched, markWatched } = useWatched();
 
   // A pack removed while it was the filter leaves the filter pointing nowhere.
   const filter = packId && packs.some((pack) => pack.id === packId) ? packId : null;
@@ -39,6 +47,15 @@ export function VideosView({ overview, today }: { overview: VideosOverview; toda
   );
   const days = useMemo(() => groupVideosByDay(shown, today, timeZone), [shown, today, timeZone]);
   const withChannels = packs.filter((pack) => pack.channels.length > 0);
+  const avatars = useMemo(
+    () => new Map(packs.flatMap((pack) => pack.channels.map((channel) => [channel.channelId, channel.avatarUrl]))),
+    [packs]
+  );
+
+  function play(video: Video): void {
+    markWatched(video.id);
+    setPlaying(video);
+  }
 
   const newPack = (
     <Button onClick={() => setCreating(true)}>
@@ -46,6 +63,30 @@ export function VideosView({ overview, today }: { overview: VideosOverview; toda
       New pack
     </Button>
   );
+
+  const packDialog = <PackDialog open={creating} onOpenChange={setCreating} onCreated={() => setTab("packs")} />;
+
+  // Nothing of the reader's yet: one invitation, not two tabs of empty lists.
+  if (packs.length === 0) {
+    return (
+      <>
+        <PageHeader title="Videos" />
+        <EmptyState
+          variant="card"
+          icon={MonitorPlay}
+          title="Follow channels in packs"
+          description="A pack is a set of YouTube channels on one subject. Make one, add the channels, and their new videos show up here every day."
+          action={<ThumbBar>{newPack}</ThumbBar>}
+        />
+        {discover.length > 0 && (
+          <div className="flex flex-col gap-8">
+            <VideoPacks packs={packs} discover={discover} />
+          </div>
+        )}
+        {packDialog}
+      </>
+    );
+  }
 
   return (
     <Tabs value={tab} onValueChange={setTab} className="flex flex-1 flex-col gap-6">
@@ -57,7 +98,8 @@ export function VideosView({ overview, today }: { overview: VideosOverview; toda
               <TabsTrigger value="watch">Watch</TabsTrigger>
               <TabsTrigger value="packs">Packs</TabsTrigger>
             </TabsList>
-            <ThumbBar>{newPack}</ThumbBar>
+            {/* The thumb's button while managing packs. Over the feed it covered the videos. */}
+            {tab === "packs" ? <ThumbBar>{newPack}</ThumbBar> : <span className="max-md:hidden">{newPack}</span>}
           </>
         }
       />
@@ -74,7 +116,7 @@ export function VideosView({ overview, today }: { overview: VideosOverview; toda
         ) : (
           <>
             {withChannels.length > 1 && (
-              <nav aria-label="Packs" className="-m-1 flex gap-1.5 overflow-x-auto p-1 no-scrollbar">
+              <div role="group" aria-label="Filter by pack" className="relative -m-1 flex gap-1.5 overflow-x-auto p-1 no-scrollbar">
                 <PackChip current={filter === null} onClick={() => setPackId(null)}>
                   All
                 </PackChip>
@@ -83,14 +125,29 @@ export function VideosView({ overview, today }: { overview: VideosOverview; toda
                     {pack.name}
                   </PackChip>
                 ))}
-              </nav>
+              </div>
             )}
-            {unavailable.length > 0 && (
-              <Text variant="small" role="status">
-                YouTube did not answer for {unavailable.join(", ")}. Their videos are back when it does.
-              </Text>
+            {unavailable.length > 0 && videos.length > 0 && (
+              <Alert>
+                <AlertDescription>
+                  YouTube did not answer for {unavailable.join(", ")}. Their videos are back when it does.
+                </AlertDescription>
+              </Alert>
             )}
-            {days.length === 0 ? (
+            {videos.length === 0 && unavailable.length > 0 ? (
+              <EmptyState
+                variant="inline"
+                icon={MonitorPlay}
+                title="YouTube is not answering"
+                description="Your packs are fine. The videos could not be read just now."
+                action={
+                  <Button variant="outline" disabled={retrying} onClick={() => retry(() => router.refresh())}>
+                    {retrying ? <Spinner /> : <RefreshCw />}
+                    Try again
+                  </Button>
+                }
+              />
+            ) : days.length === 0 ? (
               <EmptyState
                 variant="inline"
                 icon={MonitorPlay}
@@ -106,7 +163,13 @@ export function VideosView({ overview, today }: { overview: VideosOverview; toda
                   <ul className="grid gap-x-4 gap-y-3 sm:grid-cols-2 sm:gap-y-5 lg:grid-cols-3 xl:grid-cols-4">
                     {day.videos.map((video) => (
                       <li key={video.id}>
-                        <VideoCard video={video} when={videoTime(video.publishedAt, timeZone)} onPlay={() => setPlaying(video)} />
+                        <VideoCard
+                          video={video}
+                          when={videoWhen(video, day, timeZone)}
+                          avatarUrl={avatars.get(video.channelId) ?? null}
+                          watched={watched.has(video.id)}
+                          onPlay={() => play(video)}
+                        />
                       </li>
                     ))}
                   </ul>
@@ -118,10 +181,10 @@ export function VideosView({ overview, today }: { overview: VideosOverview; toda
       </TabsContent>
 
       <TabsContent value="packs" className="flex flex-col gap-8">
-        <VideoPacks packs={packs} discover={discover} onCreate={() => setCreating(true)} />
+        <VideoPacks packs={packs} discover={discover} />
       </TabsContent>
 
-      <PackDialog open={creating} onOpenChange={setCreating} />
+      {packDialog}
       <Player video={playing} onClose={() => setPlaying(null)} />
     </Tabs>
   );
@@ -140,9 +203,9 @@ function PackChip({
     <Button
       size="sm"
       variant={current ? "secondary" : "outline"}
-      aria-current={current ? "true" : undefined}
+      aria-pressed={current}
       onClick={onClick}
-      className="shrink-0"
+      className="shrink-0 rounded-full"
     >
       {children}
     </Button>
@@ -150,12 +213,24 @@ function PackChip({
 }
 
 /** Beside its picture on a phone, where a column of full-width pictures showed two videos a screen; under it from `sm`. */
-function VideoCard({ video, when, onPlay }: { video: Video; when: string; onPlay: () => void }): React.ReactElement {
+function VideoCard({
+  video,
+  when,
+  avatarUrl,
+  watched,
+  onPlay,
+}: {
+  video: Video;
+  when: string;
+  avatarUrl: string | null;
+  watched: boolean;
+  onPlay: () => void;
+}): React.ReactElement {
   return (
     <button
       type="button"
       onClick={onPlay}
-      className="group flex w-full gap-3 rounded-xl text-left outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background sm:flex-col sm:gap-2"
+      className="group flex w-full gap-3 rounded-xl text-left outline-none active:opacity-80 focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background sm:flex-col sm:gap-2"
     >
       <span className="relative aspect-video w-40 shrink-0 overflow-hidden rounded-lg bg-muted ring-1 ring-foreground/10 transition-shadow group-hover:ring-foreground/25 sm:w-full">
         {/* eslint-disable-next-line @next/next/no-img-element -- YouTube's own thumbnail CDN, already sized for a card. */}
@@ -164,13 +239,27 @@ function VideoCard({ video, when, onPlay }: { video: Video; when: string; onPlay
           alt=""
           loading="lazy"
           decoding="async"
-          className="size-full object-cover transition-transform duration-300 group-hover:scale-105 motion-reduce:transition-none"
+          className={cn(
+            "size-full object-cover transition-[transform,opacity] duration-300 group-hover:scale-105 motion-reduce:transition-none",
+            watched && "opacity-50"
+          )}
         />
+        {watched && (
+          <span className="absolute bottom-1.5 left-1.5 rounded-sm bg-background/90 px-1.5 py-0.5 text-2xs font-medium text-foreground">
+            Watched
+          </span>
+        )}
       </span>
-      <span className="flex min-w-0 flex-col gap-1">
-        <span className="line-clamp-2 text-sm font-medium">{video.title}</span>
-        <span className="truncate text-xs text-muted-foreground">
-          {video.channelTitle} · {when}
+      <span className="flex min-w-0 gap-3">
+        <Avatar className="mt-0.5 size-8 max-sm:hidden">
+          {avatarUrl && <AvatarImage src={avatarUrl} alt="" />}
+          <AvatarFallback>{video.channelTitle.slice(0, 1).toUpperCase()}</AvatarFallback>
+        </Avatar>
+        <span className="flex min-w-0 flex-col gap-1">
+          <span className={cn("line-clamp-3 text-sm font-medium sm:line-clamp-2", watched && "text-muted-foreground")}>{video.title}</span>
+          <span className="truncate text-xs text-muted-foreground">
+            {video.channelTitle} · {when}
+          </span>
         </span>
       </span>
     </button>
@@ -178,18 +267,32 @@ function VideoCard({ video, when, onPlay }: { video: Video; when: string; onPlay
 }
 
 function Player({ video, onClose }: { video: Video | null; onClose: () => void }): React.ReactElement {
+  // The title stays through the closing; only the frame goes at once, and the sound with it.
+  const [last, setLast] = useState(video);
+  if (video && video !== last) setLast(video);
+  const shown = video ?? last;
+
   return (
     <Dialog open={video !== null} onOpenChange={(open) => !open && onClose()}>
-      <DialogContent className={cn("gap-3 p-3 sm:max-w-4xl sm:p-4")}>
-        {video && (
+      <DialogContent
+        className="gap-4 p-3 sm:max-w-4xl sm:p-4"
+        // The first thing to focus would be YouTube's frame, and a frame keeps
+        // every key to itself: Escape no longer closed the dialog.
+        onOpenAutoFocus={(event) => {
+          event.preventDefault();
+          (event.currentTarget as HTMLElement).focus();
+        }}
+      >
+        {shown && (
           <>
             <DialogHeader className="pr-8 text-left">
-              <DialogTitle className="line-clamp-2 text-base">{video.title}</DialogTitle>
-              <DialogDescription>{video.channelTitle}</DialogDescription>
+              <DialogTitle className="line-clamp-2 text-base">{shown.title}</DialogTitle>
+              <DialogDescription>{shown.channelTitle}</DialogDescription>
             </DialogHeader>
             <div className="aspect-video w-full overflow-hidden rounded-lg bg-black">
+              {video && (
               <iframe
-                // The no-cookie host: YouTube sets nothing until the reader presses play.
+                // YouTube's host without tracking cookies. It starts playing: opening it was the press.
                 src={`https://www.youtube-nocookie.com/embed/${video.id}?autoplay=1&rel=0`}
                 title={video.title}
                 allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
@@ -197,9 +300,10 @@ function Player({ video, onClose }: { video: Video | null; onClose: () => void }
                 referrerPolicy="strict-origin-when-cross-origin"
                 className="size-full border-0"
               />
+              )}
             </div>
             <Button variant="ghost" size="sm" asChild className="self-start">
-              <a href={`https://www.youtube.com/watch?v=${video.id}`} target="_blank" rel="noreferrer">
+              <a href={`https://www.youtube.com/watch?v=${shown.id}`} target="_blank" rel="noreferrer">
                 <ExternalLink />
                 Open on YouTube
                 <span className="sr-only"> (opens in a new tab)</span>

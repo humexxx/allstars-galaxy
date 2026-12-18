@@ -1,7 +1,7 @@
 "use client";
 
-import { useState } from "react";
-import { Globe, ListVideo, Lock, Pencil, Plus, Trash2, Users, X } from "lucide-react";
+import { useRef, useState } from "react";
+import { Globe, Lock, Pencil, Trash2, Users, X } from "lucide-react";
 
 import {
   addVideoChannelAction,
@@ -13,104 +13,89 @@ import {
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Card, CardAction, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { ConfirmAction } from "@/components/ui/confirm-action";
-import { EmptyState } from "@/components/ui/empty-state";
 import { Input } from "@/components/ui/input";
-import { Heading, Text } from "@/components/ui/typography";
+import { Spinner } from "@/components/ui/spinner";
+import { Eyebrow, Text } from "@/components/ui/typography";
 import { runAction } from "@/lib/actions/run";
 import type { VideoChannel, VideoPack } from "@/types/videos";
 
 import { PackDialog } from "./pack-dialog";
 
 const GRID = "grid gap-4 md:grid-cols-2 xl:grid-cols-3";
+/** A pack somebody else made shows this many channels before "Show all". */
+const PREVIEW = 4;
 
-type Props = { packs: VideoPack[]; discover: VideoPack[]; onCreate: () => void };
+type Props = { packs: VideoPack[]; discover: VideoPack[] };
 
 /** The reader's packs to fill, the ones they follow, and the ones others share. */
-export function VideoPacks({ packs, discover, onCreate }: Props): React.ReactElement {
+export function VideoPacks({ packs, discover }: Props): React.ReactElement {
   const own = packs.filter((pack) => pack.role === "owner");
   const subscribed = packs.filter((pack) => pack.role === "subscriber");
 
   return (
     <>
-      <section className="flex flex-col gap-3">
-        <Heading level="h4" asChild>
-          <h2>Your packs</h2>
-        </Heading>
-        {own.length === 0 ? (
-          <EmptyState
-            variant="card"
-            icon={ListVideo}
-            title="No packs yet"
-            description="Group the channels you follow by subject. Share a pack and other members can subscribe to it."
-            action={
-              <Button onClick={onCreate}>
-                <Plus />
-                New pack
-              </Button>
-            }
-          />
-        ) : (
-          <ul className={GRID}>
-            {own.map((pack) => (
-              <li key={pack.id} className="flex">
-                <OwnPack pack={pack} />
-              </li>
-            ))}
-          </ul>
-        )}
-      </section>
-
-      {subscribed.length > 0 && (
-        <section className="flex flex-col gap-3">
-          <Heading level="h4" asChild>
-            <h2>Subscribed</h2>
-          </Heading>
-          <ul className={GRID}>
-            {subscribed.map((pack) => (
-              <li key={pack.id} className="flex">
-                <SharedPack pack={pack} />
-              </li>
-            ))}
-          </ul>
-        </section>
+      {own.length > 0 && (
+        <PackSection title="Your packs">
+          {own.map((pack) => (
+            <li key={pack.id} className="flex">
+              <OwnPack pack={pack} />
+            </li>
+          ))}
+        </PackSection>
       )}
-
-      <section className="flex flex-col gap-3">
-        <Heading level="h4" asChild>
-          <h2>Shared by others</h2>
-        </Heading>
-        {discover.length === 0 ? (
-          <Text variant="muted">Nobody else is sharing a pack you have not subscribed to.</Text>
-        ) : (
-          <ul className={GRID}>
-            {discover.map((pack) => (
-              <li key={pack.id} className="flex">
-                <SharedPack pack={pack} />
-              </li>
-            ))}
-          </ul>
-        )}
-      </section>
+      {subscribed.length > 0 && (
+        <PackSection title="Subscribed">
+          {subscribed.map((pack) => (
+            <li key={pack.id} className="flex">
+              <SharedPack pack={pack} />
+            </li>
+          ))}
+        </PackSection>
+      )}
+      {discover.length > 0 && (
+        <PackSection title="Shared by others">
+          {discover.map((pack) => (
+            <li key={pack.id} className="flex">
+              <SharedPack pack={pack} />
+            </li>
+          ))}
+        </PackSection>
+      )}
     </>
   );
 }
 
+function PackSection({ title, children }: { title: string; children: React.ReactNode }): React.ReactElement {
+  return (
+    <section className="flex flex-col gap-3">
+      <Eyebrow asChild>
+        <h2>{title}</h2>
+      </Eyebrow>
+      <ul className={GRID}>{children}</ul>
+    </section>
+  );
+}
+
+/** The whole row opens the channel on YouTube; what removes it sits beside the link, not inside it. */
 function ChannelRow({ channel, action }: { channel: VideoChannel; action?: React.ReactNode }): React.ReactElement {
   return (
-    <li className="flex min-h-11 items-center gap-3">
-      <Avatar className="size-8">
-        {channel.avatarUrl && <AvatarImage src={channel.avatarUrl} alt="" />}
-        <AvatarFallback>{channel.title.slice(0, 1).toUpperCase()}</AvatarFallback>
-      </Avatar>
+    <li className="flex items-center gap-1">
       <a
         href={`https://www.youtube.com/channel/${channel.channelId}`}
         target="_blank"
         rel="noreferrer"
-        className="min-w-0 flex-1 truncate rounded-sm text-sm font-medium underline-offset-4 outline-none hover:underline focus-visible:ring-2 focus-visible:ring-ring"
+        className="-mx-2 flex min-h-12 min-w-0 flex-1 items-center gap-3 rounded-lg px-2 outline-none transition-colors hover:bg-muted/40 focus-visible:ring-2 focus-visible:ring-ring"
       >
-        {channel.title}
+        <Avatar className="size-8">
+          {channel.avatarUrl && <AvatarImage src={channel.avatarUrl} alt="" />}
+          <AvatarFallback>{channel.title.slice(0, 1).toUpperCase()}</AvatarFallback>
+        </Avatar>
+        <span className="flex min-w-0 flex-col">
+          <span className="truncate text-sm font-medium">{channel.title}</span>
+          {channel.handle && <span className="truncate text-xs text-muted-foreground">{channel.handle}</span>}
+        </span>
         <span className="sr-only"> on YouTube (opens in a new tab)</span>
       </a>
       {action}
@@ -122,20 +107,54 @@ function subscribersLabel(count: number): string {
   return count === 1 ? "1 subscriber" : `${count} subscribers`;
 }
 
+function channelsLabel(count: number): string {
+  return count === 1 ? "1 channel" : `${count} channels`;
+}
+
+function RemoveChannel({ pack, channel }: { pack: VideoPack; channel: VideoChannel }): React.ReactElement {
+  const [removing, setRemoving] = useState(false);
+
+  async function remove(): Promise<void> {
+    setRemoving(true);
+    await runAction(removeVideoChannelAction({ packId: pack.id, channelId: channel.channelId }), {
+      failure: "Could not remove the channel",
+    });
+    setRemoving(false);
+  }
+
+  return (
+    <ConfirmAction
+      title={<>Remove {channel.title}?</>}
+      description={`Its videos leave “${pack.name}” for you and its subscribers. You can add it again.`}
+      confirmLabel="Remove"
+      pending={removing}
+      onConfirm={remove}
+    >
+      <Button variant="ghost" size="icon-sm" aria-label={`Remove ${channel.title}`}>
+        <X />
+      </Button>
+    </ConfirmAction>
+  );
+}
+
 function OwnPack({ pack }: { pack: VideoPack }): React.ReactElement {
   const [editing, setEditing] = useState(false);
   const [deleting, setDeleting] = useState(false);
   const [channel, setChannel] = useState("");
   const [adding, setAdding] = useState(false);
+  const field = useRef<HTMLInputElement>(null);
 
   async function add(event: React.FormEvent<HTMLFormElement>): Promise<void> {
     event.preventDefault();
+    if (adding || channel.trim().length < 2) return;
     setAdding(true);
     const result = await runAction(addVideoChannelAction({ packId: pack.id, channel }), {
       failure: "Could not add the channel",
     });
     setAdding(false);
     if (result.ok) setChannel("");
+    // Back to the field either way: the next link, or this one to correct.
+    field.current?.focus();
   }
 
   async function remove(): Promise<void> {
@@ -147,8 +166,11 @@ function OwnPack({ pack }: { pack: VideoPack }): React.ReactElement {
   return (
     <Card className="w-full">
       <CardHeader>
-        <div className="flex items-start gap-2">
-          <CardTitle className="min-w-0 flex-1 truncate">{pack.name}</CardTitle>
+        <CardTitle as="h3" className="line-clamp-2 wrap-break-word">
+          {pack.name}
+        </CardTitle>
+        {pack.description && <CardDescription>{pack.description}</CardDescription>}
+        <CardAction className="flex gap-1">
           <Button variant="ghost" size="icon-sm" aria-label={`Edit ${pack.name}`} onClick={() => setEditing(true)}>
             <Pencil />
           </Button>
@@ -166,8 +188,9 @@ function OwnPack({ pack }: { pack: VideoPack }): React.ReactElement {
               <Trash2 />
             </Button>
           </ConfirmAction>
-        </div>
-        {pack.description && <CardDescription>{pack.description}</CardDescription>}
+        </CardAction>
+      </CardHeader>
+      <CardContent className="flex flex-1 flex-col gap-3">
         <div className="flex flex-wrap items-center gap-2">
           {pack.isShared ? (
             <>
@@ -187,48 +210,32 @@ function OwnPack({ pack }: { pack: VideoPack }): React.ReactElement {
             </Badge>
           )}
         </div>
-      </CardHeader>
-      <CardContent className="flex flex-1 flex-col gap-3">
         {pack.channels.length === 0 ? (
-          <Text variant="muted">No channels yet. Add the first one below.</Text>
+          <Text variant="muted">No channels yet. Paste the first one below.</Text>
         ) : (
           <ul className="flex flex-col">
             {pack.channels.map((item) => (
-              <ChannelRow
-                key={item.channelId}
-                channel={item}
-                action={
-                  <ConfirmAction
-                    title={<>Remove {item.title}?</>}
-                    description={`Its videos leave “${pack.name}” for you and its subscribers. You can add it again.`}
-                    confirmLabel="Remove"
-                    onConfirm={async () => {
-                      await runAction(removeVideoChannelAction({ packId: pack.id, channelId: item.channelId }), {
-                        failure: "Could not remove the channel",
-                      });
-                    }}
-                  >
-                    <Button variant="ghost" size="icon-sm" aria-label={`Remove ${item.title}`}>
-                      <X />
-                    </Button>
-                  </ConfirmAction>
-                }
-              />
+              <ChannelRow key={item.channelId} channel={item} action={<RemoveChannel pack={pack} channel={item} />} />
             ))}
           </ul>
         )}
         <form onSubmit={add} className="mt-auto flex gap-2">
           <Input
+            ref={field}
+            name="channel"
             value={channel}
             onChange={(event) => setChannel(event.target.value)}
-            placeholder="youtube.com/@channel or @handle"
+            placeholder="Channel link or @handle"
             aria-label={`Channel to add to ${pack.name}`}
+            inputMode="url"
+            enterKeyHint="done"
             autoComplete="off"
             autoCapitalize="none"
             spellCheck={false}
             className="min-w-0 flex-1"
           />
-          <Button type="submit" variant="secondary" disabled={adding || channel.trim().length < 2}>
+          <Button type="submit" variant="secondary" disabled={adding}>
+            {adding && <Spinner />}
             {adding ? "Adding…" : "Add"}
           </Button>
         </form>
@@ -240,7 +247,10 @@ function OwnPack({ pack }: { pack: VideoPack }): React.ReactElement {
 
 function SharedPack({ pack }: { pack: VideoPack }): React.ReactElement {
   const [busy, setBusy] = useState(false);
+  const [all, setAll] = useState(false);
   const subscribed = pack.role === "subscriber";
+  const shown = all ? pack.channels : pack.channels.slice(0, PREVIEW);
+  const hidden = pack.channels.length - shown.length;
 
   async function toggle(): Promise<void> {
     setBusy(true);
@@ -256,26 +266,35 @@ function SharedPack({ pack }: { pack: VideoPack }): React.ReactElement {
   return (
     <Card className="w-full">
       <CardHeader>
-        <CardTitle className="truncate">{pack.name}</CardTitle>
+        <CardTitle as="h3" className="line-clamp-2 wrap-break-word">
+          {pack.name}
+        </CardTitle>
         <CardDescription>
-          By {pack.ownerName}
-          {pack.description ? ` · ${pack.description}` : ""}
+          By {pack.ownerName} · {channelsLabel(pack.channels.length)}
         </CardDescription>
+        <CardAction>
+          <Button variant={subscribed ? "outline" : "default"} size="sm" disabled={busy} onClick={toggle}>
+            {busy && <Spinner />}
+            {subscribed ? "Unsubscribe" : "Subscribe"}
+          </Button>
+        </CardAction>
       </CardHeader>
       <CardContent className="flex flex-1 flex-col gap-3">
-        <ul className="flex flex-col">
-          {pack.channels.map((item) => (
-            <ChannelRow key={item.channelId} channel={item} />
-          ))}
-        </ul>
-        <Button
-          variant={subscribed ? "outline" : "default"}
-          disabled={busy}
-          onClick={toggle}
-          className="mt-auto self-start"
-        >
-          {subscribed ? "Unsubscribe" : "Subscribe"}
-        </Button>
+        {pack.description && <Text variant="muted">{pack.description}</Text>}
+        {pack.channels.length === 0 ? (
+          <Text variant="muted">No channels in it right now.</Text>
+        ) : (
+          <ul className="flex flex-col">
+            {shown.map((item) => (
+              <ChannelRow key={item.channelId} channel={item} />
+            ))}
+          </ul>
+        )}
+        {hidden > 0 && (
+          <Button variant="ghost" size="sm" className="self-start" onClick={() => setAll(true)}>
+            Show all {pack.channels.length}
+          </Button>
+        )}
       </CardContent>
     </Card>
   );

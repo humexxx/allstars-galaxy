@@ -9,6 +9,7 @@ import { deleteVisitAction } from "@/app/actions/travel";
 
 import { Button } from "@/components/ui/button";
 import { ConfirmAction } from "@/components/ui/confirm-action";
+import { Skeleton } from "@/components/ui/skeleton";
 import { Eyebrow, Heading, Mono, Text } from "@/components/ui/typography";
 import { countryFlag } from "@/lib/travel/airports";
 import type { MapShape } from "@/lib/travel/map-geometry";
@@ -19,6 +20,8 @@ import type { AreaInfo } from "./map-layers";
 import { areaCount, MAP_STATES, STATE_LABEL, tripPath, visitWhen } from "./map-style";
 
 const TRIP_STATE_LABEL = { past: "Visited", current: "There now", upcoming: "Upcoming" } as const;
+
+const COUNTRY_GRID = "grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5";
 
 /** What the number on a country's button counts: trips, or times once logged visits are among them. */
 function timesNoun(trips: number, visits: number): string {
@@ -31,11 +34,26 @@ export function WorldPanel({
   map,
   areas,
   onOpen,
+  loading = false,
 }: {
   map: TravelMap;
   areas: Readonly<Record<string, AreaInfo>>;
   onOpen: (country: string) => void;
+  /** The trips are still being placed: the list's shape stands in for it. */
+  loading?: boolean;
 }): React.ReactElement {
+  if (loading) {
+    return (
+      <div role="status" aria-label="Placing your trips on the map" className="flex flex-col gap-3">
+        <Skeleton className="h-4 w-16" />
+        <div className={COUNTRY_GRID}>
+          {Array.from({ length: 6 }, (_, n) => (
+            <Skeleton key={n} className="h-11 rounded-lg" />
+          ))}
+        </div>
+      </div>
+    );
+  }
   const countries = Object.entries(map.countries).sort(([, a], [, b]) => a.name.localeCompare(b.name));
   const groups = MAP_STATES.map((state) => ({
     state,
@@ -57,18 +75,26 @@ export function WorldPanel({
           <Eyebrow asChild>
             <h2>{STATE_LABEL[state]}</h2>
           </Eyebrow>
-          <ul className="flex flex-wrap gap-2">
+          {/* Columns, not a cloud of chips: names of every length line up and the counts share an edge. */}
+          <ul className={COUNTRY_GRID}>
             {list.map(([code, area]) => (
-              <li key={code}>
-                <Button variant="outline" size="sm" onClick={() => onOpen(code)}>
-                  <span aria-hidden>{countryFlag(code)}</span>
-                  {area.name}
-                  <Mono className="text-xs text-muted-foreground">
+              <li key={code} className="min-w-0">
+                <button
+                  type="button"
+                  onClick={() => onOpen(code)}
+                  title={area.name}
+                  className="flex h-11 w-full items-center gap-2 rounded-lg bg-card px-3 text-left text-sm ring-1 ring-foreground/10 transition-colors outline-none hover:bg-muted/40 hover:ring-foreground/25 focus-visible:ring-2 focus-visible:ring-ring"
+                >
+                  <span aria-hidden className="shrink-0">
+                    {countryFlag(code)}
+                  </span>
+                  <span className="min-w-0 flex-1 truncate font-medium">{area.name}</span>
+                  <Mono className="shrink-0 text-xs text-muted-foreground">
                     <span className="sr-only">, </span>
                     {area.tripIds.length + (area.visitIds?.length ?? 0)}
                     <span className="sr-only"> {timesNoun(area.tripIds.length, area.visitIds?.length ?? 0)}</span>
                   </Mono>
-                </Button>
+                </button>
               </li>
             ))}
           </ul>

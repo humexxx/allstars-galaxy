@@ -105,8 +105,11 @@ export function TripsMap({
   onChanged = () => undefined,
   proposed = NO_VISITS,
   settling = false,
+  loading = false,
 }: {
   map: TravelMap;
+  /** The trips are still being placed: the world is drawn, nothing is counted yet. */
+  loading?: boolean;
   /** Places the assistant proposes to log or remove: drawn before they are saved. */
   proposed?: PendingVisit[];
   /** That proposal was applied a moment ago: its places stop asking and read as done. */
@@ -346,7 +349,7 @@ export function TripsMap({
             <li key={state} className="flex items-center gap-1.5">
               <span aria-hidden className={cn("size-2.5 rounded-sm", STATE_DOT[state])} />
               {STATE_LABEL[state]}
-              {!country && (
+              {!country && !loading && (
                 <Mono className="text-xs text-muted-foreground">
                   {Object.values(countries).filter((info) => info.state === state && !onlyProposed(info)).length}
                 </Mono>
@@ -405,7 +408,7 @@ export function TripsMap({
       {country ? (
         <CountryPanel country={country} map={map} area={countries[country.id]} onChanged={onChanged} />
       ) : (
-        <WorldPanel map={map} areas={countries} onOpen={open} />
+        <WorldPanel map={map} areas={countries} onOpen={open} loading={loading} />
       )}
     </div>
   );

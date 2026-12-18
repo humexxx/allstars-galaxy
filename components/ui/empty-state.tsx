@@ -37,7 +37,10 @@ export function EmptyState({
         className={cn(
           // No side padding: the page already has its gutter, and a second
           // one set the card 16px in from every other card's edge on a phone.
-          "flex flex-1 items-center justify-center py-4 pt-8 md:pt-16 lg:pt-24",
+          // Centred on a phone, where the middle is the thumb's. On a wide
+          // screen it hangs from the top instead: centred in a tall window on
+          // top of its padding, it sat below the middle with a void above.
+          "flex flex-1 items-center justify-center py-4 pt-8 md:items-start md:pt-12 lg:pt-16",
           className
         )}
       >

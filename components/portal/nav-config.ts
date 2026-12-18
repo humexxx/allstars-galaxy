@@ -20,6 +20,7 @@ import {
   Plug,
   Plane,
   Route,
+  MonitorPlay,
   Trophy,
   Users,
   type LucideIcon,
@@ -72,6 +73,7 @@ export const PORTAL_NAV: NavSection[] = [
     items: [
       { title: "Travel Planner", short: "Travel", url: "/portal/entertainment/travel-planner", icon: Plane },
       { title: "Sports", url: "/portal/entertainment/sports", icon: Trophy },
+      { title: "Videos", url: "/portal/entertainment/videos", icon: MonitorPlay },
     ],
   },
   {

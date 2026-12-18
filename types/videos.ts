@@ -33,6 +33,8 @@ export type Video = {
   /** ISO instant. */
   publishedAt: string;
   thumbnailUrl: string;
+  /** A YouTube Short: vertical, under three minutes. */
+  isShort: boolean;
   /** The reader's packs this video's channel is in. */
   packIds: string[];
 };

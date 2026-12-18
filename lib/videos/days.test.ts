@@ -5,7 +5,7 @@ import type { Video } from "@/types/videos";
 import { groupVideosByDay, videoWhen } from "./days";
 
 function video(id: string, publishedAt: string): Video {
-  return { id, title: id, channelId: "UC", channelTitle: "Channel", publishedAt, thumbnailUrl: "", packIds: [] };
+  return { id, title: id, channelId: "UC", channelTitle: "Channel", publishedAt, thumbnailUrl: "", isShort: false, packIds: [] };
 }
 
 describe("groupVideosByDay", () => {

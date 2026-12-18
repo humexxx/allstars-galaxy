@@ -11,6 +11,7 @@ import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { EmptyState } from "@/components/ui/empty-state";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Spinner } from "@/components/ui/spinner";
@@ -20,8 +21,12 @@ import { groupVideosByDay, videoWhen } from "@/lib/videos/days";
 import type { Video, VideosOverview } from "@/types/videos";
 
 import { PackDialog } from "./pack-dialog";
+import { useVideoKind, VIDEO_KINDS, type VideoKind } from "./use-video-kind";
 import { useWatched } from "./use-watched";
 import { VideoPacks } from "./video-packs";
+
+/** What one view lists: a fortnight of a daily channel, times a few channels. */
+const MAX_SHOWN = 120;
 
 /**
  * The channels a reader follows, as packs: what they uploaded lately on one
@@ -38,12 +43,19 @@ export function VideosView({ overview, today }: { overview: VideosOverview; toda
   const [creating, setCreating] = useState(false);
   const timeZone = useReaderTimeZone();
   const { watched, markWatched } = useWatched();
+  const [kind, setKind] = useVideoKind();
 
   // A pack removed while it was the filter leaves the filter pointing nowhere.
   const filter = packId && packs.some((pack) => pack.id === packId) ? packId : null;
+  // Cut to length after narrowing, never before: a quiet pack's videos are
+  // all older than a busy one's, and a cap on the whole list left it empty.
   const shown = useMemo(
-    () => (filter ? videos.filter((video) => video.packIds.includes(filter)) : videos),
-    [videos, filter]
+    () =>
+      videos
+        .filter((video) => !filter || video.packIds.includes(filter))
+        .filter((video) => kind === "all" || video.isShort === (kind === "shorts"))
+        .slice(0, MAX_SHOWN),
+    [videos, filter, kind]
   );
   const days = useMemo(() => groupVideosByDay(shown, today, timeZone), [shown, today, timeZone]);
   const withChannels = packs.filter((pack) => pack.channels.length > 0);
@@ -115,8 +127,9 @@ export function VideosView({ overview, today }: { overview: VideosOverview; toda
           />
         ) : (
           <>
+            <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-3">
             {withChannels.length > 1 && (
-              <div role="group" aria-label="Filter by pack" className="relative -m-1 flex gap-1.5 overflow-x-auto p-1 no-scrollbar">
+              <div role="group" aria-label="Filter by pack" className="relative -m-1 flex min-w-0 gap-1.5 overflow-x-auto p-1 no-scrollbar">
                 <PackChip current={filter === null} onClick={() => setPackId(null)}>
                   All
                 </PackChip>
@@ -127,6 +140,20 @@ export function VideosView({ overview, today }: { overview: VideosOverview; toda
                 ))}
               </div>
             )}
+              <ToggleGroup
+                type="single"
+                size="sm"
+                aria-label="Videos, Shorts or both"
+                value={kind}
+                onValueChange={(next) => next && setKind(next as VideoKind)}
+              >
+                {VIDEO_KINDS.map(([value, label]) => (
+                  <ToggleGroupItem key={value} value={value} className="max-sm:px-3">
+                    {label}
+                  </ToggleGroupItem>
+                ))}
+              </ToggleGroup>
+            </div>
             {unavailable.length > 0 && videos.length > 0 && (
               <Alert>
                 <AlertDescription>
@@ -151,8 +178,14 @@ export function VideosView({ overview, today }: { overview: VideosOverview; toda
               <EmptyState
                 variant="inline"
                 icon={MonitorPlay}
-                title="No videos to show"
-                description="These channels have not uploaded anything YouTube lists yet."
+                title={kind === "shorts" ? "No Shorts here" : "No videos to show"}
+                description={
+                  kind === "all"
+                    ? "These channels have not uploaded anything YouTube lists yet."
+                    : kind === "shorts"
+                      ? "These channels have no recent Shorts. Their full videos are under Videos."
+                      : "These channels have no recent full videos. Their Shorts are under Shorts."
+                }
               />
             ) : (
               days.map((day) => (
@@ -244,6 +277,11 @@ function VideoCard({
             watched && "opacity-50"
           )}
         />
+        {video.isShort && (
+          <span className="absolute top-1.5 left-1.5 rounded-sm bg-background/90 px-1.5 py-0.5 text-2xs font-medium text-foreground">
+            Short
+          </span>
+        )}
         {watched && (
           <span className="absolute bottom-1.5 left-1.5 rounded-sm bg-background/90 px-1.5 py-0.5 text-2xs font-medium text-foreground">
             Watched

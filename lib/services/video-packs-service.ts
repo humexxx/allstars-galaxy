@@ -13,8 +13,6 @@ import { getChannelFeed, resolveChannel } from "./youtube-service";
 /** A pack is a handful of channels to keep up with, not a directory. */
 export const MAX_PACKS = 12;
 export const MAX_CHANNELS_PER_PACK = 20;
-/** What the page lists: a fortnight of a daily channel, times a few channels. */
-const MAX_VIDEOS = 120;
 
 const NOT_FOUND = "Pack not found";
 
@@ -149,7 +147,7 @@ export async function videosOfPacks(packs: VideoPack[]): Promise<Pick<VideosOver
     }
   });
   videos.sort((a, b) => b.publishedAt.localeCompare(a.publishedAt));
-  return { videos: videos.slice(0, MAX_VIDEOS), unavailable };
+  return { videos, unavailable };
 }
 
 export async function getVideosOverview(userId: string): Promise<VideosOverview> {

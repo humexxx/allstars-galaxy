@@ -3,7 +3,7 @@ import { join } from "node:path";
 
 import { describe, expect, it } from "vitest";
 
-import { parseChannelFeed, parseChannelPage, parseChannelRef } from "./youtube-parse";
+import { mergeChannelVideos, parseChannelFeed, parseChannelPage, parseChannelRef, parseFeedVideos, type FeedVideo } from "./youtube-parse";
 
 const ID = "UCsBjURrPoezykLs9EqgamOA";
 const feedXml = readFileSync(join(__dirname, "__fixtures__/channel-feed.xml"), "utf8");
@@ -77,5 +77,34 @@ describe("parseChannelPage", () => {
 
   it("is null for a page with no channel", () => {
     expect(parseChannelPage("<html>consent</html>")).toBeNull();
+  });
+});
+
+describe("mergeChannelVideos", () => {
+  const v = (id: string, publishedAt: string): FeedVideo => ({ id, title: id, publishedAt, thumbnailUrl: "", isShort: false });
+
+  it("marks what the Shorts list holds, tops the feed up from the full list, newest first, once each", () => {
+    const feed = [v("short-new", "2026-12-18T10:00:00.000Z"), v("full-new", "2026-12-17T10:00:00.000Z")];
+    const full = [v("full-new", "2026-12-17T10:00:00.000Z"), v("full-old", "2026-11-01T10:00:00.000Z")];
+    const shorts = [v("short-new", "2026-12-18T10:00:00.000Z"), v("short-old", "2026-12-01T10:00:00.000Z")];
+    expect(mergeChannelVideos(feed, full, shorts).map((video) => [video.id, video.isShort])).toEqual([
+      ["short-new", true],
+      ["full-new", false],
+      ["short-old", true],
+      ["full-old", false],
+    ]);
+  });
+
+  it("leaves a channel with no lists as its feed", () => {
+    const feed = [v("a", "2026-12-18T10:00:00.000Z")];
+    expect(mergeChannelVideos(feed, [], [])).toEqual(feed);
+  });
+});
+
+describe("parseFeedVideos", () => {
+  it("reads the entries of a list feed, which has no channel head", () => {
+    const list = feedXml.replace(/<link rel="alternate" href="https:\/\/www\.youtube\.com\/channel\/[^"]*"\/>/, "");
+    expect(parseChannelFeed(list)).toBeNull();
+    expect(parseFeedVideos(list)).toHaveLength(2);
   });
 });

@@ -33,7 +33,7 @@ export function parseChannelRef(input: string): ChannelRef | null {
   return null;
 }
 
-export type FeedVideo = { id: string; title: string; publishedAt: string; thumbnailUrl: string };
+export type FeedVideo = { id: string; title: string; publishedAt: string; thumbnailUrl: string; isShort: boolean };
 export type ChannelFeed = { channelId: string; title: string; videos: FeedVideo[] };
 
 function tag(xml: string, name: string): string | undefined {
@@ -41,13 +41,9 @@ function tag(xml: string, name: string): string | undefined {
   return match ? decodeEntities(match[1].trim()) : undefined;
 }
 
-/** YouTube's Atom feed of a channel: its name and its latest uploads, newest first. */
-export function parseChannelFeed(xml: string): ChannelFeed | null {
-  const [head, ...entries] = xml.split("<entry>");
-  const channelId = /<link rel="alternate" href="https:\/\/www\.youtube\.com\/channel\/(UC[\w-]{22})"/.exec(head)?.[1];
-  const title = tag(head, "title");
-  if (!channelId || !title) return null;
-  const videos = entries.flatMap((entry): FeedVideo[] => {
+/** The uploads in any of YouTube's Atom feeds (a channel's, or one of its lists), newest first. */
+export function parseFeedVideos(xml: string): FeedVideo[] {
+  return xml.split("<entry>").slice(1).flatMap((entry): FeedVideo[] => {
     const id = tag(entry, "yt:videoId");
     const name = tag(entry, "title");
     const publishedAt = tag(entry, "published");
@@ -58,10 +54,35 @@ export function parseChannelFeed(xml: string): ChannelFeed | null {
         title: name,
         publishedAt: new Date(publishedAt).toISOString(),
         thumbnailUrl: `https://i.ytimg.com/vi/${id}/mqdefault.jpg`,
+        isShort: false,
       },
     ];
   });
-  return { channelId, title, videos };
+}
+
+/** YouTube's Atom feed of a channel: its name and its latest uploads, newest first. */
+export function parseChannelFeed(xml: string): ChannelFeed | null {
+  const head = xml.split("<entry>")[0];
+  const channelId = /<link rel="alternate" href="https:\/\/www\.youtube\.com\/channel\/(UC[\w-]{22})"/.exec(head)?.[1];
+  const title = tag(head, "title");
+  if (!channelId || !title) return null;
+  return { channelId, title, videos: parseFeedVideos(xml) };
+}
+
+/**
+ * A channel's uploads with its Shorts told apart. The channel's own feed
+ * mixes both and says which is which nowhere; YouTube also publishes a list
+ * of only its Shorts and one of only its full videos. Every video in the
+ * Shorts list is a Short; the full list tops the feed up, so a channel that
+ * posts ten Shorts a day still shows its last videos.
+ */
+export function mergeChannelVideos(feed: FeedVideo[], full: FeedVideo[], shorts: FeedVideo[]): FeedVideo[] {
+  const short = new Set(shorts.map((video) => video.id));
+  const byId = new Map<string, FeedVideo>();
+  for (const video of [...feed, ...full, ...shorts]) {
+    if (!byId.has(video.id)) byId.set(video.id, { ...video, isShort: short.has(video.id) });
+  }
+  return [...byId.values()].sort((a, b) => b.publishedAt.localeCompare(a.publishedAt));
 }
 
 /** From a channel's page: the id its feed is asked by, and its picture. */

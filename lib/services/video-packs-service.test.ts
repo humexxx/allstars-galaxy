@@ -1,3 +1,4 @@
+import type { FeedVideo } from "@/lib/videos/youtube-parse";
 import type { SQL } from "drizzle-orm";
 import { PgDialect } from "drizzle-orm/pg-core";
 import { beforeEach, describe, expect, it, vi } from "vitest";
@@ -341,8 +342,8 @@ describe("videosOfPacks", () => {
     };
   }
 
-  function video(id: string, publishedAt: string): { id: string; title: string; publishedAt: string; thumbnailUrl: string } {
-    return { id, title: `Video ${id}`, publishedAt, thumbnailUrl: `https://i.ytimg.com/vi/${id}/mqdefault.jpg` };
+  function video(id: string, publishedAt: string): FeedVideo {
+    return { id, title: `Video ${id}`, publishedAt, thumbnailUrl: `https://i.ytimg.com/vi/${id}/mqdefault.jpg`, isShort: false };
   }
 
   it("merges the feeds newest first and tags each video with every pack its channel is in", async () => {
@@ -393,15 +394,15 @@ describe("videosOfPacks", () => {
     expect(getChannelFeed).not.toHaveBeenCalled();
   });
 
-  it("keeps the newest 120 videos", async () => {
+  it("hands every video over: a quiet pack is not cut out by a busy one", async () => {
     const day = Date.parse("2026-01-01T00:00:00.000Z");
     const videos = Array.from({ length: 130 }, (_, n) => video(`v${n}`, new Date(day + n * 3_600_000).toISOString()));
     vi.mocked(getChannelFeed).mockResolvedValue({ channelId: CHANNEL_A, title: "Fireship", videos });
 
     const result = await videosOfPacks([pack(PACK, [[CHANNEL_A, "Fireship"]])]);
 
-    expect(result.videos).toHaveLength(120);
+    expect(result.videos).toHaveLength(130);
     expect(result.videos[0].id).toBe("v129");
-    expect(result.videos[119].id).toBe("v10");
+    expect(result.videos[129].id).toBe("v0");
   });
 });

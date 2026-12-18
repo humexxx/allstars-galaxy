@@ -23,6 +23,7 @@ import {
 } from "lucide-react";
 
 import { PageHeader } from "@/components/portal/page-header";
+import { PhoneHeader } from "@/components/portal/phone-header";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
@@ -546,6 +547,37 @@ export function PlanEditor({
     },
   }));
   useRegisterDevTool(runSnapshotsTool);
+  // The description sits behind an icon: under the title it was a line of
+  // help pushing the chart down on every visit.
+  const about = (
+    <Tooltip>
+      <TooltipTrigger asChild>
+        <span
+          tabIndex={0}
+          className="relative inline-flex size-6 shrink-0 cursor-help items-center justify-center rounded-md text-muted-foreground outline-none focus-visible:ring-2 focus-visible:ring-ring/50 pointer-coarse:after:absolute pointer-coarse:after:-inset-1.5"
+        >
+          <Info className="size-3" aria-hidden="true" />
+          <span className="sr-only">About this plan: {description}</span>
+        </span>
+      </TooltipTrigger>
+      <TooltipContent className="max-w-xs">{description}</TooltipContent>
+    </Tooltip>
+  );
+  const moreMenu = (variant: "outline" | "ghost"): React.ReactElement => (
+    <DropdownMenu>
+      <DropdownMenuTrigger asChild>
+        <Button variant={variant} size="icon" aria-label="More plan actions">
+          <MoreHorizontal />
+        </Button>
+      </DropdownMenuTrigger>
+      <DropdownMenuContent align="end">
+        <DropdownMenuItem disabled={isPending} onSelect={() => settle(handleCreateScenario())}>
+          <GitBranch />
+          Create scenario
+        </DropdownMenuItem>
+      </DropdownMenuContent>
+    </DropdownMenu>
+  );
   return (
     <Tabs
       value={tab}
@@ -554,26 +586,37 @@ export function PlanEditor({
     >
       {/* Title, tabs and the rest of the plan's actions share one header row
           so the chart starts higher; it wraps to two rows on phones. */}
+      {backHref && (
+        <PhoneHeader back={{ href: backHref, label: "Plans" }} title={title} heading>
+          {about}
+          {moreMenu("ghost")}
+        </PhoneHeader>
+      )}
+      {/* On a phone the top bar has the way back, the name and the menu; what
+          is left of this header there is the plan's two side notes. */}
+      {backHref && (ghost || periodLabel) && (
+        <div className="flex flex-wrap items-center gap-2 md:hidden">
+          {ghost && (
+            <Badge variant="outline" className="max-w-full min-w-0">
+              <GitBranch />
+              <span className="truncate">Based on: {ghost.name}</span>
+            </Badge>
+          )}
+          {periodLabel && (
+            <Text variant="small" as="span" className="tabular-nums">
+              Current period · {periodLabel}
+            </Text>
+          )}
+        </div>
+      )}
       <PageHeader
         size="compact"
+        className={backHref ? "max-md:hidden" : undefined}
         back={backHref ? { href: backHref, label: "Plans" } : undefined}
         title={title}
         badge={
           <>
-            {/* The description sits behind an icon: under the title it was a
-                line of help pushing the chart down on every visit. */}
-            <Tooltip>
-              <TooltipTrigger asChild>
-                <span
-                  tabIndex={0}
-                  className="relative inline-flex size-6 shrink-0 cursor-help items-center justify-center rounded-md text-muted-foreground outline-none focus-visible:ring-2 focus-visible:ring-ring/50 pointer-coarse:after:absolute pointer-coarse:after:-inset-1.5"
-                >
-                  <Info className="size-3" aria-hidden="true" />
-                  <span className="sr-only">About this plan: {description}</span>
-                </span>
-              </TooltipTrigger>
-              <TooltipContent className="max-w-xs">{description}</TooltipContent>
-            </Tooltip>
+            {about}
             {ghost && (
               <Badge variant="outline" className="max-w-full min-w-0">
                 <GitBranch />
@@ -604,22 +647,7 @@ export function PlanEditor({
                 <TabsTrigger value="settings">Settings</TabsTrigger>
               </TabsList>
             </ThumbBar>
-            <DropdownMenu>
-              <DropdownMenuTrigger asChild>
-                <Button variant="outline" size="icon" aria-label="More plan actions">
-                  <MoreHorizontal />
-                </Button>
-              </DropdownMenuTrigger>
-              <DropdownMenuContent align="end">
-                <DropdownMenuItem
-                  disabled={isPending}
-                  onSelect={() => settle(handleCreateScenario())}
-                >
-                  <GitBranch />
-                  Create scenario
-                </DropdownMenuItem>
-              </DropdownMenuContent>
-            </DropdownMenu>
+            {moreMenu("outline")}
           </>
         }
       />

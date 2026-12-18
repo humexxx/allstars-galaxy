@@ -8,6 +8,7 @@ import {
   ArrowLeft,
   CalendarDays,
   Images,
+  MoreHorizontal,
   Link2,
   List as ListIcon,
   MapPin,
@@ -69,6 +70,14 @@ import {
 } from "./assistant/pending-preview";
 import { cn } from "@/lib/utils";
 import { tripCost } from "@/lib/travel/pricing";
+import { PhoneHeader } from "@/components/portal/phone-header";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
 import { TravellerBar } from "@/components/travel/traveller-bar";
 import { TripRatesProvider } from "@/components/travel/currency-fields";
 import { tripRates } from "@/lib/travel/currency";
@@ -306,7 +315,34 @@ export function TripDetail({
     <PendingMarks preview={preview}>
     <TripRatesProvider rates={rates}>
     <section className="flex flex-col gap-6">
-      <div className="flex items-center gap-2">
+      <PhoneHeader back={{ href: "/portal/entertainment/travel-planner", label: "All trips" }} title={trip.title}>
+        <Button variant="ghost" size="icon" disabled={locked} onClick={() => setShareOpen(true)} aria-label="Share this trip">
+          <Share2 />
+        </Button>
+        <DropdownMenu>
+          <DropdownMenuTrigger asChild>
+            <Button variant="ghost" size="icon" disabled={locked} aria-label="More trip actions">
+              <MoreHorizontal />
+            </Button>
+          </DropdownMenuTrigger>
+          <DropdownMenuContent align="end">
+            <DropdownMenuItem onSelect={() => setEditTab("details")}>
+              <Pencil />
+              Edit trip
+            </DropdownMenuItem>
+            <DropdownMenuItem onSelect={() => setPhotosOpen(true)}>
+              <Images />
+              Banner photos
+            </DropdownMenuItem>
+            <DropdownMenuSeparator />
+            <DropdownMenuItem variant="destructive" onSelect={() => setConfirmDelete(true)}>
+              <Trash2 />
+              Delete trip
+            </DropdownMenuItem>
+          </DropdownMenuContent>
+        </DropdownMenu>
+      </PhoneHeader>
+      <div className="flex items-center gap-2 max-md:hidden">
         {/* The same back link as \`PageHeader\`'s — this page has a photo hero
             instead of a header, but the way out should look the same. */}
         <Button variant="ghost" size="sm" className="-ml-2" asChild>
@@ -395,7 +431,7 @@ export function TripDetail({
               {/* Labelled and in a row from `md`: a tablet's banner is as wide
                   as a laptop's beside the sidebar. On a phone the pill plus
                   three labelled buttons ran the delete button off its edge. */}
-              <div className="flex shrink-0 flex-col gap-2 max-md:flex-col-reverse md:flex-row">
+              <div className="flex shrink-0 gap-2 max-md:hidden">
                 {/* Sharing sits with the trip, not in a card down the page:
                     it is something you do to the whole thing, and which
                     traveller is selected changes what the link will show. */}

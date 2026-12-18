@@ -125,7 +125,13 @@ export function F1View({ data, news = [], initialTab, weekend, justRunRound }: F
                 )}
               </TableCard>
             }
-            tableLabel="Standings"
+            tableLabel={
+              data.standingsSeason !== undefined
+                ? `${data.standingsSeason} final standings`
+                : data.nextSeason
+                  ? "Final standings"
+                  : "Standings"
+            }
           />
         </TabsContent>
 

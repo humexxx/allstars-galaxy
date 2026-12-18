@@ -18,9 +18,15 @@ vi.mock("@/lib/services/rapidapi-f1-news-service", () => ({
   refreshF1News: vi.fn(async () => ({ fetched: 0, stored: 0 })),
 }));
 
+vi.mock("@/lib/services/sports-refresh-service", () => ({
+  refreshSportsFeeds: vi.fn(async () => ({ read: 0, sample: [] })),
+}));
+
 import { claimAppStateDay, getAppStateValue, setAppState } from "@/lib/services/app-state-service";
 import { applyMonthlyInterest } from "@/lib/services/interest-service";
 import { refreshF1News } from "@/lib/services/rapidapi-f1-news-service";
+import { createDailySnapshots } from "@/lib/services/snapshot-service";
+import { refreshSportsFeeds } from "@/lib/services/sports-refresh-service";
 
 import { GET } from "./route";
 
@@ -200,5 +206,64 @@ describe("GET /api/cron/daily — F1 news", () => {
     expect(refreshF1News).toHaveBeenCalledTimes(1);
     expect(setAppState).toHaveBeenCalledWith("last_f1_news_error", OCT_16.toISOString(), "rapidapi f1 503 on /news");
     expect(vi.mocked(setAppState).mock.calls.some(([key]) => key === "last_f1_news_run")).toBe(false);
+  });
+});
+
+describe("GET /api/cron/daily — sports feeds", () => {
+  beforeEach(() => {
+    vi.setSystemTime(OCT_16);
+    vi.mocked(getAppStateValue).mockResolvedValue("2026-10-01T06:00:00.000Z");
+    vi.mocked(applyMonthlyInterest).mockResolvedValue({ applied: false, month: "2026-10" });
+  });
+
+  it("reads the feeds once and reports what the read found", async () => {
+    vi.mocked(refreshSportsFeeds).mockResolvedValueOnce({ read: 17, sample: ["padel"] });
+
+    const body = await run();
+
+    expect(refreshSportsFeeds).toHaveBeenCalledTimes(1);
+    expect(body.sportsFeeds).toEqual({ read: 17, sample: ["padel"] });
+    // A provider answering with its sample is reported, not a failed run.
+    expect(body.failedOperations).toEqual([]);
+    expect(body.success).toBe(true);
+  });
+
+  it("records a read that throws by name, with nothing read, and no provider text in the answer", async () => {
+    vi.mocked(refreshSportsFeeds).mockRejectedValueOnce(new Error("jolpica 429 at api.jolpi.ca"));
+
+    const body = await run();
+
+    expect(body.failedOperations).toEqual(["sports_feeds"]);
+    expect(body.success).toBe(false);
+    expect(body.sportsFeeds).toEqual({ read: 0, sample: [] });
+    expect(JSON.stringify(body)).not.toContain("jolpica");
+  });
+
+  it("does not hold back the money steps: they have run before the feeds are read", async () => {
+    const order: string[] = [];
+    vi.mocked(createDailySnapshots).mockImplementationOnce(async () => {
+      order.push("snapshots");
+      return { snapshotsCreated: 4 } as Awaited<ReturnType<typeof createDailySnapshots>>;
+    });
+    vi.mocked(refreshSportsFeeds).mockImplementationOnce(async () => {
+      order.push("sports");
+      throw new Error("timed out");
+    });
+
+    const body = await run();
+
+    expect(order).toEqual(["snapshots", "sports"]);
+    expect(body.snapshotsCreated).toBe(4);
+    expect(body.failedOperations).toEqual(["sports_feeds"]);
+  });
+
+  it("still reads the feeds after an earlier step failed", async () => {
+    vi.mocked(createDailySnapshots).mockRejectedValueOnce(new Error("lock timeout"));
+    vi.mocked(refreshSportsFeeds).mockResolvedValueOnce({ read: 17, sample: [] });
+
+    const body = await run();
+
+    expect(body.failedOperations).toEqual(["daily_snapshots"]);
+    expect(body.sportsFeeds).toEqual({ read: 17, sample: [] });
   });
 });

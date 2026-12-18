@@ -9,6 +9,7 @@ import { F1_DATA } from "@/lib/data/sports/f1";
 import { SPORTS_BY_ID } from "@/lib/data/sports/registry";
 import { getNbaData } from "@/lib/services/balldontlie-nba-service";
 import { getMlbData } from "@/lib/services/espn-mlb-service";
+import { getEspnSeasonStart } from "@/lib/services/espn-site";
 import { getEspnNews } from "@/lib/services/espn-news-service";
 import { getPadelNews } from "@/lib/services/premier-padel-news-service";
 import { getSurfNews } from "@/lib/services/stab-surf-news-service";
@@ -21,10 +22,11 @@ import { getLolNews } from "@/lib/services/lolesports-news-service";
 import { getLolData } from "@/lib/services/lolesports-service";
 import { getPadelData, getPadelDraw } from "@/lib/services/padel-api-service";
 import { getTennisData, getTennisDraw } from "@/lib/services/espn-tennis-service";
+import { f1Champions } from "@/lib/sports/f1-title";
 import { justRunRace, leadRace, startsIn, weekendNow } from "@/lib/sports/f1-weekend";
 import { tournamentPath } from "@/lib/sports/paths";
 import { splitSeasonLabel } from "@/lib/sports/season";
-import { calendarDayInTimeZone, formatDay, formatDayRange } from "@/lib/utils/date";
+import { calendarDayInTimeZone, formatDay, formatDayRange, formatShortDay } from "@/lib/utils/date";
 import { topSeeds } from "@/lib/sports/racquet";
 import type {
   BracketMatch,
@@ -283,15 +285,15 @@ export async function getDashboardSportCard(
     }
     case "nfl": {
       const [data, news] = await Promise.all([getNflData(), getEspnNews("nfl")]);
-      return { ...nflCard(base, data, clock), news: cardNews(news) };
+      return { ...(await withSeasonStart(nflCard(base, data, clock), "football", "nfl", clock)), news: cardNews(news) };
     }
     case "mlb": {
       const [data, news] = await Promise.all([getMlbData(), getEspnNews("mlb")]);
-      return { ...mlbCard(base, data, clock), news: cardNews(news) };
+      return { ...(await withSeasonStart(mlbCard(base, data, clock), "baseball", "mlb", clock)), news: cardNews(news) };
     }
     case "nhl": {
       const [data, news] = await Promise.all([getNhlData(), getEspnNews("nhl")]);
-      return { ...nhlCard(base, data, clock), news: cardNews(news) };
+      return { ...(await withSeasonStart(nhlCard(base, data, clock), "hockey", "nhl", clock)), news: cardNews(news) };
     }
     case "lol": {
       const [data, news] = await Promise.all([getLolData(), getLolNews()]);
@@ -356,7 +358,7 @@ export async function getF1DashboardHighlight(
   if (!highlight || highlight.race.status === "completed" || data === F1_DATA) return highlight;
   // Only around the new year can the feed's season and the calendar's differ.
   const pastWinners =
-    data.season - 1 === lastSeason ? winners : await getF1SeasonWinners(data.season - 1);
+    highlight.season - 1 === lastSeason ? winners : await getF1SeasonWinners(highlight.season - 1);
   const lastYear = pastWinners[highlight.race.circuitId];
   return lastYear ? { ...highlight, race: { ...highlight.race, lastYear } } : highlight;
 }
@@ -385,7 +387,7 @@ function footballCard(base: CardBase, data: FootballLeagueData, clock: CardClock
   return {
     ...base,
     context: data.league.name,
-    ...featuredAndFollowing(data.matches, teams, clock),
+    ...(footballChampion(data, teams, clock) ?? featuredAndFollowing(data.matches, teams, clock)),
     tables,
     // From the quarter-finals on, beside the table (or the groups) it came out of.
     bracket: teamBracket(`${data.league.name} knockout`, data.knockout, teams),
@@ -444,6 +446,44 @@ function nbaNote(data: NbaData): DashboardSportCard["note"] {
   return data.champion
     ? { title: `${data.champion.season} champions`, text: data.champion.summary, when }
     : { title: "Standings start with the opener", when };
+}
+
+/**
+ * A cup that is won and has nothing left to play leads with its champion, not
+ * with the last five results of a tournament that ended months ago.
+ */
+function footballChampion(
+  data: FootballLeagueData,
+  teams: Map<string, Team>,
+  clock: CardClock
+): Pick<DashboardSportCard, "event" | "matches"> | null {
+  const left = data.matches.some(
+    (m) => !FINISHED.has(m.status) && m.status !== "postponed" && m.status !== "cancelled"
+  );
+  if (left) return null;
+  const { event } = leadOrChampion([], data.knockout, teams, clock);
+  if (!event) return null;
+  return {
+    matches: [],
+    event: { ...event, name: data.league.name, detail: ["Final", event.detail].filter(Boolean).join(" · ") },
+  };
+}
+
+/**
+ * A league card with no game to lead with says when there will be one: the
+ * day its next season opens, preseason included. Asked for only then, so a
+ * card in season costs nothing more.
+ */
+async function withSeasonStart(
+  card: DashboardSportCard,
+  sport: string,
+  league: string,
+  clock: CardClock
+): Promise<DashboardSportCard> {
+  if (card.featured || card.note) return card;
+  const startsAt = await getEspnSeasonStart(sport, league);
+  if (!startsAt || new Date(startsAt).getTime() <= clock.now) return card;
+  return { ...card, note: { title: "Next season", when: { label: "Starts", startsAt } } };
 }
 
 function nflCard(base: CardBase, data: NflData, clock: CardClock = utcClock()): DashboardSportCard {
@@ -519,16 +559,36 @@ function lolCard(
   const competitions: DashboardCompetitions = {
     value: chosen ? chosen.region : null,
     automatic: LOL_AUTOMATIC,
-    options: data.splits.map((s) => ({ id: s.region, label: s.name })),
+    options: data.splits.map((s) => ({ id: s.region, label: lolOptionLabel(data, s) })),
     waiting: region && !chosen ? { id: region, label: LOL_LEAGUE[region] } : undefined,
   };
   return { ...lolSplitCard(base, data, chosen ?? data.splits[0], clock), competitions };
 }
 
+/** Won, and every game played: nothing more comes from this split. */
+function lolSplitOver(split: LolSplit): boolean {
+  return (
+    split.champion !== undefined &&
+    !split.matches.some((m) => m.status !== "ft" && m.status !== "postponed" && m.status !== "cancelled")
+  );
+}
+
+/**
+ * A league in the picker: its split, or once that is over and the next is
+ * announced, the one to wait for. "LEC Split 3" in December was last season.
+ */
+function lolOptionLabel(data: LolData, split: LolSplit): string {
+  if (split.international || !lolSplitOver(split)) return split.name;
+  const next = data.upcoming?.find((u) => u.region === split.region);
+  return next ? `${next.name} · from ${formatShortDay(next.startDate)}` : split.name;
+}
+
 function lolSplitCard(base: CardBase, data: LolData, split: LolSplit | undefined, clock: CardClock): DashboardSportCard {
   if (!split) return { ...base, context: "No event on", matches: [], tables: [] };
   const teams = teamsById(split.teams);
-  if (split.international && split.champion) {
+  // A league whose split is won and has nothing left to play gets the same
+  // card: three months of its September results said nothing about January.
+  if (split.champion && (split.international || lolSplitOver(split))) {
     return lolOffSeasonCard(base, data, { ...split, champion: split.champion }, teams, clock);
   }
   const lead = leadGames(
@@ -628,7 +688,7 @@ function lolOffSeasonCard(
   const games = [final.homeScore, final.awayScore].filter((n) => n != null).sort((x, y) => y - x);
   const round = (event.playoffs ?? []).find((r) => r.matches.some((m) => m.id === final.id))?.label;
   const recent = final.date !== undefined && clock.now - new Date(final.date).getTime() < JUST_FINISHED_MS;
-  const comingUp = lolComingUp(data);
+  const comingUp = lolComingUp(data, event.international ? undefined : event.region);
   const bracket = lolBracket(event, teams);
   // The bracket says who won and how; the champions' list stands in only for an event with none.
   const champions = bracket ? null : lolChampionsTable(data, event);
@@ -649,7 +709,10 @@ function lolOffSeasonCard(
       score: games.length === 2 ? `${games[0]}–${games[1]}` : undefined,
     },
     matches: [],
-    tables: [comingUp, champions].filter((t) => t !== null),
+    // A league keeps its final table under what comes next.
+    tables: event.international
+      ? [comingUp, champions].filter((t) => t !== null)
+      : [comingUp, ...lolTables(event, teams)].filter((t) => t !== null),
     bracket,
   };
 }
@@ -831,8 +894,13 @@ function racquetBracket(
 }
 
 /** Each league's next tournament and the day it starts, soonest first. */
-function lolComingUp(data: LolData): DashboardTable | null {
-  const next = (data.upcoming ?? []).slice(0, CARD_ROWS);
+function lolComingUp(data: LolData, first?: LolRegion): DashboardTable | null {
+  const all = data.upcoming ?? [];
+  // A league's own next tournament leads its card, then the rest by date.
+  const next = [...all.filter((u) => u.region === first), ...all.filter((u) => u.region !== first)].slice(
+    0,
+    CARD_ROWS
+  );
   if (next.length === 0) return null;
   return {
     id: "coming-up",
@@ -1065,9 +1133,14 @@ function surfCard(base: CardBase, data: SurfData, clock: CardClock = utcClock())
   const draw = stop && stop.status !== "upcoming" && data.draw?.eventId === stop.id ? data.draw : undefined;
   const bracket = stop && draw ? surfBracket(stop.name, draw) : undefined;
   const champion = draw?.rounds.at(-1)?.heats.at(-1)?.surfers.find((s) => s.place === 1 && s.athleteId);
+  // Once every stop of the season is surfed the rankings are final, and their
+  // first row is the world champion: nothing on the card said so.
+  const ofSeason = data.events.filter((e) => e.startDate.startsWith(String(data.season)));
+  const over = ofSeason.length > 0 && ofSeason.every((e) => e.status === "completed");
+  const titleHolder = over ? data.rankings[0]?.name : undefined;
   return {
     ...base,
-    context: "Championship Tour",
+    context: titleHolder ? `${data.season} champion · ${titleHolder}` : "Championship Tour",
     event: stop
       ? {
           name: stop.name,
@@ -1091,7 +1164,7 @@ function surfCard(base: CardBase, data: SurfData, clock: CardClock = utcClock())
     tables: [
       {
         id: "wsl",
-        label: "Rankings",
+        label: titleHolder ? `${data.season} final rankings` : "Rankings",
         rows: data.rankings.slice(0, CARD_ROWS).map(
           (r): DashboardTableRow => ({
             position: r.position,
@@ -1143,15 +1216,52 @@ function surfBracket(name: string, draw: SurfDraw): DashboardBracket | undefined
  * Tuesday — and then the next one takes over; one on track comes first.
  */
 function f1Highlight(data: F1Data, now: number, timeZone = "UTC"): F1DashboardHighlight | null {
-  const race = justRunRace(data.races, now, timeZone) ?? leadRace(data.races);
+  const justRun = justRunRace(data.races, now, timeZone);
+  // Between seasons the next thing to wait for is the opener, from the day
+  // its date is published. The finale keeps its two days first.
+  const opener = justRun ? undefined : data.nextSeason?.opener;
+  const race = justRun ?? opener ?? leadRace(data.races);
   if (!race) return null;
   const { live, next } = race.status === "completed" ? {} : weekendNow(race, now);
+  const upNext = data.nextSeason;
   return {
-    season: data.season,
+    season: opener && upNext ? upNext.season : data.season,
     race,
     liveSession: live,
     nextSession: next,
     nextSessionIn: next ? startsIn(next.startsAt, now) : undefined,
+    champions: f1TitleHolders(data),
+    upNext:
+      upNext && !opener
+        ? {
+            season: upNext.season,
+            calendarOut: upNext.rounds > 0,
+            startsAt: upNext.opener?.startsAt ?? upNext.opener?.date,
+          }
+        : undefined,
+  };
+}
+
+/**
+ * Who holds both titles while no race can change it: after a season's last
+ * round, and before the next one's first. During a season the standings say
+ * it, so nothing here.
+ */
+function f1TitleHolders(data: F1Data): F1DashboardHighlight["champions"] {
+  // Last season's tables stand until the provider counts the new one's first
+  // race, hours after it: by then nobody is "between seasons" any more.
+  const underWay = data.standingsSeason !== undefined && data.races.some((r) => r.status !== "upcoming");
+  const between = data.nextSeason !== undefined || data.standingsSeason !== undefined;
+  if (!between || underWay) return undefined;
+  const { driver, constructorName } = f1Champions(data);
+  const holder = data.drivers.find((d) => d.code === driver);
+  if (!holder && !constructorName) return undefined;
+  return {
+    season: data.standingsSeason ?? data.season,
+    // The code, as the race's winner is written: a name ran over the circuit on a phone.
+    driver: holder?.code,
+    team: holder?.team,
+    constructorName,
   };
 }
 

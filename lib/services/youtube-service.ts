@@ -7,10 +7,11 @@ import {
   parseChannelPage,
   parseChannelRef,
   parseFeedVideos,
+  parseVideoRef,
   type ChannelFeed,
   type FeedVideo,
 } from "@/lib/videos/youtube-parse";
-import type { VideoChannel } from "@/types/videos";
+import type { PackVideo, VideoChannel } from "@/types/videos";
 
 import { cachedFeed, upstreamSignal } from "./upstream";
 
@@ -115,5 +116,65 @@ export async function resolveChannel(input: string): Promise<VideoChannel> {
     title: feed.title,
     handle: ref.kind === "handle" ? `@${ref.handle}` : null,
     avatarUrl: page?.avatarUrl ?? null,
+  };
+}
+
+const NOT_A_VIDEO = "That is not a YouTube video link.";
+const NO_VIDEO = "YouTube has no public video there. Check the link.";
+
+/** YouTube sends a Short's address to its page and anything else on to `/watch`. */
+async function isShortOnYouTube(id: string, hint: boolean): Promise<boolean> {
+  try {
+    const response = await fetch(`https://www.youtube.com/shorts/${id}`, {
+      method: "HEAD",
+      headers: BROWSER,
+      redirect: "manual",
+      signal: upstreamSignal(),
+      cache: "no-store",
+    });
+    if (response.status === 200) return true;
+    if (response.status >= 300 && response.status < 400) return false;
+    return hint;
+  } catch {
+    return hint;
+  }
+}
+
+/**
+ * The video a reader pasted, looked up through YouTube's public oEmbed
+ * answer: its title and its channel's name, with no key. A private or
+ * removed video has none, so it is never saved.
+ */
+export async function resolveVideo(input: string): Promise<Omit<PackVideo, "addedAt">> {
+  const ref = parseVideoRef(input);
+  if (!ref) throw new Refusal(NOT_A_VIDEO);
+
+  const watch = encodeURIComponent(`https://www.youtube.com/watch?v=${ref.id}`);
+  let response: Response;
+  try {
+    response = await fetch(`https://www.youtube.com/oembed?format=json&url=${watch}`, {
+      headers: BROWSER,
+      signal: upstreamSignal(),
+      cache: "no-store",
+    });
+  } catch {
+    throw new Refusal(NO_ANSWER);
+  }
+  if (response.status >= 400 && response.status < 500 && response.status !== 429) throw new Refusal(NO_VIDEO);
+  if (!response.ok) throw new Refusal(NO_ANSWER);
+
+  let body: unknown;
+  try {
+    body = await response.json();
+  } catch {
+    throw new Refusal(NO_ANSWER);
+  }
+  const { title, author_name: author } = (body ?? {}) as { title?: unknown; author_name?: unknown };
+  if (typeof title !== "string" || !title.trim()) throw new Refusal(NO_VIDEO);
+  return {
+    videoId: ref.id,
+    title: title.trim().slice(0, 300),
+    channelTitle: typeof author === "string" && author.trim() ? author.trim().slice(0, 120) : "YouTube",
+    isShort: await isShortOnYouTube(ref.id, ref.short),
   };
 }

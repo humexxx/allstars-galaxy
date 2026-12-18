@@ -67,7 +67,7 @@ export function VideosView({
         .slice(0, MAX_SHOWN),
     [videos, filter, kind]
   );
-  const withChannels = packs.filter((pack) => pack.channels.length > 0);
+  const withChannels = packs.filter((pack) => pack.channels.length > 0 || pack.videos.length > 0);
   const avatars = useMemo(
     () => new Map(packs.flatMap((pack) => pack.channels.map((channel) => [channel.channelId, channel.avatarUrl]))),
     [packs]
@@ -87,22 +87,33 @@ export function VideosView({
 
   const packDialog = <PackDialog open={creating} onOpenChange={setCreating} onCreated={() => setTab("packs")} />;
 
-  // Nothing of the reader's yet: one invitation, not two tabs of empty lists.
+  // Nothing of the reader's yet. With packs others share, those are the page:
+  // a centred invitation above a left-hung list read as two unrelated pages.
   if (packs.length === 0) {
     return (
       <>
-        <PageHeader title="Videos" />
-        <EmptyState
-          variant="card"
-          icon={MonitorPlay}
-          title="Follow channels in packs"
-          description="A pack is a set of YouTube channels on one subject. Make one, add the channels, and their new videos show up here every day."
-          action={<ThumbBar>{newPack}</ThumbBar>}
-        />
-        {discover.length > 0 && (
-          <div className="flex flex-col gap-8">
-            <VideoPacks packs={packs} discover={discover} />
-          </div>
+        {discover.length > 0 ? (
+          <>
+            <PageHeader
+              title="Videos"
+              description="A pack is a set of YouTube channels to follow together. Subscribe to one somebody shares, or make your own."
+              actions={<ThumbBar>{newPack}</ThumbBar>}
+            />
+            <div className="flex flex-col gap-8">
+              <VideoPacks packs={packs} discover={discover} />
+            </div>
+          </>
+        ) : (
+          <>
+            <PageHeader title="Videos" />
+            <EmptyState
+              variant="card"
+              icon={MonitorPlay}
+              title="Follow channels in packs"
+              description="A pack is a set of YouTube channels on one subject. Make one, add the channels, and their new videos show up here every day."
+              action={<ThumbBar>{newPack}</ThumbBar>}
+            />
+          </>
         )}
         {packDialog}
       </>
@@ -204,7 +215,7 @@ export function VideosView({
                     <VideoCard
                       video={video}
                       when={videoWhen(video.publishedAt, today, timeZone)}
-                      avatarUrl={avatars.get(video.channelId) ?? null}
+                      avatarUrl={(video.channelId && avatars.get(video.channelId)) || null}
                       watched={watched.has(video.id)}
                       onPlay={() => setPlaying(video)}
                     />

@@ -1,3 +1,4 @@
+import { PhoneHeader } from "@/components/portal/phone-header";
 import type { Metadata } from "next";
 import { Suspense } from "react";
 
@@ -19,11 +20,15 @@ export default async function NewTripPage() {
   const today = await getRequestTodayIso();
   return (
     <section className="flex flex-col gap-6">
+      <PhoneHeader back={{ href: "/portal/entertainment/travel-planner", label: "All trips" }} title="New trip" heading />
       <PageHeader
+        className="max-md:hidden"
+        back={{ href: "/portal/entertainment/travel-planner", label: "All trips" }}
         title="New trip"
         description="Pick the dates and a cover photo. You can plan the itinerary on the next screen."
       />
-      <Card>
+      {/* A form caps itself: across the whole page its notes ran to one very long line. */}
+      <Card className="max-w-3xl">
         <CardHeader>
           <CardTitle as="h2">Trip basics</CardTitle>
         </CardHeader>

@@ -1,5 +1,7 @@
 "use client";
 
+import { cn } from "@/lib/utils";
+import { sheetFooter } from "@/components/ui/dialog";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useTransition } from "react";
@@ -275,7 +277,8 @@ export function TripForm({
         <FieldError errors={[errors.description]} />
       </Field>
 
-      <div className="flex justify-end gap-2">
+      {/* In the edit sheet only: the new-trip page is not a sheet. */}
+      <div className={cn("flex justify-end gap-2", onCancel && sheetFooter)}>
         {onCancel ? (
           <Button type="button" variant="outline" onClick={onCancel}>
             Cancel

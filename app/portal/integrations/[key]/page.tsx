@@ -1,3 +1,5 @@
+import { Text } from "@/components/ui/typography";
+import { PhoneHeader } from "@/components/portal/phone-header";
 import { Suspense } from "react";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
@@ -38,11 +40,17 @@ export default async function IntegrationPage({ params }: Params): Promise<React
 
   const integration = await getUserIntegration(ctx.effectiveUserId, key);
   const header = (
-    <PageHeader
+    <>
+      <PhoneHeader back={{ href: "/portal/integrations", label: "Integrations" }} title={def.name} heading />
+      <PageHeader
+      className="max-md:hidden"
       title={def.name}
       description={`${def.location} · ${def.description}`}
       back={{ href: "/portal/integrations", label: "Integrations" }}
-    />
+      />
+      {/* The top bar has the name on a phone; this line it has no room for. */}
+      <Text variant="muted" className="md:hidden">{`${def.location} · ${def.description}`}</Text>
+    </>
   );
 
   if (!integration) {

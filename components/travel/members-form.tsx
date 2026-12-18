@@ -1,5 +1,6 @@
 "use client";
 
+import { sheetFooter } from "@/components/ui/dialog";
 import { useState, useTransition } from "react";
 import { Percent, Plus, Trash2 } from "lucide-react";
 import { toast } from "sonner";
@@ -234,7 +235,7 @@ export function MembersForm({
           </Text>
         </div>
 
-        <div className="flex justify-end gap-2">
+        <div className={cn("flex justify-end gap-2", sheetFooter)}>
           <Button type="button" variant="outline" onClick={onClose} disabled={isPending}>
             Cancel
           </Button>

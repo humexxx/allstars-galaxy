@@ -167,12 +167,49 @@ type TripItineraryProps = {
   viewer?: ItineraryViewer | null;
 };
 
+/**
+ * The trip's one main action, with its form. Adding and editing open the same
+ * dialog. Both views of the trip render it: the calendar had no way to add.
+ */
+export function AddItemButton({
+  trip,
+}: {
+  trip: Pick<TripWithRelations, "id" | "startDate" | "currency" | "members">;
+}): React.ReactElement {
+  const [adding, setAdding] = useState(false);
+  return (
+    <>
+      <ThumbBar>
+        <Button size="sm" onClick={() => setAdding(true)}>
+          <Plus /> Add item
+        </Button>
+      </ThumbBar>
+      <Dialog open={adding} onOpenChange={setAdding}>
+        <DialogContent className="sm:max-w-2xl">
+          <DialogHeader>
+            <DialogTitle>Add to the itinerary</DialogTitle>
+            <DialogDescription>
+              A flight, a hotel, a cruise — anything with a date, a link or a price.
+            </DialogDescription>
+          </DialogHeader>
+          <ItemForm
+            tripId={trip.id}
+            defaultDate={trip.startDate}
+            currency={trip.currency}
+            travellers={trip.members}
+            onDone={() => setAdding(false)}
+          />
+        </DialogContent>
+      </Dialog>
+    </>
+  );
+}
+
 export function TripItinerary({
   trip,
   partySize = 1,
   viewer = null,
 }: TripItineraryProps) {
-  const [adding, setAdding] = useState(false);
   // The order the reader just dragged a day into, shown until the server's
   // comes back: a row that snapped back for a round trip read as a refusal.
   const [ordered, setOrdered] = useOptimistic(trip.items);
@@ -254,11 +291,7 @@ export function TripItinerary({
           )}
         </CardTitle>
         <CardAction>
-          <ThumbBar>
-            <Button size="sm" variant="outline" onClick={() => setAdding(true)}>
-              <Plus /> Add item
-            </Button>
-          </ThumbBar>
+          <AddItemButton trip={trip} />
         </CardAction>
       </CardHeader>
       <CardContent className="flex flex-col gap-6">
@@ -326,26 +359,6 @@ export function TripItinerary({
         })}
       </CardContent>
 
-      {/* One form, one place it appears — adding and editing are the same
-          work, and having one expand the card while the other opened a
-          dialog made them look like different things. */}
-      <Dialog open={adding} onOpenChange={setAdding}>
-        <DialogContent className="sm:max-w-2xl">
-          <DialogHeader>
-            <DialogTitle>Add to the itinerary</DialogTitle>
-            <DialogDescription>
-              A flight, a hotel, a cruise — anything with a date, a link or a price.
-            </DialogDescription>
-          </DialogHeader>
-          <ItemForm
-            tripId={trip.id}
-            defaultDate={trip.startDate}
-            currency={trip.currency}
-            travellers={trip.members}
-            onDone={() => setAdding(false)}
-          />
-        </DialogContent>
-      </Dialog>
     </Card>
   );
 }

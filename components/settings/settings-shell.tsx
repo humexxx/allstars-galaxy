@@ -203,7 +203,7 @@ export function SettingRow({
       className="border-t pt-4 first:border-t-0 first:pt-0"
     >
       <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
-        <div className="flex min-w-0 flex-1 flex-col gap-0.5">
+        <div className="flex min-w-0 max-w-prose flex-1 flex-col gap-0.5">
           <Text id={labelId} weight="medium">
             {label}
           </Text>

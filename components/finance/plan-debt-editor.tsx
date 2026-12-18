@@ -103,7 +103,7 @@ export function PlanDebtEditor({ debts, onAdd, onUpdate, onDelete }: PlanDebtEdi
               <TableHead>Name</TableHead>
               {/* The figure the plan was stated with; confirmations since
                   then are what the projection starts from. */}
-              <TableHead className="text-right sm:text-left">
+              <TableHead className="text-right">
                 Opening<span className="hidden sm:inline"> balance</span>
               </TableHead>
               <TableHead className="hidden sm:table-cell">Rate / mo</TableHead>
@@ -191,7 +191,7 @@ function DebtRow({
           {schedule}
         </span>
       </TableCell>
-      <TableCell className="text-right font-mono tabular-nums sm:text-left">
+      <TableCell className="text-right font-mono tabular-nums">
         {formatCurrency(debt.initialBalance)}
       </TableCell>
       <TableCell className="hidden font-mono tabular-nums sm:table-cell">

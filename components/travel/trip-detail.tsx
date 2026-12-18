@@ -50,7 +50,7 @@ const TripForm = dynamic(
   () => import("./trip-form").then((m) => ({ default: m.TripForm })),
   { loading: () => <Skeleton className="h-96 w-full" /> }
 );
-import { TripItinerary } from "./trip-itinerary";
+import { AddItemButton, TripItinerary } from "./trip-itinerary";
 import type { ItineraryViewer } from "@/lib/travel/viewer";
 import { TripCalendar } from "./trip-calendar";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
@@ -561,6 +561,7 @@ export function TripDetail({
             where the free days are, how long the cruise really runs. */}
         {/* A segmented control, not Tabs: both readings render into the same
             column below, so there are no tab panels for the triggers to own. */}
+      <div className="-mb-3 flex items-center justify-between gap-2">
         <ToggleGroup
           type="single"
           size="sm"
@@ -569,7 +570,7 @@ export function TripDetail({
           // always has one view on.
           onValueChange={(v) => v && setView(v as TripView)}
           aria-label="Itinerary view"
-          className="-mb-3 self-start"
+          className="self-start"
         >
           {/* Named even where the word is hidden: below `sm` the label is
               `hidden`, which left the control with no accessible name. */}
@@ -585,6 +586,8 @@ export function TripDetail({
             <span className="hidden sm:inline">Calendar</span>
           </ToggleGroupItem>
         </ToggleGroup>
+        {view === "calendar" && !locked && <AddItemButton trip={trip} />}
+      </div>
       {/* min-w-0 on both columns: a grid track sized in `fr` still takes an
           automatic minimum from its content, and a wide row in either column
           would otherwise crush the other one to a word per line. */}

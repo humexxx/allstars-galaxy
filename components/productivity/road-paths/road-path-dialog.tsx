@@ -17,6 +17,7 @@ import {
   DialogHeader,
   DialogTitle,
   DialogTrigger,
+  sheetFooter,
 } from "@/components/ui/dialog";
 import { Field, FieldDescription, FieldError, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
@@ -246,7 +247,7 @@ function RoadPathForm({ roadPath, onSaved }: { roadPath?: RoadPath; onSaved: () 
         </Field>
       ) : null}
 
-      <DialogFooter>
+      <DialogFooter className={sheetFooter}>
         <Button type="submit" disabled={isSubmitting}>
           {isSubmitting && <Spinner />}
           {isSubmitting

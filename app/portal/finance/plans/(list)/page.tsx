@@ -66,7 +66,7 @@ export default async function FinancePlansPage() {
   return (
     <section className="flex flex-col gap-6">
       <PageHeader
-        title="Finance Plans"
+        title="Plans"
         actions={
           <ThumbBar>
             <Button asChild>

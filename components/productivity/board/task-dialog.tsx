@@ -14,6 +14,7 @@ import {
   DialogHeader,
   DialogTitle,
   DialogTrigger,
+  sheetFooter,
 } from "@/components/ui/dialog";
 import { Field, FieldError, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
@@ -244,7 +245,7 @@ export function TaskDialog({
             <FieldError errors={[errors.dueDate]} />
           </Field>
 
-          <DialogFooter>
+          <DialogFooter className={sheetFooter}>
             <Button type="submit" disabled={isSubmitting}>
               {isSubmitting && <Spinner />}
               {isSubmitting ? "Saving…" : isEdit ? "Save changes" : "Create task"}

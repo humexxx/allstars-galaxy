@@ -539,7 +539,7 @@ function TripCard({
   const body = (
       <Card
         className={cn(
-          "h-full overflow-hidden pt-0 transition-shadow duration-300 group-hover:ring-foreground/25",
+          "h-full overflow-hidden pt-0 ring-1 ring-transparent transition-shadow duration-300 group-hover:ring-foreground/25",
           picked && "ring-2 ring-primary hover:ring-primary",
           proposed && "ring-2 ring-primary/50 hover:ring-primary/50"
         )}

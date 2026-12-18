@@ -278,7 +278,9 @@ to another offset.
   action goes in `ThumbBar` (`components/portal/thumb-bar.tsx`): in place
   from `md` up, floating above the dock's corner on a phone, one copy either
   way. One action per page; secondary actions stay in the header. A sheet's
-  submit row that can scroll away is `max-sm:sticky max-sm:bottom-0`.
+  submit row that can scroll away is `max-sm:sticky max-sm:bottom-0`
+  (`sheetFooter` from `components/ui/dialog.tsx` is that row). A confirmation
+  (`AlertDialog`) is a bottom sheet on a phone too.
 - **A calendar on a phone is a month to pick from, not to read.** A 45px
   cell cannot hold a name and an amount, so a narrow calendar shows the day
   number and a mark that something is there (a dot per kind, a tint for a

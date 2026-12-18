@@ -20,8 +20,8 @@ import { RoadPathDialog } from "./road-path-dialog";
 
 type RoadPathMenuProps = {
   roadPath: RoadPath;
-  /** `header`: an Edit button beside the menu, for the detail page. */
-  variant?: "card" | "header";
+  /** `header`: an Edit button beside the menu, for the detail page. `phone`: the menu alone, for the top bar. */
+  variant?: "card" | "header" | "phone";
   /** Where to go once it is deleted; the list page needs nowhere. */
   afterDeleteHref?: string;
   /** Moving the card one place without dragging it; a missing side is the list's end. */
@@ -59,7 +59,7 @@ export function RoadPathMenu({ roadPath, variant = "card", afterDeleteHref, move
           <DropdownMenuTrigger asChild>
             <Button
               variant={variant === "header" ? "outline" : "ghost"}
-              size={variant === "header" ? "icon" : "icon-sm"}
+              size={variant === "card" ? "icon-sm" : "icon"}
               aria-label={`Options for ${roadPath.title}`}
             >
               <MoreHorizontal />

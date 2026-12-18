@@ -163,7 +163,7 @@ export function PlanLineEditor({
               {/* Phone: type and schedule ride under the name instead of
                   pushing the Schedule column off-screen. */}
               <TableHead className="hidden w-28 sm:table-cell">Type</TableHead>
-              <TableHead className="text-right sm:w-36 sm:text-left">Amount</TableHead>
+              <TableHead className="text-right sm:w-36">Amount</TableHead>
               <TableHead className="hidden sm:table-cell">Schedule</TableHead>
               <TableHead className="w-20" />
             </TableRow>
@@ -272,7 +272,7 @@ function GroupRows({
         <TableCell className="hidden sm:table-cell">
           <KindBadge line={group.headline} />
         </TableCell>
-        <TableCell className="text-right font-mono tabular-nums sm:text-left">
+        <TableCell className="text-right font-mono tabular-nums">
           {formatCurrency(Number(group.headline.monthlyAmount))}
         </TableCell>
         <TableCell className="hidden text-xs text-muted-foreground sm:table-cell">
@@ -388,7 +388,7 @@ function LineRow({
       <TableCell className="hidden sm:table-cell">
         <KindBadge line={line} />
       </TableCell>
-      <TableCell className="text-right font-mono tabular-nums sm:text-left">
+      <TableCell className="text-right font-mono tabular-nums">
         {formatCurrency(Number(line.monthlyAmount))}
       </TableCell>
       <TableCell className="hidden text-xs text-muted-foreground sm:table-cell">

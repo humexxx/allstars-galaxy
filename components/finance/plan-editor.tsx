@@ -641,7 +641,7 @@ export function PlanEditor({
             {/* A phone switches part of the plan from where the thumb is,
                 whatever it has scrolled to. */}
             <ThumbBar phoneOnly>
-              <TabsList className="w-full shadow-lg">
+              <TabsList className="h-12 w-full shadow-lg">
                 <TabsTrigger value="overview">Overview</TabsTrigger>
                 <TabsTrigger ref={phoneSetupTabRef} value="setup">Setup</TabsTrigger>
                 <TabsTrigger value="settings">Settings</TabsTrigger>

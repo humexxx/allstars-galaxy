@@ -39,8 +39,9 @@ export function PageHeaderSkeleton({
           size === "compact" ? "@2xl/page-header:items-center" : "@2xl/page-header:items-start"
         )}
       >
-        <div className="flex flex-col gap-1">
-          <div className="flex items-center gap-2">
+        <div className={cn("flex flex-col gap-1", !back && !description && "max-md:hidden")}>
+          {/* Without a way back the title is in a phone's top bar, not here. */}
+          <div className={cn("flex items-center gap-2", !back && "max-md:hidden")}>
             {back && size === "compact" && <Skeleton className="size-9 sm:size-8" />}
             <Skeleton
               className={cn(

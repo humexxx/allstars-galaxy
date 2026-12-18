@@ -189,7 +189,19 @@ export function SportShell({
   return (
     <div className={cn("@container flex flex-col", className)}>
       {/* Under a sport, a phone's top bar is the way back and the name. */}
-      {parent && <PhoneHeader back={parent} title={title} />}
+      {parent ? (
+        <PhoneHeader back={parent} title={title} />
+      ) : (
+        // The hub names itself in the bar too, where a logo stood over the name.
+        <PhoneHeader
+          title={
+            <>
+              {emoji && <span aria-hidden>{emoji} </span>}
+              {title}
+            </>
+          }
+        />
+      )}
       <div
         ref={titleRef}
         // From `@5xl` the sports stay on the name's line and slide sideways
@@ -198,7 +210,13 @@ export function SportShell({
       >
         {/* From `@5xl`, where the sports share this line, the name keeps its
             width and the strip of sports is what gives way: it scrolls. */}
-        <div className="flex min-w-0 items-center gap-3 @5xl:max-w-3/5 @5xl:shrink-0">
+        <div
+          className={cn(
+            "flex min-w-0 items-center gap-3 @5xl:max-w-3/5 @5xl:shrink-0",
+            // Kept for a screen reader: the bar's copy is not the heading.
+            !parent && "max-md:sr-only"
+          )}
+        >
           {parent ? (
             // The way back, where the sport's emoji stands on its own page: the
             // breadcrumb's first step alone did not read as something to press.

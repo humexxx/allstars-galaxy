@@ -31,7 +31,7 @@ export function AssistantButton({
       className={cn(
         // The corner itself, in every environment: the dev-tools wrench, where
         // it exists, moves up over this button rather than the other way round.
-        "group/spark assistant-rise fixed right-4 bottom-safe-4 z-40 size-14 rounded-2xl bg-popover shadow-lg hover:bg-popover",
+        "group/spark assistant-rise fixed right-4 bottom-safe-4 z-40 size-14 rounded-2xl bg-popover max-md:size-12 max-md:rounded-full shadow-lg hover:bg-popover",
         hidden && "hidden"
       )}
     >

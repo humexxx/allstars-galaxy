@@ -7,6 +7,7 @@ import { ArrowLeft } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 import { useIsMobile } from "@/hooks/use-mobile";
+import { cn } from "@/lib/utils";
 
 /** Where `AppHeader` leaves room for the page that is open. */
 export const PHONE_HEADER_SLOT = "phone-header-slot";
@@ -17,6 +18,10 @@ export const PHONE_HEADER_SLOT = "phone-header-slot";
  * while the page spends two more rows on the same three things. The bar pins
  * itself while it carries a page (see `AppHeader`).
  *
+ * A page at the top of its area has no way back, and puts only its name here:
+ * the bar then names the page instead of holding a logo over a title, and
+ * scrolls away with it.
+ *
  * One copy, a phone's only: the page keeps its own header from `md` up and
  * hides it below (`max-md:hidden`).
  */
@@ -26,7 +31,7 @@ export function PhoneHeader({
   heading = false,
   children,
 }: {
-  back: { href: string; label: string };
+  back?: { href: string; label: string };
   title: ReactNode;
   /** The page's own title is hidden on a phone, so this one is its `h1`. */
   heading?: boolean;
@@ -40,12 +45,21 @@ export function PhoneHeader({
   const Title = heading ? "h1" : "p";
   return createPortal(
     <>
-      <Button variant="ghost" size="icon" className="-ml-1 shrink-0" asChild>
-        <Link href={back.href} aria-label={`Back to ${back.label}`}>
-          <ArrowLeft aria-hidden />
-        </Link>
-      </Button>
-      <Title className="min-w-0 flex-1 truncate text-base font-semibold">{title}</Title>
+      {back && (
+        <Button variant="ghost" size="icon" className="-ml-1 shrink-0" asChild data-phone-back>
+          <Link href={back.href} aria-label={`Back to ${back.label}`}>
+            <ArrowLeft aria-hidden />
+          </Link>
+        </Button>
+      )}
+      <Title
+        className={cn(
+          "min-w-0 flex-1 truncate font-semibold",
+          back ? "text-base" : "pl-1 text-xl tracking-tight"
+        )}
+      >
+        {title}
+      </Title>
       {children && <div className="flex shrink-0 items-center gap-0.5">{children}</div>}
     </>,
     slot

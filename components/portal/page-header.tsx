@@ -2,6 +2,7 @@ import type { ReactNode } from "react";
 import Link from "next/link";
 import { ArrowLeft } from "lucide-react";
 
+import { PhoneHeader } from "@/components/portal/phone-header";
 import { Button } from "@/components/ui/button";
 import { Eyebrow, Heading, Text } from "@/components/ui/typography";
 import { cn } from "@/lib/utils";
@@ -41,11 +42,24 @@ export function PageHeader({
   size = "default",
   className,
 }: PageHeaderProps) {
+  // A phone's top bar names a page that has no way back (`PhoneHeader`), so
+  // the page does not spend a row of its own on the same words.
+  const inBar = !back;
+  const onlyTitle = inBar && !eyebrow && !badge && !description && !meta;
   return (
     // Sized by its own width, not the screen's: from `lg` the sidebar takes
     // 192px, and a screen-width `sm:flex-row` squeezed the title into a
     // one-word column beside three actions.
-    <header className={cn("@container/page-header flex flex-col gap-2", className)}>
+    <header
+      className={cn(
+        "@container/page-header flex flex-col gap-2",
+        // Nothing left to show on a phone once the title is in the bar and the
+        // main action in the thumb bar: an empty row still cost its gap.
+        onlyTitle && "max-md:[&:not(:has(a,button,input,[role=tablist]))]:hidden",
+        className
+      )}
+    >
+      {inBar && <PhoneHeader title={title} heading />}
       {back && size === "default" && <PageHeaderBackButton back={back} />}
       {/* Compact centres the title row on the actions: the h3 is shorter than
           the tab list, and top-aligned it sat visibly high. */}
@@ -55,11 +69,11 @@ export function PageHeader({
           size === "compact" ? "@2xl/page-header:items-center" : "@2xl/page-header:items-start"
         )}
       >
-        <div className="flex min-w-0 flex-col gap-1">
+        <div className={cn("flex min-w-0 flex-col gap-1", onlyTitle && "max-md:hidden")}>
           {eyebrow && <Eyebrow as="div">{eyebrow}</Eyebrow>}
           <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
             {back && size === "compact" && <PageHeaderBackButton back={back} iconOnly />}
-            <Heading level="title" as="h1">
+            <Heading level="title" as="h1" className={inBar ? "max-md:hidden" : undefined}>
               {title}
             </Heading>
             {badge}

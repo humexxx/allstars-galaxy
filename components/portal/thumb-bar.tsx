@@ -58,7 +58,7 @@ export function ThumbBar({
           data-thumb-bar
           className={cn(
             "pointer-events-none fixed right-4 bottom-safe-4 left-4 z-30 flex items-center justify-end gap-2 md:hidden print:hidden",
-            "in-[body:has([data-slot=assistant-button]:not(.hidden))]:right-22",
+            "in-[body:has([data-slot=assistant-button]:not(.hidden))]:right-18",
             // Above the travel assistant's review bar, which takes the same edge.
             "max-md:in-[body:has([data-pending-review])]:bottom-safe-32",
             // By element, not `data-slot=button`: a dialog's trigger overwrites it.

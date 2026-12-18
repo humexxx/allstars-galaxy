@@ -1,8 +1,14 @@
 "use client";
 
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
 import dynamic from "next/dynamic";
 import { useState } from "react";
-import { ArrowDownLeft, ArrowUpRight, CalendarDays, Info, LineChart, List, Plus, Scale } from "lucide-react";
+import { ArrowDownLeft, ArrowUpRight, CalendarDays, Info, LineChart, List, MoreHorizontal, Plus, Scale } from "lucide-react";
 
 import { CountUpCurrency } from "@/components/finance/count-up";
 import { PageHeader } from "@/components/portal/page-header";
@@ -141,6 +147,7 @@ export function TradingJournalView({
         }
         actions={
           <>
+            <div className="contents max-md:hidden">
             <Button variant="outline" onClick={() => setCashKind("deposit")}>
               <ArrowDownLeft />
               Deposit
@@ -156,6 +163,29 @@ export function TradingJournalView({
                 Adjust<span className="max-lg:sr-only"> balance</span>
               </span>
             </Button>
+            </div>
+            {/* Three labelled buttons took two rows above the balance on a phone. */}
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild>
+                <Button variant="outline" size="icon" aria-label="Deposit, withdraw or adjust the balance" className="md:hidden">
+                  <MoreHorizontal />
+                </Button>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="end">
+                <DropdownMenuItem onSelect={() => setCashKind("deposit")}>
+                  <ArrowDownLeft />
+                  Deposit
+                </DropdownMenuItem>
+                <DropdownMenuItem disabled={journal.balance <= 0} onSelect={() => setCashKind("withdrawal")}>
+                  <ArrowUpRight />
+                  Withdraw
+                </DropdownMenuItem>
+                <DropdownMenuItem onSelect={() => setAdjusting(true)}>
+                  <Scale />
+                  Adjust balance
+                </DropdownMenuItem>
+              </DropdownMenuContent>
+            </DropdownMenu>
             <ThumbBar>
               <Button onClick={newTrade}>
                 <Plus />

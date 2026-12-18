@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef, useState, useSyncExternalStore, useTransition } from "react";
+import { useImperativeHandle, useRef, useState, useSyncExternalStore, useTransition, type Ref } from "react";
 import { ChevronRight, Pencil, Plus, Trash2 } from "lucide-react";
 
 import { Badge } from "@/components/ui/badge";
@@ -54,6 +54,8 @@ export type EditorLine = {
 };
 
 type PlanLineEditorProps = {
+  /** Opens the add dialog from outside: the phone's one Add button. */
+  adder?: Ref<() => void>;
   variant: LineVariant;
   title: string;
   description?: string;
@@ -97,6 +99,7 @@ export function PlanLineEditor({
   onDelete,
   today,
   schedule,
+  adder,
 }: PlanLineEditorProps): React.JSX.Element {
   const [dialogState, setDialogState] = useState<
     | { open: false }
@@ -107,6 +110,7 @@ export function PlanLineEditor({
   // A deleted row takes its focused button with it; focus lands here instead
   // of on <body>.
   const addButtonRef = useRef<HTMLButtonElement>(null);
+  useImperativeHandle(adder, () => () => setDialogState({ open: true, mode: "add" }), []);
 
   const browserToday = useBrowserToday();
   const todayIso = today ? isoDay(today) : browserToday;
@@ -147,6 +151,7 @@ export function PlanLineEditor({
         <Button
           ref={addButtonRef}
           size="sm"
+          variant="outline"
           onClick={() => setDialogState({ open: true, mode: "add" })}
         >
           <Plus />

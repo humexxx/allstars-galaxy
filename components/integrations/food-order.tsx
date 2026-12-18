@@ -1,5 +1,6 @@
 "use client";
 
+import { ThumbBar } from "@/components/portal/thumb-bar";
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { Minus, PackageCheck, Pencil, Pizza, Plus, Shuffle, Trash2 } from "lucide-react";
@@ -364,9 +365,11 @@ export function FoodOrder({ integrationKey, setup, ordersEnabled }: Props): Reac
                 Cancel
               </Button>
             )}
-            <Button disabled={saving || draft.lines.length === 0 || !draft.addressId} onClick={save}>
-              {saving ? "Saving…" : "Save order"}
-            </Button>
+            <ThumbBar>
+              <Button disabled={saving || draft.lines.length === 0 || !draft.addressId} onClick={save}>
+                {saving ? "Saving…" : "Save order"}
+              </Button>
+            </ThumbBar>
           </>
         )}
         {mode === "once" && (
@@ -374,13 +377,15 @@ export function FoodOrder({ integrationKey, setup, ordersEnabled }: Props): Reac
             <Button variant="ghost" disabled={quoting} onClick={cancelEdit}>
               Cancel
             </Button>
-            <Button
-              disabled={quoting || draft.lines.length === 0 || !draft.addressId || !store || !store.open}
-              onClick={() => askQuote(draft)}
-            >
-              <Pizza data-icon="inline-start" />
-              {quoting ? "Pricing…" : "Order this"}
-            </Button>
+            <ThumbBar>
+              <Button
+                disabled={quoting || draft.lines.length === 0 || !draft.addressId || !store || !store.open}
+                onClick={() => askQuote(draft)}
+              >
+                <Pizza data-icon="inline-start" />
+                {quoting ? "Pricing…" : "Order this"}
+              </Button>
+            </ThumbBar>
           </>
         )}
         {mode === "view" && (
@@ -393,10 +398,12 @@ export function FoodOrder({ integrationKey, setup, ordersEnabled }: Props): Reac
               <Shuffle data-icon="inline-start" />
               Change this time
             </Button>
-            <Button disabled={quoting || !store || !store.open} onClick={() => askQuote(null)}>
-              <Pizza data-icon="inline-start" />
-              {quoting ? "Pricing…" : "Order now"}
-            </Button>
+            <ThumbBar>
+              <Button disabled={quoting || !store || !store.open} onClick={() => askQuote(null)}>
+                <Pizza data-icon="inline-start" />
+                {quoting ? "Pricing…" : "Order now"}
+              </Button>
+            </ThumbBar>
           </>
         )}
       </CardFooter>

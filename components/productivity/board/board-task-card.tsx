@@ -117,7 +117,7 @@ export function BoardTaskCard({
       ref={setNodeRef}
       style={style}
       className={cn(
-        "group relative flex gap-1 rounded-lg border bg-card py-3 pr-2 pl-2 shadow-sm transition-colors",
+        "group relative flex gap-1 rounded-lg bg-card py-3 pr-2 pl-2 ring-1 ring-foreground/5 transition-colors",
         isDragging && "opacity-40",
         isOverlay && "shadow-lg ring-1 ring-primary/30",
         isOptimistic && "opacity-70"

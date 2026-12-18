@@ -94,7 +94,7 @@ export function BoardColumn({
   return (
     <div
       className={cn(
-        "flex h-full min-w-72 flex-1 flex-col rounded-xl border bg-muted/30 transition-colors max-sm:snap-start md:min-w-56",
+        "flex h-full min-w-72 flex-1 flex-col rounded-xl border border-transparent bg-muted/40 transition-colors max-sm:snap-start md:min-w-56",
         isDimmed && !isOver && "opacity-60",
         isOver && "border-primary/60 bg-primary/5 ring-2 ring-primary/30"
       )}

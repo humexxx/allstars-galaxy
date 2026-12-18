@@ -20,6 +20,7 @@ import {
   Table2,
   Unlink,
   Zap,
+  Plus,
 } from "lucide-react";
 
 import { PageHeader } from "@/components/portal/page-header";
@@ -478,6 +479,9 @@ export function PlanEditor({
   const [tab, setTab] = useState<"overview" | "setup" | "settings">(initialTab);
   const setupTabRef = useRef<HTMLButtonElement>(null);
   const phoneSetupTabRef = useRef<HTMLButtonElement>(null);
+  const addIncome = useRef<() => void>(null);
+  const addExpense = useRef<() => void>(null);
+  const addDebt = useRef<() => void>(null);
 
   // The payoff comparison is drawn inside the Settings form's Debt
   // acceleration card and saves on its own, so its handler is owned here.
@@ -641,11 +645,28 @@ export function PlanEditor({
             {/* A phone switches part of the plan from where the thumb is,
                 whatever it has scrolled to. */}
             <ThumbBar phoneOnly>
-              <TabsList className="h-12 w-full shadow-lg">
+              <TabsList className="h-12 min-w-0 flex-1 shadow-lg">
                 <TabsTrigger value="overview">Overview</TabsTrigger>
                 <TabsTrigger ref={phoneSetupTabRef} value="setup">Setup</TabsTrigger>
                 <TabsTrigger value="settings">Settings</TabsTrigger>
               </TabsList>
+              {/* Setup's three tables each have an Add at their own top; the
+                  thumb gets one, and asks which. */}
+              {tab === "setup" && (
+                <DropdownMenu>
+                  <DropdownMenuTrigger asChild>
+                    <Button aria-label="Add income, an expense or a debt">
+                      <Plus />
+                      Add
+                    </Button>
+                  </DropdownMenuTrigger>
+                  <DropdownMenuContent align="end" side="top">
+                    <DropdownMenuItem onSelect={() => addIncome.current?.()}>Income</DropdownMenuItem>
+                    <DropdownMenuItem onSelect={() => addExpense.current?.()}>Expense</DropdownMenuItem>
+                    <DropdownMenuItem onSelect={() => addDebt.current?.()}>Debt</DropdownMenuItem>
+                  </DropdownMenuContent>
+                </DropdownMenu>
+              )}
             </ThumbBar>
             {moreMenu("outline")}
           </>
@@ -893,6 +914,7 @@ export function PlanEditor({
           <CardContent>
             <PlanLineEditor
               variant="income"
+              adder={addIncome}
               title="Income"
               description="Recurring income or one-time receipts."
               emptyLabel="No income sources yet"
@@ -915,6 +937,7 @@ export function PlanEditor({
           <CardContent>
             <PlanLineEditor
               variant="expense"
+              adder={addExpense}
               title="Expenses"
               description="Recurring expenses or one-time payments."
               emptyLabel="No expense categories yet"
@@ -935,6 +958,7 @@ export function PlanEditor({
         <Card>
           <CardContent>
             <PlanDebtEditor
+              adder={addDebt}
               debts={plan.debts}
               onAdd={(input) =>
                 wrap(() => addPlanDebtAction(plan.id, input))

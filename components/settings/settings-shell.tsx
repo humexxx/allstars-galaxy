@@ -144,11 +144,11 @@ function SettingsFrame({
             <TabsTrigger
               key={c.id}
               value={c.id}
-              className="h-auto w-auto! flex-none justify-start gap-2.5 rounded-lg px-2.5 py-2 text-left font-medium data-active:font-medium lg:w-full!"
+              className="h-auto w-auto! flex-none justify-start gap-2.5 rounded-full px-2.5 py-2 text-left font-medium data-active:font-medium lg:w-full!"
             >
               <span
                 className={cn(
-                  "flex size-7 shrink-0 items-center justify-center rounded-md",
+                  "flex size-7 shrink-0 items-center justify-center rounded-full",
                   c.tint
                 )}
               >

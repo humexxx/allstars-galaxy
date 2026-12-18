@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef, useState, useTransition } from "react";
+import { useImperativeHandle, useRef, useState, useTransition, type Ref } from "react";
 import { Pencil, Plus, Trash2 } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
@@ -25,6 +25,8 @@ import { DebtFormDialog, type DebtFormValues } from "./debt-form-dialog";
 type DebtInput = DebtFormValues;
 
 type PlanDebtEditorProps = {
+  /** Opens the add dialog from outside: the phone's one Add button. */
+  adder?: Ref<() => void>;
   debts: FinancePlanDebt[];
   /** These reject on failure, having already reported it. */
   onAdd: (input: DebtInput) => Promise<void>;
@@ -57,13 +59,14 @@ function paymentLabel(debt: FinancePlanDebt): string {
  * characters ("C", "780"), had no payment day at all (a new debt always paid
  * on the 1st), and said nothing when a value was refused.
  */
-export function PlanDebtEditor({ debts, onAdd, onUpdate, onDelete }: PlanDebtEditorProps) {
+export function PlanDebtEditor({ debts, onAdd, onUpdate, onDelete, adder }: PlanDebtEditorProps) {
   const [dialogState, setDialogState] = useState<
     { open: false } | { open: true; mode: "add" } | { open: true; mode: "edit"; debt: FinancePlanDebt }
   >({ open: false });
   // A deleted row takes its focused button with it; focus lands here instead
   // of on <body>.
   const addButtonRef = useRef<HTMLButtonElement>(null);
+  useImperativeHandle(adder, () => () => setDialogState({ open: true, mode: "add" }), []);
 
   // Failures propagate so the dialog stays open; the caller already toasted.
   const handleSubmit = async (values: DebtFormValues): Promise<void> => {
@@ -88,6 +91,7 @@ export function PlanDebtEditor({ debts, onAdd, onUpdate, onDelete }: PlanDebtEdi
         <Button
           ref={addButtonRef}
           size="sm"
+          variant="outline"
           onClick={() => setDialogState({ open: true, mode: "add" })}
         >
           <Plus />

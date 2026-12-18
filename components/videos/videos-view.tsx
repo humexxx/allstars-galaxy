@@ -197,7 +197,7 @@ export function VideosView({
                 }
               />
             ) : (
-              <ul className="grid gap-x-4 gap-y-3 sm:grid-cols-2 sm:gap-y-6 lg:grid-cols-3 xl:grid-cols-4">
+              <ul className="grid gap-4 sm:grid-cols-2 sm:gap-y-6 lg:grid-cols-3 xl:grid-cols-4">
                 {shown.map((video) => (
                   // The hover surface reaches past the picture, as the card's padding.
                   <li key={video.id} className="-m-2">
@@ -275,7 +275,7 @@ function VideoCard({
       onClick={onPlay}
       className="group flex w-full cursor-pointer gap-3 rounded-xl p-2 text-left outline-none transition-colors hover:bg-muted active:bg-muted focus-visible:bg-muted focus-visible:ring-2 focus-visible:ring-ring motion-reduce:transition-none sm:flex-col sm:gap-2"
     >
-      <span className="relative aspect-video w-40 shrink-0 overflow-hidden rounded-lg bg-muted ring-1 ring-foreground/10 transition-shadow group-hover:ring-foreground/25 sm:w-full">
+      <span className="relative aspect-video w-40 shrink-0 overflow-hidden rounded-lg bg-foreground/10 ring-1 ring-foreground/10 transition-shadow group-hover:ring-foreground/25 sm:w-full">
         {/* eslint-disable-next-line @next/next/no-img-element -- YouTube's own thumbnail CDN, already sized for a card. */}
         <img
           src={video.thumbnailUrl}
@@ -302,8 +302,10 @@ function VideoCard({
         <ChannelAvatar title={video.channelTitle} src={avatarUrl} className="mt-0.5 max-sm:hidden" />
         <span className="flex min-w-0 flex-col gap-1">
           <span className={cn("line-clamp-3 text-sm font-medium wrap-anywhere sm:line-clamp-2", watched && "text-muted-foreground")}>{video.title}</span>
-          <span className="truncate text-xs text-muted-foreground">
-            {video.channelTitle} · <span className={cn(when.isToday && "font-medium text-foreground")}>{when.label}</span>
+          <span className="flex min-w-0 gap-1 text-xs text-muted-foreground">
+            <span className="truncate">{video.channelTitle}</span>
+            {/* The channel gives way, never the day: it is cut first. */}
+            <span className={cn("shrink-0", when.isToday && "font-medium text-foreground")}>· {when.label}</span>
           </span>
         </span>
       </span>

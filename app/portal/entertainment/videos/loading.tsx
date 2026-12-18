@@ -8,10 +8,13 @@ import { Skeleton } from "@/components/ui/skeleton";
 export default function VideosLoading(): React.ReactElement {
   return (
     <>
+      <span className="sr-only" role="status">
+        Loading…
+      </span>
       <PageHeaderSkeleton actions={2} description={false} />
       <div className="flex flex-col gap-6" aria-hidden="true">
         <Skeleton className="h-8 w-44 rounded-lg max-sm:h-10" />
-        <div className="grid gap-x-4 gap-y-3 sm:grid-cols-2 sm:gap-y-6 lg:grid-cols-3 xl:grid-cols-4">
+        <div className="grid gap-4 sm:grid-cols-2 sm:gap-y-6 lg:grid-cols-3 xl:grid-cols-4">
           {Array.from({ length: 8 }).map((_, n) => (
             <div key={n} className="flex gap-3 sm:flex-col sm:gap-2">
               <Skeleton className="aspect-video w-40 shrink-0 rounded-lg sm:w-full" />

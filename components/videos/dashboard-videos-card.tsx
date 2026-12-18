@@ -33,7 +33,7 @@ export async function DashboardVideosCard({ userId }: { userId: string }): Promi
         <CardDescription>{summary(newToday)}</CardDescription>
         <CardAction>
           <Button variant="outline" size="sm" asChild>
-            <Link href={VIDEOS_PATH}>
+            <Link href={VIDEOS_PATH} aria-label="Open Videos">
               Open <ArrowRight />
             </Link>
           </Button>
@@ -41,16 +41,16 @@ export async function DashboardVideosCard({ userId }: { userId: string }): Promi
       </CardHeader>
       {/* One row, as many as keep a picture readable: two on a phone, three, then four. */}
       <CardContent className="@container">
-        <ul className="grid grid-cols-2 gap-3 @xl:grid-cols-3 @4xl:grid-cols-4">
+        <ul className="grid grid-cols-2 gap-4 @xl:grid-cols-3 @4xl:grid-cols-4">
           {videos.map((video, i) => {
             const when = videoWhen(video.publishedAt, today, timeZone);
             return (
               <li key={video.id} className={cn("min-w-0", i === 2 && "hidden @xl:block", i > 2 && "hidden @4xl:block")}>
                 <Link
                   href={`${VIDEOS_PATH}?play=${video.id}`}
-                  className="group -m-2 flex flex-col gap-2 rounded-xl p-2 outline-none transition-colors hover:bg-muted active:bg-muted focus-visible:bg-muted focus-visible:ring-2 focus-visible:ring-ring motion-reduce:transition-none"
+                  className="group -m-2 flex flex-col gap-2 rounded-xl p-2 outline-none transition-colors hover:bg-foreground/5 active:bg-foreground/5 focus-visible:bg-foreground/5 focus-visible:ring-2 focus-visible:ring-ring motion-reduce:transition-none"
                 >
-                  <span className="relative aspect-video overflow-hidden rounded-lg bg-muted ring-1 ring-foreground/10 transition-shadow group-hover:ring-foreground/25">
+                  <span className="relative aspect-video overflow-hidden rounded-lg bg-foreground/10 ring-1 ring-foreground/10 transition-shadow group-hover:ring-foreground/25">
                     {/* eslint-disable-next-line @next/next/no-img-element -- YouTube's own thumbnail CDN, already sized for a tile. */}
                     <img
                       src={video.thumbnailUrl}
@@ -62,9 +62,10 @@ export async function DashboardVideosCard({ userId }: { userId: string }): Promi
                   </span>
                   <span className="flex min-w-0 flex-col gap-1">
                     <span className="line-clamp-2 text-sm font-medium wrap-anywhere">{video.title}</span>
-                    <span className="truncate text-xs text-muted-foreground">
-                      {video.channelTitle} ·{" "}
-                      <span className={cn(when.isToday && "font-medium text-foreground")}>{when.label}</span>
+                    <span className="flex min-w-0 gap-1 text-xs text-muted-foreground">
+                      <span className="truncate">{video.channelTitle}</span>
+                      {/* The channel gives way, never the day: it is cut first. */}
+                      <span className={cn("shrink-0", when.isToday && "font-medium text-foreground")}>· {when.label}</span>
                     </span>
                   </span>
                 </Link>

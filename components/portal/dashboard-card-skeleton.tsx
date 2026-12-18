@@ -125,12 +125,14 @@ function TripsBody() {
 function VideosBody() {
   return (
     <CardContent className="@container">
-      <div className="grid grid-cols-2 gap-3 @xl:grid-cols-3 @4xl:grid-cols-4">
+      <div className="grid grid-cols-2 gap-4 @xl:grid-cols-3 @4xl:grid-cols-4">
         {[0, 1, 2, 3].map((i) => (
           <div key={i} className={cn("flex flex-col gap-2", i === 2 && "hidden @xl:flex", i > 2 && "hidden @4xl:flex")}>
             <Skeleton className="aspect-video w-full rounded-lg" />
-            <Skeleton className="h-4 w-full" />
-            <Skeleton className="h-3 w-24" />
+            <div className="flex flex-col gap-1">
+              <Skeleton className="h-5 w-full" />
+              <Skeleton className="h-4 w-24" />
+            </div>
           </div>
         ))}
       </div>

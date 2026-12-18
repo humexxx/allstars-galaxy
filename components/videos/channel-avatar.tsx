@@ -24,11 +24,11 @@ export function ChannelAvatar({
     <span
       aria-hidden
       className={cn(
-        "relative flex size-8 shrink-0 items-center justify-center overflow-hidden rounded-full bg-muted text-sm font-medium text-muted-foreground",
+        "relative flex size-8 shrink-0 items-center justify-center overflow-hidden rounded-full bg-foreground/10 text-sm font-medium text-muted-foreground",
         className
       )}
     >
-      {title.slice(0, 1).toUpperCase()}
+      {(Array.from(title)[0] ?? "").toUpperCase()}
       {src && !failed && (
         // eslint-disable-next-line @next/next/no-img-element -- YouTube's own avatar CDN, already a small square.
         <img

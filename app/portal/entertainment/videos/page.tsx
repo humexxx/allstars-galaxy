@@ -7,8 +7,11 @@ import { getRequestTodayIso } from "@/lib/utils/request-today";
 
 export const metadata: Metadata = { title: "Videos" };
 
-export default async function VideosPage(): Promise<React.ReactElement> {
+type Props = { searchParams: Promise<{ play?: string | string[] }> };
+
+export default async function VideosPage({ searchParams }: Props): Promise<React.ReactElement> {
   const ctx = await requireModulePage("videos");
   const [overview, today] = await Promise.all([getVideosOverview(ctx.effectiveUserId), getRequestTodayIso()]);
-  return <VideosView overview={overview} today={today} />;
+  const { play } = await searchParams;
+  return <VideosView overview={overview} today={today} play={typeof play === "string" ? play : undefined} />;
 }

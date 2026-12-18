@@ -12,6 +12,8 @@ type DashboardCardSkeletonProps = {
   trips?: boolean;
   /** The productivity card's body: today's board beside the habits. */
   board?: boolean;
+  /** The videos card's body: its row of video tiles. */
+  videos?: boolean;
   className?: string;
 };
 
@@ -29,6 +31,7 @@ export function DashboardCardSkeleton({
   rail,
   trips,
   board,
+  videos,
   className,
 }: DashboardCardSkeletonProps) {
   return (
@@ -44,6 +47,7 @@ export function DashboardCardSkeleton({
       {rail ? <RailBody figures={rail} /> : null}
       {trips ? <TripsBody /> : null}
       {board ? <BoardBody /> : null}
+      {videos ? <VideosBody /> : null}
     </Card>
   );
 }
@@ -109,6 +113,25 @@ function TripsBody() {
                 <Skeleton className="h-11 w-full" />
                 <Skeleton className="mt-auto h-4 w-40" />
               </div>
+            </div>
+          </div>
+        ))}
+      </div>
+    </CardContent>
+  );
+}
+
+/** `DashboardVideosCard`'s row of tiles (two, three, then four), each a picture over two lines. */
+function VideosBody() {
+  return (
+    <CardContent className="@container">
+      <div className="grid grid-cols-2 gap-4 @xl:grid-cols-3 @4xl:grid-cols-4">
+        {[0, 1, 2, 3].map((i) => (
+          <div key={i} className={cn("flex flex-col gap-2", i === 2 && "hidden @xl:flex", i > 2 && "hidden @4xl:flex")}>
+            <Skeleton className="aspect-video w-full rounded-lg" />
+            <div className="flex flex-col gap-1">
+              <Skeleton className="h-5 w-full" />
+              <Skeleton className="h-4 w-24" />
             </div>
           </div>
         ))}

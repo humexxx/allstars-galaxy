@@ -49,6 +49,7 @@ const DATE_TIME = new Intl.DateTimeFormat("en-US", {
   hour: "numeric",
   minute: "2-digit",
 });
+const TIME = new Intl.DateTimeFormat("en-US", { hour: "numeric", minute: "2-digit" });
 const LONG_DAY = new Intl.DateTimeFormat("en-US", {
   weekday: "long",
   month: "long",
@@ -164,6 +165,11 @@ export function formatMonthLong(value: DateInput): string {
 }
 
 /** "Sep 3, 2026, 4:05 PM" */
+/** "2:05 PM". An instant, so a client component passes the reader's zone. */
+export function formatTime(value: DateInput, timeZone?: string): string {
+  return formatIn(TIME, value, timeZone);
+}
+
 export function formatDateTime(value: DateInput, timeZone?: string): string {
   return formatIn(DATE_TIME, value, timeZone);
 }

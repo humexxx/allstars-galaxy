@@ -1872,3 +1872,61 @@ export const userIntegrations = pgTable(
   },
   (t) => [uniqueIndex("user_integrations_user_key_idx").on(t.userId, t.integrationKey)]
 ).enableRLS();
+
+// ---------- Videos (Entertainment) ----------
+
+// A pack: YouTube channels somebody follows together ("Finance", "Growth").
+// Its owner fills it; shared, any other account may subscribe and see the
+// same videos. The videos themselves are never stored: YouTube lists them.
+export const videoPacks = pgTable(
+  "video_packs",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    ownerUserId: uuid("owner_user_id")
+      .references(() => users.id, { onDelete: "cascade" })
+      .notNull(),
+    name: text("name").notNull(),
+    description: text("description"),
+    isShared: boolean("is_shared").default(false).notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow().notNull(),
+  },
+  (t) => [index("video_packs_owner_idx").on(t.ownerUserId)]
+).enableRLS();
+
+export const videoPackChannels = pgTable(
+  "video_pack_channels",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    packId: uuid("pack_id")
+      .references(() => videoPacks.id, { onDelete: "cascade" })
+      .notNull(),
+    // YouTube's own id for the channel ("UC…"), which its feed is asked by.
+    channelId: text("channel_id").notNull(),
+    title: text("title").notNull(),
+    handle: text("handle"),
+    avatarUrl: text("avatar_url"),
+    createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow().notNull(),
+  },
+  (t) => [uniqueIndex("video_pack_channels_pack_channel_idx").on(t.packId, t.channelId)]
+).enableRLS();
+
+export const videoPackSubscriptions = pgTable(
+  "video_pack_subscriptions",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    packId: uuid("pack_id")
+      .references(() => videoPacks.id, { onDelete: "cascade" })
+      .notNull(),
+    userId: uuid("user_id")
+      .references(() => users.id, { onDelete: "cascade" })
+      .notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow().notNull(),
+  },
+  (t) => [
+    uniqueIndex("video_pack_subscriptions_pack_user_idx").on(t.packId, t.userId),
+    index("video_pack_subscriptions_user_idx").on(t.userId),
+  ]
+).enableRLS();

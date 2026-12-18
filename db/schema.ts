@@ -1912,6 +1912,25 @@ export const videoPackChannels = pgTable(
   (t) => [uniqueIndex("video_pack_channels_pack_channel_idx").on(t.packId, t.channelId)]
 ).enableRLS();
 
+// A single video its owner put in the pack by hand. Its place in the feed is
+// `createdAt`, the day it was added, not the day YouTube published it.
+export const videoPackVideos = pgTable(
+  "video_pack_videos",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    packId: uuid("pack_id")
+      .references(() => videoPacks.id, { onDelete: "cascade" })
+      .notNull(),
+    videoId: text("video_id").notNull(),
+    title: text("title").notNull(),
+    channelTitle: text("channel_title").notNull(),
+    isShort: boolean("is_short").default(false).notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow().notNull(),
+  },
+  (t) => [uniqueIndex("video_pack_videos_pack_video_idx").on(t.packId, t.videoId)]
+).enableRLS();
+
 export const videoPackSubscriptions = pgTable(
   "video_pack_subscriptions",
   {

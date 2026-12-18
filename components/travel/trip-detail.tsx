@@ -591,7 +591,7 @@ export function TripDetail({
       {/* min-w-0 on both columns: a grid track sized in `fr` still takes an
           automatic minimum from its content, and a wide row in either column
           would otherwise crush the other one to a word per line. */}
-      <div className="grid gap-6 lg:grid-cols-[5fr_3fr]" inert={locked}>
+      <div className="grid gap-6 md:grid-cols-[3fr_2fr] lg:grid-cols-[5fr_3fr]" inert={locked}>
         <div className="flex flex-col gap-6 min-w-0">
           {view === "list" ? (
             <TripItinerary trip={trip} partySize={partySize} viewer={viewer} />
@@ -602,7 +602,7 @@ export function TripDetail({
         {/* Sticky beside the itinerary: the money stays in view while the
             days scroll past. `self-start`, or the grid stretches the column
             to the itinerary's height and there is nothing left to stick. */}
-        <div className="flex min-w-0 flex-col gap-6 lg:sticky lg:top-6 lg:self-start">
+        <div className="flex min-w-0 flex-col gap-6 md:sticky md:top-6 md:self-start">
           <TripPayments
             onManageTravellers={() => setEditTab("travellers")}
             tripId={trip.id}

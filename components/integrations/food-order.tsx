@@ -201,7 +201,7 @@ export function FoodOrder({ integrationKey, setup, ordersEnabled }: Props): Reac
         <ul className="flex flex-col divide-y" aria-label="Items">
           {shownLines.length === 0 && (
             <li className="py-2">
-              <Text className="text-sm text-muted-foreground">Nothing yet. Add your pizzas below.</Text>
+              <Text variant="muted">Nothing yet. Add your pizzas below.</Text>
             </li>
           )}
           {shownLines.map((line) => {
@@ -211,11 +211,11 @@ export function FoodOrder({ integrationKey, setup, ordersEnabled }: Props): Reac
               <li key={key} className="flex flex-wrap items-center justify-end gap-x-3 gap-y-1 py-2">
                 <Pizza className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
                 <div className={cn("min-w-0 flex-1", editing && "basis-4/5 sm:basis-0")}>
-                  <Text className="truncate text-sm font-medium">
+                  <Text weight="medium" className="truncate">
                     {found ? found.product.name : "No longer on the menu"}
                   </Text>
                   {found && found.option.label !== found.product.name && (
-                    <Text className="truncate text-xs text-muted-foreground">{found.option.label}</Text>
+                    <Text variant="small" className="truncate">{found.option.label}</Text>
                   )}
                 </div>
                 {editing ? (
@@ -444,7 +444,7 @@ export function FoodOrder({ integrationKey, setup, ordersEnabled }: Props): Reac
                 <Mono className="tabular-nums">{formatColones(q.total)}</Mono>
               </div>
               {!ordersEnabled && (
-                <Text className="text-xs text-muted-foreground">
+                <Text variant="small">
                   Ordering is switched off on this server, so this is a preview. Nothing will be sent.
                 </Text>
               )}

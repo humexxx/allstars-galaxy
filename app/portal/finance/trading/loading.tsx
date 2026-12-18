@@ -53,7 +53,7 @@ export default function TradingJournalLoading(): React.ReactElement {
             ))}
           </CardContent>
         </Card>
-        <div className="grid min-w-0 items-start gap-4 lg:grid-cols-2 xl:flex xl:h-[max(40rem,calc(100svh-11.5rem))] xl:flex-col xl:items-stretch">
+        <div className="grid min-w-0 items-start gap-4 md:grid-cols-2 xl:flex xl:h-[max(40rem,calc(100svh-11.5rem))] xl:flex-col xl:items-stretch">
           <Skeleton className="h-59 rounded-xl sm:h-58.5" />
           <Skeleton className="h-23 rounded-xl sm:h-22.5 xl:h-auto xl:flex-1" />
         </div>

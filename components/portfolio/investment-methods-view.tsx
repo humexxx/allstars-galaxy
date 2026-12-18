@@ -115,12 +115,12 @@ export function InvestmentMethodsView({
   );
 
   return (
-    <section className="flex flex-col gap-6">
+    <section className="flex flex-col gap-3">
       <div className="flex flex-col gap-1">
-        <Heading level="h5" as="h2">
+        <Heading level="h5" as="h2" className="text-muted-foreground">
           Investment methods
         </Heading>
-        <Text variant="muted">
+        <Text variant="small">
           {isOwnerView
             ? "The methods you run and the capital sitting in each."
             : "Strategies you can invest in."}
@@ -214,7 +214,7 @@ function MethodCard({
             both header columns: left to auto-placement it landed in the edit
             button's column, which widened to fit it and truncated the title. */}
         {onEdit && (
-          <Text variant="small" className="col-span-full text-2xs">
+          <Text variant="small" className="col-span-full">
             {allocation.length === 0
               ? "No allocation set"
               : `Invests in ${allocation.map((a) => `${a.percent}% ${a.symbol}`).join(" · ")}`}
@@ -222,7 +222,7 @@ function MethodCard({
         )}
       </CardHeader>
       <CardContent className="mt-auto">
-        <div className="flex items-baseline justify-between border-t pt-3">
+        <div className="flex items-baseline justify-between gap-3 border-t pt-3">
           <div className="flex flex-col gap-0.5">
             <Eyebrow as="div">Monthly ROI</Eyebrow>
             <Mono
@@ -238,7 +238,7 @@ function MethodCard({
           {/* What is actually sitting in this method. Only present for methods
               this user runs; a client browsing has no business seeing it. */}
           {capital && (
-            <div className="flex flex-col gap-0.5 text-right">
+            <div className="flex min-w-0 flex-col gap-0.5 text-right">
               <Eyebrow as="div">Invested</Eyebrow>
               <Mono className="text-xl font-semibold tabular-nums sm:text-2xl">
                 {hideValues

@@ -230,7 +230,7 @@ export function TradingJournalView({
                     </>
                   )}
                 </Text>
-                <Text variant="small" as="p">
+                <Text variant="small" as="p" className="max-sm:hidden">
                   {stats.winRate == null ? "—" : `${Math.round(stats.winRate * 100)}%`} win rate · profit factor{" "}
                   {stats.profitFactor == null ? "—" : stats.profitFactor.toFixed(2)} · {open.length} open
                   {journal.openExposure > 0 && ` (${formatCurrency(journal.openExposure)})`}
@@ -287,7 +287,7 @@ export function TradingJournalView({
 
         <div
           className={cn(
-            "grid min-w-0 items-start gap-4 lg:grid-cols-2",
+            "grid min-w-0 items-start gap-4 md:grid-cols-2",
             "xl:flex xl:h-[max(40rem,calc(100svh-11.5rem))] xl:flex-col xl:items-stretch"
           )}
         >

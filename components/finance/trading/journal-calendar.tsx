@@ -398,7 +398,7 @@ export function JournalCalendarSide({
 
       {/* On a phone the picked day comes first, right under the month it was
           picked from; the month's figures follow. */}
-      <Card className="gap-3 max-lg:order-first xl:min-h-0 xl:flex-1">
+      <Card className="gap-3 max-md:order-first xl:min-h-0 xl:flex-1">
         <CardHeader>
           <Eyebrow size="sm" asChild>
             <h3 aria-live="polite">{picked ? formatDay(picked) : "Pick a day"}</h3>

@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { cn } from "@/lib/utils";
 import { ArrowRight, CalendarDays, Image as ImageIcon, MapPin } from "lucide-react";
 
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -48,7 +49,7 @@ export function PublicBundleView({ bundle, token }: { bundle: PublicTripBundle; 
   return (
     <div className="flex flex-col gap-6">
       <header className="flex flex-col gap-1">
-        <Heading level="h2" as="h1">
+        <Heading level="title" as="h1">
           {memberName ? `${memberName}'s trips` : "Trips shared with you"}
         </Heading>
         <Text variant="muted">
@@ -76,7 +77,7 @@ export function PublicBundleView({ bundle, token }: { bundle: PublicTripBundle; 
               value={bill.low > 0 ? Math.min(100, (bill.paid / bill.low) * 100) : 100}
               aria-label="Paid so far"
             />
-            <Text className="text-2xs text-muted-foreground">
+            <Text variant="small">
               {leftOf(bill.low, bill.paid) > 0
                 ? `${formatTripMoney(leftOf(bill.low, bill.paid), bill.currency)} still to go`
                 : "Covered against the low estimate."}
@@ -85,7 +86,7 @@ export function PublicBundleView({ bundle, token }: { bundle: PublicTripBundle; 
         </Card>
       )}
 
-      <ul className="grid gap-4 sm:grid-cols-2">
+      <ul className={cn("grid gap-4 sm:grid-cols-2", trips.length >= 3 && "lg:grid-cols-3")}>
         {trips.map((trip) => (
           <li key={trip.token}>
             <BundleTripCard trip={trip} set={token} />

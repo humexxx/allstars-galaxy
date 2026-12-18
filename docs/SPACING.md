@@ -173,6 +173,9 @@ to another offset.
   its edge — a chip at `-top-2.5`, a notch, a floating label — renders sliced in
   half if it is a *child*. Make it a sibling instead: wrap the card in a
   `relative` container and position the badge against that.
+- On a phone (`max-sm`) every card pads 16px, not 24px, and its parts sit
+  16px apart: 48px of side padding in a 343px card was a seventh of the
+  screen. It is in the primitive; do not repeat it per card.
 - **Never add `pt-6` to `CardContent`.** `Card` already carries the vertical
   padding (`py-6`, or `py-4` at `size="sm"`); `CardContent` supplies only the
   horizontal `px-6`. Adding `pt-6` therefore *doubles* the top gap to 48px

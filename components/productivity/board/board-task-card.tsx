@@ -160,7 +160,7 @@ export function BoardTaskCard({
             level="h6"
             as="h3"
             className={cn(
-              "min-w-0 break-words",
+              "min-w-0 break-words sm:text-sm",
               isDone && "text-muted-foreground line-through decoration-muted-foreground/60"
             )}
           >

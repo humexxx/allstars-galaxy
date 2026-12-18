@@ -67,7 +67,7 @@ function RailBody({ figures }: { figures: number }) {
               <Skeleton className="h-5 w-28" />
             </div>
           </div>
-          <div className="grid grid-cols-2 gap-x-6 gap-y-4 @2xl:grid-cols-1">
+          <div className="grid grid-cols-2 gap-x-6 gap-y-4 @xl:grid-cols-4 @2xl:grid-cols-1">
             {Array.from({ length: figures - 1 }).map((_, i) => (
               <div key={i} className="flex flex-col gap-1">
                 <Skeleton className="h-3.5 w-20 max-sm:h-4" />

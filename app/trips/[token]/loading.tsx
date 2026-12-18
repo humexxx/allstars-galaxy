@@ -9,8 +9,8 @@ import { Skeleton } from "@/components/ui/skeleton";
 export default function PublicTripLoading() {
   return (
     <div className="flex flex-col gap-6" aria-hidden="true">
-      <Skeleton className="-mx-4 h-72 rounded-none sm:mx-0 sm:h-auto sm:aspect-21/9 sm:rounded-xl" />
-      <div className="grid gap-6 lg:grid-cols-[5fr_3fr]">
+      <Skeleton className="-mx-4 h-64 rounded-none sm:mx-0 sm:h-72 sm:rounded-xl" />
+      <div className="grid gap-6 md:grid-cols-[3fr_2fr] lg:grid-cols-[5fr_3fr]">
         <Card>
           <CardHeader>
             <Skeleton className="h-6 w-28" />

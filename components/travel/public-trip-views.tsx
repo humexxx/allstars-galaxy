@@ -91,7 +91,7 @@ export function PublicTripViews({
       </div>
 
       {/* Two columns only when there is something for the second. */}
-      <div className={cn("grid gap-6", aside && "lg:grid-cols-[5fr_3fr]")}>
+      <div className={cn("grid gap-6", aside && "md:grid-cols-[3fr_2fr] lg:grid-cols-[5fr_3fr]")}>
         <div className="flex min-w-0 flex-col gap-6">
           {view === "list" ? (
             list
@@ -101,7 +101,7 @@ export function PublicTripViews({
         </div>
         {/* Sticky like the planner's: the money stays beside the days. */}
         {aside && (
-          <div className="flex min-w-0 flex-col gap-6 lg:sticky lg:top-6 lg:self-start">{aside}</div>
+          <div className="flex min-w-0 flex-col gap-6 md:sticky md:top-6 md:self-start">{aside}</div>
         )}
       </div>
     </article>

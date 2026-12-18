@@ -45,7 +45,7 @@ export function NbaCup({ cup, teams }: { cup: NbaCupData; teams: Map<string, Tea
         ) : (
           <Card size="sm">
             <CardContent className="flex flex-col gap-3">
-              <ol className="grid gap-3 sm:grid-cols-3">
+              <ol className="grid gap-3 @xl:grid-cols-3">
                 {cup.knockoutDates.map((round) => (
                   <li key={round.label} className="flex flex-col gap-0.5">
                     <Text as="span" weight="medium">
@@ -72,7 +72,7 @@ export function NbaCup({ cup, teams }: { cup: NbaCupData; teams: Map<string, Tea
         return (
           <section key={conference} className="flex flex-col gap-2">
             <SectionHeading>{CONFERENCE_NAME[conference]} groups</SectionHeading>
-            <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
+            <div className="grid gap-3 @xl:grid-cols-2 @4xl:grid-cols-3">
               {groups.map((group, i) => (
                 <CupGroupTable
                   key={group.id}

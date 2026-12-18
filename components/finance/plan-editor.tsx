@@ -740,7 +740,7 @@ export function PlanEditor({
             {/* No min-h-0: the column may grow past the main panel rather
                 than clip this card (the fixed-height column cut off Total
                 debt and Surplus once the strategy card grew). */}
-            <div className="relative flex flex-col lg:row-span-2 xl:flex-1">
+            <div className="relative flex flex-col md:row-span-2 xl:flex-1">
               {isPreview && (
                 <div
                   aria-hidden="true"
@@ -1775,7 +1775,7 @@ function ProjectionPanel({
           {changeFrom && sinceClose !== null && <DeltaChip delta={sinceClose} since={changeFrom.since} />}
         </div>
         {todayState && todayState.receivables > 0 && (
-          <Text variant="small" as="p" className="text-2xs">
+          <Text variant="small" as="p">
             incl. {formatCurrency(todayState.receivables)} owed to you
           </Text>
         )}
@@ -1899,7 +1899,7 @@ function ProjectionPanel({
       {/* flex column so the figures card (xl:flex-1, set by the parent) absorbs
           the leftover height and the sidebar's bottom edge lines up with the
           main panel's. */}
-      <div className="grid min-w-0 items-start gap-3 lg:grid-cols-2 xl:flex xl:min-h-[max(40rem,calc(100svh-11.5rem))] xl:flex-col xl:items-stretch xl:gap-4">
+      <div className="grid min-w-0 items-start gap-4 md:grid-cols-2 xl:flex xl:min-h-[max(40rem,calc(100svh-11.5rem))] xl:flex-col xl:items-stretch">
         {sidebar}
       </div>
 

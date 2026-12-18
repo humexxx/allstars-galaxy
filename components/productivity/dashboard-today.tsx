@@ -173,7 +173,7 @@ export function DashboardToday({
               placeholder="Add a task for today"
               aria-label="Add a task for today"
               // 16px on a phone: anything smaller and iOS zooms the page in.
-              className="h-9 min-w-0 flex-1 bg-transparent text-base outline-none placeholder:text-muted-foreground sm:text-sm"
+              className="h-9 min-w-0 flex-1 bg-transparent text-base outline-none placeholder:text-muted-foreground md:pointer-fine:text-sm"
             />
             {draft.trim() ? (
               <Button type="submit" variant="ghost" size="xs" className="shrink-0 text-primary">

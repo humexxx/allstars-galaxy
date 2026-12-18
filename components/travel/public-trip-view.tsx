@@ -131,7 +131,7 @@ export function PublicTripViewRenderer({ view }: { view: PublicTripView }) {
         <div
           // Same floor as the planner's banner: at 21/9 a 390px phone leaves
           // 167px and the pill lands on top of the title.
-          className="relative min-h-72 w-full bg-muted sm:aspect-21/9 sm:min-h-0"
+          className="relative min-h-64 w-full bg-muted sm:min-h-72"
           style={trip.coverPhotoUrl ? undefined : { backgroundColor: trip.color }}
         >
           <BannerPhotos slides={bannerSlides({ ...trip, photos })} holdParent />
@@ -355,7 +355,7 @@ export function PublicTripViewRenderer({ view }: { view: PublicTripView }) {
                   </Mono>
                 </div>
                 <Progress value={pct} aria-label="Paid so far" />
-                <Text className="text-2xs text-muted-foreground">
+                <Text variant="small">
                   {left.low > 0 ? (
                     <>
                       {formatTripMoney(left.low, trip.currency)} still to go

@@ -180,7 +180,7 @@ export function CurrencyFields({
         )}
       </div>
       {foreign && (
-        <p id={`${id}-rate-hint`} className="mt-1.5 text-pretty text-2xs text-muted-foreground">
+        <p id={`${id}-rate-hint`} className="mt-1.5 text-pretty text-xs text-muted-foreground">
           {known[value.currency] && !typed
             ? `The rate this trip already uses for ${value.currency}.`
             : `One rate per currency on a trip: saving this one moves everything else in ${value.currency} to it.`}

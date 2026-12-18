@@ -390,7 +390,7 @@ function EmptyResult({ control }: { control: Control<CalorieFormInput, unknown, 
 
   return (
     <Card>
-      <CardContent className="flex flex-col items-center gap-3 py-6 text-center">
+      <CardContent className="flex flex-col items-center gap-3 text-center">
         <div className="flex size-10 items-center justify-center rounded-full bg-muted">
           <Flame className="size-5 text-muted-foreground" aria-hidden="true" />
         </div>
@@ -433,7 +433,7 @@ function ResultCard({
         <CardHeader>
           <Eyebrow as="div">Daily target</Eyebrow>
           <div className="flex items-baseline gap-2">
-            <Mono data-testid="calorie-target" className="text-4xl font-semibold tracking-tight sm:text-5xl">{kcal(result.target)}</Mono>
+            <Mono data-testid="calorie-target" className="text-2xl font-semibold tracking-tight sm:text-3xl">{kcal(result.target)}</Mono>
             <Text variant="muted" as="span">
               kcal a day
             </Text>

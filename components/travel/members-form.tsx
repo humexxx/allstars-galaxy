@@ -229,7 +229,7 @@ export function MembersForm({
             )}
           </div>
 
-          <Text className="text-2xs text-muted-foreground">
+          <Text variant="small">
             Removing somebody also removes them as a payer on any activity they
             were covering. A discount on one item is set on that item.
           </Text>

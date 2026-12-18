@@ -47,7 +47,8 @@ import { DeltaChip } from "./delta-chip";
 import { PlanColorPicker } from "./plan-color-picker";
 import { runAction } from "@/lib/actions/run";
 import { cn } from "@/lib/utils";
-import { formatCurrency, formatSignedCurrency, moneySign } from "@/lib/utils/format";
+import { formatCurrency, formatPercent, formatSignedCurrency, moneySign } from "@/lib/utils/format";
+import { Progress } from "@/components/ui/progress";
 import {
   formatDebtFree,
   summaryDebtFree,
@@ -392,6 +393,7 @@ export function PlansWorkspace({
                     ? endNetWorth - mainEnd
                     : null;
                 const debt = s ? summaryDebtFree(s) : null;
+                const paidDown = s?.debtPaidDown ?? null;
                 return (
                   <li
                     key={plan.id}
@@ -476,6 +478,18 @@ export function PlansWorkspace({
                               </span>
                             )}
                           </Text>
+                          {debt && debt.kind !== "no-debt" && paidDown !== null && paidDown > 0 && (
+                            <div className="mt-1 flex items-center gap-2">
+                              <Progress
+                                value={paidDown * 100}
+                                aria-label={`${plan.name}: debt paid down`}
+                                className="h-1 flex-1"
+                              />
+                              <Mono className="shrink-0 text-2xs text-muted-foreground">
+                                {formatPercent(paidDown * 100, 0)} paid down
+                              </Mono>
+                            </div>
+                          )}
                         </>
                       )}
                     </div>

@@ -1440,6 +1440,7 @@ describe("loadPlanOverviews: batched, same figures as the per-plan path", () => 
           hadDebt: view.projection.hadDebt,
           endingNetWorth: view.projection.endingNetWorth,
           endingDebt: view.projection.endingDebt,
+          debtPaidDown: expect.toSatisfy((v: unknown) => v === null || typeof v === "number"),
           endDate: view.projection.months.at(-1)?.date ?? null,
         },
       });

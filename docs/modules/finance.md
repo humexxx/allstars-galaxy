@@ -1,7 +1,7 @@
 # Finance
 
 > **Status:** Active
-> **Last reviewed:** 2026-12-16
+> **Last reviewed:** 2026-12-18
 
 ## Overview
 Personal financial planning: users build *plans* (scenarios) with incomes,
@@ -208,6 +208,12 @@ gated on the `showContextAvatar` preference — see [Settings](./settings.md).
 - `trading_balance_adjustments` (0068) — a signed, non-zero amount the account gained or lost outside its trades (a swap, a commission), when, and a note
 
 ## Notes
+
+- **A plan in the list says how much of its debt is paid down** (2026-12-18):
+  `PlanSummary.debtPaidDown`, from `debtPaidDown(timeline)` in
+  `lib/finance/chart-series.ts` — today's debt against the highest the plan's
+  past shows (the peak, not the first point: a debt taken on later would read
+  as negative progress). No debt on record, or nothing paid yet: no bar.
 - **The plans assistant proposes; the user applies** (2026-11-03). Same gate, model and loop as Travel's and Sports' (`lib/ai/assistant/`), spend booked as `plans-assistant`, no web search. Its tools live in `lib/plans/assistant/converse.ts` on the shared toolbox: `list_plans`, `get_plan`, `compare_strategies`, `open_plan`, `propose_plan_changes`. A proposal is played in memory with the app's own projection (nothing written) and drawn as a card; Apply re-validates it from scratch and writes through `finance-plan-operations` — the forms' exact path, restatements, impersonation log and movement snapshots included. The proposal is checked whole before any write; the operations are not one transaction, so a write that still fails part-way keeps the changes before it and says so. No undo yet (Travel has one). A copy keeps its source's line ids in memory, so the preview needs no mapping; Apply clones through `clonePlanWithLineIds` and maps each named line onto the copy's. A loan the user makes is two lines — a one-time expense the day it leaves, and an `owedToMe` income for each repayment — which the prompt spells out.
 - Conventional Commits scope: `finance`
 - **Today's figure routes the surplus as soon as the cash lands** (`routeLandedCash`, 2026-11-03). The engine still routes at period end, but `projectStateAt` already pays the rest of the period's scheduled debt payments and then what the close sends to debts and investments — capped at the cash on hand once the period's remaining non-debt bills are kept back. A plan anchored on the 5th is paid on the 1st–3rd; the money used to show as Cash for those days and then drop into debt. Net worth and the close are unchanged; the confirmation dialog's pre-fill (also `projectStateAt`) now shows debts already paid down.

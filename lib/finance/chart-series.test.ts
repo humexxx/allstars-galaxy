@@ -741,3 +741,22 @@ describe("chartParts — the parts the plan chart and the dashboard card draw", 
     expect(chartParts(points, undefined).portfolio).toBeNull();
   });
 });
+
+describe("debtPaidDown", () => {
+  const at = (totalDebt: number | undefined): { date: Date; netWorth: number; totalDebt?: number } => ({
+    date: new Date("2026-01-01"),
+    netWorth: 0,
+    totalDebt,
+  });
+
+  it("measures today against the highest debt the past shows, not the first", async () => {
+    const { debtPaidDown } = await import("./chart-series");
+    expect(debtPaidDown({ points: [at(40), at(100), at(75), at(10)], todayIndex: 2 })).toBeCloseTo(0.25);
+  });
+
+  it("is null for a plan that never carried debt", async () => {
+    const { debtPaidDown } = await import("./chart-series");
+    expect(debtPaidDown({ points: [at(0), at(0)], todayIndex: 1 })).toBeNull();
+    expect(debtPaidDown({ points: [at(undefined)], todayIndex: 0 })).toBeNull();
+  });
+});

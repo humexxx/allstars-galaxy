@@ -565,6 +565,22 @@ export function describeDebtFree(
   return { kind: "on-track", months, date: outcome.debtFreeDate };
 }
 
+/**
+ * The share of the debt already paid: today's against the highest the plan's
+ * past shows. The peak, not the first point, because a debt taken on after the
+ * plan began would otherwise read as negative progress.
+ */
+export function debtPaidDown(timeline: PlanTimeline): number | null {
+  const today = timeline.points[timeline.todayIndex]?.totalDebt;
+  if (today === undefined) return null;
+  let peak = 0;
+  for (const point of timeline.points.slice(0, timeline.todayIndex + 1)) {
+    peak = Math.max(peak, point.totalDebt ?? 0);
+  }
+  if (peak <= 0) return null;
+  return Math.min(1, Math.max(0, 1 - today / peak));
+}
+
 /** `DebtFreeStatus` from a precomputed `PlanSummary` (rail, compare tiles). */
 export function summaryDebtFree(summary: PlanSummary): DebtFreeStatus {
   if (!summary.hadDebt) return { kind: "no-debt" };

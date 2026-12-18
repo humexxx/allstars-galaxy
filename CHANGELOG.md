@@ -1,5 +1,20 @@
 # Changelog
 
+## [0.32.0](https://github.com/humexxx/allstars-galaxy/compare/v0.31.0...v0.32.0) (2026-12-18)
+
+
+### Features
+
+* **portal:** a phone's top bar names the page, and the floating buttons pair up ([473b76d](https://github.com/humexxx/allstars-galaxy/commit/473b76d034dc1281261f976fa81faf64e3d873fd))
+* **portal:** name settings, the admin pages and compare plans in a phone's top bar ([87163bb](https://github.com/humexxx/allstars-galaxy/commit/87163bbcbddea09241ccbf37fd3d560574b4fda7))
+* **portal:** name the page in a phone's top bar, and pair the floating buttons ([8098a81](https://github.com/humexxx/allstars-galaxy/commit/8098a81988f2729871669e557cdefab0444026ed))
+
+
+### Bug Fixes
+
+* **portal:** apply the phone header review, and move dev tools into the phone menu ([8ca1802](https://github.com/humexxx/allstars-galaxy/commit/8ca1802ac8b4427eef91a54e05c757ab203b7d49))
+* **portal:** keep the dev wrench clear of bottom bars, solid, and hide the Next.js mark ([e2b7040](https://github.com/humexxx/allstars-galaxy/commit/e2b70407879834b06403f753d685fe749f40e137))
+
 ## [0.31.0](https://github.com/humexxx/allstars-galaxy/compare/v0.30.0...v0.31.0) (2026-12-18)
 
 

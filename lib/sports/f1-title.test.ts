@@ -132,6 +132,27 @@ describe("f1Champions", () => {
     expect(f1Champions(data).driver).toBe("AAA");
   });
 
+  it("crowns last season's leaders while its final tables stand beside a calendar nobody has raced", () => {
+    // January: the new calendar, no round counted, and the tables are 2025's.
+    const data: F1Data = {
+      ...season(undefined, { drivers: [400, 399], teams: [700, 699] }),
+      standingsSeason: 2025,
+    };
+    expect(data.races.every((r) => r.status === "upcoming")).toBe(true);
+    expect(f1Champions(data)).toEqual({ driver: "AAA", constructorName: "Alpha" });
+    // By position, not by the order the rows come in.
+    data.drivers.reverse();
+    data.constructors.reverse();
+    expect(f1Champions(data)).toEqual({ driver: "AAA", constructorName: "Alpha" });
+  });
+
+  it("takes tables marked with the season being raced for this season's, not for final ones", () => {
+    const open: F1Data = { ...season(18, { drivers: [400, 360], teams: [700, 640] }), standingsSeason: 2026 };
+    expect(f1Champions(open)).toEqual({});
+    const unread: F1Data = { ...season(undefined, { drivers: [400, 0], teams: [700, 0] }), standingsSeason: 2026 };
+    expect(f1Champions(unread)).toEqual({});
+  });
+
   it("marks nobody without the table's round, or without a calendar", () => {
     expect(f1Champions(season(undefined, { drivers: [400, 0], teams: [700, 0] }))).toEqual({});
     expect(f1Champions({ ...season(20, { drivers: [400, 0] }), races: [] })).toEqual({});

@@ -28,7 +28,8 @@ export function F1NextRace({
   format: MatchTimeFormat;
   href: string;
 }): JSX.Element {
-  const { race, liveSession, nextSession, nextSessionIn } = highlight;
+  const { race, liveSession, nextSession, nextSessionIn, champions, upNext } = highlight;
+  const opener = champions !== undefined && race.status !== "completed" && race.round === 1;
   const winner = race.winner?.code ?? race.podium?.[0];
   // The race's own session is the status on top; any other is a line below,
   // so the race time stays in view all weekend.
@@ -36,7 +37,7 @@ export function F1NextRace({
   return (
     <FeatureBox
       href={href}
-      label={`Round ${race.round}`}
+      label={opener ? `${highlight.season} season opener` : `Round ${race.round}`}
       status={<RaceStatus race={race} raceLive={liveSession?.kind === "race"} format={format} />}
     >
       <div className="flex items-center gap-3">
@@ -68,6 +69,20 @@ export function F1NextRace({
               beside={race.winner?.team}
               extra={race.pole && <Mono className="shrink-0 text-2xs text-muted-foreground">Pole {race.pole.code}</Mono>}
             />
+          )}
+          {champions?.driver && (
+            <WinnerLine
+              label={`${champions.season} champion`}
+              winner={champions.driver}
+              beside={champions.team}
+            />
+          )}
+          {upNext && (
+            <span className="truncate text-2xs text-muted-foreground">
+              {upNext.startsAt
+                ? `The ${upNext.season} season starts ${format.shortDay(upNext.startsAt)}`
+                : `The ${upNext.season} calendar is not out yet`}
+            </span>
           )}
           {race.lastYear && (
             <span className="truncate text-2xs text-muted-foreground">

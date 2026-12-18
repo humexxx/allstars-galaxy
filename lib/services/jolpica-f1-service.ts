@@ -704,6 +704,8 @@ type F1Core = {
   season: number;
   /** The last round both standings count; nothing when the feed's is unreadable. */
   standingsRound?: number;
+  /** Set when the tables are last season's: this one has not been raced. */
+  standingsSeason?: number;
   races: JolpicaRace[];
   drivers: JolpicaDriverStanding[];
   constructors: JolpicaConstructorStanding[];
@@ -729,15 +731,31 @@ async function fetchF1Core(): Promise<F1Core> {
     fetchJolpica<JolpicaConstructorStandingsResponse>(`/current/constructorStandings.json`),
   ]);
 
-  const drivers = driverStandings.MRData.StandingsTable.StandingsLists[0];
-  const constructors = constructorStandings.MRData.StandingsTable.StandingsLists[0];
+  const season = parseInt(schedule.MRData.RaceTable.season, 10);
+  let drivers = driverStandings.MRData.StandingsTable.StandingsLists[0];
+  let constructors = constructorStandings.MRData.StandingsTable.StandingsLists[0];
+  let standingsSeason: number | undefined;
   if (!drivers || !constructors) {
-    throw new Error("Jolpica returned empty standings");
+    // "Current" has moved to a season nobody has raced: it has a calendar and
+    // no tables. Throwing here kept last season's calendar on screen until
+    // round one; its final tables beside the new calendar is what is true.
+    const [lastDrivers, lastConstructors] = await Promise.all([
+      fetchJolpica<JolpicaDriverStandingsResponse>(`/${season - 1}/driverStandings.json`),
+      fetchJolpica<JolpicaConstructorStandingsResponse>(`/${season - 1}/constructorStandings.json`),
+    ]);
+    drivers = lastDrivers.MRData.StandingsTable.StandingsLists[0];
+    constructors = lastConstructors.MRData.StandingsTable.StandingsLists[0];
+    if (!drivers || !constructors) {
+      throw new Error("Jolpica returned empty standings");
+    }
+    standingsSeason = season - 1;
   }
 
   return {
-    season: parseInt(schedule.MRData.RaceTable.season, 10),
-    standingsRound: standingsRound(drivers.round, constructors.round),
+    season,
+    standingsRound:
+      standingsSeason === undefined ? standingsRound(drivers.round, constructors.round) : undefined,
+    standingsSeason,
     races: schedule.MRData.RaceTable.Races,
     drivers: drivers.DriverStandings,
     constructors: constructors.ConstructorStandings,
@@ -801,22 +819,57 @@ export async function getF1Data(now: number = Date.now()): Promise<F1Data> {
   const season = String(core.season);
   const ofSeason = (races: JolpicaRace[]): JolpicaRace[] => races.filter((r) => r.season === season);
   const podiums = tallyPodiums(mergePodiumSteps([winners, seconds, thirds].map(ofSeason)));
+  // Last season's tables count last season's podiums, not this one's none.
+  const tableSeason = core.standingsSeason;
+  const tablePodiums =
+    tableSeason === undefined
+      ? podiums
+      : tallyPodiums(
+          mergePodiumSteps(
+            await Promise.all(
+              [1, 2, 3].map((step) => getSeasonRaces(`/${tableSeason}/results/${step}.json?limit=100`)),
+            ),
+          ),
+        );
+  const races = mapRaces(
+    core.races,
+    podiums.resultsByRound,
+    {
+      poles: polesByRound(ofSeason(qualifying)),
+      fastestLaps: fastestLapsByRound(ofSeason(fastest)),
+      sprintWinners: sprintWinnersByRound(ofSeason(sprints)),
+    },
+    now,
+  );
 
   return {
     season: core.season,
-    drivers: mapDrivers(core.drivers, podiums.driverPodiums, portraitLookup(core.portraits)),
-    constructors: mapConstructors(core.constructors, podiums.constructorPodiums),
-    races: mapRaces(
-      core.races,
-      podiums.resultsByRound,
-      {
-        poles: polesByRound(ofSeason(qualifying)),
-        fastestLaps: fastestLapsByRound(ofSeason(fastest)),
-        sprintWinners: sprintWinnersByRound(ofSeason(sprints)),
-      },
-      now,
-    ),
+    drivers: mapDrivers(core.drivers, tablePodiums.driverPodiums, portraitLookup(core.portraits)),
+    constructors: mapConstructors(core.constructors, tablePodiums.constructorPodiums),
+    races,
     standingsRound: core.standingsRound,
+    standingsSeason: core.standingsSeason,
+    nextSeason: await nextSeasonAfter(core.season, races, now),
+  };
+}
+
+/**
+ * The season after one whose every round is run, with its first race once
+ * the calendar is published (an empty answer until then, which is not an
+ * error and is asked again five minutes later).
+ */
+async function nextSeasonAfter(
+  season: number,
+  races: F1Race[],
+  now: number,
+): Promise<F1Data["nextSeason"]> {
+  if (races.length === 0 || races.some((race) => race.status !== "completed")) return undefined;
+  const calendar = await getSeasonRaces(`/${season + 1}.json?limit=100`);
+  const next = calendar.filter((race) => race.season === String(season + 1));
+  return {
+    season: season + 1,
+    rounds: next.length,
+    opener: mapRaces(next.slice(0, 1), new Map(), NO_EXTRAS, now)[0],
   };
 }
 

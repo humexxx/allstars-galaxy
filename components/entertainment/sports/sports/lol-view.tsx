@@ -199,7 +199,7 @@ export function LolView({ data, news = [], initialTab, initialRegion }: LolViewP
   };
   const railGroups = [
     { label: "International", items: data.splits.filter((s) => s.international).map((s) => ({ id: s.region, name: s.name })) },
-    { label: "Leagues", items: data.splits.filter((s) => !s.international).map((s) => ({ id: s.region, name: s.name })) },
+    { label: "Leagues", items: data.splits.filter((s) => !s.international).map((s) => ({ id: s.region, name: leagueLabel(s) })) },
   ];
 
   return (
@@ -225,7 +225,7 @@ export function LolView({ data, news = [], initialTab, initialRegion }: LolViewP
                   <DropdownMenuLabel id={`${menuId}-${i}`}>{group.label}</DropdownMenuLabel>
                   {group.splits.map((s) => (
                     <DropdownMenuRadioItem key={s.region} value={s.region}>
-                      {s.name}
+                      {leagueLabel(s)}
                     </DropdownMenuRadioItem>
                   ))}
                 </DropdownMenuGroup>
@@ -285,7 +285,7 @@ export function LolView({ data, news = [], initialTab, initialRegion }: LolViewP
                   split={split}
                   champion={split.champion}
                   teams={teamsMap}
-                  upcoming={split === data.splits[0] ? data.upcoming ?? [] : []}
+                  upcoming={lolNextUp(data, split)}
                 />
               )}
 
@@ -652,4 +652,29 @@ function LolStandings({
         <ShowMoreRows rows={rows} className="border-t py-1" />
     </TableCard>
   );
+}
+
+/**
+ * What comes after a split that is won: for the event the page leads with,
+ * every league's next tournament; for a league, its own.
+ */
+function lolNextUp(data: LolData, split: LolSplit): LolUpcoming[] {
+  const upcoming = data.upcoming ?? [];
+  if (split === data.splits[0]) return upcoming;
+  // An earlier split of the season, looked back on, is not what comes before it.
+  const latest = data.splits.find((s) => s.region === split.region);
+  if (latest?.tournamentId !== split.tournamentId) return [];
+  return upcoming.filter((u) => u.region === split.region);
+}
+
+/**
+ * A league among the others: its split while that is played, its own name
+ * once the split is won. "LEC Split 3" in December reads as what is on.
+ */
+function leagueLabel(split: LolSplit): string {
+  const over =
+    !split.international &&
+    split.champion !== undefined &&
+    !split.matches.some((m) => m.status !== "ft" && m.status !== "postponed" && m.status !== "cancelled");
+  return over ? split.name.replace(/\s.*$/, "") : split.name;
 }

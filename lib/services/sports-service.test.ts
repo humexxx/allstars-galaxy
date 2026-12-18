@@ -35,7 +35,7 @@ vi.mock("@/db", () => ({
 import { db } from "@/db";
 import { getFootballLeague } from "@/lib/data/sports/football";
 import { WORLD_CUP_DATA } from "@/lib/data/sports/world-cup";
-import type { BracketMatch, BracketRound, DashboardMatch, DashboardSportCard, LolRegion, LolSplit, Match, RacquetData, RacquetTournament, SurfData, SurfEvent, SwissMatch, SwissStage, Team } from "@/types/sports";
+import type { BracketMatch, BracketRound, DashboardMatch, DashboardSportCard, LolData, LolMatch, LolRegion, LolSplit, Match, RacquetData, RacquetTournament, SurfData, SurfEvent, SwissMatch, SwissStage, Team } from "@/types/sports";
 
 import gamesOct18 from "./__fixtures__/balldontlie-nba-games-2026-10-18.json";
 import { fakeLolesports } from "./__fixtures__/lolesports";
@@ -857,6 +857,183 @@ describe("the LoL card after MSI or First Stand", () => {
   });
 });
 
+describe("the LoL card for a league whose split is over", () => {
+  const base = { sportId: "lol", label: "League of Legends", emoji: "🎮" } as const;
+  const december = { timeZone: "UTC", now: Date.parse("2026-12-18T12:00:00Z") };
+  const team = (code: string): Team => ({ id: code.toLowerCase(), name: code, shortName: code, code });
+  const game = (id: string, home: string, away: string, status: LolMatch["status"], date: string): LolMatch => ({
+    id,
+    homeTeamId: home.toLowerCase(),
+    awayTeamId: away.toLowerCase(),
+    homeScore: status === "ft" ? 3 : null,
+    awayScore: status === "ft" ? 1 : null,
+    bestOf: 5,
+    date,
+    status,
+    stageLabel: "Finals",
+  });
+  /** A league's split with its final played on `date` and `winner` its champion. */
+  function won(region: LolRegion, name: string, [winner, loser]: [string, string], date: string): LolSplit {
+    const final: BracketMatch = {
+      id: `${region}-final`,
+      homeTeamId: winner.toLowerCase(),
+      awayTeamId: loser.toLowerCase(),
+      homeScore: 3,
+      awayScore: 1,
+      winnerTeamId: winner.toLowerCase(),
+      date,
+      bestOf: 5,
+    };
+    return {
+      region,
+      name,
+      season: "2026",
+      teams: [team(winner), team(loser)],
+      standings: [
+        { position: 1, teamId: winner.toLowerCase(), wins: 14, losses: 4 },
+        { position: 2, teamId: loser.toLowerCase(), wins: 12, losses: 6 },
+      ],
+      matches: [game(`${region}-final`, winner, loser, "ft", date)],
+      playoffs: [{ id: "final", label: "Finals", matches: [final] }],
+      champion: { teamId: winner.toLowerCase(), final },
+    };
+  }
+  const lck = won("lck", "LCK Split 3", ["GEN", "HLE"], "2026-09-28T08:00:00Z");
+  const lec = won("lec", "LEC Split 3", ["G2", "FNC"], "2026-09-27T15:00:00Z");
+  const upcoming: LolData["upcoming"] = [
+    { region: "lec", name: "LEC Versus", startDate: "2027-01-10" },
+    { region: "lck", name: "LCK Cup", startDate: "2027-01-14" },
+    { region: "first-stand", name: "First Stand 2027", startDate: "2027-03-10" },
+  ];
+  const rows = (card: DashboardSportCard, id: string): string[] | undefined =>
+    card.tables.find((t) => t.id === id)?.rows.map((r) => `${r.name} ${r.value}`);
+
+  it("leads with the split and its champion, not with September's results", () => {
+    const card = __testing.lolCard(base, { splits: [lck, lec], upcoming }, "lck", december);
+
+    expect(card.competitions?.value).toBe("lck");
+    expect(card.featured).toBeUndefined();
+    expect(card.following).toBeUndefined();
+    expect(card.matches).toEqual([]);
+    expect(card.event).toEqual({
+      name: "LCK Split 3",
+      detail: "Finals · BO5 · Sep 28, 2026",
+      status: "completed",
+      label: "Latest event",
+      winner: "GEN",
+      winnerFace: expect.objectContaining({ code: "GEN" }),
+      runnerUp: "HLE",
+      score: "3–1",
+    });
+  });
+
+  it("keeps the league's final table under what comes next, its own tournament first", () => {
+    const card = __testing.lolCard(base, { splits: [lck, lec], upcoming }, "lck", december);
+
+    expect(card.tables.map((t) => t.label)).toEqual(["Coming up", "Standings"]);
+    // LEC's starts sooner, but this is LCK's card.
+    expect(rows(card, "coming-up")).toEqual([
+      "LCK Cup Jan 14, 2027",
+      "LEC Versus Jan 10, 2027",
+      "First Stand 2027 Mar 10, 2027",
+    ]);
+    expect(rows(card, "standings")).toEqual(["GEN 14–4", "HLE 12–6"]);
+    // No list of the season's champions in the table's place.
+    expect(card.tables.map((t) => t.id)).not.toContain("champions");
+  });
+
+  it("keeps the table alone while Lolesports lists nothing to come", () => {
+    const card = __testing.lolCard(base, { splits: [lck] }, "lck", december);
+
+    expect(card.event?.winner).toBe("GEN");
+    expect(card.tables.map((t) => t.label)).toEqual(["Standings"]);
+    expect(card.competitions?.options).toEqual([{ id: "lck", label: "LCK Split 3" }]);
+  });
+
+  it("offers a finished league by the tournament to wait for and the day it starts", () => {
+    const stillOn: LolSplit = {
+      ...lec,
+      champion: undefined,
+      matches: [...lec.matches, game("lec-next", "G2", "FNC", "scheduled", "2026-12-19T17:00:00Z")],
+    };
+    const card = __testing.lolCard(base, { splits: [lck, stillOn], upcoming }, null, december);
+
+    expect(card.competitions?.options).toEqual([
+      { id: "lck", label: "LCK Cup · from Jan 14" },
+      // Still being played: its own name, whatever is announced after it.
+      { id: "lec", label: "LEC Split 3" },
+    ]);
+  });
+
+  it("keeps an international event's own name in the picker, champion and all", () => {
+    const worlds: LolSplit = { ...won("worlds", "Worlds 2026", ["T1", "GEN"], "2026-11-14T08:00:00Z"), international: true };
+    const card = __testing.lolCard(
+      base,
+      { splits: [worlds, lck], upcoming: [...upcoming, { region: "worlds", name: "Worlds 2027", startDate: "2027-10-20" }] },
+      null,
+      december
+    );
+
+    expect(card.event?.name).toBe("Worlds 2026");
+    expect(card.competitions?.options.map((o) => o.label)).toEqual(["Worlds 2026", "LCK Cup · from Jan 14"]);
+    // And its "Coming up" stays by date: next year's Worlds is not moved to the top.
+    expect(rows(card, "coming-up")).toEqual([
+      "LEC Versus Jan 10, 2027",
+      "LCK Cup Jan 14, 2027",
+      "First Stand 2027 Mar 10, 2027",
+      "Worlds 2027 Oct 20, 2027",
+    ]);
+  });
+
+  it("leaves a split with games still to play as it was: its games, its table, its name", () => {
+    const playing: LolSplit = {
+      ...lck,
+      champion: undefined,
+      matches: [
+        game("semi", "GEN", "HLE", "ft", "2026-12-17T08:00:00Z"),
+        game("final", "GEN", "HLE", "scheduled", "2026-12-19T08:00:00Z"),
+      ],
+    };
+    const card = __testing.lolCard(base, { splits: [playing], upcoming }, "lck", december);
+
+    expect(card.event).toBeUndefined();
+    expect(card.featured).toMatchObject({ status: "result" });
+    expect(card.following?.map((m) => m.status)).toEqual(["upcoming"]);
+    expect(card.context).toBe("LCK Split 3 · Finals");
+    expect(card.tables.map((t) => t.label)).toEqual(["Standings"]);
+    expect(card.competitions?.options).toEqual([{ id: "lck", label: "LCK Split 3" }]);
+  });
+
+  it("does not call a split over on its champion alone while a game is unplayed or live", () => {
+    for (const status of ["scheduled", "live"] as const) {
+      const split: LolSplit = {
+        ...lck,
+        matches: [...lck.matches, game("extra", "GEN", "HLE", status, "2026-12-18T12:30:00Z")],
+      };
+      const card = __testing.lolCard(base, { splits: [split], upcoming }, "lck", december);
+
+      expect(card.event, status).toBeUndefined();
+      expect(card.featured, status).toBeDefined();
+      expect(card.competitions?.options, status).toEqual([{ id: "lck", label: "LCK Split 3" }]);
+    }
+  });
+
+  it("is over all the same with a game that was postponed or cancelled and never played", () => {
+    const split: LolSplit = {
+      ...lck,
+      matches: [
+        ...lck.matches,
+        game("off", "GEN", "HLE", "postponed", "2026-09-20T08:00:00Z"),
+        game("gone", "GEN", "HLE", "cancelled", "2026-09-21T08:00:00Z"),
+      ],
+    };
+    const card = __testing.lolCard(base, { splits: [split], upcoming }, "lck", december);
+
+    expect(card.event?.winner).toBe("GEN");
+    expect(card.competitions?.options).toEqual([{ id: "lck", label: "LCK Cup · from Jan 14" }]);
+  });
+});
+
 describe("swissRecords", () => {
   const tie = (id: string, home: string | null, away: string | null, winner: string | null = null) => ({
     id,
@@ -1085,6 +1262,91 @@ describe("footballCard", () => {
     // The round of 32 is being played; the columns that fit have nobody in them yet.
     expect(__testing.footballCard(base, { ...league, knockout: [sixteen, ...later] }).bracket).toBeUndefined();
     expect(__testing.footballCard(base, { ...league, knockout: [] }).bracket).toBeUndefined();
+  });
+});
+
+describe("footballCard for a cup that is won", () => {
+  const base = { sportId: "football", label: "Football", emoji: "⚽" } as const;
+  const league = getFootballLeague("uefa-champions-league");
+  const [a, b] = league.teams;
+  const july = { timeZone: "UTC", now: Date.parse("2026-07-20T12:00:00Z") };
+  const played = (id: string, status: Match["status"], kickoff: string): Match => ({
+    id,
+    kickoff,
+    homeTeamId: a.id,
+    awayTeamId: b.id,
+    homeScore: status === "scheduled" || status === "postponed" ? null : 2,
+    awayScore: status === "scheduled" || status === "postponed" ? null : 1,
+    status,
+  });
+  const final = (winnerTeamId?: string): BracketRound[] => [
+    {
+      id: "final",
+      label: "Final",
+      matches: [
+        { id: "f", homeTeamId: a.id, awayTeamId: b.id, homeScore: 2, awayScore: 1, winnerTeamId, date: "2026-05-30T19:00:00Z" },
+      ],
+    },
+  ];
+  const matches = [played("semi", "ft", "2026-05-06T19:00:00Z"), played("f", "aet", "2026-05-30T19:00:00Z")];
+
+  it("leads with the competition and its champion, not with results from months ago", () => {
+    const card = __testing.footballCard(base, { ...league, matches, knockout: final(a.id) }, july);
+
+    expect(card.featured).toBeUndefined();
+    expect(card.following).toBeUndefined();
+    expect(card.matches).toEqual([]);
+    expect(card.event).toEqual({
+      // The competition, where a US league's card names its final series.
+      name: league.league.name,
+      detail: "Final · May 30, 2026",
+      status: "completed",
+      label: "Season champions",
+      winner: a.shortName,
+      winnerFace: expect.objectContaining({ id: a.id }),
+      runnerUp: b.code,
+      score: "2–1",
+    });
+    // Its table is still there under the champion.
+    expect(card.tables.map((t) => t.id)).toEqual(["table"]);
+  });
+
+  it("is won all the same with a game left postponed or cancelled", () => {
+    const card = __testing.footballCard(
+      base,
+      {
+        ...league,
+        matches: [...matches, played("off", "postponed", "2026-04-01T19:00:00Z"), played("gone", "cancelled", "2026-04-02T19:00:00Z")],
+        knockout: final(a.id),
+      },
+      july
+    );
+
+    expect(card.event?.winner).toBe(a.shortName);
+    expect(card.featured).toBeUndefined();
+  });
+
+  it.each(["scheduled", "live"] as const)("keeps its games while one is %s, final won or not", (status) => {
+    const card = __testing.footballCard(
+      base,
+      { ...league, matches: [...matches, played("next", status, "2026-07-21T19:00:00Z")], knockout: final(a.id) },
+      july
+    );
+
+    expect(card.event).toBeUndefined();
+    expect(card.featured).toBeDefined();
+    expect([card.featured!, ...card.following!].map((m) => m.status)).toContain(status === "live" ? "live" : "upcoming");
+  });
+
+  it("keeps its latest results when everything is played and the final names no winner", () => {
+    const undecided = __testing.footballCard(base, { ...league, matches, knockout: final() }, july);
+    expect(undecided.event).toBeUndefined();
+    expect(undecided.featured).toMatchObject({ status: "result" });
+
+    // A league, which has no knockout at all.
+    const noCup = __testing.footballCard(base, { ...league, matches, knockout: [] }, july);
+    expect(noCup.event).toBeUndefined();
+    expect(noCup.featured).toMatchObject({ status: "result" });
   });
 });
 
@@ -1469,6 +1731,41 @@ describe("surfCard", () => {
     const other = __testing.surfCard(base, { ...data([won]), draw: { ...draw, eventId: "Pipe" } }, monday);
     expect(other.bracket).toBeUndefined();
     expect(other.event?.winnerFace).toBeUndefined();
+  });
+
+  it("names the world champion and calls the rankings final once every stop of the season is surfed", () => {
+    const christmas = { timeZone: "UTC", now: Date.parse("2026-12-25T12:00:00Z") };
+    const season = [stop("Portugal", "completed", "2026-10-16"), stop("Pipe", "completed", "2026-12-08")];
+    const over = __testing.surfCard(base, data(season), christmas);
+    expect(over.context).toBe("2026 champion · Yago Dora");
+    expect(over.tables[0]).toMatchObject({ id: "wsl", label: "2026 final rankings", rows: [{ name: "Yago Dora" }] });
+
+    // Next season's first stop, already listed, does not reopen this one.
+    const listed = __testing.surfCard(base, data([...season, stop("Snapper", "upcoming", "2027-02-01")]), christmas);
+    expect(listed.context).toBe("2026 champion · Yago Dora");
+    expect(listed.tables[0].label).toBe("2026 final rankings");
+  });
+
+  it("names no champion while a stop of the season is still to come or in the water", () => {
+    for (const status of ["upcoming", "live"] as const) {
+      const card = __testing.surfCard(base, data([stop("Portugal", "completed", "2026-10-16"), stop("Pipe", status, "2026-12-08")]));
+      expect(card.context, status).toBe("Championship Tour");
+      expect(card.tables[0].label, status).toBe("Rankings");
+    }
+  });
+
+  it("names no champion from a feed with none of the season's stops, or with no rankings", () => {
+    const empty = __testing.surfCard(base, data([]));
+    expect(empty.context).toBe("Championship Tour");
+    expect(empty.tables[0].label).toBe("Rankings");
+
+    // Only last season's stops: all completed, none of them 2026's.
+    const stale = __testing.surfCard(base, data([stop("Pipe", "completed", "2025-12-08")]));
+    expect(stale.context).toBe("Championship Tour");
+    expect(stale.tables[0].label).toBe("Rankings");
+
+    const unranked = __testing.surfCard(base, { ...data([stop("Pipe", "completed", "2026-12-08")]), rankings: [] });
+    expect(unranked.context).toBe("Championship Tour");
   });
 
   it("keeps the stop won yesterday, with its winner", () => {

@@ -38,6 +38,13 @@ export type F1Champions = {
  * season) nobody is marked.
  */
 export function f1Champions(data: F1Data): F1Champions {
+  // Last season's final tables, standing until this one's first race.
+  if (data.standingsSeason !== undefined && data.standingsSeason !== data.season) {
+    return {
+      driver: clinched(data.drivers, 0)?.code,
+      constructorName: clinched(data.constructors, 0)?.name,
+    };
+  }
   const counted = data.standingsRound;
   if (counted === undefined || data.races.length === 0) return {};
 

@@ -72,11 +72,13 @@ phone). From `md` up the inner pane hid it.
 is the single source of truth for page-level padding and width:
 
 ```
-mx-auto flex w-full max-w-7xl flex-1 flex-col gap-6 px-4 py-6 sm:px-8 sm:py-8 lg:px-12
+mx-auto flex w-full max-w-7xl flex-1 flex-col gap-6 px-4 pt-2 pb-6 sm:px-8 sm:py-8 lg:px-12
 ```
 
 - **Horizontal:** `px-4 sm:px-8 lg:px-12` (16 → 32 → 48px gutters).
-- **Vertical:** `py-6 sm:py-8` (24 → 32px top/bottom).
+- **Vertical:** `pt-2 pb-6 sm:py-8`. On a phone the app bar above already names
+  the page (`PhoneHeader`), so the content starts 8px under it; a caller with
+  no such bar (the shared trip) adds `max-sm:pt-6`.
 - **Section rhythm:** `gap-6` (24px) between direct children.
 - **Width:** `max-w-7xl` (1280px) on **every** portal route — the width
   `/portal/finance/plans` was laid out in — so the column never jumps between modules.
@@ -138,9 +140,10 @@ computed height, not a spacing step.
 ### Sticky inside a page
 
 The header is pinned from `md` only, and there it sits outside the scrolling
-`<main>`; on a phone it scrolls away with the page. Either way the top of the
-scroller is free, so anything sticky inside a page sits at **`top-0`** at
-every width, and later offsets stack on it.
+`<main>`; on a phone it scrolls away with the page, unless the page put a way
+back in it (`PhoneHeader` with `back`), which pins it: anything sticky under
+that adds `max-md:top-14`. Otherwise the top of the scroller is free and a
+sticky element sits at **`top-0`**, and later offsets stack on it.
 
 The sports hub is the one user so far — a single page scroll, no inner
 scrollers:

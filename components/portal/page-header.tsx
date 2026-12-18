@@ -55,11 +55,17 @@ export function PageHeader({
         "@container/page-header flex flex-col gap-2",
         // Nothing left to show on a phone once the title is in the bar and the
         // main action in the thumb bar: an empty row still cost its gap.
-        onlyTitle && "max-md:[&:not(:has(a,button,input,[role=tablist]))]:hidden",
+        // `sr-only`, not hidden: the page's `h1` lives in here.
+        onlyTitle &&
+          "max-md:[&:not(:has(:is(a,button,input,[role=tablist]):not(.hidden,[data-thumb-place]_*)))]:sr-only",
         className
       )}
     >
-      {inBar && <PhoneHeader title={title} heading />}
+      {inBar && (
+        <PhoneHeader title={title} decorative>
+          {badge}
+        </PhoneHeader>
+      )}
       {back && size === "default" && <PageHeaderBackButton back={back} />}
       {/* Compact centres the title row on the actions: the h3 is shorter than
           the tab list, and top-aligned it sat visibly high. */}
@@ -69,11 +75,11 @@ export function PageHeader({
           size === "compact" ? "@2xl/page-header:items-center" : "@2xl/page-header:items-start"
         )}
       >
-        <div className={cn("flex min-w-0 flex-col gap-1", onlyTitle && "max-md:hidden")}>
+        <div className={cn("flex min-w-0 flex-col gap-1", onlyTitle && "max-md:sr-only")}>
           {eyebrow && <Eyebrow as="div">{eyebrow}</Eyebrow>}
-          <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
+          <div className={cn("flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1", inBar && "max-md:sr-only")}>
             {back && size === "compact" && <PageHeaderBackButton back={back} iconOnly />}
-            <Heading level="title" as="h1" className={inBar ? "max-md:hidden" : undefined}>
+            <Heading level="title" as="h1">
               {title}
             </Heading>
             {badge}

@@ -7,7 +7,7 @@ import { ArrowLeft } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 import { useIsMobile } from "@/hooks/use-mobile";
-import { cn } from "@/lib/utils";
+import { Heading } from "@/components/ui/typography";
 
 /** Where `AppHeader` leaves room for the page that is open. */
 export const PHONE_HEADER_SLOT = "phone-header-slot";
@@ -29,12 +29,15 @@ export function PhoneHeader({
   back,
   title,
   heading = false,
+  decorative = false,
   children,
 }: {
   back?: { href: string; label: string };
   title: ReactNode;
   /** The page's own title is hidden on a phone, so this one is its `h1`. */
   heading?: boolean;
+  /** The page keeps its own `h1` for a screen reader; this copy is for the eye. */
+  decorative?: boolean;
   /** The page's actions: icon buttons, a menu. */
   children?: ReactNode;
 }): React.ReactElement | null {
@@ -52,14 +55,17 @@ export function PhoneHeader({
           </Link>
         </Button>
       )}
-      <Title
-        className={cn(
-          "min-w-0 flex-1 truncate font-semibold",
-          back ? "text-base" : "pl-1 text-xl tracking-tight"
-        )}
-      >
-        {title}
-      </Title>
+      {back ? (
+        <Title aria-hidden={decorative || undefined} className="min-w-0 flex-1 truncate text-base font-semibold">
+          {title}
+        </Title>
+      ) : (
+        <Heading level="title" asChild>
+          <Title aria-hidden={decorative || undefined} className="min-w-0 flex-1 truncate pl-1">
+            {title}
+          </Title>
+        </Heading>
+      )}
       {children && <div className="flex shrink-0 items-center gap-0.5">{children}</div>}
     </>,
     slot

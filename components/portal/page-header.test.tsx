@@ -24,23 +24,32 @@ describe("PageHeader on a phone", () => {
   it("names a page with no way back in the app's top bar, with no back link", () => {
     const bar = slot();
     render(<PageHeader title="Travel Planner" />);
-    const inBar = screen.getAllByRole("heading", { level: 1, name: "Travel Planner" }).filter((h) => bar.contains(h));
-    expect(inBar).toHaveLength(1);
+    expect(bar).toHaveTextContent("Travel Planner");
     expect(bar.querySelector("[data-phone-back]")).toBeNull();
   });
 
-  it("hides its own title there, and keeps a description", () => {
-    slot();
+  it("keeps one heading, the page's own, read but not seen there", () => {
+    const bar = slot();
     const { container } = render(<PageHeader title="Calories" description="What you burn in a day" />);
-    expect(container.querySelector("header h1")).toHaveClass("max-md:hidden");
+    const headings = screen.getAllByRole("heading", { level: 1, name: "Calories" });
+    expect(headings).toHaveLength(1);
+    expect(container).toContainElement(headings[0]);
+    expect(headings[0].parentElement).toHaveClass("max-md:sr-only");
+    expect(bar.querySelector("[aria-hidden]")).toHaveTextContent("Calories");
     expect(screen.getByText("What you burn in a day")).toBeInTheDocument();
+  });
+
+  it("takes the badge up with the title", () => {
+    const bar = slot();
+    render(<PageHeader title="Portfolio" badge={<span>Default</span>} />);
+    expect(bar).toHaveTextContent("Default");
   });
 
   it("leaves the bar to a page that has a way back", () => {
     const bar = slot();
     const { container } = render(<PageHeader title="New plan" back={{ href: "/portal/finance/plans", label: "Plans" }} />);
     expect(bar).toBeEmptyDOMElement();
-    expect(container.querySelector("header h1")).not.toHaveClass("max-md:hidden");
+    expect(container.querySelector("header h1")?.parentElement).not.toHaveClass("max-md:sr-only");
   });
 
   it("puts nothing in the bar from md up", () => {

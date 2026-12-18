@@ -45,7 +45,7 @@ export function ThumbBar({
     return phoneOnly ? (
       <></>
     ) : (
-      <div className="contents max-md:hidden">{children}</div>
+      <div data-thumb-place className="contents max-md:hidden">{children}</div>
     );
   }
 

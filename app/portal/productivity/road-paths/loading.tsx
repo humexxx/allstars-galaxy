@@ -18,7 +18,7 @@ export default function RoadPathsLoading() {
 
   return (
     <>
-      <PageHeaderSkeleton actions={1} description={false} />
+      <PageHeaderSkeleton actions={1} description={false} actionsInThumbBar />
       <div className="@container" aria-hidden="true">
       <div className="grid grid-cols-1 gap-4 @xl:grid-cols-2 @4xl:grid-cols-3">
         {Array.from({ length: 3 }).map((_, i) => (

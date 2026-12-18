@@ -14,6 +14,9 @@ type PageHeaderSkeletonProps = {
   size?: "default" | "compact"
   /** Mirrors `PageHeader`'s `back` link. */
   back?: boolean
+  /** The page's only actions go to the thumb bar on a phone: no placeholders there. */
+  actionsInThumbBar?: boolean
+  className?: string
 }
 
 /**
@@ -29,9 +32,12 @@ export function PageHeaderSkeleton({
   descriptionWraps = false,
   size = "default",
   back = false,
+  actionsInThumbBar = false,
+  className,
 }: PageHeaderSkeletonProps) {
+  const emptyOnPhone = !back && !description && (actions === 0 || actionsInThumbBar)
   return (
-    <div className="@container/page-header flex flex-col gap-2">
+    <div className={cn("@container/page-header flex flex-col gap-2", emptyOnPhone && "max-md:hidden", className)}>
       {back && size === "default" && <Skeleton className="h-9 w-28 sm:h-8" />}
       <div
         className={cn(
@@ -57,7 +63,7 @@ export function PageHeaderSkeleton({
           )}
         </div>
         {actions > 0 && (
-          <div className="flex shrink-0 flex-wrap items-center gap-2">
+          <div className={cn("flex shrink-0 flex-wrap items-center gap-2", actionsInThumbBar && "max-md:hidden")}>
             {Array.from({ length: actions }).map((_, i) => (
               <Skeleton key={i} className="h-10 w-28" />
             ))}

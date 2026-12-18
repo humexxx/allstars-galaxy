@@ -1,6 +1,7 @@
 "use client";
 
 import { PhoneHeader } from "@/components/portal/phone-header";
+import { useIsMobile } from "@/hooks/use-mobile";
 import {
   createContext,
   useContext,
@@ -186,6 +187,7 @@ export function SportShell({
     </Heading>
   );
 
+  const onPhone = useIsMobile();
   return (
     <div className={cn("@container flex flex-col", className)}>
       {/* Under a sport, a phone's top bar is the way back and the name. */}
@@ -202,6 +204,16 @@ export function SportShell({
           }
         />
       )}
+      {!parent && onPhone && (
+        <div className="flex flex-col pb-3 md:hidden">
+          <h1 className="sr-only">{title}</h1>
+          {subtitle && (
+            <Text variant="muted" className="truncate">
+              {subtitle}
+            </Text>
+          )}
+        </div>
+      )}
       <div
         ref={titleRef}
         // From `@5xl` the sports stay on the name's line and slide sideways
@@ -213,8 +225,8 @@ export function SportShell({
         <div
           className={cn(
             "flex min-w-0 items-center gap-3 @5xl:max-w-3/5 @5xl:shrink-0",
-            // Kept for a screen reader: the bar's copy is not the heading.
-            !parent && "max-md:sr-only"
+            // The bar names the hub on a phone; its menu repeats the rail below.
+            !parent && "max-md:hidden"
           )}
         >
           {parent ? (

@@ -10,6 +10,7 @@ import { SheetSyncHost } from "@/components/finance/sheet/sheet-sync-host";
 import { DashboardConfirmationHost } from "@/components/finance/dashboard-confirmation-host";
 import { DashboardSportCards } from "@/components/entertainment/sports/dashboard-sport-cards";
 import { DashboardTravelCard } from "@/components/travel/dashboard-travel-card";
+import { DashboardVideosCard } from "@/components/videos/dashboard-videos-card";
 import { DashboardProductivityCard } from "@/components/productivity/dashboard-productivity-card";
 import { requireEffectiveContext } from "@/lib/services/impersonation";
 import { getDisabledModules } from "@/lib/services/module-access-service";
@@ -53,6 +54,11 @@ export default async function PortalPage() {
           {!off.has("travel") && (
             <Suspense fallback={<DashboardCardSkeleton trips />}>
               <DashboardTravelCard userId={userId} />
+            </Suspense>
+          )}
+          {!off.has("videos") && (
+            <Suspense fallback={<DashboardCardSkeleton videos />}>
+              <DashboardVideosCard userId={userId} />
             </Suspense>
           )}
           {/* Two sport cards, a row: the favourites are not known yet. */}

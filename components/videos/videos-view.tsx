@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState, useTransition } from "react";
+import { useEffect, useMemo, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { ExternalLink, MonitorPlay, Plus, RefreshCw } from "lucide-react";
 
@@ -12,14 +12,13 @@ import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } f
 import { EmptyState } from "@/components/ui/empty-state";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
-import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Spinner } from "@/components/ui/spinner";
-import { Eyebrow } from "@/components/ui/typography";
 import { cn } from "@/lib/utils";
-import { groupVideosByDay, videoWhen } from "@/lib/videos/days";
+import { videoWhen, type VideoWhen } from "@/lib/videos/days";
 import type { Video, VideosOverview } from "@/types/videos";
 
+import { ChannelAvatar } from "./channel-avatar";
 import { PackDialog } from "./pack-dialog";
 import { useVideoKind, VIDEO_KINDS, type VideoKind } from "./use-video-kind";
 import { useWatched } from "./use-watched";
@@ -33,13 +32,24 @@ const MAX_SHOWN = 120;
  * tab, the packs themselves on the other. A video plays here, in YouTube's
  * own player, with whatever YouTube account the browser is signed in to.
  */
-export function VideosView({ overview, today }: { overview: VideosOverview; today: string }): React.ReactElement {
+export function VideosView({
+  overview,
+  today,
+  play: asked,
+}: {
+  overview: VideosOverview;
+  today: string;
+  /** A video to open at once: what a dashboard tile links to. */
+  play?: string;
+}): React.ReactElement {
   const { packs, discover, videos, unavailable } = overview;
   const [tab, setTab] = useState("watch");
   const router = useRouter();
   const [retrying, retry] = useTransition();
   const [packId, setPackId] = useState<string | null>(null);
-  const [playing, setPlaying] = useState<Video | null>(null);
+  const [playing, setPlaying] = useState<Video | null>(
+    () => overview.videos.find((video) => video.id === asked) ?? null
+  );
   const [creating, setCreating] = useState(false);
   const timeZone = useReaderTimeZone();
   const { watched, markWatched } = useWatched();
@@ -57,17 +67,16 @@ export function VideosView({ overview, today }: { overview: VideosOverview; toda
         .slice(0, MAX_SHOWN),
     [videos, filter, kind]
   );
-  const days = useMemo(() => groupVideosByDay(shown, today, timeZone), [shown, today, timeZone]);
   const withChannels = packs.filter((pack) => pack.channels.length > 0);
   const avatars = useMemo(
     () => new Map(packs.flatMap((pack) => pack.channels.map((channel) => [channel.channelId, channel.avatarUrl]))),
     [packs]
   );
 
-  function play(video: Video): void {
-    markWatched(video.id);
-    setPlaying(video);
-  }
+  // Whatever opened it: a card here, or a tile on the dashboard.
+  useEffect(() => {
+    if (playing) markWatched(playing.id);
+  }, [playing, markWatched]);
 
   const newPack = (
     <Button onClick={() => setCreating(true)}>
@@ -174,7 +183,7 @@ export function VideosView({ overview, today }: { overview: VideosOverview; toda
                   </Button>
                 }
               />
-            ) : days.length === 0 ? (
+            ) : shown.length === 0 ? (
               <EmptyState
                 variant="inline"
                 icon={MonitorPlay}
@@ -188,26 +197,20 @@ export function VideosView({ overview, today }: { overview: VideosOverview; toda
                 }
               />
             ) : (
-              days.map((day) => (
-                <section key={day.key} className="flex flex-col gap-3">
-                  <Eyebrow asChild>
-                    <h2>{day.label}</h2>
-                  </Eyebrow>
-                  <ul className="grid gap-x-4 gap-y-3 sm:grid-cols-2 sm:gap-y-5 lg:grid-cols-3 xl:grid-cols-4">
-                    {day.videos.map((video) => (
-                      <li key={video.id}>
-                        <VideoCard
-                          video={video}
-                          when={videoWhen(video, day, timeZone)}
-                          avatarUrl={avatars.get(video.channelId) ?? null}
-                          watched={watched.has(video.id)}
-                          onPlay={() => play(video)}
-                        />
-                      </li>
-                    ))}
-                  </ul>
-                </section>
-              ))
+              <ul className="grid gap-4 sm:grid-cols-2 sm:gap-y-6 lg:grid-cols-3 xl:grid-cols-4">
+                {shown.map((video) => (
+                  // The hover surface reaches past the picture, as the card's padding.
+                  <li key={video.id} className="-m-2">
+                    <VideoCard
+                      video={video}
+                      when={videoWhen(video.publishedAt, today, timeZone)}
+                      avatarUrl={avatars.get(video.channelId) ?? null}
+                      watched={watched.has(video.id)}
+                      onPlay={() => setPlaying(video)}
+                    />
+                  </li>
+                ))}
+              </ul>
             )}
           </>
         )}
@@ -218,7 +221,14 @@ export function VideosView({ overview, today }: { overview: VideosOverview; toda
       </TabsContent>
 
       {packDialog}
-      <Player video={playing} onClose={() => setPlaying(null)} />
+      <Player
+        video={playing}
+        onClose={() => {
+          setPlaying(null);
+          // A reload should not start the dashboard's video again.
+          if (asked) window.history.replaceState(null, "", window.location.pathname);
+        }}
+      />
     </Tabs>
   );
 }
@@ -254,7 +264,7 @@ function VideoCard({
   onPlay,
 }: {
   video: Video;
-  when: string;
+  when: VideoWhen;
   avatarUrl: string | null;
   watched: boolean;
   onPlay: () => void;
@@ -263,9 +273,9 @@ function VideoCard({
     <button
       type="button"
       onClick={onPlay}
-      className="group flex w-full gap-3 rounded-xl text-left outline-none active:opacity-80 focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background sm:flex-col sm:gap-2"
+      className="group flex w-full cursor-pointer gap-3 rounded-xl p-2 text-left outline-none transition-colors hover:bg-muted active:bg-muted focus-visible:bg-muted focus-visible:ring-2 focus-visible:ring-ring motion-reduce:transition-none sm:flex-col sm:gap-2"
     >
-      <span className="relative aspect-video w-40 shrink-0 overflow-hidden rounded-lg bg-muted ring-1 ring-foreground/10 transition-shadow group-hover:ring-foreground/25 sm:w-full">
+      <span className="relative aspect-video w-40 shrink-0 overflow-hidden rounded-lg bg-foreground/10 ring-1 ring-foreground/10 transition-shadow group-hover:ring-foreground/25 sm:w-full">
         {/* eslint-disable-next-line @next/next/no-img-element -- YouTube's own thumbnail CDN, already sized for a card. */}
         <img
           src={video.thumbnailUrl}
@@ -289,14 +299,13 @@ function VideoCard({
         )}
       </span>
       <span className="flex min-w-0 gap-3">
-        <Avatar className="mt-0.5 size-8 max-sm:hidden">
-          {avatarUrl && <AvatarImage src={avatarUrl} alt="" />}
-          <AvatarFallback>{video.channelTitle.slice(0, 1).toUpperCase()}</AvatarFallback>
-        </Avatar>
+        <ChannelAvatar title={video.channelTitle} src={avatarUrl} className="mt-0.5 max-sm:hidden" />
         <span className="flex min-w-0 flex-col gap-1">
-          <span className={cn("line-clamp-3 text-sm font-medium sm:line-clamp-2", watched && "text-muted-foreground")}>{video.title}</span>
-          <span className="truncate text-xs text-muted-foreground">
-            {video.channelTitle} · {when}
+          <span className={cn("line-clamp-3 text-sm font-medium wrap-anywhere sm:line-clamp-2", watched && "text-muted-foreground")}>{video.title}</span>
+          <span className="flex min-w-0 gap-1 text-xs text-muted-foreground">
+            <span className="truncate">{video.channelTitle}</span>
+            {/* The channel gives way, never the day: it is cut first. */}
+            <span className={cn("shrink-0", when.isToday && "font-medium text-foreground")}>· {when.label}</span>
           </span>
         </span>
       </span>

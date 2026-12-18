@@ -1,5 +1,18 @@
 # Changelog
 
+## [0.31.0](https://github.com/humexxx/allstars-galaxy/compare/v0.30.0...v0.31.0) (2026-12-18)
+
+
+### Features
+
+* **entertainment:** show what matters between seasons, and refresh every feed daily ([b5855f0](https://github.com/humexxx/allstars-galaxy/commit/b5855f090a015945bec0a3028556aabf85e8530a))
+* **entertainment:** what a fan needs between seasons, and a daily refresh of every feed ([dfa6747](https://github.com/humexxx/allstars-galaxy/commit/dfa6747e78035b6935dd598c57041175506dfa50))
+
+
+### Bug Fixes
+
+* **entertainment:** end the champion line when the new season starts, and tidy the F1 card copy ([779f955](https://github.com/humexxx/allstars-galaxy/commit/779f9557f2d358698ba2298f1e0f5dabd170436f))
+
 ## [0.30.0](https://github.com/humexxx/allstars-galaxy/compare/v0.29.0...v0.30.0) (2026-12-18)
 
 

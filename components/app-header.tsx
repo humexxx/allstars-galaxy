@@ -102,7 +102,7 @@ export function AppHeader({
         "group/header z-40 flex h-14 shrink-0 items-center gap-2 px-3 sm:px-6 md:sticky md:top-0 lg:px-10",
         // Carrying a page's way back and actions (`PhoneHeader`), it is worth
         // its 56px and stays with the reader.
-        "max-md:has-[[data-phone-header]:not(:empty)]:sticky max-md:has-[[data-phone-header]:not(:empty)]:top-0",
+        "max-md:has-[[data-phone-back]]:sticky max-md:has-[[data-phone-back]]:top-0",
         // Flat, the page's own colour, no divider: only impersonating frames
         // it, to keep that state obvious.
         isImpersonating

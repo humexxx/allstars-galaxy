@@ -1,3 +1,4 @@
+import { PhoneHeader } from "@/components/portal/phone-header";
 import type { Metadata } from "next";
 
 import { PortalPageContainer } from "@/components/portal/page-container";
@@ -24,6 +25,7 @@ export default async function SettingsPage() {
   return (
     <PortalPageContainer>
       <h1 className="sr-only">Settings</h1>
+      <PhoneHeader title="Settings" />
       <SettingsShell preferences={preferences} ai={ai} />
     </PortalPageContainer>
   );

@@ -1,3 +1,4 @@
+import { PhoneHeader } from "@/components/portal/phone-header";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { GitCompareArrows } from "lucide-react";
@@ -28,7 +29,9 @@ export default async function ComparePlansPage() {
   if (plans.length < 2) {
     return (
       <section className="flex flex-col gap-6">
+        <PhoneHeader back={BACK} title="Compare plans" heading />
         <PageHeader
+          className="max-md:hidden"
           back={BACK}
           title="Compare plans"
           description="Stack scenarios side by side."
@@ -56,7 +59,9 @@ export default async function ComparePlansPage() {
 
   return (
     <section className="flex flex-col gap-6">
+      <PhoneHeader back={BACK} title="Compare plans" heading />
       <PageHeader
+        className="max-md:hidden"
         back={BACK}
         title="Compare plans"
         description="See every plan’s projection in the same chart."

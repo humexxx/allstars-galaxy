@@ -14,7 +14,7 @@ export default function ComparePlansLoading() {
       <span role="status" className="sr-only">
         Loading…
       </span>
-      <PageHeaderSkeleton back descriptionWidth="w-80" />
+      <PageHeaderSkeleton back descriptionWidth="w-80" className="max-md:hidden" />
 
       {/* Selector card — one chip per plan */}
       <Card>

@@ -1,5 +1,21 @@
 # Changelog
 
+## [0.33.0](https://github.com/humexxx/allstars-galaxy/compare/v0.32.0...v0.33.0) (2026-12-18)
+
+
+### Features
+
+* **db:** add the video pack tables ([f7a404d](https://github.com/humexxx/allstars-galaxy/commit/f7a404d305f04511748f791fe47158b6f7fc5fb8))
+* **entertainment:** follow YouTube channels in packs, and share a pack to subscribe to ([896884b](https://github.com/humexxx/allstars-galaxy/commit/896884ba315e4e45b3291e2b3f5cfd6e743c0f83))
+* **entertainment:** polish the videos page after its design review ([ddd663e](https://github.com/humexxx/allstars-galaxy/commit/ddd663eceef293ca2154c5c0634465b3213a9476))
+* **entertainment:** tell Shorts from videos, and choose which the feed shows ([d0b381a](https://github.com/humexxx/allstars-galaxy/commit/d0b381a9000ce1ea80bd878974421cb8805a4d88))
+* **entertainment:** videos, packs of YouTube channels to follow and share ([bda508a](https://github.com/humexxx/allstars-galaxy/commit/bda508a88a4cba59d7a6ef8027fbf6c1646d0782))
+
+
+### Bug Fixes
+
+* **ui:** hang an empty page's card from the top on wide screens ([475e14f](https://github.com/humexxx/allstars-galaxy/commit/475e14fa1b9d18e235d1f9854ecc0fa4482bbfca))
+
 ## [0.32.0](https://github.com/humexxx/allstars-galaxy/compare/v0.31.0...v0.32.0) (2026-12-18)
 
 

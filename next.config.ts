@@ -17,6 +17,8 @@ const supabaseHostname = (() => {
 })();
 
 const nextConfig: NextConfig = {
+  // The floating Next.js mark sat over the phone dock in development.
+  devIndicators: false,
   env: {
     NEXT_PUBLIC_APP_VERSION: version,
   },

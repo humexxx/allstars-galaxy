@@ -32,7 +32,7 @@ export function PortalPageContainer({
         // Mobile-first: the base step is the phone value, sm+ pins the desktop
         // gutters. 24px side gutters ate 13% of a 375px screen — 16px gives
         // dense finance tables and card rails the room back.
-        "mx-auto flex w-full max-w-7xl flex-1 flex-col gap-6 px-4 py-6 sm:px-8 sm:py-8 lg:px-12",
+        "mx-auto flex w-full max-w-7xl flex-1 flex-col gap-6 px-4 pt-2 pb-6 sm:px-8 sm:py-8 lg:px-12",
         className
       )}
     >

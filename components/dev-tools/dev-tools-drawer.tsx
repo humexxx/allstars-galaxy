@@ -50,8 +50,9 @@ export function DevToolsDrawer() {
         aria-label="Open dev tools"
         onClick={() => setOpen(true)}
         // The corner belongs to the assistant where there is one: the wrench
-        // then sits over it, centred on it, and drops back when it is gone.
-        className="fixed right-4 bottom-safe-4 z-40 rounded-full border border-warning/30 bg-warning/10 text-warning shadow-lg transition-[bottom,right] hover:bg-warning/20 in-[body:has([data-slot=assistant-button]:not(.hidden))]:right-6 in-[body:has([data-slot=assistant-button]:not(.hidden))]:bottom-safe-20 max-md:in-[body:has([data-thumb-bar])]:bottom-safe-20"
+        // then sits over it, centred on it, and drops back when it is gone. A
+        // phone has no corner to spare: there it is a row in the dock's menu.
+        className="fixed right-4 bottom-safe-4 z-40 rounded-full border border-warning/40 bg-popover text-warning shadow-lg transition-[bottom,right] hover:bg-popover dark:bg-popover dark:hover:bg-popover in-[body:has([data-slot=assistant-button]:not(.hidden))]:right-6 in-[body:has([data-slot=assistant-button]:not(.hidden))]:bottom-safe-20 max-md:hidden"
       >
         <Wrench />
       </Button>

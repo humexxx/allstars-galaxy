@@ -1,3 +1,4 @@
+import { PhoneHeader } from "@/components/portal/phone-header";
 import type { Metadata } from "next";
 import { getAdminTransactions } from "@/lib/services/admin-service";
 import { getAllUsers } from "@/lib/services/user-service";
@@ -28,6 +29,7 @@ export default async function AdminTransactionsPage({
   return (
     <section className="flex flex-col gap-6">
       <h1 className="sr-only">Transaction management</h1>
+      <PhoneHeader title="Transactions" />
       <TransactionFilters
         users={users.map((u) => ({ id: u.id, fullName: u.fullName, email: u.email }))}
       />

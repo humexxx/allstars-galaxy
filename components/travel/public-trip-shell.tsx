@@ -56,7 +56,7 @@ export function PublicTripShell({
           cancels exactly those 16px, lines up). Narrowed to the bar's
           `max-w-5xl` so the page lines up under it. */}
       <main className="flex flex-1 flex-col">
-        <PortalPageContainer className="max-w-5xl">{children}</PortalPageContainer>
+        <PortalPageContainer className="max-w-5xl max-sm:pt-6">{children}</PortalPageContainer>
       </main>
     </>
   );

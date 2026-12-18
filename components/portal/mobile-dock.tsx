@@ -1,5 +1,6 @@
 "use client";
 
+import { useDevToolsCommands } from "@/components/dev-tools/dev-tools-context";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useMemo, useState, useTransition } from "react";
@@ -13,6 +14,7 @@ import {
   Menu,
   Search,
   Settings,
+  Wrench,
   UserCog,
   type LucideIcon,
 } from "lucide-react";
@@ -78,6 +80,7 @@ export function MobileDock({
     middle.some((item) => isNavLeafActive(pathname, item.url));
 
   const close = (): void => setOpen(false);
+  const devTools = useDevToolsCommands();
 
   return (
     <>
@@ -240,6 +243,20 @@ export function MobileDock({
               >
                 <UserCog />
                 {isStopping ? "Stopping…" : "Stop impersonating"}
+              </Button>
+            )}
+            {process.env.NODE_ENV === "development" && devTools && (
+              // Development only. A phone has no corner left for the wrench.
+              <Button
+                variant="outline"
+                className="border-warning/30 bg-warning/10 text-warning hover:bg-warning/15 hover:text-warning"
+                onClick={() => {
+                  close();
+                  devTools.setOpen(true);
+                }}
+              >
+                <Wrench />
+                Dev tools
               </Button>
             )}
             <div className="grid grid-cols-3 gap-2">

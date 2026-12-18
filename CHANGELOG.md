@@ -1,5 +1,22 @@
 # Changelog
 
+## [0.30.0](https://github.com/humexxx/allstars-galaxy/compare/v0.29.0...v0.30.0) (2026-12-18)
+
+
+### Features
+
+* **ui:** a phone's top bar carries the open plan or trip ([79366b1](https://github.com/humexxx/allstars-galaxy/commit/79366b1013ac63dfa1858023854eff05b4cb422a))
+* **ui:** bring each page's main action to the thumb, and calm the board ([a8a869c](https://github.com/humexxx/allstars-galaxy/commit/a8a869ca1de8fe08f9503799fde2d265408a4ce0))
+* **ui:** keep a phone's actions within the thumb's reach across the portal ([ad40e12](https://github.com/humexxx/allstars-galaxy/commit/ad40e12eab7f1eb057f05c7151e1dfe20e5de714))
+* **ui:** one-handed phone use, tighter type and spacing across the portal ([08dd89c](https://github.com/humexxx/allstars-galaxy/commit/08dd89cf9283a7d6b193a9d43ad92148b9125558))
+* **ui:** pick a day in the trips month on a phone, tonal sports tiles ([2cebae7](https://github.com/humexxx/allstars-galaxy/commit/2cebae791d10e4d53e33527c570533e555c21c97))
+
+
+### Bug Fixes
+
+* **ui:** card padding yields to its caller, and what the pre-merge review found ([1a7b8eb](https://github.com/humexxx/allstars-galaxy/commit/1a7b8eb8f6385328c3a42f17bece9e728535169c))
+* **ui:** keep Save in reach on four more sheets, ask before a new chat ([b2f8cb5](https://github.com/humexxx/allstars-galaxy/commit/b2f8cb521f6ae4ff79a3559bf80ed1fb1eb1f25f))
+
 ## [0.29.0](https://github.com/humexxx/allstars-galaxy/compare/v0.28.0...v0.29.0) (2026-12-18)
 
 

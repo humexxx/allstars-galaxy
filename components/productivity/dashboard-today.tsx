@@ -1,5 +1,6 @@
 "use client";
 
+import { Button } from "@/components/ui/button";
 import { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -158,7 +159,7 @@ export function DashboardToday({
       <div className="mt-auto flex flex-col gap-3">
         {firstColumnId ? (
           <form
-            className="flex items-center gap-3 border-t pt-3"
+            className="flex items-center gap-3 border-t pt-3 focus-within:border-primary"
             onSubmit={(event) => {
               event.preventDefault();
               add();
@@ -172,22 +173,19 @@ export function DashboardToday({
               placeholder="Add a task for today"
               aria-label="Add a task for today"
               // 16px on a phone: anything smaller and iOS zooms the page in.
-              className="min-w-0 flex-1 bg-transparent text-base outline-none placeholder:text-muted-foreground sm:text-sm"
+              className="h-9 min-w-0 flex-1 bg-transparent text-base outline-none placeholder:text-muted-foreground md:pointer-fine:text-sm"
             />
             {draft.trim() ? (
-              <button
-                type="submit"
-                className="shrink-0 rounded-sm text-xs font-medium text-primary outline-none hover:underline focus-visible:ring-2 focus-visible:ring-ring/50"
-              >
+              <Button type="submit" variant="ghost" size="xs" className="shrink-0 text-primary">
                 Add
-              </button>
+              </Button>
             ) : null}
           </form>
         ) : null}
         {carryOverCount > 0 ? (
           <Link
             href={BOARD_PATH}
-            className="text-sm font-medium text-warning underline-offset-4 hover:underline"
+            className="relative self-start text-sm font-medium text-warning underline-offset-4 hover:underline pointer-coarse:after:absolute pointer-coarse:after:-inset-2"
           >
             {carryOverCount} unfinished from earlier days — review
           </Link>

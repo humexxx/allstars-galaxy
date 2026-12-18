@@ -33,7 +33,7 @@ const PRINCIPLES = [
 /** Why the modules share a roof, then the three things the product holds to. */
 export function LandingConnections(): React.ReactElement {
   return (
-    <section id="how" className="py-20 sm:py-28">
+    <section id="how" className="py-12 sm:py-24">
       <div className="mx-auto max-w-6xl px-4 sm:px-6">
         <div className="max-w-2xl px-2">
           <Eyebrow>How it fits together</Eyebrow>

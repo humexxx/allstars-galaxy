@@ -140,7 +140,8 @@ export function UsersTable({ users, currentAdminId }: UsersTableProps) {
           description={query ? "Try a different query." : undefined}
         />
       ) : (
-        <Card>
+        // Capped: across the whole page a role sat a long way from its name.
+        <Card className="max-w-4xl">
           <CardContent>
             <Table>
               <TableHeader>

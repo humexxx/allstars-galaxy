@@ -60,7 +60,7 @@ export function StatCard({
   className,
 }: StatCardProps) {
   return (
-    <Card size="sm" className={className}>
+    <Card size="sm" className={cn("data-[size=sm]:gap-1", className)}>
       <CardHeader>
         <Eyebrow as="div">{label}</Eyebrow>
         {action && <CardAction>{action}</CardAction>}

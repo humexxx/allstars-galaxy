@@ -7,7 +7,9 @@ import { TripFormSkeleton } from "@/components/travel/trip-form-skeleton"
 export default function NewTripLoading() {
   return (
     <div className="flex flex-col gap-6" aria-hidden="true">
-      <PageHeaderSkeleton descriptionWidth="w-96" descriptionWraps />
+      <div className="max-md:hidden">
+        <PageHeaderSkeleton descriptionWidth="w-96" descriptionWraps />
+      </div>
       <Card>
         <CardHeader>
           <Skeleton className="h-6 w-28 sm:h-7" />

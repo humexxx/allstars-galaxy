@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { act, fireEvent, render, screen } from "@testing-library/react";
+import { act, fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const router = { push: vi.fn(), refresh: vi.fn() };
@@ -121,6 +121,9 @@ describe("SportsAssistant", () => {
     const fetchMock = stream([{ type: "text", text: "Hola" }], [{ type: "text", text: "Hola" }]);
     await say("Hola");
     fireEvent.click(screen.getByRole("button", { name: "New chat" }));
+    // It asks first: the button sits beside the sheet's close.
+    expect(screen.getAllByText("Hola").length).toBeGreaterThan(0);
+    fireEvent.click(within(screen.getByRole("alertdialog")).getByRole("button", { name: "New chat" }));
     expect(screen.queryByText("Hola")).toBeNull();
     await say("Otra vez");
     expect(bodyOf(fetchMock, 1).messages).toHaveLength(1);

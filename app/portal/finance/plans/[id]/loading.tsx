@@ -23,7 +23,9 @@ export default function PlanDetailLoading() {
       </span>
       {/* No line under the title: the current period sits beside it and the
           plan's description is in a tooltip. */}
-      <PageHeaderSkeleton back size="compact" actions={2} description={false} />
+      <div className="max-md:hidden">
+        <PageHeaderSkeleton back size="compact" actions={2} description={false} />
+      </div>
 
       {/* Overview hero: 3/4 main panel + 1/4 sidebar (stacked on mobile). */}
       <div className="grid gap-4 xl:grid-cols-4 xl:items-start">
@@ -56,7 +58,7 @@ export default function PlanDetailLoading() {
 
         {/* Sidebar: figures card (gauge + rows, stretches), then Portfolio and
             Trading */}
-        <div className="grid min-w-0 items-start gap-3 lg:grid-cols-2 xl:flex xl:min-h-[max(40rem,calc(100svh-11.5rem))] xl:flex-col xl:items-stretch xl:gap-4">
+        <div className="grid min-w-0 items-start gap-4 md:grid-cols-2 xl:flex xl:min-h-[max(40rem,calc(100svh-11.5rem))] xl:flex-col xl:items-stretch">
           <Card className="xl:flex-1">
             <CardContent className="flex flex-col gap-3">
               <div className="flex flex-col items-center gap-1.5">

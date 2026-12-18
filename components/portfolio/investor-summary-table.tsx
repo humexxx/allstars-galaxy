@@ -102,7 +102,7 @@ export function InvestorSummaryTable({
         onClick={() => toggle(r.investorId)}
         aria-expanded={expanded}
         aria-controls={panelId(r.investorId, layout)}
-        className="flex min-w-0 items-start gap-1.5 rounded-sm text-left outline-none focus-visible:ring-2 focus-visible:ring-ring/50"
+        className="relative flex min-w-0 items-start gap-1.5 rounded-sm text-left outline-none focus-visible:ring-2 focus-visible:ring-ring/50 pointer-coarse:after:absolute pointer-coarse:after:-inset-2"
       >
         <ChevronRight
           aria-hidden

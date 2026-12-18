@@ -164,7 +164,7 @@ export function AirportPicker({
               </CommandGroup>
             )}
           </CommandList>
-          <Text variant="small" className="border-t px-3 py-2 text-2xs">
+          <Text variant="small" className="border-t px-3 py-2">
             Not listed? Whatever you type is kept as-is.
           </Text>
         </Command>

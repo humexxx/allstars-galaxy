@@ -104,7 +104,7 @@ export function CountryPanel({
   return (
     <section className="flex flex-col gap-3">
       <div className="flex flex-wrap items-baseline gap-x-3">
-        <Heading level="h3" asChild>
+        <Heading level="h5" asChild>
           <h2>
             <span aria-hidden>{countryFlag(country.id)} </span>
             {country.name}

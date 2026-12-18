@@ -10,9 +10,11 @@ import { PageHeaderSkeleton } from "@/components/skeletons/page-header-skeleton"
 export default function IntegrationLoading(): React.ReactElement {
   return (
     <PortalPageContainer>
-      <PageHeaderSkeleton descriptionWidth="w-96 max-w-full" />
-      <div className="grid grid-cols-1 gap-6 lg:grid-cols-3" aria-hidden="true">
-        <div className="lg:col-span-2">
+      <div className="max-md:hidden">
+        <PageHeaderSkeleton descriptionWidth="w-96 max-w-full" />
+      </div>
+      <div className="grid grid-cols-1 gap-6 xl:grid-cols-3" aria-hidden="true">
+        <div className="xl:col-span-2">
           <BookingCardSkeleton />
         </div>
         <AccountCardSkeleton />

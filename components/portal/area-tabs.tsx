@@ -37,7 +37,7 @@ export function AreaTabs({ sections, className }: { sections: NavSection[]; clas
             href={item.url}
             aria-current={active ? "page" : undefined}
             className={cn(
-              "shrink-0 rounded-full px-2.5 py-1.5 text-sm outline-none transition-colors focus-visible:ring-2 focus-visible:ring-ring",
+              "relative shrink-0 rounded-full px-2.5 py-1.5 text-sm outline-none transition-colors focus-visible:ring-2 focus-visible:ring-ring pointer-coarse:after:absolute pointer-coarse:after:-inset-y-2 pointer-coarse:after:inset-x-0",
               active ? "font-semibold text-foreground" : "text-muted-foreground hover:text-foreground"
             )}
           >

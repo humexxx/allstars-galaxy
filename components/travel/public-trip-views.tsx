@@ -1,5 +1,6 @@
 "use client";
 
+import { cn } from "@/lib/utils";
 import dynamic from "next/dynamic";
 import { useState, type ReactNode } from "react";
 import { CalendarDays, List as ListIcon } from "lucide-react";
@@ -89,7 +90,8 @@ export function PublicTripViews({
         </div>
       </div>
 
-      <div className="grid gap-6 lg:grid-cols-[5fr_3fr]">
+      {/* Two columns only when there is something for the second. */}
+      <div className={cn("grid gap-6", aside && "md:grid-cols-[3fr_2fr] lg:grid-cols-[5fr_3fr]")}>
         <div className="flex min-w-0 flex-col gap-6">
           {view === "list" ? (
             list
@@ -98,7 +100,9 @@ export function PublicTripViews({
           )}
         </div>
         {/* Sticky like the planner's: the money stays beside the days. */}
-        <div className="flex min-w-0 flex-col gap-6 lg:sticky lg:top-6 lg:self-start">{aside}</div>
+        {aside && (
+          <div className="flex min-w-0 flex-col gap-6 md:sticky md:top-6 md:self-start">{aside}</div>
+        )}
       </div>
     </article>
   );

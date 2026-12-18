@@ -1,3 +1,5 @@
+import { Text } from "@/components/ui/typography";
+import { PhoneHeader } from "@/components/portal/phone-header";
 import { Suspense } from "react";
 import type { Metadata } from "next";
 import Link from "next/link";
@@ -107,7 +109,14 @@ async function RoadPathDetailScreen({ id }: { id: string }) {
 
   return (
     <>
+      <PhoneHeader back={{ href: LIST_HREF, label: "Road paths" }} title={detail.roadPath.title} heading>
+        <RoadPathMenu roadPath={detail.roadPath} variant="phone" afterDeleteHref={LIST_HREF} />
+      </PhoneHeader>
+      {detail.roadPath.description && (
+        <Text variant="muted" className="md:hidden">{detail.roadPath.description}</Text>
+      )}
       <PageHeader
+        className="max-md:hidden"
         back={{ href: LIST_HREF, label: "Road paths" }}
         title={detail.roadPath.title}
         description={detail.roadPath.description ?? undefined}

@@ -13,12 +13,10 @@ export default function TripDetailLoading() {
   return (
     <TripHandOver>
     <div className="flex flex-col gap-6" aria-hidden="true">
-      <div className="flex items-center justify-between gap-2">
-        <Skeleton className="h-9 w-24 sm:h-8" />
-        <Skeleton className="h-10 w-18 sm:h-8 sm:w-38" />
-      </div>
+      <Skeleton className="h-9 w-24 max-md:hidden sm:h-8" />
       <Skeleton className="-mx-4 h-56 rounded-none sm:mx-0 sm:h-60 sm:rounded-xl lg:h-64" />
-      <div className="grid gap-6 lg:grid-cols-[5fr_3fr]">
+      <Skeleton className="-mb-3 h-10 w-18 sm:h-8 sm:w-38" />
+      <div className="grid gap-6 md:grid-cols-[3fr_2fr] lg:grid-cols-[5fr_3fr]">
         <Card>
           <CardHeader>
             <Skeleton className="h-6 w-28" />

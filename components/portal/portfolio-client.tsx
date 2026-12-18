@@ -518,7 +518,7 @@ export default function PortfolioClientPage({ data }: { data: PortfolioData }) {
                   {data.marginStatus.unpriced > 0 && !data.marginStatus.unconfigured && (
                     <Alert variant="warning">
                       <CircleDashed />
-                      <AlertDescription>
+                      <AlertDescription className="max-w-prose">
                         {data.marginStatus.unpriced === 1
                           ? "1 approved contribution is not priced yet, so Allocations and Margin leave it out until the daily price run values it."
                           : `${data.marginStatus.unpriced} approved contributions are not priced yet, so Allocations and Margin leave them out until the daily price run values them.`}
@@ -537,7 +537,7 @@ export default function PortfolioClientPage({ data }: { data: PortfolioData }) {
                 {pendingCount > 0 && !hasSettledMoney(stats) && (
                   <Alert>
                     <CircleDashed />
-                    <AlertDescription>
+                    <AlertDescription className="max-w-prose">
                       {pendingCount === 1
                         ? "Your first transaction is waiting for an admin. Your balance and performance fill in once it is approved."
                         : `${pendingCount} transactions are waiting for an admin. Your balance and performance fill in once one is approved.`}

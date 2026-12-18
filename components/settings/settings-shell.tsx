@@ -144,11 +144,11 @@ function SettingsFrame({
             <TabsTrigger
               key={c.id}
               value={c.id}
-              className="h-auto w-auto! flex-none justify-start gap-2.5 rounded-lg px-2.5 py-2 text-left font-medium data-active:font-medium lg:w-full!"
+              className="h-auto w-auto! flex-none justify-start gap-2.5 rounded-full px-2.5 py-2 text-left font-medium data-active:font-medium lg:w-full!"
             >
               <span
                 className={cn(
-                  "flex size-7 shrink-0 items-center justify-center rounded-md",
+                  "flex size-7 shrink-0 items-center justify-center rounded-full",
                   c.tint
                 )}
               >
@@ -203,7 +203,7 @@ export function SettingRow({
       className="border-t pt-4 first:border-t-0 first:pt-0"
     >
       <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
-        <div className="flex min-w-0 flex-1 flex-col gap-0.5">
+        <div className="flex min-w-0 max-w-prose flex-1 flex-col gap-0.5">
           <Text id={labelId} weight="medium">
             {label}
           </Text>

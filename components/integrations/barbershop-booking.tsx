@@ -1,5 +1,6 @@
 "use client";
 
+import { ThumbBar } from "@/components/portal/thumb-bar";
 import { useEffect, useState, useTransition } from "react";
 import { Clock } from "lucide-react";
 
@@ -193,10 +194,12 @@ export function BarbershopBooking({ integrationKey, services, bookingWindow, con
           <Mono className="mr-auto text-sm text-muted-foreground">{formatColones(price)}</Mono>
         )}
         {connected ? (
-          <Button disabled={!hour || !service || booking} onClick={() => setConfirmOpen(true)}>
-            <Clock data-icon="inline-start" />
-            {hour ? `Book ${formatSlotHour(hour)}` : "Pick a time"}
-          </Button>
+          <ThumbBar>
+            <Button disabled={!hour || !service || booking} onClick={() => setConfirmOpen(true)}>
+              <Clock data-icon="inline-start" />
+              {hour ? `Book ${formatSlotHour(hour)}` : "Pick a time"}
+            </Button>
+          </ThumbBar>
         ) : (
           // A disabled button gets no pointer or focus events, so the
           // explanation hangs off a focusable wrapper.

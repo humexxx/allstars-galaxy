@@ -1,3 +1,5 @@
+import { Text } from "@/components/ui/typography";
+import { PhoneHeader } from "@/components/portal/phone-header";
 import { Suspense } from "react";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
@@ -38,11 +40,17 @@ export default async function IntegrationPage({ params }: Params): Promise<React
 
   const integration = await getUserIntegration(ctx.effectiveUserId, key);
   const header = (
-    <PageHeader
+    <>
+      <PhoneHeader back={{ href: "/portal/integrations", label: "Integrations" }} title={def.name} heading />
+      <PageHeader
+      className="max-md:hidden"
       title={def.name}
       description={`${def.location} · ${def.description}`}
       back={{ href: "/portal/integrations", label: "Integrations" }}
-    />
+      />
+      {/* The top bar has the name on a phone; this line it has no room for. */}
+      <Text variant="muted" className="md:hidden">{`${def.location} · ${def.description}`}</Text>
+    </>
   );
 
   if (!integration) {
@@ -62,8 +70,8 @@ export default async function IntegrationPage({ params }: Params): Promise<React
   return (
     <PortalPageContainer>
       {header}
-      <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
-        <div className="flex flex-col gap-6 lg:col-span-2">
+      <div className="grid grid-cols-1 gap-6 xl:grid-cols-3">
+        <div className="flex flex-col gap-6 xl:col-span-2">
           <UpcomingAppointments
             integrationKey={key}
             appointments={integration.upcoming}
@@ -84,7 +92,7 @@ export default async function IntegrationPage({ params }: Params): Promise<React
           </Suspense>
         </div>
         {/* Not connected yet: on a phone the sign-in comes before the form it unlocks. */}
-        <div className={integration.connected ? undefined : "max-lg:order-first"}>
+        <div className={integration.connected ? undefined : "max-xl:order-first"}>
           <AccountConnection definition={def} integration={integration} />
         </div>
       </div>

@@ -121,7 +121,7 @@ describe("resolveChannel", () => {
       handle: null,
       avatarUrl: null,
     });
-    expect(asked()).toEqual([ID_PAGE_URL, FEED_URL]);
+    expect([...new Set(asked())]).toEqual([ID_PAGE_URL, FEED_URL]);
   });
 
   it("takes an id's picture from its page when the page loads", async () => {
@@ -257,7 +257,20 @@ describe("resolveVideo", () => {
 
     await expect(refused).rejects.toThrow(Refusal);
     await expect(refused).rejects.toThrow(/YouTube did not answer/);
-    expect(asked()).toEqual([OEMBED_URL]);
+    // Asked again before giving up, and never past the lookup.
+    expect(asked()).toEqual(Array.from({ length: 6 }, () => OEMBED_URL));
+  });
+
+  it("asks again when YouTube answers 503, and takes the answer that comes", async () => {
+    let failures = 2;
+    fetchMock.mockImplementation(async (url: string) => {
+      if (url === OEMBED_URL && failures-- > 0) return new Response("", { status: 503 });
+      const answer = url === OEMBED_URL ? FOUND : NOT_A_SHORT;
+      return new Response(answer.body, { status: answer.status });
+    });
+
+    await expect(resolveVideo(WATCH_LINK)).resolves.toMatchObject({ videoId: VIDEO, title: "100 seconds of tests" });
+    expect(asked().filter((url) => url === OEMBED_URL)).toHaveLength(3);
   });
 
   it("says YouTube did not answer when it cannot be reached at all", async () => {

@@ -4,7 +4,7 @@ import { PgDialect } from "drizzle-orm/pg-core";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 type Op = "select" | "insert" | "update" | "delete";
-type Call = { op: Op; table: unknown; where?: SQL; values?: unknown; set?: unknown; conflictTarget?: unknown };
+type Call = { op: Op; table: unknown; where?: SQL; order?: SQL; values?: unknown; set?: unknown; conflictTarget?: unknown };
 
 // Every statement the service sends is recorded, and answered from the rows
 // queued for its verb and table (nothing queued = no rows).
@@ -15,7 +15,11 @@ const { calls, answers, start } = vi.hoisted(() => {
     const call: Call = { op, table };
     calls.push(call);
     const chain: Record<string, unknown> = {};
-    for (const step of ["orderBy", "groupBy", "limit", "returning"]) chain[step] = () => chain;
+    for (const step of ["groupBy", "limit", "returning"]) chain[step] = () => chain;
+    chain.orderBy = (order: SQL) => {
+      call.order = order;
+      return chain;
+    };
     chain.from = (from: unknown) => {
       call.table = from;
       return chain;
@@ -55,26 +59,30 @@ vi.mock("@/db", () => ({
 vi.mock("./youtube-service", () => ({
   getChannelFeed: vi.fn(),
   resolveChannel: vi.fn(),
+  resolveVideo: vi.fn(),
 }));
 
-import { users, videoPackChannels, videoPacks, videoPackSubscriptions } from "@/db/schema";
+import { users, videoPackChannels, videoPacks, videoPackSubscriptions, videoPackVideos } from "@/db/schema";
 import { Refusal } from "@/lib/errors/refusal";
-import type { VideoChannel, VideoPack } from "@/types/videos";
+import type { PackVideo, VideoChannel, VideoPack } from "@/types/videos";
 
 import {
   addVideoPackChannel,
+  addVideoPackVideo,
   createVideoPack,
   deleteVideoPack,
   listSharedVideoPacks,
   MAX_CHANNELS_PER_PACK,
   MAX_PACKS,
+  MAX_VIDEOS_PER_PACK,
   removeVideoPackChannel,
+  removeVideoPackVideo,
   subscribeToVideoPack,
   unsubscribeFromVideoPack,
   updateVideoPack,
   videosOfPacks,
 } from "./video-packs-service";
-import { getChannelFeed, resolveChannel } from "./youtube-service";
+import { getChannelFeed, resolveChannel, resolveVideo } from "./youtube-service";
 
 const USER = "00000000-0000-4000-8000-000000000001";
 const OTHER = "00000000-0000-4000-8000-000000000002";
@@ -86,6 +94,10 @@ const CHANNEL_C = "UCcccccccccccccccccccccc";
 
 const DATA = { name: "Dev", description: null, isShared: false };
 const FOUND: VideoChannel = { channelId: CHANNEL_A, title: "Fireship", handle: "@fireship", avatarUrl: null };
+const VIDEO = "dQw4w9WgXcQ";
+const VIDEO_B = "a-b_c1234XY";
+const VIDEO_LINK = `https://youtu.be/${VIDEO}`;
+const FOUND_VIDEO = { videoId: VIDEO, title: "100 seconds of tests", channelTitle: "Fireship", isShort: false };
 
 function answer(op: Op, table: unknown, rows: unknown[]): void {
   const byTable = answers.get(op) ?? new Map<unknown, unknown[][]>();
@@ -115,6 +127,7 @@ beforeEach(() => {
   answers.clear();
   vi.mocked(resolveChannel).mockReset();
   vi.mocked(getChannelFeed).mockReset();
+  vi.mocked(resolveVideo).mockReset();
 });
 
 describe("createVideoPack", () => {
@@ -271,6 +284,100 @@ describe("removeVideoPackChannel", () => {
   });
 });
 
+describe("addVideoPackVideo", () => {
+  it("refuses a pack that is not the caller's before asking YouTube or writing", async () => {
+    const refused = addVideoPackVideo(PACK, USER, VIDEO_LINK);
+
+    await expect(refused).rejects.toThrow(Refusal);
+    await expect(refused).rejects.toThrow("Pack not found");
+    expectOwnerScoped(sent("select", videoPacks)[0], PACK, USER);
+    expect(resolveVideo).not.toHaveBeenCalled();
+    expect(sent("insert", videoPackVideos)).toHaveLength(0);
+  });
+
+  it("refuses a video past the pack's limit without asking YouTube", async () => {
+    answer("select", videoPacks, [{ id: PACK, ownerUserId: USER }]);
+    answer("select", videoPackVideos, [{ count: MAX_VIDEOS_PER_PACK }]);
+
+    const refused = addVideoPackVideo(PACK, USER, VIDEO_LINK);
+
+    await expect(refused).rejects.toThrow(Refusal);
+    await expect(refused).rejects.toThrow(/up to 50 single videos/);
+    expect(resolveVideo).not.toHaveBeenCalled();
+    expect(sent("insert", videoPackVideos)).toHaveLength(0);
+  });
+
+  it("saves the video YouTube resolved, in the last slot the limit allows, and answers with its title", async () => {
+    answer("select", videoPacks, [{ id: PACK, ownerUserId: USER }]);
+    answer("select", videoPackVideos, [{ count: MAX_VIDEOS_PER_PACK - 1 }]);
+    answer("insert", videoPackVideos, [{ id: "row" }]);
+    vi.mocked(resolveVideo).mockResolvedValue(FOUND_VIDEO);
+
+    await expect(addVideoPackVideo(PACK, USER, VIDEO_LINK)).resolves.toEqual({ title: "100 seconds of tests" });
+
+    expect(resolveVideo).toHaveBeenCalledWith(VIDEO_LINK);
+    expect(sent("insert", videoPackVideos)).toHaveLength(1);
+    expect(sent("insert", videoPackVideos)[0].values).toEqual({ packId: PACK, ...FOUND_VIDEO });
+  });
+
+  it("counts only that pack's videos towards the limit", async () => {
+    answer("select", videoPacks, [{ id: PACK, ownerUserId: USER }]);
+    answer("select", videoPackVideos, [{ count: 0 }]);
+    answer("insert", videoPackVideos, [{ id: "row" }]);
+    vi.mocked(resolveVideo).mockResolvedValue(FOUND_VIDEO);
+
+    await addVideoPackVideo(PACK, USER, VIDEO_LINK);
+
+    const { sql, params } = rendered(sent("select", videoPackVideos)[0]);
+    expect(sql).toMatch(/"video_pack_videos"\."pack_id" = \$1/);
+    expect(params).toEqual([PACK]);
+  });
+
+  it("refuses a video already in the pack", async () => {
+    answer("select", videoPacks, [{ id: PACK, ownerUserId: USER }]);
+    answer("select", videoPackVideos, [{ count: 1 }]);
+    vi.mocked(resolveVideo).mockResolvedValue(FOUND_VIDEO);
+
+    const refused = addVideoPackVideo(PACK, USER, VIDEO_LINK);
+
+    await expect(refused).rejects.toThrow(Refusal);
+    await expect(refused).rejects.toThrow("That video is already in this pack");
+    expect(sent("insert", videoPackVideos)[0].conflictTarget).toEqual([videoPackVideos.packId, videoPackVideos.videoId]);
+  });
+
+  it("passes on YouTube's refusal and saves nothing", async () => {
+    answer("select", videoPacks, [{ id: PACK, ownerUserId: USER }]);
+    answer("select", videoPackVideos, [{ count: 0 }]);
+    vi.mocked(resolveVideo).mockRejectedValue(new Refusal("YouTube has no public video there. Check the link."));
+
+    await expect(addVideoPackVideo(PACK, USER, VIDEO_LINK)).rejects.toThrow("YouTube has no public video there.");
+    expect(sent("insert", videoPackVideos)).toHaveLength(0);
+  });
+});
+
+describe("removeVideoPackVideo", () => {
+  it("refuses a pack that is not the caller's and deletes nothing", async () => {
+    const refused = removeVideoPackVideo(PACK, USER, VIDEO);
+
+    await expect(refused).rejects.toThrow(Refusal);
+    await expect(refused).rejects.toThrow("Pack not found");
+    expectOwnerScoped(sent("select", videoPacks)[0], PACK, USER);
+    expect(sent("delete", videoPackVideos)).toHaveLength(0);
+  });
+
+  it("removes that video from that pack only", async () => {
+    answer("select", videoPacks, [{ id: PACK, ownerUserId: USER }]);
+
+    await removeVideoPackVideo(PACK, USER, VIDEO);
+
+    expect(sent("delete", videoPackVideos)).toHaveLength(1);
+    const { sql, params } = rendered(sent("delete", videoPackVideos)[0]);
+    expect(sql).toMatch(/"pack_id" = \$1 and .*"video_id" = \$2/);
+    expect(params).toEqual([PACK, VIDEO]);
+    expect(sent("delete", videoPackChannels)).toHaveLength(0);
+  });
+});
+
 describe("subscribeToVideoPack", () => {
   it("refuses a pack that is not shared, or is the caller's own", async () => {
     const refused = subscribeToVideoPack(PACK, USER);
@@ -326,10 +433,60 @@ describe("listSharedVideoPacks", () => {
     expect(packs[0]).toMatchObject({ id: PACK, role: "none", ownerName: "Another member", subscribers: 0 });
     expect(packs[0].channels).toEqual([FOUND]);
   });
+
+  it("keeps a shared pack that holds only single videos, each dated by when it was added", async () => {
+    const row = { description: null, isShared: true, ownerUserId: OTHER };
+    answer("select", videoPacks, [
+      { ...row, id: PACK, name: "Watch later" },
+      { ...row, id: PACK_B, name: "Empty" },
+    ]);
+    const stored = { packId: PACK, updatedAt: new Date("2026-12-18T00:00:00.000Z") };
+    answer("select", videoPackVideos, [
+      { ...stored, ...FOUND_VIDEO, id: "row-1", createdAt: new Date("2026-12-17T09:30:00.000Z") },
+      { ...stored, id: "row-2", videoId: VIDEO_B, title: "A Short", channelTitle: "Theo", isShort: true, createdAt: new Date("2026-12-02T08:00:00.000Z") },
+    ]);
+
+    const packs = await listSharedVideoPacks(USER);
+
+    expect(packs.map((item) => item.id)).toEqual([PACK]);
+    expect(packs[0].channels).toEqual([]);
+    expect(packs[0].videos).toEqual([
+      { ...FOUND_VIDEO, addedAt: "2026-12-17T09:30:00.000Z" },
+      { videoId: VIDEO_B, title: "A Short", channelTitle: "Theo", isShort: true, addedAt: "2026-12-02T08:00:00.000Z" },
+    ]);
+  });
+
+  it("reads the single videos of the listed packs only, newest addition first", async () => {
+    const row = { description: null, isShared: true, ownerUserId: OTHER };
+    answer("select", videoPacks, [
+      { ...row, id: PACK, name: "Dev" },
+      { ...row, id: PACK_B, name: "Music" },
+    ]);
+
+    await listSharedVideoPacks(USER);
+
+    const [read] = sent("select", videoPackVideos);
+    const where = rendered(read);
+    expect(where.sql).toMatch(/"video_pack_videos"\."pack_id" in \(\$1, \$2\)/);
+    expect(where.params).toEqual([PACK, PACK_B]);
+    if (!read.order) throw new Error("the statement has no ORDER BY");
+    expect(new PgDialect().sqlToQuery(read.order).sql).toBe('"video_pack_videos"."created_at" desc');
+  });
+
+  it("gives a pack with no single videos an empty list", async () => {
+    answer("select", videoPacks, [{ description: null, isShared: true, ownerUserId: OTHER, id: PACK, name: "Dev" }]);
+    answer("select", videoPackChannels, [
+      { packId: PACK, channelId: CHANNEL_A, title: "Fireship", handle: "@fireship", avatarUrl: null },
+    ]);
+
+    const [only] = await listSharedVideoPacks(USER);
+
+    expect(only.videos).toEqual([]);
+  });
 });
 
 describe("videosOfPacks", () => {
-  function pack(id: string, channels: [string, string][]): VideoPack {
+  function pack(id: string, channels: [string, string][], videos: PackVideo[] = []): VideoPack {
     return {
       id,
       name: id,
@@ -339,7 +496,12 @@ describe("videosOfPacks", () => {
       ownerName: null,
       subscribers: 0,
       channels: channels.map(([channelId, title]) => ({ channelId, title, handle: null, avatarUrl: null })),
+      videos,
     };
+  }
+
+  function saved(videoId: string, addedAt: string, over: Partial<PackVideo> = {}): PackVideo {
+    return { videoId, title: `Saved ${videoId}`, channelTitle: "Somebody", isShort: false, addedAt, ...over };
   }
 
   function video(id: string, publishedAt: string): FeedVideo {
@@ -377,8 +539,10 @@ describe("videosOfPacks", () => {
       ...video("a-new", "2026-12-17T10:00:00.000Z"),
       channelId: CHANNEL_A,
       channelTitle: "Fireship",
+      saved: false,
       packIds: [PACK, PACK_B],
     });
+    expect(result.videos.every((item) => !item.saved)).toBe(true);
     expect(result.videos[1].packIds).toEqual([PACK]);
     expect(result.videos[2].packIds).toEqual([PACK, PACK_B]);
 
@@ -404,5 +568,134 @@ describe("videosOfPacks", () => {
     expect(result.videos).toHaveLength(130);
     expect(result.videos[0].id).toBe("v129");
     expect(result.videos[129].id).toBe("v0");
+  });
+
+  describe("with videos added by hand", () => {
+    const FIRESHIP = {
+      channelId: CHANNEL_A,
+      title: "Fireship",
+      videos: [video("a-new", "2026-12-17T10:00:00.000Z"), video(VIDEO, "2024-03-01T10:00:00.000Z")],
+    };
+
+    it("shows a pack's saved video without asking YouTube: no channel id, dated the day it was added", async () => {
+      const result = await videosOfPacks([
+        pack(PACK, [], [saved(VIDEO, "2026-12-16T08:00:00.000Z", { title: "Never gonna", channelTitle: "Rick", isShort: true })]),
+      ]);
+
+      expect(result).toEqual({
+        videos: [
+          {
+            id: VIDEO,
+            title: "Never gonna",
+            channelId: null,
+            channelTitle: "Rick",
+            publishedAt: "2026-12-16T08:00:00.000Z",
+            thumbnailUrl: `https://i.ytimg.com/vi/${VIDEO}/mqdefault.jpg`,
+            isShort: true,
+            saved: true,
+            packIds: [PACK],
+          },
+        ],
+        unavailable: [],
+      });
+      expect(getChannelFeed).not.toHaveBeenCalled();
+    });
+
+    it("places a saved video among the feeds by the day it was added", async () => {
+      vi.mocked(getChannelFeed).mockResolvedValue({
+        channelId: CHANNEL_A,
+        title: "Fireship",
+        videos: [video("a-new", "2026-12-17T10:00:00.000Z"), video("a-old", "2026-12-01T10:00:00.000Z")],
+      });
+
+      const result = await videosOfPacks([
+        pack(PACK, [[CHANNEL_A, "Fireship"]], [saved(VIDEO, "2026-12-10T08:00:00.000Z"), saved(VIDEO_B, "2026-12-18T08:00:00.000Z")]),
+      ]);
+
+      expect(result.videos.map((item) => [item.id, item.saved])).toEqual([
+        [VIDEO_B, true],
+        ["a-new", false],
+        [VIDEO, true],
+        ["a-old", false],
+      ]);
+    });
+
+    it("lists a video once when a feed has it too: the saved one wins, and keeps the feed's channel and packs", async () => {
+      vi.mocked(getChannelFeed).mockResolvedValue(FIRESHIP);
+
+      const result = await videosOfPacks([
+        pack(PACK, [[CHANNEL_A, "Fireship"]]),
+        pack(PACK_B, [], [saved(VIDEO, "2026-12-18T08:00:00.000Z", { title: "As saved", channelTitle: "Fireship (saved)" })]),
+      ]);
+
+      expect(result.videos.map((item) => item.id)).toEqual([VIDEO, "a-new"]);
+      expect(result.videos[0]).toEqual({
+        id: VIDEO,
+        title: "As saved",
+        channelId: CHANNEL_A,
+        channelTitle: "Fireship (saved)",
+        publishedAt: "2026-12-18T08:00:00.000Z",
+        thumbnailUrl: `https://i.ytimg.com/vi/${VIDEO}/mqdefault.jpg`,
+        isShort: false,
+        saved: true,
+        packIds: [PACK, PACK_B],
+      });
+      // Its neighbour from the same feed is untouched.
+      expect(result.videos[1]).toMatchObject({ id: "a-new", saved: false, channelId: CHANNEL_A, packIds: [PACK] });
+    });
+
+    it("names a pack once when the video is saved in it and its channel is in it too", async () => {
+      vi.mocked(getChannelFeed).mockResolvedValue(FIRESHIP);
+
+      const result = await videosOfPacks([pack(PACK, [[CHANNEL_A, "Fireship"]], [saved(VIDEO, "2026-12-18T08:00:00.000Z")])]);
+
+      expect(result.videos.filter((item) => item.id === VIDEO)).toHaveLength(1);
+      expect(result.videos[0]).toMatchObject({ id: VIDEO, saved: true, packIds: [PACK] });
+    });
+
+    it.each([
+      ["the later pack comes first", "2026-12-18T08:00:00.000Z", "2026-12-05T08:00:00.000Z"],
+      ["the later pack comes last", "2026-12-05T08:00:00.000Z", "2026-12-18T08:00:00.000Z"],
+    ])("keeps the later date of a video saved in two packs, when %s", async (_what, first, second) => {
+      const result = await videosOfPacks([pack(PACK, [], [saved(VIDEO, first)]), pack(PACK_B, [], [saved(VIDEO, second)])]);
+
+      expect(result.videos).toHaveLength(1);
+      expect(result.videos[0]).toMatchObject({
+        id: VIDEO,
+        saved: true,
+        channelId: null,
+        publishedAt: "2026-12-18T08:00:00.000Z",
+        packIds: [PACK, PACK_B],
+      });
+    });
+
+    it("dates a video saved in two packs by the saves, never by its older upload in a feed", async () => {
+      vi.mocked(getChannelFeed).mockResolvedValue({
+        ...FIRESHIP,
+        videos: [video(VIDEO, "2026-12-17T23:00:00.000Z")],
+      });
+
+      const result = await videosOfPacks([
+        pack(PACK, [[CHANNEL_A, "Fireship"]], [saved(VIDEO, "2026-12-03T08:00:00.000Z")]),
+        pack(PACK_B, [], [saved(VIDEO, "2026-12-09T08:00:00.000Z")]),
+      ]);
+
+      expect(result.videos).toHaveLength(1);
+      expect(result.videos[0]).toMatchObject({
+        channelId: CHANNEL_A,
+        publishedAt: "2026-12-09T08:00:00.000Z",
+        packIds: [PACK, PACK_B],
+      });
+    });
+
+    it("still shows saved videos when a pack's channel cannot be read", async () => {
+      vi.mocked(getChannelFeed).mockResolvedValue(null);
+
+      const result = await videosOfPacks([pack(PACK, [[CHANNEL_C, "Gone Dark"]], [saved(VIDEO, "2026-12-16T08:00:00.000Z")])]);
+
+      expect(result.unavailable).toEqual(["Gone Dark"]);
+      expect(result.videos).toHaveLength(1);
+      expect(result.videos[0]).toMatchObject({ id: VIDEO, saved: true, channelId: null });
+    });
   });
 });

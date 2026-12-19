@@ -33,6 +33,34 @@ export function parseChannelRef(input: string): ChannelRef | null {
   return null;
 }
 
+/** A single video, and whether its address already says it is a Short. */
+export type VideoRef = { id: string; short: boolean };
+
+const VIDEO_ID = /^[\w-]{11}$/;
+
+/**
+ * The one video a pasted address names: a watch, share (youtu.be), Shorts,
+ * live or embed link. Like a channel, only YouTube's own hosts are read.
+ */
+export function parseVideoRef(input: string): VideoRef | null {
+  const text = input.trim();
+  let url: URL;
+  try {
+    url = new URL(/^https?:\/\//i.test(text) ? text : `https://${text}`);
+  } catch {
+    return null;
+  }
+  const host = url.hostname.toLowerCase();
+  const [first, second] = url.pathname.split("/").filter(Boolean);
+  let id: string | null | undefined;
+  if (host === "youtu.be") id = first;
+  else if (!YOUTUBE_HOSTS.has(host) && host !== "music.youtube.com") return null;
+  else if (first === "watch") id = url.searchParams.get("v");
+  else if (first === "shorts" || first === "live" || first === "embed") id = second;
+  if (!id || !VIDEO_ID.test(id)) return null;
+  return { id, short: host !== "youtu.be" && first === "shorts" };
+}
+
 export type FeedVideo = { id: string; title: string; publishedAt: string; thumbnailUrl: string; isShort: boolean };
 export type ChannelFeed = { channelId: string; title: string; videos: FeedVideo[] };
 

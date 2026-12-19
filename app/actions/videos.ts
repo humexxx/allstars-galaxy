@@ -6,19 +6,25 @@ import { safe, type ActionResult } from "@/lib/actions/safe";
 import { requireModuleContext } from "@/lib/services/module-access-service";
 import {
   addVideoPackChannel,
+  addVideoPackVideo,
   createVideoPack,
   deleteVideoPack,
   removeVideoPackChannel,
+  removeVideoPackVideo,
   subscribeToVideoPack,
   unsubscribeFromVideoPack,
   updateVideoPack,
 } from "@/lib/services/video-packs-service";
 import { idSchema } from "@/schemas/common";
 import {
+  addPackVideoSchema,
   addVideoChannelSchema,
+  removePackVideoSchema,
   removeVideoChannelSchema,
   videoPackSchema,
+  type AddPackVideoData,
   type AddVideoChannelData,
+  type RemovePackVideoData,
   type RemoveVideoChannelData,
   type VideoPackInput,
 } from "@/schemas/videos";
@@ -77,6 +83,28 @@ export async function removeVideoChannelAction(input: RemoveVideoChannelData): P
     const parsed = removeVideoChannelSchema.safeParse(input);
     if (!parsed.success) return { success: false, error: parsed.error.issues[0].message };
     await removeVideoPackChannel(parsed.data.packId, ctx.effectiveUserId, parsed.data.channelId);
+    revalidatePath(PAGE);
+    return { success: true };
+  });
+}
+
+export async function addPackVideoAction(input: AddPackVideoData): Promise<ActionResult<{ title: string }>> {
+  return safe("videos", async () => {
+    const ctx = await requireModuleContext("videos");
+    const parsed = addPackVideoSchema.safeParse(input);
+    if (!parsed.success) return { success: false, error: parsed.error.issues[0].message };
+    const video = await addVideoPackVideo(parsed.data.packId, ctx.effectiveUserId, parsed.data.video);
+    revalidatePath(PAGE);
+    return { success: true, data: video };
+  });
+}
+
+export async function removePackVideoAction(input: RemovePackVideoData): Promise<ActionResult> {
+  return safe("videos", async () => {
+    const ctx = await requireModuleContext("videos");
+    const parsed = removePackVideoSchema.safeParse(input);
+    if (!parsed.success) return { success: false, error: parsed.error.issues[0].message };
+    await removeVideoPackVideo(parsed.data.packId, ctx.effectiveUserId, parsed.data.videoId);
     revalidatePath(PAGE);
     return { success: true };
   });

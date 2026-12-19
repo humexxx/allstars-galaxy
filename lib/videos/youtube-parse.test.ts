@@ -3,7 +3,15 @@ import { join } from "node:path";
 
 import { describe, expect, it } from "vitest";
 
-import { mergeChannelVideos, parseChannelFeed, parseChannelPage, parseChannelRef, parseFeedVideos, type FeedVideo } from "./youtube-parse";
+import {
+  mergeChannelVideos,
+  parseChannelFeed,
+  parseChannelPage,
+  parseChannelRef,
+  parseFeedVideos,
+  parseVideoRef,
+  type FeedVideo,
+} from "./youtube-parse";
 
 const ID = "UCsBjURrPoezykLs9EqgamOA";
 const feedXml = readFileSync(join(__dirname, "__fixtures__/channel-feed.xml"), "utf8");
@@ -33,6 +41,50 @@ describe("parseChannelRef", () => {
     ["nothing", "   "],
   ])("refuses %s", (_what, input) => {
     expect(parseChannelRef(input)).toBeNull();
+  });
+});
+
+describe("parseVideoRef", () => {
+  const VIDEO = "dQw4w9WgXcQ";
+
+  it.each([
+    ["a watch link", `https://www.youtube.com/watch?v=${VIDEO}`, false],
+    ["a watch link without its scheme", `youtube.com/watch?v=${VIDEO}&t=42s`, false],
+    ["a watch link whose id is not the first parameter", `https://m.youtube.com/watch?feature=share&v=${VIDEO}`, false],
+    ["a link pasted in capitals, with spaces around it", `  HTTPS://WWW.YOUTUBE.COM/watch?v=${VIDEO} `, false],
+    ["a share link", `https://youtu.be/${VIDEO}?si=abc`, false],
+    ["a Shorts link", `https://www.youtube.com/shorts/${VIDEO}`, true],
+    ["a Shorts link with a share tag", `youtube.com/shorts/${VIDEO}?feature=share`, true],
+    ["a live link", `https://www.youtube.com/live/${VIDEO}`, false],
+    ["an embed link", `https://www.youtube.com/embed/${VIDEO}`, false],
+    ["a YouTube Music link", `https://music.youtube.com/watch?v=${VIDEO}`, false],
+  ])("reads %s", (_what, input, short) => {
+    expect(parseVideoRef(input)).toEqual({ id: VIDEO, short });
+  });
+
+  it("keeps the dash and underscore an id may hold", () => {
+    expect(parseVideoRef("https://youtu.be/a-b_c1234XY")).toEqual({ id: "a-b_c1234XY", short: false });
+  });
+
+  it.each([
+    ["a channel's handle link", "https://www.youtube.com/@Fireship"],
+    ["a channel's id link", "https://www.youtube.com/channel/UCsBjURrPoezykLs9EqgamOA"],
+    ["a playlist", "https://www.youtube.com/playlist?list=PL0vfts4VzfNiI1BsIK5u7LpPaIDKMJIDN"],
+    ["another host", `https://evil.example/watch?v=${VIDEO}`],
+    ["another video site", "https://vimeo.com/76979871234"],
+    ["a host that only ends like YouTube", `https://notyoutube.com/watch?v=${VIDEO}`],
+    ["a host with YouTube as a subdomain", `https://youtube.com.evil.example/watch?v=${VIDEO}`],
+    ["a host with the share host as a subdomain", `https://youtu.be.evil.example/${VIDEO}`],
+    ["an internal address", `http://169.254.169.254/watch?v=${VIDEO}`],
+    ["a watch link with no id", "https://www.youtube.com/watch"],
+    ["an id one character short", "https://www.youtube.com/watch?v=dQw4w9WgXc"],
+    ["an id one character long", "https://youtu.be/dQw4w9WgXcQQ"],
+    ["an id with a character no id has", "https://www.youtube.com/watch?v=dQw4w9WgXc%22"],
+    ["a Shorts link with no id", "https://www.youtube.com/shorts/"],
+    ["a share link with no id", "https://youtu.be/"],
+    ["nothing", "   "],
+  ])("refuses %s", (_what, input) => {
+    expect(parseVideoRef(input)).toBeNull();
   });
 });
 

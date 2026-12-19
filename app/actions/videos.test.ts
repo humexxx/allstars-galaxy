@@ -10,9 +10,11 @@ vi.mock("@/lib/services/module-access-service", () => ({
 
 vi.mock("@/lib/services/video-packs-service", () => ({
   addVideoPackChannel: vi.fn(),
+  addVideoPackVideo: vi.fn(),
   createVideoPack: vi.fn(),
   deleteVideoPack: vi.fn(),
   removeVideoPackChannel: vi.fn(),
+  removeVideoPackVideo: vi.fn(),
   subscribeToVideoPack: vi.fn(),
   unsubscribeFromVideoPack: vi.fn(),
   updateVideoPack: vi.fn(),
@@ -24,18 +26,22 @@ import { Refusal } from "@/lib/errors/refusal";
 import { requireModuleContext } from "@/lib/services/module-access-service";
 import {
   addVideoPackChannel,
+  addVideoPackVideo,
   createVideoPack,
   deleteVideoPack,
   removeVideoPackChannel,
+  removeVideoPackVideo,
   subscribeToVideoPack,
   unsubscribeFromVideoPack,
   updateVideoPack,
 } from "@/lib/services/video-packs-service";
 
 import {
+  addPackVideoAction,
   addVideoChannelAction,
   createVideoPackAction,
   deleteVideoPackAction,
+  removePackVideoAction,
   removeVideoChannelAction,
   subscribeToVideoPackAction,
   unsubscribeFromVideoPackAction,
@@ -47,13 +53,17 @@ const REAL_USER = "00000000-0000-4000-8000-000000000001";
 const EFFECTIVE_USER = "00000000-0000-4000-8000-000000000002";
 const PACK = "11111111-1111-4111-8111-111111111111";
 const CHANNEL = "UCsBjURrPoezykLs9EqgamOA";
+const VIDEO = "dQw4w9WgXcQ";
+const VIDEO_LINK = `https://youtu.be/${VIDEO}`;
 const PAGE = "/portal/entertainment/videos";
 
 const services = [
   addVideoPackChannel,
+  addVideoPackVideo,
   createVideoPack,
   deleteVideoPack,
   removeVideoPackChannel,
+  removeVideoPackVideo,
   subscribeToVideoPack,
   unsubscribeFromVideoPack,
   updateVideoPack,
@@ -81,6 +91,8 @@ const validCalls: [string, () => Promise<{ success: boolean }>][] = [
   ["deleteVideoPackAction", () => deleteVideoPackAction(PACK)],
   ["addVideoChannelAction", () => addVideoChannelAction({ packId: PACK, channel: "@fireship" })],
   ["removeVideoChannelAction", () => removeVideoChannelAction({ packId: PACK, channelId: CHANNEL })],
+  ["addPackVideoAction", () => addPackVideoAction({ packId: PACK, video: VIDEO_LINK })],
+  ["removePackVideoAction", () => removePackVideoAction({ packId: PACK, videoId: VIDEO })],
   ["subscribeToVideoPackAction", () => subscribeToVideoPackAction(PACK)],
   ["unsubscribeFromVideoPackAction", () => unsubscribeFromVideoPackAction(PACK)],
 ];
@@ -112,6 +124,8 @@ describe("the videos module gate", () => {
     ["deleteVideoPackAction", () => deleteVideoPackAction("nope")],
     ["addVideoChannelAction", () => addVideoChannelAction({ packId: PACK, channel: "" })],
     ["removeVideoChannelAction", () => removeVideoChannelAction({ packId: PACK, channelId: "nope" })],
+    ["addPackVideoAction", () => addPackVideoAction({ packId: PACK, video: "" })],
+    ["removePackVideoAction", () => removePackVideoAction({ packId: PACK, videoId: "nope" })],
     ["subscribeToVideoPackAction", () => subscribeToVideoPackAction("nope")],
     ["unsubscribeFromVideoPackAction", () => unsubscribeFromVideoPackAction("nope")],
   ])("%s checks the gate before it reads its input", async (_name, call) => {
@@ -296,6 +310,103 @@ describe("removeVideoChannelAction", () => {
 
     expect(result.success).toBe(false);
     expectNothingDone();
+  });
+});
+
+describe("addPackVideoAction", () => {
+  it("adds the pasted video as the effective account and returns the title YouTube gave", async () => {
+    vi.mocked(addVideoPackVideo).mockResolvedValue({ title: "100 seconds of tests" });
+
+    const result = await addPackVideoAction({ packId: PACK, video: `  ${VIDEO_LINK}  ` });
+
+    expect(result).toEqual({ success: true, data: { title: "100 seconds of tests" } });
+    expect(addVideoPackVideo).toHaveBeenCalledTimes(1);
+    expect(addVideoPackVideo).toHaveBeenCalledWith(PACK, EFFECTIVE_USER, VIDEO_LINK);
+    expect(revalidatePath).toHaveBeenCalledWith(PAGE);
+  });
+
+  it("returns the schema's message when nothing was pasted", async () => {
+    await expect(addPackVideoAction({ packId: PACK, video: " " })).resolves.toEqual({
+      success: false,
+      error: "Paste the video's link",
+    });
+    expectNothingDone();
+  });
+
+  it("returns the schema's message for a link past 300 characters", async () => {
+    await expect(addPackVideoAction({ packId: PACK, video: VIDEO_LINK.padEnd(301, "x") })).resolves.toEqual({
+      success: false,
+      error: "That is too long for a video link",
+    });
+    expectNothingDone();
+  });
+
+  it("refuses a pack id that is not one before reaching the service", async () => {
+    const result = await addPackVideoAction({ packId: "nope", video: VIDEO_LINK });
+
+    expect(result.success).toBe(false);
+    expectNothingDone();
+  });
+
+  it.each([
+    "Pack not found",
+    "That video is already in this pack",
+    "YouTube has no public video there. Check the link.",
+  ])("hands on the service's refusal '%s' and does not revalidate", async (message) => {
+    vi.mocked(addVideoPackVideo).mockRejectedValue(new Refusal(message));
+
+    await expect(addPackVideoAction({ packId: PACK, video: VIDEO_LINK })).resolves.toEqual({
+      success: false,
+      error: message,
+    });
+    expect(revalidatePath).not.toHaveBeenCalled();
+  });
+
+  it("hides any other failure behind 'Action failed'", async () => {
+    const quiet = vi.spyOn(console, "error").mockImplementation(() => undefined);
+    vi.mocked(addVideoPackVideo).mockRejectedValue(new Error('violates "video_pack_videos_pack_id_fkey"'));
+
+    await expect(addPackVideoAction({ packId: PACK, video: VIDEO_LINK })).resolves.toEqual({
+      success: false,
+      error: "Action failed",
+    });
+    expect(revalidatePath).not.toHaveBeenCalled();
+    quiet.mockRestore();
+  });
+});
+
+describe("removePackVideoAction", () => {
+  it("removes the video as the effective account and revalidates the page", async () => {
+    await expect(removePackVideoAction({ packId: PACK, videoId: VIDEO })).resolves.toEqual({ success: true });
+
+    expect(removeVideoPackVideo).toHaveBeenCalledTimes(1);
+    expect(removeVideoPackVideo).toHaveBeenCalledWith(PACK, EFFECTIVE_USER, VIDEO);
+    expect(revalidatePath).toHaveBeenCalledWith(PAGE);
+  });
+
+  it("returns the schema's message for a video id that is not one", async () => {
+    await expect(removePackVideoAction({ packId: PACK, videoId: VIDEO_LINK })).resolves.toEqual({
+      success: false,
+      error: "Video not found",
+    });
+    expectNothingDone();
+  });
+
+  it("refuses a pack id that is not one before reaching the service", async () => {
+    const result = await removePackVideoAction({ packId: "nope", videoId: VIDEO });
+
+    expect(result.success).toBe(false);
+    expectNothingDone();
+  });
+
+  it("hands on the service's refusal of somebody else's pack", async () => {
+    vi.mocked(removeVideoPackVideo).mockRejectedValue(new Refusal("Pack not found"));
+
+    await expect(removePackVideoAction({ packId: PACK, videoId: VIDEO })).resolves.toEqual({
+      success: false,
+      error: "Pack not found",
+    });
+    expect(revalidatePath).not.toHaveBeenCalled();
   });
 });
 

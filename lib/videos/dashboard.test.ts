@@ -5,7 +5,7 @@ import type { Video } from "@/types/videos";
 import { dashboardVideos } from "./dashboard";
 
 function video(id: string, publishedAt: string, isShort = false): Video {
-  return { id, title: id, channelId: "UC", channelTitle: "Channel", publishedAt, thumbnailUrl: "", isShort, packIds: [] };
+  return { id, title: id, channelId: "UC", channelTitle: "Channel", publishedAt, thumbnailUrl: "", isShort, saved: false, packIds: [] };
 }
 
 describe("dashboardVideos", () => {

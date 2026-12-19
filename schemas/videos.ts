@@ -22,6 +22,19 @@ export const addVideoChannelSchema = z.object({
 });
 export type AddVideoChannelData = z.infer<typeof addVideoChannelSchema>;
 
+export const addPackVideoSchema = z.object({
+  packId: idSchema,
+  /** A video's address on YouTube, as the reader pasted it. */
+  video: z.string().trim().min(8, "Paste the video's link").max(300, "That is too long for a video link"),
+});
+export type AddPackVideoData = z.infer<typeof addPackVideoSchema>;
+
+export const removePackVideoSchema = z.object({
+  packId: idSchema,
+  videoId: z.string().regex(/^[\w-]{11}$/, "Video not found"),
+});
+export type RemovePackVideoData = z.infer<typeof removePackVideoSchema>;
+
 export const removeVideoChannelSchema = z.object({
   packId: idSchema,
   channelId: z.string().regex(/^UC[\w-]{22}$/, "Channel not found"),

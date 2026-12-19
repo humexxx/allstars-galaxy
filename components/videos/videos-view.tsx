@@ -96,7 +96,7 @@ export function VideosView({
           <>
             <PageHeader
               title="Videos"
-              description="A pack is a set of YouTube channels to follow together. Subscribe to one somebody shares, or make your own."
+              description="A pack is a set of YouTube channels, and single videos, to follow together. Subscribe to one somebody shares, or make your own."
               actions={<ThumbBar>{newPack}</ThumbBar>}
             />
             <div className="flex flex-col gap-8">
@@ -110,7 +110,7 @@ export function VideosView({
               variant="card"
               icon={MonitorPlay}
               title="Follow channels in packs"
-              description="A pack is a set of YouTube channels on one subject. Make one, add the channels, and their new videos show up here every day."
+              description="A pack is a set of YouTube channels on one subject. Make one, add the channels or single videos, and what is new shows up here every day."
               action={<ThumbBar>{newPack}</ThumbBar>}
             />
           </>

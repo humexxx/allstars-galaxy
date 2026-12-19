@@ -29,7 +29,7 @@ import { ChannelAvatar } from "./channel-avatar";
 import { PackDialog } from "./pack-dialog";
 
 const GRID = "grid gap-4 md:grid-cols-2 xl:grid-cols-3";
-/** A pack somebody else made shows this many channels before "Show all". */
+/** A list in a pack card (channels somebody else chose, single videos) shows this many rows before "Show all". */
 const PREVIEW = 4;
 
 type Props = { packs: VideoPack[]; discover: VideoPack[] };
@@ -125,9 +125,10 @@ function SavedVideoRow({ video, action }: { video: PackVideo; action?: React.Rea
           className="aspect-video w-16 shrink-0 rounded-md bg-foreground/10 object-cover"
         />
         <span className="flex min-w-0 flex-col">
-          <span className="truncate text-sm font-medium">{video.title}</span>
-          <span className="truncate text-xs text-muted-foreground">
-            {video.channelTitle} · Added {formatShortDay(video.addedAt, timeZone)}
+          <span className="line-clamp-2 text-sm font-medium wrap-anywhere">{video.title}</span>
+          <span className="flex min-w-0 gap-1 text-xs text-muted-foreground">
+            <span className="truncate">{video.channelTitle}</span>
+            <span className="shrink-0">· Added {formatShortDay(video.addedAt, timeZone)}</span>
           </span>
         </span>
         <span className="sr-only"> on YouTube (opens in a new tab)</span>
@@ -153,6 +154,7 @@ function RemoveSavedVideo({ pack, video }: { pack: VideoPack; video: PackVideo }
       title={<>Remove this video?</>}
       description={`“${video.title}” leaves “${pack.name}” for you and its subscribers. You can add it again.`}
       confirmLabel="Remove"
+      pendingLabel="Removing…"
       pending={removing}
       onConfirm={remove}
     >
@@ -164,14 +166,16 @@ function RemoveSavedVideo({ pack, video }: { pack: VideoPack; video: PackVideo }
 }
 
 function SavedVideos({ pack, removable }: { pack: VideoPack; removable?: boolean }): React.ReactElement | null {
+  const [all, setAll] = useState(false);
   if (pack.videos.length === 0) return null;
+  const shown = all ? pack.videos : pack.videos.slice(0, PREVIEW);
   return (
     <div className="flex flex-col gap-1">
       <Eyebrow asChild>
         <h4>Single videos</h4>
       </Eyebrow>
       <ul className="flex flex-col">
-        {pack.videos.map((video) => (
+        {shown.map((video) => (
           <SavedVideoRow
             key={video.videoId}
             video={video}
@@ -179,6 +183,11 @@ function SavedVideos({ pack, removable }: { pack: VideoPack; removable?: boolean
           />
         ))}
       </ul>
+      {shown.length < pack.videos.length && (
+        <Button variant="ghost" size="sm" className="self-start" onClick={() => setAll(true)}>
+          Show all {pack.videos.length} videos
+        </Button>
+      )}
     </div>
   );
 }
@@ -210,6 +219,7 @@ function RemoveChannel({ pack, channel }: { pack: VideoPack; channel: VideoChann
       title={<>Remove {channel.title}?</>}
       description={`Its videos leave “${pack.name}” for you and its subscribers. You can add it again.`}
       confirmLabel="Remove"
+      pendingLabel="Removing…"
       pending={removing}
       onConfirm={remove}
     >
@@ -384,10 +394,10 @@ function SharedPack({ pack }: { pack: VideoPack }): React.ReactElement {
         )}
         {hidden > 0 && (
           <Button variant="ghost" size="sm" className="self-start" onClick={() => setAll(true)}>
-            Show all {pack.channels.length}
+            Show all {pack.channels.length} channels
           </Button>
         )}
-        {(all || hidden === 0) && <SavedVideos pack={pack} />}
+        <SavedVideos pack={pack} />
       </CardContent>
     </Card>
   );

@@ -133,7 +133,11 @@ async function isShortOnYouTube(id: string, hint: boolean): Promise<boolean> {
       cache: "no-store",
     });
     if (response.status === 200) return true;
-    if (response.status >= 300 && response.status < 400) return false;
+    if (response.status >= 300 && response.status < 400) {
+      // On to `/watch` is the answer; a hop anywhere else (a consent page) says nothing.
+      const to = response.headers?.get("location");
+      return to && !to.includes("/watch") ? hint : false;
+    }
     return hint;
   } catch {
     return hint;

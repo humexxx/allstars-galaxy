@@ -1,5 +1,18 @@
 # Changelog
 
+## [0.36.0](https://github.com/humexxx/allstars-galaxy/compare/v0.35.0...v0.36.0) (2026-12-20)
+
+
+### Features
+
+* **integrations:** show the barbershop's past appointments, and open the catalog on All ([6247845](https://github.com/humexxx/allstars-galaxy/commit/62478450beb7f7ccc1136808031e782c39f00959))
+* **integrations:** show the barbershop's past appointments, and open the catalog on All ([ff29e62](https://github.com/humexxx/allstars-galaxy/commit/ff29e6275c877720e6e4de158b53738add3c64b7))
+
+
+### Bug Fixes
+
+* **integrations:** what the history's review found ([8f1761b](https://github.com/humexxx/allstars-galaxy/commit/8f1761b51e02e4366dd0702a580f8e844672df07))
+
 ## [0.35.0](https://github.com/humexxx/allstars-galaxy/compare/v0.34.0...v0.35.0) (2026-12-20)
 
 

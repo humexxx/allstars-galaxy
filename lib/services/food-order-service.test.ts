@@ -2,11 +2,16 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const selects: unknown[][] = [];
 const updates: unknown[] = [];
+const wheres: unknown[] = [];
 let claims: unknown[] = [{ id: "row-1" }];
 
 function chain(rows: unknown[]) {
   const c: Record<string, unknown> = {};
-  for (const m of ["from", "where", "orderBy"]) c[m] = vi.fn(() => c);
+  for (const m of ["from", "orderBy"]) c[m] = vi.fn(() => c);
+  c.where = vi.fn((w: unknown) => {
+    wheres.push(w);
+    return c;
+  });
   c.returning = vi.fn(() => Promise.resolve(claims));
   c.set = vi.fn((v: unknown) => {
     updates.push(v);
@@ -25,7 +30,7 @@ vi.mock("@/db", () => ({
 
 vi.mock("@/lib/integrations/papajohns-client", async (actual) => ({
   OrderUnconfirmed: (await actual<typeof import("@/lib/integrations/papajohns-client")>()).OrderUnconfirmed,
-  login: vi.fn(),
+  refreshSession: vi.fn(),
   getMe: vi.fn(),
   getAddresses: vi.fn(),
   getDeliveryStore: vi.fn(),
@@ -34,9 +39,12 @@ vi.mock("@/lib/integrations/papajohns-client", async (actual) => ({
   placeOrder: vi.fn(),
 }));
 
+import { PgDialect } from "drizzle-orm/pg-core";
+import type { SQL } from "drizzle-orm";
+
 import * as pj from "@/lib/integrations/papajohns-client";
 import { Refusal } from "@/lib/errors/refusal";
-import { sealSecret } from "@/lib/integrations/secret-box";
+import { openSecret, sealSecret } from "@/lib/integrations/secret-box";
 
 import { getFoodOrderSetup, placeFoodOrder, quoteFoodOrder, readSettings, saveFoodOrderSettings } from "./food-order-service";
 
@@ -70,7 +78,7 @@ function row(settings: unknown = { addressId: 7, lines: LINES, payment: "cash" }
     userId: USER,
     integrationKey: KEY,
     accountEmail: "j@example.com",
-    credentialsSealed: sealSecret("pw"),
+    credentialsSealed: sealSecret(JSON.stringify({ refreshToken: "rt", username: "user-123" })),
     lastBookedAt,
     settings,
     createdAt: new Date(),
@@ -80,7 +88,7 @@ function row(settings: unknown = { addressId: 7, lines: LINES, payment: "cash" }
 
 beforeEach(() => {
   vi.stubEnv("INTEGRATIONS_ENCRYPTION_KEY", Buffer.alloc(32, 7).toString("base64"));
-  vi.mocked(pj.login).mockResolvedValue({ idToken: "t", email: "j@example.com" });
+  vi.mocked(pj.refreshSession).mockResolvedValue({ session: { idToken: "t", email: "j@example.com" }, refreshToken: null });
   vi.mocked(pj.getAddresses).mockResolvedValue([ADDRESS]);
   vi.mocked(pj.getDeliveryStore).mockResolvedValue(STORE);
   vi.mocked(pj.getMenu).mockResolvedValue([]);
@@ -92,6 +100,7 @@ beforeEach(() => {
 afterEach(() => {
   selects.length = 0;
   updates.length = 0;
+  wheres.length = 0;
   claims = [{ id: "row-1" }];
   vi.clearAllMocks();
   vi.unstubAllEnvs();
@@ -107,10 +116,10 @@ describe("readSettings", () => {
 });
 
 describe("getFoodOrderSetup", () => {
-  it("signs in with the sealed password and reads the menu of the store that delivers to the saved address", async () => {
+  it("renews the stored sign-in and reads the menu of the store that delivers to the saved address", async () => {
     selects.push([row()]);
     const setup = await getFoodOrderSetup(USER, KEY);
-    expect(pj.login).toHaveBeenCalledWith("6qhatnjrkft514c5kl21mldt0s", "j@example.com", "pw");
+    expect(pj.refreshSession).toHaveBeenCalledWith("6qhatnjrkft514c5kl21mldt0s", "rt", "j@example.com");
     expect(pj.getMenu).toHaveBeenCalledWith("https://api.papajohns.cr", 14);
     expect(setup.addresses).toEqual([{ id: 7, label: "Casa", textAddress: "Calle 1, Heredia" }]);
     expect(setup.store).toEqual({ name: "Heredia", open: true, waitMinutes: 30, cash: true, card: false });
@@ -163,12 +172,43 @@ describe("quoteFoodOrder", () => {
   });
 });
 
+describe("a rotated sign-in", () => {
+  it("keeps the new refresh token, sealed, for the next time", async () => {
+    selects.push([row()]);
+    vi.mocked(pj.refreshSession).mockResolvedValueOnce({ session: { idToken: "t", email: "j@example.com" }, refreshToken: "rt2" });
+    await getFoodOrderSetup(USER, KEY);
+    const sealed = (updates.find((u) => "credentialsSealed" in (u as object)) as { credentialsSealed: string }).credentialsSealed;
+    expect(JSON.parse(openSecret(sealed))).toEqual({ refreshToken: "rt2", username: "user-123" });
+  });
+
+  it("writes it only over the sign-in it read, so a disconnect meanwhile is not undone", async () => {
+    const read = row();
+    selects.push([read]);
+    vi.mocked(pj.refreshSession).mockResolvedValueOnce({ session: { idToken: "t", email: "j@example.com" }, refreshToken: "rt2" });
+    await getFoodOrderSetup(USER, KEY);
+    const update = updates.findIndex((u) => "credentialsSealed" in (u as object));
+    // The select that read the row has its own where; the update's is the last one.
+    const { sql, params } = new PgDialect().sqlToQuery(wheres.at(-1) as SQL);
+    expect(update).toBeGreaterThanOrEqual(0);
+    expect(sql).toContain('"credentials_sealed" = $2');
+    expect(params).toEqual(["row-1", read.credentialsSealed]);
+  });
+});
+
+describe("a row from before the emailed code", () => {
+  it("asks the owner to connect again instead of sending a password that no longer exists", async () => {
+    selects.push([{ ...row(), credentialsSealed: sealSecret("an-old-password") }]);
+    await expect(getFoodOrderSetup(USER, KEY)).rejects.toThrow(/Connect your account again/);
+    expect(pj.refreshSession).not.toHaveBeenCalled();
+  });
+});
+
 describe("placeFoodOrder", () => {
   const NOW = new Date("2026-12-11T21:00:00Z");
 
   it("is switched off unless the server opts in, and then sends nothing", async () => {
     await expect(placeFoodOrder(USER, { key: KEY, expectedTotal: 10880 }, NOW)).rejects.toThrow(/switched off/);
-    expect(pj.login).not.toHaveBeenCalled();
+    expect(pj.refreshSession).not.toHaveBeenCalled();
     expect(pj.placeOrder).not.toHaveBeenCalled();
   });
 

@@ -20,14 +20,17 @@ import {
   upcomingAppointmentSchema,
   type BookAppointmentData,
   type BookingDayData,
+  type ConfirmIntegrationCodeData,
   type ConnectIntegrationData,
   type ForgetAppointmentData,
+  type RequestIntegrationCodeData,
 } from "@/schemas/integrations";
 import type {
   BookingConfirmation,
   BookingDay,
   BookingServiceOption,
   BookingSlot,
+  ConfirmCodeResult,
   PastAppointment,
   UpcomingAppointment,
   UserIntegration,
@@ -150,8 +153,8 @@ export async function connectIntegration(userId: string, data: ConnectIntegratio
   if (!isEncryptionConfigured()) {
     throw new Refusal("Credential storage is not set up on this server (INTEGRATIONS_ENCRYPTION_KEY)");
   }
-  if (def.provider.kind === "bewe-booking") await bewe.login(def.provider.centerId, data.email, data.password);
-  else await papajohns.login(def.provider.cognitoClientId, data.email, data.password);
+  if (def.provider.kind !== "bewe-booking") throw new Refusal(`${def.name} signs in with a code sent to your email, not a password`);
+  await bewe.login(def.provider.centerId, data.email, data.password);
   const sealed = sealSecret(data.password);
   const [connected] = await db
     .insert(userIntegrations)
@@ -163,6 +166,100 @@ export async function connectIntegration(userId: string, data: ConnectIntegratio
     .returning();
   if (!connected) throw new Error("Integration row missing after connect");
   return toUserIntegration(connected);
+}
+
+type PapaJohnsProvider = Extract<IntegrationDefinition["provider"], { kind: "papajohns-order" }>;
+
+function codeProvider(key: IntegrationKey): PapaJohnsProvider {
+  const { provider } = definition(key);
+  if (provider.kind !== "papajohns-order") throw new Refusal("This integration signs in with a password");
+  return provider;
+}
+
+/** How long a requested code may still be confirmed; the provider's own limit is shorter. */
+const CODE_WINDOW_MS = 15 * 60_000;
+
+/** What is kept, sealed, of a Papa John's sign-in: there is no password to keep. */
+export type StoredSignIn = { refreshToken: string; username: string };
+
+/** The stored sign-in out of what `openCredentials` opened, or null when it is not one. */
+export function readStoredSignIn(opened: string): StoredSignIn | null {
+  try {
+    const v: unknown = JSON.parse(opened);
+    if (!v || typeof v !== "object") return null;
+    const { refreshToken, username } = v as Record<string, unknown>;
+    return typeof refreshToken === "string" && refreshToken && typeof username === "string" ? { refreshToken, username } : null;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * First half of connecting an account that has no password: the provider
+ * emails a code. What comes back is the challenge, sealed, for the browser to
+ * hand to `confirmIntegrationCode` with the code; it names the account it
+ * was asked for, so it cannot finish a sign-in for another one.
+ */
+export async function requestIntegrationCode(
+  userId: string,
+  data: RequestIntegrationCodeData,
+  now: Date = new Date()
+): Promise<{ challenge: string }> {
+  const provider = codeProvider(data.key);
+  if (!isEncryptionConfigured()) {
+    throw new Refusal("Credential storage is not set up on this server (INTEGRATIONS_ENCRYPTION_KEY)");
+  }
+  // Lower-cased, as the site sends it: every later call carries it in a header.
+  const email = data.email.trim().toLowerCase();
+  const { username, session } = await papajohns.requestCode(provider.apiBase, provider.cognitoClientId, email);
+  return {
+    challenge: sealSecret(JSON.stringify({ userId, key: data.key, email, username, session, at: now.getTime() })),
+  };
+}
+
+/** Second half: the code. Stores the sign-in it earns, sealed, and the email it belongs to. */
+export async function confirmIntegrationCode(
+  userId: string,
+  data: ConfirmIntegrationCodeData,
+  now: Date = new Date()
+): Promise<ConfirmCodeResult> {
+  const provider = codeProvider(data.key);
+  const stale = new Refusal("That code request is no longer valid. Ask for a new code");
+  let asked: Record<string, unknown>;
+  try {
+    asked = JSON.parse(openSecret(data.challenge)) as Record<string, unknown>;
+  } catch {
+    throw stale;
+  }
+  const { email, username, session, at } = asked;
+  if (
+    asked.userId !== userId ||
+    asked.key !== data.key ||
+    typeof email !== "string" ||
+    typeof username !== "string" ||
+    typeof session !== "string" ||
+    typeof at !== "number" ||
+    now.getTime() - at > CODE_WINDOW_MS
+  ) {
+    throw stale;
+  }
+  const signIn = await papajohns.confirmCode(provider.cognitoClientId, { username, session }, email, data.code);
+  if (!signIn.ok) {
+    // Same request, same clock: a retry never stretches the window.
+    return { status: "wrong-code", challenge: sealSecret(JSON.stringify({ ...asked, session: signIn.retry.session })) };
+  }
+  const stored: StoredSignIn = { refreshToken: signIn.refreshToken, username };
+  const sealed = sealSecret(JSON.stringify(stored));
+  const [connected] = await db
+    .insert(userIntegrations)
+    .values({ userId, integrationKey: data.key, accountEmail: email, credentialsSealed: sealed })
+    .onConflictDoUpdate({
+      target: [userIntegrations.userId, userIntegrations.integrationKey],
+      set: { accountEmail: email, credentialsSealed: sealed, updatedAt: now },
+    })
+    .returning();
+  if (!connected) throw new Error("Integration row missing after connect");
+  return { status: "connected", integration: toUserIntegration(connected) };
 }
 
 /** Forgets the credential; the integration stays added. */

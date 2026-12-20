@@ -7,7 +7,10 @@ import { Refusal } from "@/lib/errors/refusal";
  * are the calls its own web app makes (read from its bundle, December 2026),
  * so a change on their side shows up here as a `PapaJohnsError`.
  *
- *   Cognito InitiateAuth USER_PASSWORD_AUTH          email + password → IdToken
+ *   POST /v1/users/sign_in { email }                  the account's username
+ *   Cognito InitiateAuth CUSTOM_AUTH                  emails a code → Session
+ *   Cognito RespondToAuthChallenge (the code)         → IdToken, RefreshToken
+ *   Cognito InitiateAuth REFRESH_TOKEN_AUTH           a new IdToken, no code
  *   GET  /v1/users/me                                 name, email, phone   (Bearer IdToken)
  *   GET  /v1/addresses                                the account's saved addresses
  *   GET  /v1/stores/delivery?latitude&longitude&…     the store that delivers there
@@ -141,33 +144,103 @@ function authed(session: PapaJohnsSession): HeadersInit {
   return { Authorization: `Bearer ${session.idToken}`, "X-USER-EMAIL": session.email };
 }
 
-/** Signs the account in. A wrong email or password is a `Refusal` the user reads. */
-export async function login(clientId: string, email: string, password: string): Promise<PapaJohnsSession> {
-  const username = email.trim().toLowerCase();
+async function cognito(target: string, payload: Raw): Promise<{ status: number; body: Raw | null; type: string }> {
   const r = await call(process.env.PAPAJOHNS_COGNITO_URL || COGNITO, {
     method: "POST",
     headers: {
       "Content-Type": "application/x-amz-json-1.1",
-      "X-Amz-Target": "AWSCognitoIdentityProviderService.InitiateAuth",
+      "X-Amz-Target": `AWSCognitoIdentityProviderService.${target}`,
     },
-    body: JSON.stringify({
-      AuthFlow: "USER_PASSWORD_AUTH",
-      ClientId: clientId,
-      AuthParameters: { USERNAME: username, PASSWORD: password },
-    }),
+    body: JSON.stringify(payload),
   });
   const body = obj(r.body);
-  const type = str(body?.__type);
-  if (/NotAuthorized|UserNotFound|PasswordResetRequired|UserNotConfirmed/.test(type)) {
-    throw new Refusal("Papa John's did not accept that email and password");
+  return { status: r.status, body, type: str(body?.__type) };
+}
+
+/** A code on its way to the account's email: what `confirmCode` needs to finish the sign-in. */
+export type PapaJohnsChallenge = { username: string; session: string };
+
+/** What a finished sign-in leaves: a session to use now and the token that renews it. */
+export type PapaJohnsSignIn = { session: PapaJohnsSession; refreshToken: string };
+
+/**
+ * The site has no passwords: an account signs in with a code emailed to it.
+ * This is its first step, both halves of it: the API names the account behind
+ * the email, then Cognito starts the challenge that sends the code.
+ */
+export async function requestCode(apiBase: string, clientId: string, email: string): Promise<PapaJohnsChallenge> {
+  const address = email.trim().toLowerCase();
+  const r = await call(`${base(apiBase)}/v1/users/sign_in`, { method: "POST", body: JSON.stringify({ email: address }) });
+  if (r.status === 404 || r.status === 422) throw new Refusal("Papa John's has no account with that email");
+  const raw = obj(ok(r, "sign-in")) ?? {};
+  const username = str(raw.username) || str(obj(raw.user)?.username) || str(obj(raw.data)?.username);
+  if (!username) throw new PapaJohnsError("Papa John's sign-in answered without an account");
+
+  const c = await cognito("InitiateAuth", { AuthFlow: "CUSTOM_AUTH", ClientId: clientId, AuthParameters: { USERNAME: username } });
+  if (/UserNotFound|NotAuthorized|UserNotConfirmed/.test(c.type)) throw new Refusal("Papa John's has no account with that email");
+  const session = str(c.body?.Session);
+  if (c.status !== 200 || str(c.body?.ChallengeName) !== "CUSTOM_CHALLENGE" || !session) {
+    throw new PapaJohnsError(`Papa John's did not send a code (${c.status} ${c.type})`.trim());
   }
-  if (r.status !== 200 || !body) throw new PapaJohnsError(`Papa John's sign-in answered ${r.status} ${type}`.trim());
-  if (body.ChallengeName) {
-    throw new Refusal(`Papa John's asks this account for an extra step (${str(body.ChallengeName)}). Sign in once on papajohns.cr, then connect again`);
+  return { username, session };
+}
+
+/**
+ * The second step: the emailed code. A wrong code with tries left comes back
+ * as `retry`, with the session Cognito moved on to, the way the site lets the
+ * code be typed again. Out of tries, or an expired code, is a `Refusal`.
+ */
+export async function confirmCode(
+  clientId: string,
+  challenge: PapaJohnsChallenge,
+  email: string,
+  code: string
+): Promise<({ ok: true } & PapaJohnsSignIn) | { ok: false; retry: PapaJohnsChallenge }> {
+  const c = await cognito("RespondToAuthChallenge", {
+    ChallengeName: "CUSTOM_CHALLENGE",
+    ClientId: clientId,
+    Session: challenge.session,
+    ChallengeResponses: { USERNAME: challenge.username, ANSWER: code },
+  });
+  const next = str(c.body?.Session);
+  if (c.status === 200 && str(c.body?.ChallengeName) === "CUSTOM_CHALLENGE" && next) {
+    return { ok: false, retry: { username: challenge.username, session: next } };
   }
-  const idToken = str(obj(body.AuthenticationResult)?.IdToken);
-  if (!idToken) throw new PapaJohnsError("Papa John's sign-in answered without a token");
-  return { idToken, email: username };
+  if (/NotAuthorized|CodeMismatch|ExpiredCode|InvalidParameter/.test(c.type) || c.body?.ChallengeName) {
+    throw new Refusal("Papa John's did not accept that code. Ask for a new one");
+  }
+  const result = obj(c.body?.AuthenticationResult);
+  const idToken = str(result?.IdToken);
+  const refreshToken = str(result?.RefreshToken);
+  if (c.status !== 200 || !idToken || !refreshToken) {
+    throw new PapaJohnsError(`Papa John's sign-in answered ${c.status} ${c.type} without a session`.replace(/\s+/g, " "));
+  }
+  return { ok: true, session: { idToken, email: email.trim().toLowerCase() }, refreshToken };
+}
+
+/**
+ * A session from the token a sign-in left, with no code asked. The token
+ * lasts as long as Papa John's set it to; once it is refused the owner signs
+ * in again. A new refresh token in the answer replaces the stored one.
+ */
+export async function refreshSession(
+  clientId: string,
+  refreshToken: string,
+  email: string
+): Promise<{ session: PapaJohnsSession; refreshToken: string | null }> {
+  const c = await cognito("InitiateAuth", {
+    AuthFlow: "REFRESH_TOKEN_AUTH",
+    ClientId: clientId,
+    AuthParameters: { REFRESH_TOKEN: refreshToken },
+  });
+  if (/NotAuthorized|UserNotFound/.test(c.type)) {
+    throw new Refusal("Your Papa John's sign-in has expired. Connect your account again");
+  }
+  const idToken = str(obj(c.body?.AuthenticationResult)?.IdToken);
+  if (c.status !== 200 || !idToken) throw new PapaJohnsError(`Papa John's sign-in answered ${c.status} ${c.type}`.trim());
+  // A pool that rotates its tokens answers with a new one and stops taking the old.
+  const rotated = str(obj(c.body?.AuthenticationResult)?.RefreshToken);
+  return { session: { idToken, email: email.trim().toLowerCase() }, refreshToken: rotated && rotated !== refreshToken ? rotated : null };
 }
 
 export type PapaJohnsUser = { name: string; email: string; phone: string };

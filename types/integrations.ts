@@ -41,6 +41,11 @@ export type PastAppointment = {
   cancelled: "by-you" | "late" | "by-shop" | null;
 };
 
+/** A code confirmed: connected, or wrong with tries left (a new sealed challenge to answer). */
+export type ConfirmCodeResult =
+  | { status: "connected"; integration: UserIntegration }
+  | { status: "wrong-code"; challenge: string };
+
 export type BookingServiceOption = {
   id: string;
   name: string;

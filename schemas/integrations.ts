@@ -16,6 +16,25 @@ export const connectIntegrationSchema = z.object({
 });
 export type ConnectIntegrationData = z.infer<typeof connectIntegrationSchema>;
 
+/** A provider that signs in with a code sent to the account's email, not a password. */
+export const requestIntegrationCodeSchema = z.object({
+  key: integrationKeySchema,
+  email: z.email("Enter the email of your account").max(320),
+});
+export type RequestIntegrationCodeData = z.infer<typeof requestIntegrationCodeSchema>;
+
+export const confirmIntegrationCodeSchema = z.object({
+  key: integrationKeySchema,
+  code: z
+    .string()
+    .transform((v) => v.replace(/\s+/g, ""))
+    .pipe(z.string().regex(/^[A-Za-z0-9]{4,10}$/, "Enter the code from the email")),
+  /** What `requestIntegrationCode` handed back, sealed: opaque to the browser. */
+  challenge: z.string().min(1).max(8000),
+});
+export type ConfirmIntegrationCodeInput = z.input<typeof confirmIntegrationCodeSchema>;
+export type ConfirmIntegrationCodeData = z.infer<typeof confirmIntegrationCodeSchema>;
+
 export const bookingHoursSchema = z.object({
   key: integrationKeySchema,
   serviceId: providerIdSchema,

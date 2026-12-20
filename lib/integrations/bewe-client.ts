@@ -39,7 +39,8 @@ export type BeweService = {
   description: string;
 };
 
-export type BeweEmployee = { id: string; name: string };
+/** `id` is the RESOURCE id the hours call takes; `employeeId` is the one a booking names. */
+export type BeweEmployee = { id: string; employeeId: string; name: string };
 
 export type BeweSlot = { hour: string; price: number; discountReasons: unknown[] };
 
@@ -96,6 +97,8 @@ function ok<T>(r: { status: number; body: T | null }, what: string): T {
 }
 
 const str = (v: unknown): string => (typeof v === "string" ? v : "");
+const obj = (v: unknown): Record<string, unknown> | null =>
+  v && typeof v === "object" && !Array.isArray(v) ? (v as Record<string, unknown>) : null;
 const num = (v: unknown): number => (typeof v === "number" && Number.isFinite(v) ? v : 0);
 
 type RawTreatment = {
@@ -127,10 +130,12 @@ export async function getServices(centerId: string): Promise<BeweService[]> {
 
 export async function getEmployees(serviceId: string): Promise<BeweEmployee[]> {
   const rows = ok(
-    await call<{ name?: string; idResource?: string }[]>(url(`/treatments/${serviceId}/employees`, { withResource: "true" })),
+    await call<{ id?: string; name?: string; idResource?: string }[]>(
+      url(`/treatments/${serviceId}/employees`, { withResource: "true" })
+    ),
     "employees"
   );
-  return rows.flatMap((e) => (e.idResource ? [{ id: e.idResource, name: str(e.name) }] : []));
+  return rows.flatMap((e) => (e.idResource ? [{ id: e.idResource, employeeId: str(e.id), name: str(e.name) }] : []));
 }
 
 export async function getHours(params: {
@@ -245,6 +250,11 @@ export type BeweBooking = {
   /** "14:30", the shop's local time. */
   hour: string;
   services: string[];
+  /** The services' ids, which list the barbers that `employeeId` is one of. */
+  serviceIds: string[];
+  /** The barber's EMPLOYEE id when one was chosen; a booking for "any barber" names none. */
+  employeeId: string | null;
+  /** The barber's name, when the booking carries it (BEWE's answer does not, so far). */
   employee: string | null;
   /** BEWE's own word: `confirmed`, `charged`, `res_client`, `res_client_rejected`, `res_rejected`, `res_late_cancel`, `deleted`… */
   state: string;
@@ -257,9 +267,9 @@ function nameOf(value: unknown): string {
 /**
  * The client's bookings at this shop, as its widget's "Mis reservas" asks for
  * them. The widget shows a day, an hour, the services and a state, and those
- * fields are read the way it reads them; it never shows who the barber was,
- * so that name is looked for where BEWE usually nests one and is null when
- * none is there. Classes and events (`bookingType` other than `work`) are
+ * fields are read the way it reads them. A booking names its barber only by
+ * id (`idEmployee`, a string; absent when it was for any barber, which BEWE
+ * also tags `no-employee`), so the name comes from `getEmployees`. Classes and events (`bookingType` other than `work`) are
  * not appointments and are left out.
  */
 export async function getBookings(centerId: string, session: BeweSession): Promise<BeweBooking[]> {
@@ -285,8 +295,12 @@ export async function getBookings(centerId: string, session: BeweSession): Promi
         day: at.toISOString().slice(0, 10),
         hour: `${hour[1].padStart(2, "0")}:${hour[2]}`,
         services: treatments.map(nameOf).filter(Boolean),
-        employee:
-          nameOf(b.idEmployee) || nameOf(b.employee) || nameOf(b.idResource) || nameOf(b.resource) || str(b.employeeName).trim() || null,
+        serviceIds: treatments.flatMap((t) => {
+          const id = t && typeof t === "object" ? str((t as { _id?: unknown })._id) : "";
+          return id ? [id] : [];
+        }),
+        employeeId: str(b.idEmployee) || str(obj(b.idEmployee)?._id) || null,
+        employee: nameOf(b.idEmployee) || null,
         state: str(b.state),
       },
     ];

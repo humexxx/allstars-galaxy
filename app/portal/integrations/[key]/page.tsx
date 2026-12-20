@@ -8,6 +8,7 @@ import { AccountConnection } from "@/components/integrations/account-connection"
 import { AddIntegrationButton } from "@/components/integrations/add-integration-button";
 import { BarbershopBooking } from "@/components/integrations/barbershop-booking";
 import { FoodOrder } from "@/components/integrations/food-order";
+import { BarbershopTabs } from "@/components/integrations/barbershop-tabs";
 import { PastAppointments, PastAppointmentsSkeleton } from "@/components/integrations/past-appointments";
 import { UpcomingAppointments } from "@/components/integrations/upcoming-appointments";
 import { BookingCardSkeleton, FoodOrderCardSkeleton } from "@/components/integrations/integration-skeletons";
@@ -74,29 +75,36 @@ export default async function IntegrationPage({ params }: Params): Promise<React
       {header}
       <div className="grid grid-cols-1 gap-6 xl:grid-cols-3">
         <div className="flex flex-col gap-6 xl:col-span-2">
-          <UpcomingAppointments
-            integrationKey={key}
-            appointments={integration.upcoming}
-            readOnly={ctx.isImpersonating}
-          />
-          {/* The provider answers slowly; the header and the account card do not wait for it. */}
-          <Suspense fallback={food ? <FoodOrderCardSkeleton /> : <BookingCardSkeleton />}>
-            {food ? (
+          {food ? (
+            <Suspense fallback={<FoodOrderCardSkeleton />}>
               <FoodOrderPanel
                 userId={ctx.effectiveUserId}
                 integrationKey={key}
                 connected={integration.connected}
                 impersonating={ctx.isImpersonating}
               />
-            ) : (
-              <BookingPanel integrationKey={key} connected={integration.connected} />
-            )}
-          </Suspense>
-          {/* Read with the owner's own sign-in, so never for an admin looking at the account. */}
-          {!food && integration.connected && !ctx.isImpersonating && (
-            <Suspense fallback={<PastAppointmentsSkeleton />}>
-              <PastAppointmentsPanel userId={ctx.effectiveUserId} integrationKey={key} />
             </Suspense>
+          ) : (
+            <BarbershopTabs
+              // Read with the owner's own sign-in, so never for an admin looking at the account.
+              history={
+                integration.connected && !ctx.isImpersonating ? (
+                  <Suspense fallback={<PastAppointmentsSkeleton />}>
+                    <PastAppointmentsPanel userId={ctx.effectiveUserId} integrationKey={key} />
+                  </Suspense>
+                ) : null
+              }
+            >
+              <UpcomingAppointments
+                integrationKey={key}
+                appointments={integration.upcoming}
+                readOnly={ctx.isImpersonating}
+              />
+              {/* The shop answers slowly; the header and the account card do not wait for it. */}
+              <Suspense fallback={<BookingCardSkeleton />}>
+                <BookingPanel integrationKey={key} connected={integration.connected} />
+              </Suspense>
+            </BarbershopTabs>
           )}
         </div>
         {/* Not connected yet: on a phone the sign-in comes before the form it unlocks. */}
@@ -171,7 +179,7 @@ async function PastAppointmentsPanel({
     if (err instanceof Refusal) problem = err.message;
     else console.error("[integrations] past appointments unavailable:", err);
   }
-  return <PastAppointments appointments={appointments} problem={problem} />;
+  return <PastAppointments appointments={appointments} today={bookingWindow(integrationKey).first} problem={problem} />;
 }
 
 async function BookingPanel({

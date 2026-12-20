@@ -202,8 +202,8 @@ describe("getBookingDay", () => {
 
   it("asks the shop in its own offset, once for the day and once per barber", async () => {
     vi.mocked(bewe.getEmployees).mockResolvedValueOnce([
-      { id: BARBER, name: "1-CARLOS" },
-      { id: OTHER, name: "2-LUIS" },
+      { id: BARBER, employeeId: "emp-barber", name: "1-CARLOS" },
+      { id: OTHER, employeeId: "emp-other", name: "2-LUIS" },
     ]);
     vi.mocked(bewe.getHours).mockImplementation(async ({ employeeId }) =>
       employeeId === BARBER ? hours("09:00") : employeeId === OTHER ? hours() : hours("09:00", "09:15")
@@ -219,7 +219,7 @@ describe("getBookingDay", () => {
   });
 
   it("does not ask about each barber on a day with nothing open", async () => {
-    vi.mocked(bewe.getEmployees).mockResolvedValueOnce([{ id: BARBER, name: "1-CARLOS" }]);
+    vi.mocked(bewe.getEmployees).mockResolvedValueOnce([{ id: BARBER, employeeId: "emp-barber", name: "1-CARLOS" }]);
     vi.mocked(bewe.getHours).mockResolvedValueOnce(hours());
     const day = await getBookingDay({ key: KEY, serviceId: SERVICE, day: "2026-12-14" }, NOW);
     expect(bewe.getHours).toHaveBeenCalledTimes(1);
@@ -227,7 +227,7 @@ describe("getBookingDay", () => {
   });
 
   it("reads a barber whose answer failed as not free", async () => {
-    vi.mocked(bewe.getEmployees).mockResolvedValueOnce([{ id: BARBER, name: "1-CARLOS" }]);
+    vi.mocked(bewe.getEmployees).mockResolvedValueOnce([{ id: BARBER, employeeId: "emp-barber", name: "1-CARLOS" }]);
     vi.mocked(bewe.getHours).mockImplementation(async ({ employeeId }) => {
       if (employeeId) throw new Error("timeout");
       return hours("09:00");
@@ -292,7 +292,7 @@ describe("bookAppointment", () => {
     vi.mocked(bewe.getServices).mockResolvedValueOnce([
       { id: SERVICE, name: "CORTE DE CABELLO", category: "X", minutes: 30, price: 7700, description: "" },
     ]);
-    vi.mocked(bewe.getEmployees).mockResolvedValueOnce([{ id: BARBER, name: "1-CARLOS" }]);
+    vi.mocked(bewe.getEmployees).mockResolvedValueOnce([{ id: BARBER, employeeId: "emp-barber", name: "1-CARLOS" }]);
     vi.mocked(bewe.getHours).mockResolvedValueOnce({
       day: "2026-12-14",
       slots: hours.map((hour) => ({ hour, price: 7000, discountReasons: ["promo"] })),
@@ -428,6 +428,8 @@ describe("getPastAppointments", () => {
     day: "2026-11-10",
     hour: "10:00",
     services: ["CORTE"],
+    serviceIds: ["svc-corte"],
+    employeeId: null,
     employee: null,
     state: "charged",
     ...over,
@@ -447,7 +449,42 @@ describe("getPastAppointments", () => {
     expect(bewe.login).toHaveBeenCalledWith(CENTER, "j@example.com", "pw");
     expect(bewe.getBookings).toHaveBeenCalledWith(CENTER, expect.objectContaining({ token: "t" }));
     expect(past.map((p) => p.id)).toEqual(["recent", "old"]);
-    expect(past[0]).toEqual({ id: "recent", day: "2026-11-28", hour: "10:00", services: ["CORTE"], barber: "1-CARLOS", cancelled: null });
+    expect(past[0]).toEqual({
+      id: "recent",
+      day: "2026-11-28",
+      hour: "10:00",
+      services: ["CORTE"],
+      barber: "1-CARLOS",
+      anyBarber: false,
+      cancelled: null,
+    });
+  });
+
+  it("names the chosen barber from the shop's list for the booked service, and marks any-barber visits", async () => {
+    connected();
+    vi.mocked(bewe.getBookings).mockResolvedValueOnce([
+      booking({ id: "chosen", day: "2026-11-28", employeeId: "emp-carlos" }),
+      booking({ id: "left", day: "2026-11-20", employeeId: "emp-gone" }),
+      booking({ id: "any", day: "2026-11-10" }),
+    ]);
+    vi.mocked(bewe.getEmployees).mockResolvedValueOnce([{ id: "res-1", employeeId: "emp-carlos", name: "1-CARLOS" }]);
+
+    const past = await getPastAppointments(USER, KEY, NOW);
+
+    expect(bewe.getEmployees).toHaveBeenCalledTimes(1);
+    expect(bewe.getEmployees).toHaveBeenCalledWith("svc-corte");
+    expect(past.map((p) => [p.id, p.barber, p.anyBarber])).toEqual([
+      ["chosen", "1-CARLOS", false],
+      ["left", null, false],
+      ["any", null, true],
+    ]);
+  });
+
+  it("keeps the history when the barber list fails, only without names", async () => {
+    connected();
+    vi.mocked(bewe.getBookings).mockResolvedValueOnce([booking({ id: "chosen", employeeId: "emp-carlos" })]);
+    vi.mocked(bewe.getEmployees).mockRejectedValueOnce(new Error("down"));
+    expect((await getPastAppointments(USER, KEY, NOW)).map((p) => p.barber)).toEqual([null]);
   });
 
   it("keeps today out, whatever the hour: it is still shown as upcoming until the day passes", async () => {

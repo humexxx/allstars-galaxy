@@ -302,7 +302,8 @@ export async function getBookingDay(data: BookingDayData, now: Date = new Date()
       .getHours({ serviceId: data.serviceId, employeeId, day: data.day, timezoneOffset: provider.timezoneOffset })
       .then((hours) => hours.slots.map(({ hour, price }) => ({ hour, price })));
 
-  const [slots, employees] = await Promise.all([ask(null), bewe.getEmployees(data.serviceId)]);
+  const [slots, listed] = await Promise.all([ask(null), bewe.getEmployees(data.serviceId)]);
+  const employees = listed.map(({ id, name }) => ({ id, name }));
   if (slots.length === 0) return { slots, barbers: employees.map((e) => ({ ...e, slots: [] })) };
   const barbers = await Promise.all(
     employees.map(async (e) => ({ ...e, slots: await ask(e.id).catch((): BookingSlot[] => []) }))
@@ -337,20 +338,35 @@ export async function getPastAppointments(
   const bookings = await bewe.getBookings(provider.centerId, session);
 
   const today = bookingWindow(key, now).first;
-  return bookings
+  const past = bookings
     .filter((b) => b.state !== "deleted")
     .map((b) => ({ ...b, cancelled: CANCELLED[b.state] ?? null }))
     .filter((b) => b.day < today)
     .sort((a, b) => `${b.day} ${b.hour}`.localeCompare(`${a.day} ${a.hour}`))
-    .slice(0, HISTORY_LIMIT)
-    .map((b, index) => ({
-      id: b.id || `${b.day} ${b.hour} ${index}`,
-      day: b.day,
-      hour: b.hour,
-      services: b.services,
-      barber: b.employee,
-      cancelled: b.cancelled,
-    }));
+    .slice(0, HISTORY_LIMIT);
+
+  const names = await barberNames(past.filter((b) => b.employeeId && !b.employee));
+  return past.map((b, index) => ({
+    id: b.id || `${b.day} ${b.hour} ${index}`,
+    day: b.day,
+    hour: b.hour,
+    services: b.services,
+    barber: b.employee ?? (b.employeeId ? (names.get(b.employeeId) ?? null) : null),
+    anyBarber: !b.employeeId && !b.employee,
+    cancelled: b.cancelled,
+  }));
+}
+
+/**
+ * The barbers' names behind the employee ids the bookings carry, from the
+ * shop's public list of who performs each booked service: one question per
+ * service. A barber who has left is no longer listed and stays unnamed; a
+ * list that fails to load only loses its names.
+ */
+async function barberNames(bookings: bewe.BeweBooking[]): Promise<Map<string, string>> {
+  const services = [...new Set(bookings.flatMap((b) => b.serviceIds))];
+  const lists = await Promise.all(services.map((id) => bewe.getEmployees(id).catch((): bewe.BeweEmployee[] => [])));
+  return new Map(lists.flat().flatMap((e) => (e.employeeId && e.name ? [[e.employeeId, e.name] as const] : [])));
 }
 
 /**

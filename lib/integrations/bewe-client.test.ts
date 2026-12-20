@@ -80,7 +80,7 @@ describe("getEmployees", () => {
         { id: "emp2", name: "NO RESOURCE" },
       ])
     );
-    expect(await getEmployees("svc")).toEqual([{ id: "res1", name: "1-CARLOS" }]);
+    expect(await getEmployees("svc")).toEqual([{ id: "res1", employeeId: "emp1", name: "1-CARLOS" }]);
     expect(lastUrl().pathname).toBe("/v1/treatments/svc/employees");
   });
 });
@@ -184,7 +184,7 @@ describe("getBookings", () => {
     expect(lastInit().method).toBeUndefined();
   });
 
-  it("reads the day, the hour, the services and the state, and a barber when one is named", async () => {
+  it("reads the day, the hour, the services, their ids, the state, and the barber's id when one was chosen", async () => {
     fetchMock.mockResolvedValueOnce(
       answer(200, [
         {
@@ -192,16 +192,33 @@ describe("getBookings", () => {
           bookingType: "work",
           day: "2026-11-28T00:00:00.000Z",
           iniHour: "9:30",
-          idTreatment: [{ name: "CORTE DE CABELLO " }, { name: "BARBA" }],
-          idEmployee: { name: "1-CARLOS" },
+          idTreatment: [{ _id: "t1", name: "CORTE DE CABELLO " }, { _id: "t2", name: "BARBA" }],
+          idEmployee: "62952fa32fab359edd62175e",
           state: "charged",
         },
-        { _id: "w2", bookingType: "work", day: "2026-10-01T00:00:00.000Z", iniHour: "14:00", idTreatment: [], state: "res_rejected" },
+        {
+          _id: "w2",
+          bookingType: "work",
+          day: "2026-10-01T00:00:00.000Z",
+          iniHour: "14:00",
+          idTreatment: [],
+          tags: ["no-employee"],
+          state: "res_rejected",
+        },
       ])
     );
     expect(await getBookings("c", SESSION)).toEqual([
-      { id: "w1", day: "2026-11-28", hour: "09:30", services: ["CORTE DE CABELLO", "BARBA"], employee: "1-CARLOS", state: "charged" },
-      { id: "w2", day: "2026-10-01", hour: "14:00", services: [], employee: null, state: "res_rejected" },
+      {
+        id: "w1",
+        day: "2026-11-28",
+        hour: "09:30",
+        services: ["CORTE DE CABELLO", "BARBA"],
+        serviceIds: ["t1", "t2"],
+        employeeId: "62952fa32fab359edd62175e",
+        employee: null,
+        state: "charged",
+      },
+      { id: "w2", day: "2026-10-01", hour: "14:00", services: [], serviceIds: [], employeeId: null, employee: null, state: "res_rejected" },
     ]);
   });
 

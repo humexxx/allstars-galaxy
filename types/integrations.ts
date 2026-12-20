@@ -36,7 +36,10 @@ export type PastAppointment = {
   hour: string;
   /** The shop's names for what was booked; empty when it kept none. */
   services: string[];
+  /** Who cut, when a barber was chosen and the shop still lists them. */
   barber: string | null;
+  /** Booked for whichever barber was free: the shop does not record who it was. */
+  anyBarber: boolean;
   /** How it ended, when the shop says it did not happen. */
   cancelled: "by-you" | "late" | "by-shop" | null;
 };

@@ -441,23 +441,23 @@ describe("getPastAppointments", () => {
     expect(past[0]).toEqual({ id: "recent", day: "2026-11-28", hour: "10:00", services: ["CORTE"], barber: "1-CARLOS", cancelled: null });
   });
 
-  it("splits today by the shop's clock: this morning is over, this afternoon is not", async () => {
+  it("keeps today out, whatever the hour: it is still shown as upcoming until the day passes", async () => {
     connected();
     vi.mocked(bewe.getBookings).mockResolvedValueOnce([
       booking({ id: "morning", day: "2026-12-11", hour: "09:30", state: "confirmed" }),
       booking({ id: "afternoon", day: "2026-12-11", hour: "15:00", state: "confirmed" }),
     ]);
-    expect((await getPastAppointments(USER, KEY, NOW)).map((p) => p.id)).toEqual(["morning"]);
+    expect((await getPastAppointments(USER, KEY, NOW)).map((p) => p.id)).toEqual([]);
   });
 
-  it("keeps a cancelled one whenever it was for, saying who cancelled", async () => {
+  it("says who cancelled one, and leaves out one cancelled for a day still ahead", async () => {
     connected();
     vi.mocked(bewe.getBookings).mockResolvedValueOnce([
       booking({ id: "a", day: "2026-12-30", state: "res_client_rejected" }),
       booking({ id: "b", day: "2026-11-02", state: "res_late_cancel" }),
       booking({ id: "c", day: "2026-11-01", state: "res_rejected" }),
     ]);
-    expect((await getPastAppointments(USER, KEY, NOW)).map((p) => p.cancelled)).toEqual(["by-you", "late", "by-shop"]);
+    expect((await getPastAppointments(USER, KEY, NOW)).map((p) => p.cancelled)).toEqual(["late", "by-shop"]);
   });
 
   it("gives every row something to be told apart by when the shop sent no id", async () => {

@@ -163,12 +163,15 @@ async function PastAppointmentsPanel({
   integrationKey: IntegrationKey;
 }): Promise<React.ReactElement> {
   let appointments: PastAppointment[] | null = null;
+  let problem: string | undefined;
   try {
     appointments = await getPastAppointments(userId, integrationKey);
   } catch (err) {
-    if (!(err instanceof Refusal)) console.error("[integrations] past appointments unavailable:", err);
+    // A refusal is the owner's to fix (a changed password, a sign-in that no longer opens).
+    if (err instanceof Refusal) problem = err.message;
+    else console.error("[integrations] past appointments unavailable:", err);
   }
-  return <PastAppointments appointments={appointments} />;
+  return <PastAppointments appointments={appointments} problem={problem} />;
 }
 
 async function BookingPanel({

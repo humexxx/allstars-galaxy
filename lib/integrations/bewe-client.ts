@@ -273,7 +273,7 @@ export async function getBookings(centerId: string, session: BeweSession): Promi
   return rows.flatMap((raw): BeweBooking[] => {
     if (!raw || typeof raw !== "object") return [];
     const b = raw as Record<string, unknown>;
-    if (b.bookingType !== undefined && b.bookingType !== "work") return [];
+    if (b.bookingType != null && b.bookingType !== "work") return [];
     const at = typeof b.day === "string" ? new Date(b.day) : null;
     const hour = /^(\d{1,2}):(\d{2})/.exec(str(b.iniHour));
     if (!at || Number.isNaN(at.getTime()) || !hour) return [];

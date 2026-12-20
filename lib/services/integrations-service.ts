@@ -225,8 +225,9 @@ const HISTORY_LIMIT = 50;
 /**
  * The owner's appointments at the shop that are over, newest first, read from
  * the shop's own record with the owner's account: the ones booked from here,
- * on its site, by phone or at the counter. Nothing is stored. "Over" is by
- * the shop's clock, and a cancelled one counts whenever it was for.
+ * on its site, by phone or at the counter. Nothing is stored. "Over" is a day
+ * that has passed at the shop, the same line the upcoming ones are drawn by, so
+ * today's appointment is never in both lists.
  */
 export async function getPastAppointments(
   userId: string,
@@ -239,16 +240,10 @@ export async function getPastAppointments(
   const bookings = await bewe.getBookings(provider.centerId, session);
 
   const today = bookingWindow(key, now).first;
-  const clock = new Intl.DateTimeFormat("en-GB", {
-    timeZone: provider.timeZone,
-    hour: "2-digit",
-    minute: "2-digit",
-    hourCycle: "h23",
-  }).format(now);
   return bookings
     .filter((b) => b.state !== "deleted")
     .map((b) => ({ ...b, cancelled: CANCELLED[b.state] ?? null }))
-    .filter((b) => b.cancelled !== null || b.day < today || (b.day === today && b.hour < clock))
+    .filter((b) => b.day < today)
     .sort((a, b) => `${b.day} ${b.hour}`.localeCompare(`${a.day} ${a.hour}`))
     .slice(0, HISTORY_LIMIT)
     .map((b, index) => ({

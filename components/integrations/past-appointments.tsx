@@ -1,7 +1,8 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
+import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -28,11 +29,18 @@ function what(appointment: PastAppointment): string {
 type Props = {
   /** Null when the shop's record could not be read this time. */
   appointments: PastAppointment[] | null;
+  /** Why, when it is something the owner can fix. */
+  problem?: string;
 };
 
 /** The appointments the shop has on record that are over, newest first. */
-export function PastAppointments({ appointments }: Props): React.ReactElement {
+export function PastAppointments({ appointments, problem }: Props): React.ReactElement {
   const [all, setAll] = useState(false);
+  const firstRevealed = useRef<HTMLLIElement>(null);
+  // The button leaves once everything shows; focus goes to the first row it revealed.
+  useEffect(() => {
+    if (all) firstRevealed.current?.focus();
+  }, [all]);
   const shown = all ? (appointments ?? []) : (appointments ?? []).slice(0, PREVIEW);
 
   return (
@@ -43,18 +51,27 @@ export function PastAppointments({ appointments }: Props): React.ReactElement {
       </CardHeader>
       <CardContent className="flex flex-col gap-3">
         {appointments === null ? (
-          <Text variant="muted">The barbershop&apos;s record could not be read just now. Reload to try again.</Text>
+          <Alert variant="destructive">
+            <AlertTitle>The barbershop&apos;s record could not be read</AlertTitle>
+            <AlertDescription>{problem ?? "Booking still works. Reload the page to try again."}</AlertDescription>
+          </Alert>
         ) : appointments.length === 0 ? (
-          <Text variant="muted">Nothing on record yet. An appointment shows here once its time has passed.</Text>
+          <Text variant="muted">Nothing on record yet. An appointment shows here the day after it.</Text>
         ) : (
           <ul className="flex flex-col divide-y">
-            {shown.map((appointment) => (
-              <li key={appointment.id} className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 py-3 first:pt-0 last:pb-0">
+            {shown.map((appointment, index) => (
+              <li
+                key={appointment.id}
+                ref={index === PREVIEW ? firstRevealed : undefined}
+                tabIndex={index === PREVIEW ? -1 : undefined}
+                className="outline-none focus-visible:bg-muted/40 flex flex-wrap items-center justify-between gap-x-4 gap-y-1 py-3 first:pt-0 last:pb-0">
                 <div className="flex min-w-0 flex-col">
-                  <span className="text-sm font-medium">
+                  <Text as="span" weight="medium">
                     {formatWeekdayDayYear(appointment.day)} at {formatSlotHour(appointment.hour)}
-                  </span>
-                  <span className="text-sm text-muted-foreground wrap-anywhere">{what(appointment)}</span>
+                  </Text>
+                  <Text as="span" variant="muted" className="wrap-anywhere">
+                    {what(appointment)}
+                  </Text>
                 </div>
                 {appointment.cancelled && <Badge variant="outline">{CANCELLED[appointment.cancelled]}</Badge>}
               </li>
@@ -63,7 +80,7 @@ export function PastAppointments({ appointments }: Props): React.ReactElement {
         )}
         {appointments !== null && shown.length < appointments.length && (
           <Button variant="ghost" size="sm" className="-ml-2.5 self-start" onClick={() => setAll(true)}>
-            Show all {appointments.length}
+            Show {appointments.length - shown.length} more
           </Button>
         )}
       </CardContent>
@@ -76,12 +93,12 @@ export function PastAppointmentsSkeleton(): React.ReactElement {
   return (
     <Card aria-hidden="true">
       <CardHeader>
-        <Skeleton className="h-6 w-44" />
+        <Skeleton className="h-6 w-44 sm:h-7" />
         <Skeleton className="h-5 w-72 max-w-full" />
       </CardHeader>
       <CardContent className="flex flex-col divide-y">
-        {[0, 1, 2].map((n) => (
-          <div key={n} className="flex flex-col gap-1 py-3 first:pt-0 last:pb-0">
+        {Array.from({ length: PREVIEW }, (_, n) => (
+          <div key={n} className="flex flex-col py-3 first:pt-0 last:pb-0">
             <Skeleton className="h-5 w-52 max-w-full" />
             <Skeleton className="h-5 w-40 max-w-full" />
           </div>

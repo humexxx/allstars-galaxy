@@ -14,6 +14,7 @@ import { Refusal } from "@/lib/errors/refusal";
  *   GET  /treatments/hours-with-price               free start times for a day
  *   POST /users/login                               { username, password, centerId } → token
  *   POST /centers/:center/booking                   the appointment (Bearer token)
+ *   GET  /users/bookings                            the client's own bookings, past and ahead (Bearer token)
  *
  * Employees are identified by their RESOURCE id (`idResource`): the hours
  * call answers nothing for the employee id.
@@ -234,4 +235,60 @@ export async function book(req: BeweBookingRequest): Promise<{ bookingId: string
   const nested = body.booking && typeof body.booking === "object" ? (body.booking as Record<string, unknown>) : null;
   const bookingId = str(body._id) || str(body.id) || str(nested?._id) || null;
   return { bookingId };
+}
+
+/** One of the client's bookings as the shop holds it, whoever made it and wherever. */
+export type BeweBooking = {
+  id: string;
+  /** `YYYY-MM-DD` at the shop. */
+  day: string;
+  /** "14:30", the shop's local time. */
+  hour: string;
+  services: string[];
+  employee: string | null;
+  /** BEWE's own word: `confirmed`, `charged`, `res_client`, `res_client_rejected`, `res_rejected`, `res_late_cancel`, `deleted`… */
+  state: string;
+};
+
+function nameOf(value: unknown): string {
+  return value && typeof value === "object" ? str((value as { name?: unknown }).name).trim() : "";
+}
+
+/**
+ * The client's bookings at this shop, as its widget's "Mis reservas" asks for
+ * them. The widget shows a day, an hour, the services and a state, and those
+ * fields are read the way it reads them; it never shows who the barber was,
+ * so that name is looked for where BEWE usually nests one and is null when
+ * none is there. Classes and events (`bookingType` other than `work`) are
+ * not appointments and are left out.
+ */
+export async function getBookings(centerId: string, session: BeweSession): Promise<BeweBooking[]> {
+  const rows = ok(
+    await call<unknown>(url("/users/bookings", { center: centerId, waitlist: "true", waitCancel: "true" }), {
+      headers: { Authorization: `Bearer ${session.token}` },
+    }),
+    "bookings"
+  );
+  if (!Array.isArray(rows)) throw new BeweError("BEWE bookings answered without a list");
+  return rows.flatMap((raw): BeweBooking[] => {
+    if (!raw || typeof raw !== "object") return [];
+    const b = raw as Record<string, unknown>;
+    if (b.bookingType != null && b.bookingType !== "work") return [];
+    const at = typeof b.day === "string" ? new Date(b.day) : null;
+    const hour = /^(\d{1,2}):(\d{2})/.exec(str(b.iniHour));
+    if (!at || Number.isNaN(at.getTime()) || !hour) return [];
+    const treatments = Array.isArray(b.idTreatment) ? b.idTreatment : [];
+    return [
+      {
+        id: str(b._id) || str(b.id),
+        // The day is stored as UTC midnight of the shop's calendar day.
+        day: at.toISOString().slice(0, 10),
+        hour: `${hour[1].padStart(2, "0")}:${hour[2]}`,
+        services: treatments.map(nameOf).filter(Boolean),
+        employee:
+          nameOf(b.idEmployee) || nameOf(b.employee) || nameOf(b.idResource) || nameOf(b.resource) || str(b.employeeName).trim() || null,
+        state: str(b.state),
+      },
+    ];
+  });
 }

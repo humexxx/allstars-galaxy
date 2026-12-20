@@ -29,10 +29,12 @@ describe("IntegrationsCatalog", () => {
     expect(screen.getAllByRole("button", { name: "Add" })).toHaveLength(2);
   });
 
-  it("opens on the account's own, once each, with where it stands and what to do next", () => {
+  it("still opens on everything for an account that has one: its own first, then what it has not added", () => {
     render(<IntegrationsCatalog added={[CONNECTED]} />);
-    expect(screen.getByRole("radio", { name: /Yours/ })).toHaveAttribute("aria-checked", "true");
+    expect(screen.getByRole("radio", { name: "All" })).toHaveAttribute("aria-checked", "true");
     expect(screen.getAllByText("Men's Barber Shop")).toHaveLength(1);
+    expect(screen.getByText("Papa John's")).toBeInTheDocument();
+    expect(screen.getAllByRole("button", { name: "Add" })).toHaveLength(1);
     expect(screen.getByText("Connected")).toBeInTheDocument();
     expect(screen.getByRole("link", { name: /Book/ })).toHaveAttribute("href", "/portal/integrations/mens-barbershop-san-joaquin");
     expect(screen.getByText(/Last booked Dec 11, 2026/)).toBeInTheDocument();

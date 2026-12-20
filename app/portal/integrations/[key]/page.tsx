@@ -8,6 +8,7 @@ import { AccountConnection } from "@/components/integrations/account-connection"
 import { AddIntegrationButton } from "@/components/integrations/add-integration-button";
 import { BarbershopBooking } from "@/components/integrations/barbershop-booking";
 import { FoodOrder } from "@/components/integrations/food-order";
+import { PastAppointments, PastAppointmentsSkeleton } from "@/components/integrations/past-appointments";
 import { UpcomingAppointments } from "@/components/integrations/upcoming-appointments";
 import { BookingCardSkeleton, FoodOrderCardSkeleton } from "@/components/integrations/integration-skeletons";
 import { PageHeader } from "@/components/portal/page-header";
@@ -18,12 +19,13 @@ import { getIntegrationDefinition, type IntegrationKey } from "@/lib/integration
 import {
   bookingWindow,
   getBookingServices,
+  getPastAppointments,
   getUserIntegration,
 } from "@/lib/services/integrations-service";
 import { getFoodOrderSetup, ordersEnabled } from "@/lib/services/food-order-service";
 import { requireModulePage } from "@/lib/services/module-access-service";
 import { Refusal } from "@/lib/errors/refusal";
-import type { BookingServiceOption, FoodOrderSetup } from "@/types/integrations";
+import type { BookingServiceOption, FoodOrderSetup, PastAppointment } from "@/types/integrations";
 
 type Params = { params: Promise<{ key: string }> };
 
@@ -90,6 +92,12 @@ export default async function IntegrationPage({ params }: Params): Promise<React
               <BookingPanel integrationKey={key} connected={integration.connected} />
             )}
           </Suspense>
+          {/* Read with the owner's own sign-in, so never for an admin looking at the account. */}
+          {!food && integration.connected && !ctx.isImpersonating && (
+            <Suspense fallback={<PastAppointmentsSkeleton />}>
+              <PastAppointmentsPanel userId={ctx.effectiveUserId} integrationKey={key} />
+            </Suspense>
+          )}
         </div>
         {/* Not connected yet: on a phone the sign-in comes before the form it unlocks. */}
         <div className={integration.connected ? undefined : "max-xl:order-first"}>
@@ -145,6 +153,25 @@ async function FoodOrderPanel({
       <AlertDescription>{problem}</AlertDescription>
     </Alert>
   );
+}
+
+async function PastAppointmentsPanel({
+  userId,
+  integrationKey,
+}: {
+  userId: string;
+  integrationKey: IntegrationKey;
+}): Promise<React.ReactElement> {
+  let appointments: PastAppointment[] | null = null;
+  let problem: string | undefined;
+  try {
+    appointments = await getPastAppointments(userId, integrationKey);
+  } catch (err) {
+    // A refusal is the owner's to fix (a changed password, a sign-in that no longer opens).
+    if (err instanceof Refusal) problem = err.message;
+    else console.error("[integrations] past appointments unavailable:", err);
+  }
+  return <PastAppointments appointments={appointments} problem={problem} />;
 }
 
 async function BookingPanel({

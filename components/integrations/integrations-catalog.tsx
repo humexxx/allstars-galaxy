@@ -29,7 +29,8 @@ type Filter = "all" | "added";
  */
 export function IntegrationsCatalog({ added }: { added: UserIntegration[] }): React.ReactElement {
   const [query, setQuery] = useState("");
-  const [filter, setFilter] = useState<Filter>(added.length > 0 ? "added" : "all");
+  // Opens on everything: on "Yours", an account with one integration never saw the next one arrive.
+  const [filter, setFilter] = useState<Filter>("all");
   const byKey = useMemo(() => new Map<string, UserIntegration>(added.map((a) => [a.key, a])), [added]);
 
   const results = useMemo(() => {

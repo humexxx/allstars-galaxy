@@ -7,10 +7,11 @@ import {
   parseChannelPage,
   parseChannelRef,
   parseFeedVideos,
+  parseVideoRef,
   type ChannelFeed,
   type FeedVideo,
 } from "@/lib/videos/youtube-parse";
-import type { VideoChannel } from "@/types/videos";
+import type { PackVideo, VideoChannel } from "@/types/videos";
 
 import { cachedFeed, upstreamSignal } from "./upstream";
 
@@ -23,8 +24,30 @@ const BROWSER = {
 /** YouTube said the address holds nothing, as opposed to not answering. */
 class NotOnYouTube extends Error {}
 
+/**
+ * YouTube's feed hosts have spells of answering 503 to more than half of all
+ * requests, each one independent of the last: the same address asked again a
+ * moment later is served. So a 5xx, a 429 or a dropped connection is asked
+ * again, a few times, before it counts as no answer. Anything else is final.
+ */
+const RETRY_AFTER_MS = [150, 300, 600, 1_000, 1_500];
+
+async function askYouTube(url: string, init?: RequestInit): Promise<Response> {
+  for (let attempt = 0; ; attempt++) {
+    const last = attempt === RETRY_AFTER_MS.length;
+    try {
+      const response = await fetch(url, { headers: BROWSER, signal: upstreamSignal(), cache: "no-store", ...init });
+      if (last || (response.status < 500 && response.status !== 429)) return response;
+    } catch (error) {
+      if (last) throw error;
+    }
+    // Tests answer at once; waiting there would only slow them.
+    await new Promise((resolve) => setTimeout(resolve, process.env.VITEST ? 0 : RETRY_AFTER_MS[attempt]));
+  }
+}
+
 async function fetchText(url: string): Promise<string> {
-  const response = await fetch(url, { headers: BROWSER, signal: upstreamSignal(), cache: "no-store" });
+  const response = await askYouTube(url);
   if (response.status === 404) throw new NotOnYouTube(url);
   if (!response.ok) throw new Error(`YouTube ${response.status} for ${url}`);
   return response.text();
@@ -32,12 +55,18 @@ async function fetchText(url: string): Promise<string> {
 
 const FEED = "https://www.youtube.com/feeds/videos.xml";
 
-/** One of the lists YouTube keeps per channel: `UUSH` its Shorts, `UULF` its full videos. A channel with none has no list. */
+/**
+ * One of the lists YouTube keeps per channel: `UUSH` its Shorts, `UULF` its
+ * full videos. A channel with none has no list, which YouTube says with a
+ * 404. Any other failure fails the whole read: stored as "no Shorts", it
+ * would file every Short under videos for half an hour.
+ */
 async function fetchChannelList(prefix: "UUSH" | "UULF", channelId: string): Promise<FeedVideo[]> {
   try {
     return parseFeedVideos(await fetchText(`${FEED}?playlist_id=${prefix}${channelId.slice(2)}`));
-  } catch {
-    return [];
+  } catch (error) {
+    if (error instanceof NotOnYouTube) return [];
+    throw error;
   }
 }
 
@@ -115,5 +144,59 @@ export async function resolveChannel(input: string): Promise<VideoChannel> {
     title: feed.title,
     handle: ref.kind === "handle" ? `@${ref.handle}` : null,
     avatarUrl: page?.avatarUrl ?? null,
+  };
+}
+
+const NOT_A_VIDEO = "That is not a YouTube video link.";
+const NO_VIDEO = "YouTube has no public video there. Check the link.";
+
+/** YouTube sends a Short's address to its page and anything else on to `/watch`. */
+async function isShortOnYouTube(id: string, hint: boolean): Promise<boolean> {
+  try {
+    const response = await askYouTube(`https://www.youtube.com/shorts/${id}`, { method: "HEAD", redirect: "manual" });
+    if (response.status === 200) return true;
+    if (response.status >= 300 && response.status < 400) {
+      // On to `/watch` is the answer; a hop anywhere else (a consent page) says nothing.
+      const to = response.headers?.get("location");
+      return to && !to.includes("/watch") ? hint : false;
+    }
+    return hint;
+  } catch {
+    return hint;
+  }
+}
+
+/**
+ * The video a reader pasted, looked up through YouTube's public oEmbed
+ * answer: its title and its channel's name, with no key. A private or
+ * removed video has none, so it is never saved.
+ */
+export async function resolveVideo(input: string): Promise<Omit<PackVideo, "addedAt">> {
+  const ref = parseVideoRef(input);
+  if (!ref) throw new Refusal(NOT_A_VIDEO);
+
+  const watch = encodeURIComponent(`https://www.youtube.com/watch?v=${ref.id}`);
+  let response: Response;
+  try {
+    response = await askYouTube(`https://www.youtube.com/oembed?format=json&url=${watch}`);
+  } catch {
+    throw new Refusal(NO_ANSWER);
+  }
+  if (response.status >= 400 && response.status < 500 && response.status !== 429) throw new Refusal(NO_VIDEO);
+  if (!response.ok) throw new Refusal(NO_ANSWER);
+
+  let body: unknown;
+  try {
+    body = await response.json();
+  } catch {
+    throw new Refusal(NO_ANSWER);
+  }
+  const { title, author_name: author } = (body ?? {}) as { title?: unknown; author_name?: unknown };
+  if (typeof title !== "string" || !title.trim()) throw new Refusal(NO_VIDEO);
+  return {
+    videoId: ref.id,
+    title: title.trim().slice(0, 300),
+    channelTitle: typeof author === "string" && author.trim() ? author.trim().slice(0, 120) : "YouTube",
+    isShort: await isShortOnYouTube(ref.id, ref.short),
   };
 }

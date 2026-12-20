@@ -1,19 +1,28 @@
 import "server-only";
 
-import { and, asc, eq, inArray, ne, notInArray, or, sql } from "drizzle-orm";
+import { and, asc, desc, eq, inArray, ne, notInArray, or, sql } from "drizzle-orm";
 
 import { db } from "@/db";
-import { users, videoPackChannels, videoPacks, videoPackSubscriptions } from "@/db/schema";
+import { users, videoPackChannels, videoPacks, videoPackSubscriptions, videoPackVideos } from "@/db/schema";
 import { Refusal } from "@/lib/errors/refusal";
 import type { VideoPackData } from "@/schemas/videos";
 import { dashboardVideos } from "@/lib/videos/dashboard";
-import type { DashboardVideos, Video, VideoChannel, VideoPack, VideoPackRole, VideosOverview } from "@/types/videos";
+import type {
+  DashboardVideos,
+  PackVideo,
+  Video,
+  VideoChannel,
+  VideoPack,
+  VideoPackRole,
+  VideosOverview,
+} from "@/types/videos";
 
-import { getChannelFeed, resolveChannel } from "./youtube-service";
+import { getChannelFeed, resolveChannel, resolveVideo } from "./youtube-service";
 
 /** A pack is a handful of channels to keep up with, not a directory. */
 export const MAX_PACKS = 12;
 export const MAX_CHANNELS_PER_PACK = 20;
+export const MAX_VIDEOS_PER_PACK = 50;
 
 const NOT_FOUND = "Pack not found";
 
@@ -30,6 +39,28 @@ async function channelsOf(packIds: string[]): Promise<Map<string, VideoChannel[]
   for (const row of rows) {
     const list = byPack.get(row.packId) ?? [];
     list.push({ channelId: row.channelId, title: row.title, handle: row.handle, avatarUrl: row.avatarUrl });
+    byPack.set(row.packId, list);
+  }
+  return byPack;
+}
+
+async function savedVideosOf(packIds: string[]): Promise<Map<string, PackVideo[]>> {
+  const byPack = new Map<string, PackVideo[]>();
+  if (packIds.length === 0) return byPack;
+  const rows = await db
+    .select()
+    .from(videoPackVideos)
+    .where(inArray(videoPackVideos.packId, packIds))
+    .orderBy(desc(videoPackVideos.createdAt));
+  for (const row of rows) {
+    const list = byPack.get(row.packId) ?? [];
+    list.push({
+      videoId: row.videoId,
+      title: row.title,
+      channelTitle: row.channelTitle,
+      isShort: row.isShort,
+      addedAt: row.createdAt.toISOString(),
+    });
     byPack.set(row.packId, list);
   }
   return byPack;
@@ -58,7 +89,12 @@ async function ownerNames(rows: PackRow[], userId: string): Promise<Map<string, 
 
 async function shape(rows: PackRow[], userId: string, subscribed: ReadonlySet<string>): Promise<VideoPack[]> {
   const ids = rows.map((row) => row.id);
-  const [channels, subscribers, owners] = await Promise.all([channelsOf(ids), subscribersOf(ids), ownerNames(rows, userId)]);
+  const [channels, saved, subscribers, owners] = await Promise.all([
+    channelsOf(ids),
+    savedVideosOf(ids),
+    subscribersOf(ids),
+    ownerNames(rows, userId),
+  ]);
   return rows.map((row) => {
     const role: VideoPackRole = row.ownerUserId === userId ? "owner" : subscribed.has(row.id) ? "subscriber" : "none";
     return {
@@ -70,6 +106,7 @@ async function shape(rows: PackRow[], userId: string, subscribed: ReadonlySet<st
       ownerName: role === "owner" ? null : (owners.get(row.ownerUserId) ?? "Another member"),
       subscribers: subscribers.get(row.id) ?? 0,
       channels: channels.get(row.id) ?? [],
+      videos: saved.get(row.id) ?? [],
     };
   });
 }
@@ -105,7 +142,7 @@ export async function listMyVideoPacks(userId: string): Promise<VideoPack[]> {
   return [...shaped.filter((pack) => pack.role === "owner"), ...shaped.filter((pack) => pack.role !== "owner")];
 }
 
-/** Packs others share that the reader has not subscribed to, with at least one channel in them. */
+/** Packs others share that the reader has not subscribed to, with something in them. */
 export async function listSharedVideoPacks(userId: string): Promise<VideoPack[]> {
   const subscribed = await subscribedPackIds(userId);
   const rows = await db
@@ -119,10 +156,15 @@ export async function listSharedVideoPacks(userId: string): Promise<VideoPack[]>
       )
     )
     .orderBy(asc(videoPacks.name));
-  return (await shape(rows, userId, new Set())).filter((pack) => pack.channels.length > 0);
+  return (await shape(rows, userId, new Set())).filter((pack) => pack.channels.length > 0 || pack.videos.length > 0);
 }
 
-/** The latest videos of every channel in `packs`, newest first, each naming the packs it came from. */
+/**
+ * The latest videos of every channel in `packs` and the videos added to them
+ * by hand, newest first, each naming the packs it shows in. A video added by
+ * hand is dated the day it was added, also when a channel's feed has it too:
+ * putting it in a pack is what the reader did last.
+ */
 export async function videosOfPacks(packs: VideoPack[]): Promise<Pick<VideosOverview, "videos" | "unavailable">> {
   const packsOfChannel = new Map<string, { title: string; packIds: string[] }>();
   for (const pack of packs) {
@@ -144,11 +186,29 @@ export async function videosOfPacks(packs: VideoPack[]): Promise<Pick<VideosOver
       return;
     }
     for (const video of feed.videos) {
-      videos.push({ ...video, channelId: feed.channelId, channelTitle: feed.title, packIds });
+      videos.push({ ...video, channelId: feed.channelId, channelTitle: feed.title, saved: false, packIds });
     }
   });
-  videos.sort((a, b) => b.publishedAt.localeCompare(a.publishedAt));
-  return { videos, unavailable };
+  const byId = new Map(videos.map((video) => [video.id, video]));
+  for (const pack of packs) {
+    for (const saved of pack.videos) {
+      const known = byId.get(saved.videoId);
+      const dated = known?.saved ? known : undefined;
+      byId.set(saved.videoId, {
+        id: saved.videoId,
+        title: saved.title,
+        channelId: known?.channelId ?? null,
+        channelTitle: saved.channelTitle,
+        publishedAt: dated && dated.publishedAt > saved.addedAt ? dated.publishedAt : saved.addedAt,
+        thumbnailUrl: `https://i.ytimg.com/vi/${saved.videoId}/mqdefault.jpg`,
+        isShort: saved.isShort,
+        saved: true,
+        packIds: [...new Set([...(known?.packIds ?? []), pack.id])],
+      });
+    }
+  }
+  const all = [...byId.values()].sort((a, b) => b.publishedAt.localeCompare(a.publishedAt));
+  return { videos: all, unavailable };
 }
 
 /** The dashboard card's videos; empty when the reader follows no channel. */
@@ -227,6 +287,31 @@ export async function removeVideoPackChannel(packId: string, userId: string, cha
   await db
     .delete(videoPackChannels)
     .where(and(eq(videoPackChannels.packId, packId), eq(videoPackChannels.channelId, channelId)));
+}
+
+/** Looks the video up on YouTube before saving it: a pack never holds a private or removed video. */
+export async function addVideoPackVideo(packId: string, userId: string, video: string): Promise<{ title: string }> {
+  await ownedPack(packId, userId);
+  const [{ count }] = await db
+    .select({ count: sql<number>`count(*)::int` })
+    .from(videoPackVideos)
+    .where(eq(videoPackVideos.packId, packId));
+  if (count >= MAX_VIDEOS_PER_PACK) {
+    throw new Refusal(`A pack holds up to ${MAX_VIDEOS_PER_PACK} single videos. Remove one to add another.`);
+  }
+  const found = await resolveVideo(video);
+  const inserted = await db
+    .insert(videoPackVideos)
+    .values({ packId, ...found })
+    .onConflictDoNothing({ target: [videoPackVideos.packId, videoPackVideos.videoId] })
+    .returning({ id: videoPackVideos.id });
+  if (inserted.length === 0) throw new Refusal("That video is already in this pack");
+  return { title: found.title };
+}
+
+export async function removeVideoPackVideo(packId: string, userId: string, videoId: string): Promise<void> {
+  await ownedPack(packId, userId);
+  await db.delete(videoPackVideos).where(and(eq(videoPackVideos.packId, packId), eq(videoPackVideos.videoId, videoId)));
 }
 
 /** Only a pack its owner shares, and never one's own: the owner already has it. */

@@ -26,6 +26,21 @@ export type UserIntegration = {
  */
 export type UpcomingAppointment = UpcomingAppointmentData;
 
+/**
+ * An appointment the shop has on record for the account that is over: its
+ * time has passed, or it was cancelled. Read from the shop, never stored.
+ */
+export type PastAppointment = {
+  id: string;
+  day: string;
+  hour: string;
+  /** The shop's names for what was booked; empty when it kept none. */
+  services: string[];
+  barber: string | null;
+  /** How it ended, when the shop says it did not happen. */
+  cancelled: "by-you" | "late" | "by-shop" | null;
+};
+
 export type BookingServiceOption = {
   id: string;
   name: string;

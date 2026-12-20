@@ -28,6 +28,7 @@ import type {
   BookingDay,
   BookingServiceOption,
   BookingSlot,
+  PastAppointment,
   UpcomingAppointment,
   UserIntegration,
   UserIntegrationRow,
@@ -210,6 +211,54 @@ export async function getBookingDay(data: BookingDayData, now: Date = new Date()
     employees.map(async (e) => ({ ...e, slots: await ask(e.id).catch((): BookingSlot[] => []) }))
   );
   return { slots, barbers };
+}
+
+const CANCELLED: Record<string, PastAppointment["cancelled"]> = {
+  res_client_rejected: "by-you",
+  res_late_cancel: "late",
+  res_rejected: "by-shop",
+};
+
+/** What the history shows at most: about four years of a monthly haircut. */
+const HISTORY_LIMIT = 50;
+
+/**
+ * The owner's appointments at the shop that are over, newest first, read from
+ * the shop's own record with the owner's account: the ones booked from here,
+ * on its site, by phone or at the counter. Nothing is stored. "Over" is by
+ * the shop's clock, and a cancelled one counts whenever it was for.
+ */
+export async function getPastAppointments(
+  userId: string,
+  key: IntegrationKey,
+  now: Date = new Date()
+): Promise<PastAppointment[]> {
+  const provider = beweProvider(key);
+  const { email, password } = await openCredentials(userId, key);
+  const session = await bewe.login(provider.centerId, email, password);
+  const bookings = await bewe.getBookings(provider.centerId, session);
+
+  const today = bookingWindow(key, now).first;
+  const clock = new Intl.DateTimeFormat("en-GB", {
+    timeZone: provider.timeZone,
+    hour: "2-digit",
+    minute: "2-digit",
+    hourCycle: "h23",
+  }).format(now);
+  return bookings
+    .filter((b) => b.state !== "deleted")
+    .map((b) => ({ ...b, cancelled: CANCELLED[b.state] ?? null }))
+    .filter((b) => b.cancelled !== null || b.day < today || (b.day === today && b.hour < clock))
+    .sort((a, b) => `${b.day} ${b.hour}`.localeCompare(`${a.day} ${a.hour}`))
+    .slice(0, HISTORY_LIMIT)
+    .map((b, index) => ({
+      id: b.id || `${b.day} ${b.hour} ${index}`,
+      day: b.day,
+      hour: b.hour,
+      services: b.services,
+      barber: b.employee,
+      cancelled: b.cancelled,
+    }));
 }
 
 /**

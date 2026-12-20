@@ -1,7 +1,7 @@
 # Integrations
 
 > **Status:** Active
-> **Last reviewed:** 2026-12-13
+> **Last reviewed:** 2026-12-20
 
 ## Overview
 Per-account integrations with outside services the owner uses on a routine,
@@ -21,7 +21,7 @@ that shows the total.
 - `integrations.ts` — add / remove, connect / disconnect an account, `getBookingDayAction` (a day's open times and which barbers are free on it), `bookAppointmentAction`, `forgetAppointmentAction` (stops showing a remembered booking and takes its task off the board; cancels nothing at the shop); `getFoodOrderSetupAction`, `saveFoodOrderSettingsAction`, `quoteFoodOrderAction`, `placeFoodOrderAction` (all owner-only; quote and place take an optional one-off `order` that is never saved)
 
 ## Services — `/lib/services/`
-- `integrations-service.ts` — the account's rows, connecting (checks the login, then seals the password), the booking window, a day's slots for the shop and for each barber (`getBookingDay`: one question per barber, the shop has no other way to say who is free) and booking; `openCredentials` (the row with its password opened)
+- `integrations-service.ts` — the account's rows, connecting (checks the login, then seals the password), the booking window, a day's slots for the shop and for each barber (`getBookingDay`: one question per barber, the shop has no other way to say who is free) and booking; `getPastAppointments` (the shop's own record of what is over, read with the owner's sign-in, never stored); `openCredentials` (the row with its password opened)
 - `appointment-board-service.ts` — writes a booked appointment as a task on its day's board (first column that is not Done), only for an account that has the board, and removes it
 - `food-order-service.ts` — the Papa John's order: setup (addresses, delivering store, menu), saving the usual order, quoting and placing it
 
@@ -29,10 +29,10 @@ that shows the total.
 - `integrations.ts` — `integrationKeySchema`, `connectIntegrationSchema`, `bookingHoursSchema`, `bookingDaySchema`, `bookAppointmentSchema`, `upcomingAppointmentSchema`, `forgetAppointmentSchema`, `foodOrderSettingsSchema`, `placeFoodOrderSchema`
 
 ## Types — `/types/`
-- `integrations.ts` — `UserIntegration` (never the sealed credential), booking options, slots and the confirmation; `FoodOrderSettings`, `FoodOrderSetup`, `FoodOrderQuote`, `FoodOrderConfirmation`
+- `integrations.ts` — `UserIntegration` (never the sealed credential), booking options, slots and the confirmation; `PastAppointment`; `FoodOrderSettings`, `FoodOrderSetup`, `FoodOrderQuote`, `FoodOrderConfirmation`
 
 ## Components
-`components/integrations/` — the catalog (one searchable grid of cards, filtered All / Yours), the account connection card, the barbershop booking card and the food order card (client components). Time and barber are chosen together in `slot-time-field.tsx`: a popover with the barbers free that day as filter chips, the hours that have openings, then the start times inside the chosen hour (each naming who is free at it while no barber is chosen), so a day with seventy slots never lists them all at once. The integration page streams the provider's card behind a Suspense fallback shaped like it (`integration-skeletons.tsx`); `loading.tsx` cannot know the provider and shows the booking shape.
+`components/integrations/` — the catalog (one searchable grid of cards, filtered All / Yours), the account connection card, the barbershop booking card, its past appointments (`past-appointments.tsx`) and the food order card (client components). The catalog opens on All, so an integration added to the catalog later is seen by an account that already has one. Time and barber are chosen together in `slot-time-field.tsx`: a popover with the barbers free that day as filter chips, the hours that have openings, then the start times inside the chosen hour (each naming who is free at it while no barber is chosen), so a day with seventy slots never lists them all at once. The integration page streams the provider's card behind a Suspense fallback shaped like it (`integration-skeletons.tsx`); `loading.tsx` cannot know the provider and shows the booking shape.
 
 ## DB tables — `db/schema.ts`
 - `user_integrations` — one row per account and integration; the provider email and the AES-256-GCM-sealed password, `settings` (jsonb, per provider: the usual food order)
@@ -48,3 +48,4 @@ that shows the total.
 - A booking made from here is remembered in the row's `settings.appointments` (no table of its own) until its day has passed at the shop, and written as a task on that day's board. `UserIntegration.upcoming` carries the ones still ahead: the integration page shows each above the booking form (`upcoming-appointments.tsx`) and the catalog card says when the next one is. The shop's record is the truth: one cancelled there keeps showing until its day passes or the owner removes it here. Nothing after the shop accepted the booking may read as a failure, so the board and the row are written best-effort.
 - An order cannot leave twice. The row is stamped before the post, and only while no order left in the last two minutes (`ORDER_COOLDOWN_MS`). After the post, only a plain refusal from Papa John's means the order does not exist and puts the stamp back; a lost answer, a job that never settles or a busy server is `OrderUnconfirmed`, a refusal that tells the owner to check papajohns.cr before ordering again. A cart priced without a total is an error, never ₡0.
 - Placing an order is fail-closed behind `PAPAJOHNS_ORDERS_ENABLED=true`; without it the card prices and confirms but sends nothing. Placing re-prices and refuses if the total moved from the one the owner confirmed. Payment is only ever at the door (cash, or a card machine where the store has one); nothing pays online. `PAPAJOHNS_API_BASE_URL` / `PAPAJOHNS_COGNITO_URL` point it at a stand-in.
+- Past appointments are the shop's record, not ours: `GET /users/bookings` with the owner's token, the call behind the widget's "Mis reservas", so it lists what was booked from here, on the shop's site, by phone or at the counter. Nothing is stored. "Over" is by the shop's clock; a cancelled one shows whenever it was for, with who cancelled (`res_client_rejected`, `res_late_cancel`, `res_rejected`). The widget never shows the barber, so that name is read where BEWE usually nests one and is absent when it is not there. The card streams on its own and is not asked for while an admin impersonates (it signs in as the owner) or before the account is connected; a failure reads as "could not be read", never as an empty history.

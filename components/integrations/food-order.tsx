@@ -3,7 +3,7 @@
 import { ThumbBar } from "@/components/portal/thumb-bar";
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
-import { Minus, PackageCheck, Pencil, Pizza, Plus, Shuffle, Trash2 } from "lucide-react";
+import { ExternalLink, MapPinPlus, Minus, PackageCheck, Pencil, Pizza, Plus, RefreshCw, Shuffle, Trash2 } from "lucide-react";
 
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import {
@@ -17,6 +17,7 @@ import {
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
 import { Button } from "@/components/ui/button";
+import { EmptyState } from "@/components/ui/empty-state";
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from "@/components/ui/card";
 import { Field, FieldDescription, FieldGroup, FieldLabel, FieldLegend, FieldSet } from "@/components/ui/field";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
@@ -37,6 +38,9 @@ import type {
   FoodOrderSetup,
 } from "@/types/integrations";
 import { cn } from "@/lib/utils";
+
+/** Where papajohns.cr keeps an account's addresses (its "Perfil" page). */
+const PROFILE_URL = "https://www.papajohns.cr/perfil";
 
 type Props = {
   integrationKey: IntegrationKey;
@@ -154,12 +158,31 @@ export function FoodOrder({ integrationKey, setup, ordersEnabled }: Props): Reac
 
   if (addresses.length === 0) {
     return (
-      <Alert>
-        <AlertTitle>No saved address</AlertTitle>
-        <AlertDescription>
-          Add your delivery address on papajohns.cr (Perfil → Direcciones), then reload this page.
-        </AlertDescription>
-      </Alert>
+      <EmptyState
+        icon={MapPinPlus}
+        title="Where should the pizza go?"
+        description={
+          <>
+            Your Papa John’s account has no delivery address yet. Add one in your profile there, under{" "}
+            <span className="font-medium text-foreground">Direcciones</span>, then check again here.
+          </>
+        }
+        action={
+          <div className="flex flex-wrap justify-center gap-2">
+            <Button asChild>
+              <a href={PROFILE_URL} target="_blank" rel="noreferrer">
+                Add an address on papajohns.cr
+                <ExternalLink data-icon="inline-end" />
+                <span className="sr-only">(opens in a new tab)</span>
+              </a>
+            </Button>
+            <Button variant="outline" onClick={() => router.refresh()}>
+              <RefreshCw data-icon="inline-start" />
+              Check again
+            </Button>
+          </div>
+        }
+      />
     );
   }
 

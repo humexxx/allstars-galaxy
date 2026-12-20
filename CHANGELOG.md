@@ -1,5 +1,16 @@
 # Changelog
 
+## [0.36.1](https://github.com/humexxx/allstars-galaxy/compare/v0.36.0...v0.36.1) (2026-12-20)
+
+
+### Bug Fixes
+
+* **integrations:** connect Papa John's with the code it emails, not a password ([773bc69](https://github.com/humexxx/allstars-galaxy/commit/773bc6912e0aa65c478bf5fc9167478916e9d93b))
+* **integrations:** connect Papa John's with the code it emails, not a password ([a3b9c48](https://github.com/humexxx/allstars-galaxy/commit/a3b9c48886691b94c1ca8d22c74579bde12aea63))
+* **integrations:** let a mistyped code be typed again, as the site does ([8c4f248](https://github.com/humexxx/allstars-galaxy/commit/8c4f248b19695ac36b67e6196b832360e9bef8fd))
+* **integrations:** say inline why a code was refused, and ask for a new one after it ([9f57150](https://github.com/humexxx/allstars-galaxy/commit/9f57150dd35f01d60e12ff022e17c3a1a2eb3828))
+* **integrations:** what the sign-in's review found ([15dd723](https://github.com/humexxx/allstars-galaxy/commit/15dd723e29d4763d8368d860b0d9694e00e34f66))
+
 ## [0.36.0](https://github.com/humexxx/allstars-galaxy/compare/v0.35.0...v0.36.0) (2026-12-20)
 
 

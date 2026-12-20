@@ -1,5 +1,20 @@
 # Changelog
 
+## [0.35.0](https://github.com/humexxx/allstars-galaxy/compare/v0.34.0...v0.35.0) (2026-12-20)
+
+
+### Features
+
+* **db:** add the table for a pack's single videos ([3173acb](https://github.com/humexxx/allstars-galaxy/commit/3173acbc3965917f77be1ce24802779c95611dba))
+* **entertainment:** add single videos to a pack, dated the day they were added ([b5d31e0](https://github.com/humexxx/allstars-galaxy/commit/b5d31e014f9b0abe212fdf1d097fd5f56f48f165))
+* **entertainment:** add single videos to a pack, dated the day they were added ([49fa2ef](https://github.com/humexxx/allstars-galaxy/commit/49fa2ef84f2edc24abb309643c271b85c53d610e))
+
+
+### Bug Fixes
+
+* **entertainment:** ask YouTube again when its feeds answer 503 ([d46a631](https://github.com/humexxx/allstars-galaxy/commit/d46a6310fdd52493b48c8d7d38b49bef867ba668))
+* **entertainment:** keep a single video's title and date readable, and what its review found ([ff76fe0](https://github.com/humexxx/allstars-galaxy/commit/ff76fe05f510cff2fd98a0dfb6d07b51edc85a91))
+
 ## [0.34.0](https://github.com/humexxx/allstars-galaxy/compare/v0.33.0...v0.34.0) (2026-12-18)
 
 

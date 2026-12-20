@@ -496,9 +496,70 @@ body {
     animation: chart-fade 400ms calc(var(--chart-delay, 0ms) + var(--chart-at, 0ms)) ease-out both;
   }
 }
+/* A meter's fill (`Progress`): it slides in from empty to the value its
+   inline transform sets. */
+@keyframes chart-fill {
+  from {
+    transform: translateX(-100%);
+  }
+}
+@utility chart-fill {
+  @media (prefers-reduced-motion: no-preference) {
+    animation: chart-fill 900ms calc(var(--chart-delay, 0ms) + var(--chart-at, 0ms)) var(--ease-emphasized) both;
+  }
+}
+/* A ring's arc drawn around the circle: the circle sets its own dash, and
+   `--chart-arc` is the dash offset of an empty ring (its circumference). */
+@keyframes chart-arc {
+  from {
+    stroke-dashoffset: var(--chart-arc, 0);
+  }
+}
+@utility chart-arc {
+  @media (prefers-reduced-motion: no-preference) {
+    animation: chart-arc 900ms calc(var(--chart-delay, 0ms) + var(--chart-at, 0ms)) var(--ease-emphasized) both;
+  }
+}
+/* A stroke drawn along its own path, for lines that are not a left-to-right
+   series (a bracket's branches, a circuit). The path needs pathLength="1". */
+@keyframes chart-draw {
+  from {
+    stroke-dashoffset: 1;
+  }
+}
+@utility chart-draw {
+  stroke-dasharray: 1;
+  @media (prefers-reduced-motion: no-preference) {
+    animation: chart-draw 900ms calc(var(--chart-delay, 0ms) + var(--chart-at, 0ms)) var(--ease-emphasized) both;
+  }
+}
+/* A live point's ring (today on a projection): three slow breaths, then still. */
+@keyframes chart-pulse {
+  from {
+    opacity: 0.45;
+    transform: scale(1);
+  }
+  to {
+    opacity: 0;
+    transform: scale(3.2);
+  }
+}
+@utility chart-pulse {
+  transform-box: fill-box;
+  transform-origin: center;
+  opacity: 0;
+  @media (prefers-reduced-motion: no-preference) {
+    animation: chart-pulse 1600ms calc(var(--chart-delay, 0ms) + var(--chart-at, 0ms)) var(--ease-emphasized) 3;
+  }
+}
 @media (prefers-reduced-motion: no-preference) {
-  [data-draw="wait"] :is(.chart-sweep, .chart-grow, .chart-pop, .chart-fade) {
+  [data-draw="wait"] :is(.chart-sweep, .chart-grow, .chart-pop, .chart-fade, .chart-fill, .chart-arc, .chart-draw, .chart-pulse) {
     animation: none;
+    opacity: 0;
+  }
+  /* A recharts chart still below the fold keeps its axes and hides its marks;
+     ChartContainer draws them afresh once it shows. */
+  [data-draw="wait"] :is(.recharts-area, .recharts-bar, .recharts-line, .recharts-pie, .recharts-radial-bar, .recharts-scatter) {
     opacity: 0;
   }
 }

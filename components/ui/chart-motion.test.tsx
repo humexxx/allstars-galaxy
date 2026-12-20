@@ -22,6 +22,17 @@ describe("useChartDraw", () => {
     expect(result.current(1)).toMatchObject({ isAnimationActive: true, animationBegin: 0, animationDuration: MORPH_MS });
   });
 
+  it("starts its clock only once the chart is seen, so a chart below the fold still sweeps in", () => {
+    const { result, rerender } = renderHook(({ seen }) => useChartDraw(1, seen), { initialProps: { seen: false } });
+    act(() => void vi.advanceTimersByTime(5_000));
+    expect(result.current()).toMatchObject({ animationDuration: SWEEP_MS });
+
+    rerender({ seen: true });
+    expect(result.current()).toMatchObject({ animationDuration: SWEEP_MS });
+    act(() => void vi.advanceTimersByTime(SWEEP_MS + STAGGER_MS));
+    expect(result.current()).toMatchObject({ animationDuration: MORPH_MS });
+  });
+
   it("draws nothing in motion for a reader who asked for less of it", () => {
     vi.stubGlobal("matchMedia", (query: string) => ({
       matches: query.includes("reduce"),

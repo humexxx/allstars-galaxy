@@ -3,6 +3,7 @@
 import * as React from "react"
 import * as RechartsPrimitive from "recharts"
 
+import { usePrefersReducedMotion } from "@/hooks/use-prefers-reduced-motion"
 import { cn } from "@/lib/utils"
 
 // Format: { THEME_NAME: CSS_SELECTOR }
@@ -31,12 +32,18 @@ function ChartContainer({
   className,
   children,
   config,
+  waiting = false,
   ...props
 }: React.ComponentProps<"div"> & {
   config: ChartConfig
   children: React.ComponentProps<
     typeof RechartsPrimitive.ResponsiveContainer
   >["children"]
+  /**
+   * Still below the fold (`useDrawOnView`): the series are hidden, and drawn
+   * afresh once it shows, so their arrival plays where it is seen.
+   */
+  waiting?: boolean
 }) {
   const uniqueId = React.useId()
   const chartId = `chart-${id || uniqueId.replace(/:/g, "")}`
@@ -50,10 +57,11 @@ function ChartContainer({
           "[&_.recharts-cartesian-axis-tick_text]:fill-muted-foreground [&_.recharts-cartesian-grid_line[stroke='#ccc']]:stroke-border/50 [&_.recharts-curve.recharts-tooltip-cursor]:stroke-border [&_.recharts-polar-grid_[stroke='#ccc']]:stroke-border [&_.recharts-radial-bar-background-sector]:fill-muted [&_.recharts-rectangle.recharts-tooltip-cursor]:fill-muted [&_.recharts-reference-line_[stroke='#ccc']]:stroke-border flex aspect-video justify-center text-xs [&_.recharts-dot[stroke='#fff']]:stroke-transparent [&_.recharts-layer]:outline-hidden [&_.recharts-sector]:outline-hidden [&_.recharts-sector[stroke='#fff']]:stroke-transparent [&_.recharts-surface]:outline-hidden",
           className
         )}
+        data-draw={waiting ? "wait" : undefined}
         {...props}
       >
         <ChartStyle id={chartId} config={config} />
-        <RechartsPrimitive.ResponsiveContainer>
+        <RechartsPrimitive.ResponsiveContainer key={waiting ? "waiting" : "drawn"}>
           {children}
         </RechartsPrimitive.ResponsiveContainer>
       </div>
@@ -115,7 +123,18 @@ function ChartTooltip(props: React.ComponentProps<typeof RechartsPrimitive.Toolt
     coarsePointer.getSnapshot,
     coarsePointer.getServerSnapshot
   )
-  return <RechartsPrimitive.Tooltip {...(touch ? { position: { y: 0 } } : null)} {...props} />
+  const reducedMotion = usePrefersReducedMotion()
+  // recharts' own glide is 400ms 'ease' and ignores reduced motion: the readout
+  // lagged the pointer. It follows in a quick beat, or not at all.
+  return (
+    <RechartsPrimitive.Tooltip
+      animationDuration={150}
+      animationEasing="ease-out"
+      isAnimationActive={!reducedMotion}
+      {...(touch ? { position: { y: 0 } } : null)}
+      {...props}
+    />
+  )
 }
 // recharts finds its tooltip among the chart's children by this name, and
 // reads the defaults (the hover cursor line among them) off the type.

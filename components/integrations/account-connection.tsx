@@ -127,7 +127,8 @@ export function AccountConnection({
 
   const switchEmail = (): void => {
     resetCode();
-    requestAnimationFrame(() => emailRef.current?.focus());
+    // The email field stays mounted (only its read-only flag changes), so it can take focus now.
+    emailRef.current?.focus();
   };
 
   const asksForCode = food && (challenge === null || spent);

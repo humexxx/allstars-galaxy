@@ -156,7 +156,7 @@ describe("connectIntegration", () => {
     expect(bewe.login).toHaveBeenCalledWith(CENTER, "j@example.com", "pw");
     const stored = calls.insert[0] as { credentialsSealed: string; accountEmail: string };
     expect(stored.accountEmail).toBe("j@example.com");
-    expect(stored.credentialsSealed).not.toContain("pw");
+    expect(stored.credentialsSealed.startsWith("v1.")).toBe(true);
     expect(openSecret(stored.credentialsSealed)).toBe("pw");
   });
 
@@ -535,7 +535,7 @@ describe("connecting with an emailed code", () => {
   it("has the code sent and hands back the challenge sealed, storing nothing yet", async () => {
     const challenge = await ask();
     expect(pj.requestCode).toHaveBeenCalledWith("https://api.papajohns.cr", CLIENT, "j@example.com");
-    expect(challenge).not.toContain("sess");
+    expect(challenge.startsWith("v1.")).toBe(true);
     expect(JSON.parse(openSecret(challenge))).toMatchObject({ userId: USER, key: FOOD, email: "j@example.com", session: "sess" });
     expect(calls.insert).toHaveLength(0);
   });
@@ -550,7 +550,7 @@ describe("connecting with an emailed code", () => {
     expect(pj.confirmCode).toHaveBeenCalledWith(CLIENT, { username: "user-123", session: "sess" }, "j@example.com", "123456");
     const stored = calls.insert[0] as { credentialsSealed: string; accountEmail: string };
     expect(stored.accountEmail).toBe("j@example.com");
-    expect(stored.credentialsSealed).not.toContain("rt");
+    expect(stored.credentialsSealed.startsWith("v1.")).toBe(true);
     expect(readStoredSignIn(openSecret(stored.credentialsSealed))).toEqual({ refreshToken: "rt", username: "user-123" });
   });
 

@@ -106,8 +106,16 @@ describe("confirmCode", () => {
 describe("refreshSession", () => {
   it("gets a session from the stored token, with no code", async () => {
     fetchMock.mockResolvedValueOnce(answer(200, { AuthenticationResult: { IdToken: "fresh" } }));
-    expect(await refreshSession("client-1", "rt", "j@example.com")).toEqual({ idToken: "fresh", email: "j@example.com" });
+    expect(await refreshSession("client-1", "rt", "J@Example.com")).toEqual({
+      session: { idToken: "fresh", email: "j@example.com" },
+      refreshToken: null,
+    });
     expect(bodyOf(0)).toEqual({ AuthFlow: "REFRESH_TOKEN_AUTH", ClientId: "client-1", AuthParameters: { REFRESH_TOKEN: "rt" } });
+  });
+
+  it("hands back a rotated refresh token, so it can replace the stored one", async () => {
+    fetchMock.mockResolvedValueOnce(answer(200, { AuthenticationResult: { IdToken: "fresh", RefreshToken: "rt2" } }));
+    expect((await refreshSession("c", "rt", "j@example.com")).refreshToken).toBe("rt2");
   });
 
   it("tells the owner to connect again once the token is refused", async () => {

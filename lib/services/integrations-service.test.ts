@@ -492,7 +492,7 @@ describe("connecting with an emailed code", () => {
   const CLIENT = "6qhatnjrkft514c5kl21mldt0s";
   const ask = async (at: Date = NOW): Promise<string> => {
     vi.mocked(pj.requestCode).mockResolvedValueOnce({ username: "user-123", session: "sess" });
-    return (await requestIntegrationCode(USER, { key: FOOD, email: "j@example.com" }, at)).challenge;
+    return (await requestIntegrationCode(USER, { key: FOOD, email: " J@Example.com " }, at)).challenge;
   };
 
   it("has the code sent and hands back the challenge sealed, storing nothing yet", async () => {

@@ -208,9 +208,11 @@ export async function requestIntegrationCode(
   if (!isEncryptionConfigured()) {
     throw new Refusal("Credential storage is not set up on this server (INTEGRATIONS_ENCRYPTION_KEY)");
   }
-  const { username, session } = await papajohns.requestCode(provider.apiBase, provider.cognitoClientId, data.email);
+  // Lower-cased, as the site sends it: every later call carries it in a header.
+  const email = data.email.trim().toLowerCase();
+  const { username, session } = await papajohns.requestCode(provider.apiBase, provider.cognitoClientId, email);
   return {
-    challenge: sealSecret(JSON.stringify({ userId, key: data.key, email: data.email, username, session, at: now.getTime() })),
+    challenge: sealSecret(JSON.stringify({ userId, key: data.key, email, username, session, at: now.getTime() })),
   };
 }
 

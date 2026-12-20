@@ -214,9 +214,13 @@ export async function confirmCode(
 /**
  * A session from the token a sign-in left, with no code asked. The token
  * lasts as long as Papa John's set it to; once it is refused the owner signs
- * in again.
+ * in again. A new refresh token in the answer replaces the stored one.
  */
-export async function refreshSession(clientId: string, refreshToken: string, email: string): Promise<PapaJohnsSession> {
+export async function refreshSession(
+  clientId: string,
+  refreshToken: string,
+  email: string
+): Promise<{ session: PapaJohnsSession; refreshToken: string | null }> {
   const c = await cognito("InitiateAuth", {
     AuthFlow: "REFRESH_TOKEN_AUTH",
     ClientId: clientId,
@@ -227,7 +231,9 @@ export async function refreshSession(clientId: string, refreshToken: string, ema
   }
   const idToken = str(obj(c.body?.AuthenticationResult)?.IdToken);
   if (c.status !== 200 || !idToken) throw new PapaJohnsError(`Papa John's sign-in answered ${c.status} ${c.type}`.trim());
-  return { idToken, email };
+  // A pool that rotates its tokens answers with a new one and stops taking the old.
+  const rotated = str(obj(c.body?.AuthenticationResult)?.RefreshToken);
+  return { session: { idToken, email: email.trim().toLowerCase() }, refreshToken: rotated && rotated !== refreshToken ? rotated : null };
 }
 
 export type PapaJohnsUser = { name: string; email: string; phone: string };

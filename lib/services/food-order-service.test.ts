@@ -36,7 +36,7 @@ vi.mock("@/lib/integrations/papajohns-client", async (actual) => ({
 
 import * as pj from "@/lib/integrations/papajohns-client";
 import { Refusal } from "@/lib/errors/refusal";
-import { sealSecret } from "@/lib/integrations/secret-box";
+import { openSecret, sealSecret } from "@/lib/integrations/secret-box";
 
 import { getFoodOrderSetup, placeFoodOrder, quoteFoodOrder, readSettings, saveFoodOrderSettings } from "./food-order-service";
 
@@ -80,7 +80,7 @@ function row(settings: unknown = { addressId: 7, lines: LINES, payment: "cash" }
 
 beforeEach(() => {
   vi.stubEnv("INTEGRATIONS_ENCRYPTION_KEY", Buffer.alloc(32, 7).toString("base64"));
-  vi.mocked(pj.refreshSession).mockResolvedValue({ idToken: "t", email: "j@example.com" });
+  vi.mocked(pj.refreshSession).mockResolvedValue({ session: { idToken: "t", email: "j@example.com" }, refreshToken: null });
   vi.mocked(pj.getAddresses).mockResolvedValue([ADDRESS]);
   vi.mocked(pj.getDeliveryStore).mockResolvedValue(STORE);
   vi.mocked(pj.getMenu).mockResolvedValue([]);
@@ -160,6 +160,16 @@ describe("quoteFoodOrder", () => {
 
     selects.push([row({ addressId: 7, lines: LINES, payment: "card" })]);
     await expect(quoteFoodOrder(USER, { key: KEY })).rejects.toThrow(/card machine/);
+  });
+});
+
+describe("a rotated sign-in", () => {
+  it("keeps the new refresh token, sealed, for the next time", async () => {
+    selects.push([row()]);
+    vi.mocked(pj.refreshSession).mockResolvedValueOnce({ session: { idToken: "t", email: "j@example.com" }, refreshToken: "rt2" });
+    await getFoodOrderSetup(USER, KEY);
+    const sealed = (updates.find((u) => "credentialsSealed" in (u as object)) as { credentialsSealed: string }).credentialsSealed;
+    expect(JSON.parse(openSecret(sealed))).toEqual({ refreshToken: "rt2", username: "user-123" });
   });
 });
 

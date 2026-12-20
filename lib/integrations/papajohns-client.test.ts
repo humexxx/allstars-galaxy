@@ -78,6 +78,7 @@ describe("confirmCode", () => {
   it("answers the challenge with the code and keeps the session and the token that renews it", async () => {
     fetchMock.mockResolvedValueOnce(answer(200, { AuthenticationResult: { IdToken: "id", AccessToken: "x", RefreshToken: "rt" } }));
     expect(await confirmCode("client-1", CHALLENGE, "J@Example.com", "123456")).toEqual({
+      ok: true,
       session: { idToken: "id", email: "j@example.com" },
       refreshToken: "rt",
     });
@@ -90,11 +91,17 @@ describe("confirmCode", () => {
     });
   });
 
-  it("refuses a wrong code, whether Cognito rejects it or asks again", async () => {
-    fetchMock.mockResolvedValueOnce(answer(400, { __type: "NotAuthorizedException" }));
-    await expect(confirmCode("c", CHALLENGE, "j@example.com", "000000")).rejects.toThrow(Refusal);
+  it("hands back the next session for a wrong code with tries left, as the site retries it", async () => {
     fetchMock.mockResolvedValueOnce(answer(200, { ChallengeName: "CUSTOM_CHALLENGE", Session: "again" }));
-    await expect(confirmCode("c", CHALLENGE, "j@example.com", "000000")).rejects.toThrow(/did not accept that code/);
+    expect(await confirmCode("c", CHALLENGE, "j@example.com", "000000")).toEqual({
+      ok: false,
+      retry: { username: "user-123", session: "again" },
+    });
+  });
+
+  it("refuses a code once Cognito says the tries are over", async () => {
+    fetchMock.mockResolvedValueOnce(answer(400, { __type: "NotAuthorizedException" }));
+    await expect(confirmCode("c", CHALLENGE, "j@example.com", "000000")).rejects.toThrow(/Ask for a new one/);
   });
 
   it("is the provider breaking when the answer has no token to renew with", async () => {

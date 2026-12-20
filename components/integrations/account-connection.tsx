@@ -22,6 +22,9 @@ import { runAction } from "@/lib/actions/run";
 import type { IntegrationDefinition } from "@/lib/integrations/catalog";
 import type { UserIntegration } from "@/types/integrations";
 
+/** The shape the server accepts, checked here first so a typo never spends a try. */
+const CODE_PATTERN = /^[A-Za-z0-9]{4,10}$/;
+
 /**
  * Connects the account on the provider's side. The barbershop has a password:
  * it goes to the server once, is checked against the shop, and is stored
@@ -41,20 +44,22 @@ export function AccountConnection({
   const [code, setCode] = useState("");
   /** Set once a code is on its way: the sealed challenge the server wants back with it. */
   const [challenge, setChallenge] = useState<string | null>(null);
-  /** Why the last code was refused. Papa John's takes one answer per code, so it is spent. */
+  /** Why the last answer did not connect, shown under the field. */
   const [codeError, setCodeError] = useState<string | null>(null);
+  /** Out of tries or expired: only a new code can follow. A plain typo leaves it usable. */
+  const [spent, setSpent] = useState(false);
   const [editing, setEditing] = useState(!integration.connected);
   const [pending, startTransition] = useTransition();
   const [resending, setResending] = useState(false);
   const emailRef = useRef<HTMLInputElement>(null);
   const codeRef = useRef<HTMLInputElement>(null);
   const food = definition.provider.kind === "papajohns-order";
-  const spent = codeError !== null;
 
   const resetCode = (): void => {
     setChallenge(null);
     setCode("");
     setCodeError(null);
+    setSpent(false);
   };
 
   const sendCode = (): void => {
@@ -69,26 +74,37 @@ export function AccountConnection({
       setChallenge(result.data.challenge);
       setCode("");
       setCodeError(null);
+      setSpent(false);
       codeRef.current?.focus();
     });
   };
 
   const confirmCode = (sealed: string): void => {
+    const typed = code.replace(/\s+/g, "");
+    if (!CODE_PATTERN.test(typed)) {
+      setCodeError("Enter the code from the email, as it is written there.");
+      codeRef.current?.focus();
+      return;
+    }
     startTransition(async () => {
-      let error = "Failed to connect the account";
       try {
-        const result = await confirmIntegrationCodeAction({ key: integration.key, code, challenge: sealed });
-        if (result.success) {
+        const result = await confirmIntegrationCodeAction({ key: integration.key, code: typed, challenge: sealed });
+        if (result.success && result.data?.status === "connected") {
           toast.success("Account connected");
           resetCode();
           setEditing(false);
           return;
         }
-        error = result.error || error;
+        if (result.success && result.data?.status === "wrong-code") {
+          setChallenge(result.data.challenge);
+          setCodeError("That code is not right. Check the email and type it again.");
+        } else {
+          setSpent(true);
+          setCodeError((!result.success && result.error) || "Failed to connect the account");
+        }
       } catch {
-        // The generic message stands.
+        setCodeError("The server did not answer. Try again.");
       }
-      setCodeError(error);
       codeRef.current?.focus();
     });
   };
@@ -193,14 +209,17 @@ export function AccountConnection({
                       spellCheck={false}
                       maxLength={12}
                       value={code}
-                      onChange={(e) => setCode(e.target.value)}
-                      aria-invalid={spent || undefined}
-                      aria-describedby={spent ? "integration-code-error integration-code-hint" : "integration-code-hint"}
+                      onChange={(e) => {
+                        setCode(e.target.value);
+                        if (!spent) setCodeError(null);
+                      }}
+                      aria-invalid={codeError !== null || undefined}
+                      aria-describedby={codeError !== null ? "integration-code-error integration-code-hint" : "integration-code-hint"}
                       readOnly={spent}
                       autoFocus
                       required
                     />
-                    {spent && <FieldError id="integration-code-error">{codeError}</FieldError>}
+                    {codeError !== null && <FieldError id="integration-code-error">{codeError}</FieldError>}
                     <FieldDescription id="integration-code-hint" className="flex items-start gap-1.5">
                       <MailCheck className="mt-0.5 size-3.5 shrink-0" aria-hidden="true" />
                       <span className="min-w-0 wrap-anywhere">

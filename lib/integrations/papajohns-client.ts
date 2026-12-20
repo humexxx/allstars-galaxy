@@ -185,20 +185,27 @@ export async function requestCode(apiBase: string, clientId: string, email: stri
   return { username, session };
 }
 
-/** The second step: the emailed code. A wrong or expired one is a `Refusal` the user reads. */
+/**
+ * The second step: the emailed code. A wrong code with tries left comes back
+ * as `retry`, with the session Cognito moved on to, the way the site lets the
+ * code be typed again. Out of tries, or an expired code, is a `Refusal`.
+ */
 export async function confirmCode(
   clientId: string,
   challenge: PapaJohnsChallenge,
   email: string,
   code: string
-): Promise<PapaJohnsSignIn> {
+): Promise<({ ok: true } & PapaJohnsSignIn) | { ok: false; retry: PapaJohnsChallenge }> {
   const c = await cognito("RespondToAuthChallenge", {
     ChallengeName: "CUSTOM_CHALLENGE",
     ClientId: clientId,
     Session: challenge.session,
     ChallengeResponses: { USERNAME: challenge.username, ANSWER: code },
   });
-  // A wrong code is either refused outright or answered with the challenge again.
+  const next = str(c.body?.Session);
+  if (c.status === 200 && str(c.body?.ChallengeName) === "CUSTOM_CHALLENGE" && next) {
+    return { ok: false, retry: { username: challenge.username, session: next } };
+  }
   if (/NotAuthorized|CodeMismatch|ExpiredCode|InvalidParameter/.test(c.type) || c.body?.ChallengeName) {
     throw new Refusal("Papa John's did not accept that code. Ask for a new one");
   }
@@ -208,7 +215,7 @@ export async function confirmCode(
   if (c.status !== 200 || !idToken || !refreshToken) {
     throw new PapaJohnsError(`Papa John's sign-in answered ${c.status} ${c.type} without a session`.replace(/\s+/g, " "));
   }
-  return { session: { idToken, email: email.trim().toLowerCase() }, refreshToken };
+  return { ok: true, session: { idToken, email: email.trim().toLowerCase() }, refreshToken };
 }
 
 /**

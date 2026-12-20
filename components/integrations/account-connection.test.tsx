@@ -49,12 +49,41 @@ describe("AccountConnection, signing in with an emailed code", () => {
     expect(requestIntegrationCodeAction).toHaveBeenCalledWith({ key: "papa-johns-cr", email: "j@example.com" });
     expect(screen.getByLabelText("Email")).toHaveAttribute("readonly");
 
-    vi.mocked(confirmIntegrationCodeAction).mockResolvedValueOnce({ success: true, data: NOT_CONNECTED });
+    vi.mocked(confirmIntegrationCodeAction).mockResolvedValueOnce({
+      success: true,
+      data: { status: "connected", integration: NOT_CONNECTED },
+    });
     fireEvent.change(screen.getByLabelText("Code from the email"), { target: { value: "123456" } });
     fireEvent.click(screen.getByRole("button", { name: "Connect" }));
     await waitFor(() =>
       expect(confirmIntegrationCodeAction).toHaveBeenCalledWith({ key: "papa-johns-cr", code: "123456", challenge: "sealed" })
     );
+  });
+
+  it("lets a mistyped code be typed again, answering with the challenge Papa John's moved to", async () => {
+    await askForCode();
+    vi.mocked(confirmIntegrationCodeAction)
+      .mockResolvedValueOnce({ success: true, data: { status: "wrong-code", challenge: "sealed-2" } })
+      .mockResolvedValueOnce({ success: true, data: { status: "connected", integration: NOT_CONNECTED } });
+    fireEvent.change(screen.getByLabelText("Code from the email"), { target: { value: "123465" } });
+    fireEvent.click(screen.getByRole("button", { name: "Connect" }));
+    expect(await screen.findByText(/That code is not right/)).toBeInTheDocument();
+    expect(screen.getByLabelText("Code from the email")).toHaveAttribute("aria-invalid", "true");
+
+    fireEvent.change(screen.getByLabelText("Code from the email"), { target: { value: "123456" } });
+    fireEvent.click(await screen.findByRole("button", { name: "Connect" }));
+    await waitFor(() =>
+      expect(confirmIntegrationCodeAction).toHaveBeenLastCalledWith({ key: "papa-johns-cr", code: "123456", challenge: "sealed-2" })
+    );
+  });
+
+  it("checks the code's shape before spending a try on it", async () => {
+    await askForCode();
+    fireEvent.change(screen.getByLabelText("Code from the email"), { target: { value: "12" } });
+    fireEvent.click(screen.getByRole("button", { name: "Connect" }));
+    expect(await screen.findByText(/as it is written there/)).toBeInTheDocument();
+    expect(confirmIntegrationCodeAction).not.toHaveBeenCalled();
+    expect(screen.getByRole("button", { name: "Connect" })).toBeInTheDocument();
   });
 
   it("says inline why a code was refused, and offers only a new code after it", async () => {

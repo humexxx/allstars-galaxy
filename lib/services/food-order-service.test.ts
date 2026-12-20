@@ -2,11 +2,16 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const selects: unknown[][] = [];
 const updates: unknown[] = [];
+const wheres: unknown[] = [];
 let claims: unknown[] = [{ id: "row-1" }];
 
 function chain(rows: unknown[]) {
   const c: Record<string, unknown> = {};
-  for (const m of ["from", "where", "orderBy"]) c[m] = vi.fn(() => c);
+  for (const m of ["from", "orderBy"]) c[m] = vi.fn(() => c);
+  c.where = vi.fn((w: unknown) => {
+    wheres.push(w);
+    return c;
+  });
   c.returning = vi.fn(() => Promise.resolve(claims));
   c.set = vi.fn((v: unknown) => {
     updates.push(v);
@@ -33,6 +38,9 @@ vi.mock("@/lib/integrations/papajohns-client", async (actual) => ({
   priceCart: vi.fn(),
   placeOrder: vi.fn(),
 }));
+
+import { PgDialect } from "drizzle-orm/pg-core";
+import type { SQL } from "drizzle-orm";
 
 import * as pj from "@/lib/integrations/papajohns-client";
 import { Refusal } from "@/lib/errors/refusal";
@@ -92,6 +100,7 @@ beforeEach(() => {
 afterEach(() => {
   selects.length = 0;
   updates.length = 0;
+  wheres.length = 0;
   claims = [{ id: "row-1" }];
   vi.clearAllMocks();
   vi.unstubAllEnvs();
@@ -170,6 +179,19 @@ describe("a rotated sign-in", () => {
     await getFoodOrderSetup(USER, KEY);
     const sealed = (updates.find((u) => "credentialsSealed" in (u as object)) as { credentialsSealed: string }).credentialsSealed;
     expect(JSON.parse(openSecret(sealed))).toEqual({ refreshToken: "rt2", username: "user-123" });
+  });
+
+  it("writes it only over the sign-in it read, so a disconnect meanwhile is not undone", async () => {
+    const read = row();
+    selects.push([read]);
+    vi.mocked(pj.refreshSession).mockResolvedValueOnce({ session: { idToken: "t", email: "j@example.com" }, refreshToken: "rt2" });
+    await getFoodOrderSetup(USER, KEY);
+    const update = updates.findIndex((u) => "credentialsSealed" in (u as object));
+    // The select that read the row has its own where; the update's is the last one.
+    const { sql, params } = new PgDialect().sqlToQuery(wheres.at(-1) as SQL);
+    expect(update).toBeGreaterThanOrEqual(0);
+    expect(sql).toContain('"credentials_sealed" = $2');
+    expect(params).toEqual(["row-1", read.credentialsSealed]);
   });
 });
 

@@ -44,6 +44,7 @@ import {
   type QuoteFoodOrderData,
 } from "@/schemas/integrations";
 import type {
+  ConfirmCodeResult,
   BookingConfirmation,
   BookingDay,
   FoodOrderConfirmation,
@@ -123,15 +124,15 @@ export async function requestIntegrationCodeAction(
 
 export async function confirmIntegrationCodeAction(
   input: ConfirmIntegrationCodeInput
-): Promise<ActionResult<UserIntegration>> {
+): Promise<ActionResult<ConfirmCodeResult>> {
   return safe(LABEL, async () => {
     const ctx = await requireModuleContext("integrations");
     if (ctx.isImpersonating) return { success: false, error: OWNER_ONLY };
     const parsed = confirmIntegrationCodeSchema.safeParse(input);
     if (!parsed.success) return { success: false, error: parsed.error.issues[0].message };
-    const integration = await confirmIntegrationCode(ctx.effectiveUserId, parsed.data);
-    revalidate(parsed.data.key);
-    return { success: true, data: integration };
+    const result = await confirmIntegrationCode(ctx.effectiveUserId, parsed.data);
+    if (result.status === "connected") revalidate(parsed.data.key);
+    return { success: true, data: result };
   });
 }
 

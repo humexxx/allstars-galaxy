@@ -83,7 +83,8 @@ async function signIn(userId: string, key: IntegrationKey): Promise<{
       await db
         .update(userIntegrations)
         .set({ credentialsSealed: sealSecret(JSON.stringify({ ...stored, refreshToken })), updatedAt: new Date() })
-        .where(eq(userIntegrations.id, row.id));
+        // Only over the sign-in just read: a disconnect or reconnect meanwhile wins.
+        .where(and(eq(userIntegrations.id, row.id), eq(userIntegrations.credentialsSealed, row.credentialsSealed ?? "")));
     } catch (err) {
       console.error("[integrations] could not keep the rotated sign-in:", err);
     }

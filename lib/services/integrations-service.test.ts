@@ -505,7 +505,7 @@ describe("connecting with an emailed code", () => {
 
   it("confirms the code and stores the sign-in it earns, sealed, never a password", async () => {
     const challenge = await ask();
-    vi.mocked(pj.confirmCode).mockResolvedValueOnce({ session: { idToken: "id", email: "j@example.com" }, refreshToken: "rt" });
+    vi.mocked(pj.confirmCode).mockResolvedValueOnce({ ok: true, session: { idToken: "id", email: "j@example.com" }, refreshToken: "rt" });
     inserted.push([row({ integrationKey: FOOD, accountEmail: "j@example.com", credentialsSealed: "sealed" })]);
 
     await confirmIntegrationCode(USER, { key: FOOD, code: "123456", challenge }, NOW);
@@ -515,6 +515,16 @@ describe("connecting with an emailed code", () => {
     expect(stored.accountEmail).toBe("j@example.com");
     expect(stored.credentialsSealed).not.toContain("rt");
     expect(readStoredSignIn(openSecret(stored.credentialsSealed))).toEqual({ refreshToken: "rt", username: "user-123" });
+  });
+
+  it("hands back the challenge Cognito moved to after a typo, same request, same clock", async () => {
+    const challenge = await ask();
+    vi.mocked(pj.confirmCode).mockResolvedValueOnce({ ok: false, retry: { username: "user-123", session: "sess-2" } });
+    const result = await confirmIntegrationCode(USER, { key: FOOD, code: "123465", challenge }, NOW);
+    expect(result.status).toBe("wrong-code");
+    const next = JSON.parse(openSecret((result as { challenge: string }).challenge));
+    expect(next).toEqual({ ...JSON.parse(openSecret(challenge)), session: "sess-2" });
+    expect(calls.insert).toHaveLength(0);
   });
 
   it("stores nothing when the code is refused", async () => {

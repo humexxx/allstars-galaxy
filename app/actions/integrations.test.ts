@@ -215,7 +215,7 @@ describe("connecting with an emailed code", () => {
 
   it("confirms with the code as typed, spaces aside", async () => {
     signedIn();
-    vi.mocked(confirmIntegrationCode).mockResolvedValueOnce({ id: "r1" } as never);
+    vi.mocked(confirmIntegrationCode).mockResolvedValueOnce({ status: "connected", integration: { id: "r1" } as never });
     const result = await confirmIntegrationCodeAction({ key: FOOD, code: " 123 456 ", challenge: "sealed" });
     expect(result.success).toBe(true);
     expect(confirmIntegrationCode).toHaveBeenCalledWith(USER, { key: FOOD, code: "123456", challenge: "sealed" });

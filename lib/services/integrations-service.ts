@@ -30,6 +30,7 @@ import type {
   BookingDay,
   BookingServiceOption,
   BookingSlot,
+  ConfirmCodeResult,
   PastAppointment,
   UpcomingAppointment,
   UserIntegration,
@@ -221,7 +222,7 @@ export async function confirmIntegrationCode(
   userId: string,
   data: ConfirmIntegrationCodeData,
   now: Date = new Date()
-): Promise<UserIntegration> {
+): Promise<ConfirmCodeResult> {
   const provider = codeProvider(data.key);
   const stale = new Refusal("That code request is no longer valid. Ask for a new code");
   let asked: Record<string, unknown>;
@@ -243,6 +244,10 @@ export async function confirmIntegrationCode(
     throw stale;
   }
   const signIn = await papajohns.confirmCode(provider.cognitoClientId, { username, session }, email, data.code);
+  if (!signIn.ok) {
+    // Same request, same clock: a retry never stretches the window.
+    return { status: "wrong-code", challenge: sealSecret(JSON.stringify({ ...asked, session: signIn.retry.session })) };
+  }
   const stored: StoredSignIn = { refreshToken: signIn.refreshToken, username };
   const sealed = sealSecret(JSON.stringify(stored));
   const [connected] = await db
@@ -254,7 +259,7 @@ export async function confirmIntegrationCode(
     })
     .returning();
   if (!connected) throw new Error("Integration row missing after connect");
-  return toUserIntegration(connected);
+  return { status: "connected", integration: toUserIntegration(connected) };
 }
 
 /** Forgets the credential; the integration stays added. */

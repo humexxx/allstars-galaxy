@@ -10,6 +10,8 @@ vi.mock("@/lib/services/integrations-service", () => ({
   addIntegration: vi.fn(),
   removeIntegration: vi.fn(),
   connectIntegration: vi.fn(),
+  requestIntegrationCode: vi.fn(),
+  confirmIntegrationCode: vi.fn(),
   disconnectIntegration: vi.fn(),
   getBookingDay: vi.fn(),
   bookAppointment: vi.fn(),
@@ -30,9 +32,11 @@ import {
   addIntegration,
   bookAppointment,
   forgetAppointment,
+  confirmIntegrationCode,
   connectIntegration,
   getBookingDay,
   removeIntegration,
+  requestIntegrationCode,
 } from "@/lib/services/integrations-service";
 
 import { placeFoodOrder, saveFoodOrderSettings } from "@/lib/services/food-order-service";
@@ -43,8 +47,10 @@ import {
   addIntegrationAction,
   bookAppointmentAction,
   forgetAppointmentAction,
+  confirmIntegrationCodeAction,
   connectIntegrationAction,
   getBookingDayAction,
+  requestIntegrationCodeAction,
   removeIntegrationAction,
 } from "./integrations";
 
@@ -193,5 +199,35 @@ describe("food order actions", () => {
     });
     expect(result.success).toBe(false);
     expect(saveFoodOrderSettings).not.toHaveBeenCalled();
+  });
+});
+
+describe("connecting with an emailed code", () => {
+  const FOOD = "papa-johns-cr";
+
+  it("asks for the code for the effective user and hands back only the sealed challenge", async () => {
+    signedIn();
+    vi.mocked(requestIntegrationCode).mockResolvedValueOnce({ challenge: "sealed" });
+    const result = await requestIntegrationCodeAction({ key: FOOD, email: "j@example.com" });
+    expect(result).toEqual({ success: true, data: { challenge: "sealed" } });
+    expect(requestIntegrationCode).toHaveBeenCalledWith(USER, { key: FOOD, email: "j@example.com" });
+  });
+
+  it("confirms with the code as typed, spaces aside", async () => {
+    signedIn();
+    vi.mocked(confirmIntegrationCode).mockResolvedValueOnce({ status: "connected", integration: { id: "r1" } as never });
+    const result = await confirmIntegrationCodeAction({ key: FOOD, code: " 123 456 ", challenge: "sealed" });
+    expect(result.success).toBe(true);
+    expect(confirmIntegrationCode).toHaveBeenCalledWith(USER, { key: FOOD, code: "123456", challenge: "sealed" });
+  });
+
+  it("refuses a code that is not one, and both steps while an admin impersonates", async () => {
+    signedIn();
+    expect((await confirmIntegrationCodeAction({ key: FOOD, code: "no!", challenge: "sealed" })).success).toBe(false);
+    signedIn(true);
+    expect((await requestIntegrationCodeAction({ key: FOOD, email: "j@example.com" })).success).toBe(false);
+    expect((await confirmIntegrationCodeAction({ key: FOOD, code: "123456", challenge: "sealed" })).success).toBe(false);
+    expect(requestIntegrationCode).not.toHaveBeenCalled();
+    expect(confirmIntegrationCode).not.toHaveBeenCalled();
   });
 });

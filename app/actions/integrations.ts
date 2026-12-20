@@ -9,8 +9,10 @@ import {
   addIntegration,
   bookAppointment,
   forgetAppointment,
+  confirmIntegrationCode,
   connectIntegration,
   disconnectIntegration,
+  requestIntegrationCode,
   getBookingDay,
   removeIntegration,
 } from "@/lib/services/integrations-service";
@@ -24,7 +26,9 @@ import {
   bookAppointmentSchema,
   forgetAppointmentSchema,
   bookingDaySchema,
+  confirmIntegrationCodeSchema,
   connectIntegrationSchema,
+  requestIntegrationCodeSchema,
   foodOrderSettingsSchema,
   integrationKeySchema,
   placeFoodOrderSchema,
@@ -32,12 +36,15 @@ import {
   type BookAppointmentData,
   type ForgetAppointmentData,
   type BookingDayData,
+  type ConfirmIntegrationCodeInput,
   type ConnectIntegrationData,
+  type RequestIntegrationCodeData,
   type FoodOrderSettingsData,
   type PlaceFoodOrderData,
   type QuoteFoodOrderData,
 } from "@/schemas/integrations";
 import type {
+  ConfirmCodeResult,
   BookingConfirmation,
   BookingDay,
   FoodOrderConfirmation,
@@ -100,6 +107,32 @@ export async function connectIntegrationAction(input: ConnectIntegrationData): P
     const integration = await connectIntegration(ctx.effectiveUserId, parsed.data);
     revalidate(parsed.data.key);
     return { success: true, data: integration };
+  });
+}
+
+export async function requestIntegrationCodeAction(
+  input: RequestIntegrationCodeData
+): Promise<ActionResult<{ challenge: string }>> {
+  return safe(LABEL, async () => {
+    const ctx = await requireModuleContext("integrations");
+    if (ctx.isImpersonating) return { success: false, error: OWNER_ONLY };
+    const parsed = requestIntegrationCodeSchema.safeParse(input);
+    if (!parsed.success) return { success: false, error: parsed.error.issues[0].message };
+    return { success: true, data: await requestIntegrationCode(ctx.effectiveUserId, parsed.data) };
+  });
+}
+
+export async function confirmIntegrationCodeAction(
+  input: ConfirmIntegrationCodeInput
+): Promise<ActionResult<ConfirmCodeResult>> {
+  return safe(LABEL, async () => {
+    const ctx = await requireModuleContext("integrations");
+    if (ctx.isImpersonating) return { success: false, error: OWNER_ONLY };
+    const parsed = confirmIntegrationCodeSchema.safeParse(input);
+    if (!parsed.success) return { success: false, error: parsed.error.issues[0].message };
+    const result = await confirmIntegrationCode(ctx.effectiveUserId, parsed.data);
+    if (result.status === "connected") revalidate(parsed.data.key);
+    return { success: true, data: result };
   });
 }
 

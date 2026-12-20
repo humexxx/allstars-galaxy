@@ -7,7 +7,8 @@ import { userIntegrations } from "@/db/schema";
 import { Refusal } from "@/lib/errors/refusal";
 import * as papajohns from "@/lib/integrations/papajohns-client";
 import type { IntegrationKey } from "@/lib/integrations/catalog";
-import { definition, openCredentials } from "@/lib/services/integrations-service";
+import { definition, openCredentials, readStoredSignIn } from "@/lib/services/integrations-service";
+import { sealSecret } from "@/lib/integrations/secret-box";
 import type { FoodOrderSettingsData, PlaceFoodOrderData, QuoteFoodOrderData } from "@/schemas/integrations";
 import type {
   FoodOrderConfirmation,
@@ -73,7 +74,21 @@ async function signIn(userId: string, key: IntegrationKey): Promise<{
 }> {
   const p = provider(key);
   const { row, email, password } = await openCredentials(userId, key);
-  const session = await papajohns.login(p.cognitoClientId, email, password);
+  const stored = readStoredSignIn(password);
+  if (!stored) throw new Refusal("Papa John's now signs in with a code sent to your email. Connect your account again");
+  const { session, refreshToken } = await papajohns.refreshSession(p.cognitoClientId, stored.refreshToken, email);
+  if (refreshToken) {
+    // Best-effort: losing this write costs a new code next time, never this order.
+    try {
+      await db
+        .update(userIntegrations)
+        .set({ credentialsSealed: sealSecret(JSON.stringify({ ...stored, refreshToken })), updatedAt: new Date() })
+        // Only over the sign-in just read: a disconnect or reconnect meanwhile wins.
+        .where(and(eq(userIntegrations.id, row.id), eq(userIntegrations.credentialsSealed, row.credentialsSealed ?? "")));
+    } catch (err) {
+      console.error("[integrations] could not keep the rotated sign-in:", err);
+    }
+  }
   return { p, rowId: row.id, lastOrderedAt: row.lastBookedAt, settings: readSettings(row.settings), session };
 }
 

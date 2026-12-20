@@ -30,6 +30,13 @@ describe("secret box", () => {
     expect(() => openSecret([v, iv, tag, flipped].join("."))).toThrow();
   });
 
+  it("refuses a blob whose tag was shortened, which would make forging it cheap", () => {
+    vi.stubEnv("INTEGRATIONS_ENCRYPTION_KEY", KEY);
+    const [v, iv, tag, body] = sealSecret("hunter2").split(".");
+    const short = Buffer.from(tag, "base64url").subarray(0, 4).toString("base64url");
+    expect(() => openSecret([v, iv, short, body].join("."))).toThrow();
+  });
+
   it("refuses a blob sealed with another key", () => {
     vi.stubEnv("INTEGRATIONS_ENCRYPTION_KEY", KEY);
     const sealed = sealSecret("hunter2");

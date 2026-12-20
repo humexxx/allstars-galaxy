@@ -1849,8 +1849,8 @@ export const tradingBalanceAdjustments = pgTable(
 ).enableRLS();
 
 // An integration an account added from /portal/integrations (`lib/integrations/
-// catalog.ts` names them). `credentials_sealed` is the provider password,
-// AES-256-GCM-sealed with INTEGRATIONS_ENCRYPTION_KEY (`lib/integrations/
+// catalog.ts` names them). `credentials_sealed` is the provider sign-in (a
+// password, or Papa John's refresh token), AES-256-GCM-sealed with INTEGRATIONS_ENCRYPTION_KEY (`lib/integrations/
 // secret-box.ts`): never plain text, never sent to the browser. Null until the
 // owner connects their account.
 export const userIntegrations = pgTable(

@@ -44,6 +44,11 @@ vi.mock("@/lib/integrations/bewe-client", () => ({
   getBookings: vi.fn(),
 }));
 
+vi.mock("@/lib/integrations/papajohns-client", () => ({
+  requestCode: vi.fn(),
+  confirmCode: vi.fn(),
+}));
+
 vi.mock("@/lib/services/appointment-board-service", () => ({
   putAppointmentOnBoard: vi.fn(),
   takeAppointmentOffBoard: vi.fn(),
@@ -51,6 +56,7 @@ vi.mock("@/lib/services/appointment-board-service", () => ({
 
 import { db } from "@/db";
 import * as bewe from "@/lib/integrations/bewe-client";
+import * as pj from "@/lib/integrations/papajohns-client";
 import * as board from "@/lib/services/appointment-board-service";
 import { Refusal } from "@/lib/errors/refusal";
 import { openSecret, sealSecret } from "@/lib/integrations/secret-box";
@@ -59,12 +65,15 @@ import {
   addIntegration,
   bookAppointment,
   bookingWindow,
+  confirmIntegrationCode,
   connectIntegration,
   forgetAppointment,
   getBookingDay,
   getPastAppointments,
   listUserIntegrations,
   readAppointments,
+  readStoredSignIn,
+  requestIntegrationCode,
 } from "./integrations-service";
 
 const USER = "00000000-0000-4000-8000-000000000001";
@@ -147,7 +156,7 @@ describe("connectIntegration", () => {
     expect(bewe.login).toHaveBeenCalledWith(CENTER, "j@example.com", "pw");
     const stored = calls.insert[0] as { credentialsSealed: string; accountEmail: string };
     expect(stored.accountEmail).toBe("j@example.com");
-    expect(stored.credentialsSealed).not.toContain("pw");
+    expect(stored.credentialsSealed.startsWith("v1.")).toBe(true);
     expect(openSecret(stored.credentialsSealed)).toBe("pw");
   });
 
@@ -475,5 +484,78 @@ describe("getPastAppointments", () => {
 
   it("refuses for an integration that takes no bookings", async () => {
     await expect(getPastAppointments(USER, "papa-johns-cr", NOW)).rejects.toBeInstanceOf(Refusal);
+  });
+});
+
+describe("connecting with an emailed code", () => {
+  const FOOD = "papa-johns-cr" as const;
+  const CLIENT = "6qhatnjrkft514c5kl21mldt0s";
+  const ask = async (at: Date = NOW): Promise<string> => {
+    vi.mocked(pj.requestCode).mockResolvedValueOnce({ username: "user-123", session: "sess" });
+    return (await requestIntegrationCode(USER, { key: FOOD, email: " J@Example.com " }, at)).challenge;
+  };
+
+  it("has the code sent and hands back the challenge sealed, storing nothing yet", async () => {
+    const challenge = await ask();
+    expect(pj.requestCode).toHaveBeenCalledWith("https://api.papajohns.cr", CLIENT, "j@example.com");
+    expect(challenge.startsWith("v1.")).toBe(true);
+    expect(JSON.parse(openSecret(challenge))).toMatchObject({ userId: USER, key: FOOD, email: "j@example.com", session: "sess" });
+    expect(calls.insert).toHaveLength(0);
+  });
+
+  it("confirms the code and stores the sign-in it earns, sealed, never a password", async () => {
+    const challenge = await ask();
+    vi.mocked(pj.confirmCode).mockResolvedValueOnce({ ok: true, session: { idToken: "id", email: "j@example.com" }, refreshToken: "rt" });
+    inserted.push([row({ integrationKey: FOOD, accountEmail: "j@example.com", credentialsSealed: "sealed" })]);
+
+    await confirmIntegrationCode(USER, { key: FOOD, code: "123456", challenge }, NOW);
+
+    expect(pj.confirmCode).toHaveBeenCalledWith(CLIENT, { username: "user-123", session: "sess" }, "j@example.com", "123456");
+    const stored = calls.insert[0] as { credentialsSealed: string; accountEmail: string };
+    expect(stored.accountEmail).toBe("j@example.com");
+    expect(stored.credentialsSealed.startsWith("v1.")).toBe(true);
+    expect(readStoredSignIn(openSecret(stored.credentialsSealed))).toEqual({ refreshToken: "rt", username: "user-123" });
+  });
+
+  it("hands back the challenge Cognito moved to after a typo, same request, same clock", async () => {
+    const challenge = await ask();
+    vi.mocked(pj.confirmCode).mockResolvedValueOnce({ ok: false, retry: { username: "user-123", session: "sess-2" } });
+    const result = await confirmIntegrationCode(USER, { key: FOOD, code: "123465", challenge }, NOW);
+    expect(result.status).toBe("wrong-code");
+    const next = JSON.parse(openSecret((result as { challenge: string }).challenge));
+    expect(next).toEqual({ ...JSON.parse(openSecret(challenge)), session: "sess-2" });
+    expect(calls.insert).toHaveLength(0);
+  });
+
+  it("stores nothing when the code is refused", async () => {
+    const challenge = await ask();
+    vi.mocked(pj.confirmCode).mockRejectedValueOnce(new Refusal("wrong code"));
+    await expect(confirmIntegrationCode(USER, { key: FOOD, code: "000000", challenge }, NOW)).rejects.toThrow("wrong code");
+    expect(calls.insert).toHaveLength(0);
+  });
+
+  it("refuses a challenge asked by another account, one that is old, and one that is not ours", async () => {
+    const challenge = await ask();
+    const other = "00000000-0000-4000-8000-000000000002";
+    await expect(confirmIntegrationCode(other, { key: FOOD, code: "123456", challenge }, NOW)).rejects.toThrow(/Ask for a new code/);
+    const later = new Date(NOW.getTime() + 16 * 60_000);
+    await expect(confirmIntegrationCode(USER, { key: FOOD, code: "123456", challenge }, later)).rejects.toThrow(/Ask for a new code/);
+    await expect(confirmIntegrationCode(USER, { key: FOOD, code: "123456", challenge: "v1.a.b.c" }, NOW)).rejects.toThrow(
+      /Ask for a new code/
+    );
+    expect(pj.confirmCode).not.toHaveBeenCalled();
+  });
+
+  it("is not for the barbershop, and a password is not for Papa John's", async () => {
+    await expect(requestIntegrationCode(USER, { key: KEY, email: "j@example.com" })).rejects.toBeInstanceOf(Refusal);
+    await expect(connectIntegration(USER, { key: FOOD, email: "j@example.com", password: "pw" })).rejects.toThrow(/code sent to your email/);
+    expect(pj.requestCode).not.toHaveBeenCalled();
+    expect(bewe.login).not.toHaveBeenCalled();
+  });
+
+  it("reads a stored sign-in, and nothing out of an old password", () => {
+    expect(readStoredSignIn("hunter2")).toBeNull();
+    expect(readStoredSignIn('{"refreshToken":"","username":"u"}')).toBeNull();
+    expect(readStoredSignIn('{"refreshToken":"rt","username":"u"}')).toEqual({ refreshToken: "rt", username: "u" });
   });
 });

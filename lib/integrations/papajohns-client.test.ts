@@ -6,11 +6,13 @@ import {
   getAddresses,
   getDeliveryStore,
   getMenu,
-  login,
+  confirmCode,
   PapaJohnsError,
   OrderUnconfirmed,
   placeOrder,
   priceCart,
+  refreshSession,
+  requestCode,
   type OrderRequest,
 } from "./papajohns-client";
 
@@ -38,36 +40,99 @@ afterEach(() => {
 
 const SESSION = { idToken: "id-token", email: "j@example.com" };
 
-describe("login", () => {
-  it("signs in with Cognito's password flow and keeps the id token", async () => {
-    fetchMock.mockResolvedValueOnce(answer(200, { AuthenticationResult: { IdToken: "abc", AccessToken: "x" } }));
-    const session = await login("client-1", " J@Example.com ", "pw");
-    expect(session).toEqual({ idToken: "abc", email: "j@example.com" });
-    expect(lastBody()).toEqual({
-      AuthFlow: "USER_PASSWORD_AUTH",
-      ClientId: "client-1",
-      AuthParameters: { USERNAME: "j@example.com", PASSWORD: "pw" },
+const target = (n: number): string =>
+  ((fetchMock.mock.calls[n]![1] as RequestInit).headers as Record<string, string>)["X-Amz-Target"];
+const bodyOf = (n: number): Record<string, unknown> => JSON.parse((fetchMock.mock.calls[n]![1] as RequestInit).body as string);
+
+describe("requestCode", () => {
+  it("asks the API whose account the email is, then has Cognito email the code", async () => {
+    fetchMock
+      .mockResolvedValueOnce(answer(200, { username: "user-123" }))
+      .mockResolvedValueOnce(answer(200, { ChallengeName: "CUSTOM_CHALLENGE", Session: "sess" }));
+
+    expect(await requestCode(API, "client-1", " J@Example.com ")).toEqual({ username: "user-123", session: "sess" });
+
+    expect(fetchMock.mock.calls[0]![0]).toBe(`${API}/v1/users/sign_in`);
+    expect(bodyOf(0)).toEqual({ email: "j@example.com" });
+    expect(target(1)).toBe("AWSCognitoIdentityProviderService.InitiateAuth");
+    expect(bodyOf(1)).toEqual({ AuthFlow: "CUSTOM_AUTH", ClientId: "client-1", AuthParameters: { USERNAME: "user-123" } });
+  });
+
+  it("refuses an email with no account, without asking Cognito", async () => {
+    fetchMock.mockResolvedValueOnce(answer(404, { message: "not found" }));
+    await expect(requestCode(API, "c", "nobody@example.com")).rejects.toThrow(Refusal);
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+  });
+
+  it("is the provider breaking when no code was sent", async () => {
+    fetchMock.mockResolvedValueOnce(answer(200, { username: "u" })).mockResolvedValueOnce(answer(200, { AuthenticationResult: {} }));
+    await expect(requestCode(API, "c", "j@example.com")).rejects.toThrow(PapaJohnsError);
+    fetchMock.mockResolvedValueOnce(answer(200, {}));
+    await expect(requestCode(API, "c", "j@example.com")).rejects.toThrow(/without an account/);
+  });
+});
+
+describe("confirmCode", () => {
+  const CHALLENGE = { username: "user-123", session: "sess" };
+
+  it("answers the challenge with the code and keeps the session and the token that renews it", async () => {
+    fetchMock.mockResolvedValueOnce(answer(200, { AuthenticationResult: { IdToken: "id", AccessToken: "x", RefreshToken: "rt" } }));
+    expect(await confirmCode("client-1", CHALLENGE, "J@Example.com", "123456")).toEqual({
+      ok: true,
+      session: { idToken: "id", email: "j@example.com" },
+      refreshToken: "rt",
     });
-    expect((lastInit().headers as Record<string, string>)["X-Amz-Target"]).toBe(
-      "AWSCognitoIdentityProviderService.InitiateAuth"
-    );
+    expect(target(0)).toBe("AWSCognitoIdentityProviderService.RespondToAuthChallenge");
+    expect(bodyOf(0)).toEqual({
+      ChallengeName: "CUSTOM_CHALLENGE",
+      ClientId: "client-1",
+      Session: "sess",
+      ChallengeResponses: { USERNAME: "user-123", ANSWER: "123456" },
+    });
   });
 
-  it("turns a wrong password into a refusal the owner reads", async () => {
-    fetchMock.mockResolvedValueOnce(
-      answer(400, { __type: "NotAuthorizedException", message: "Incorrect username or password." })
-    );
-    await expect(login("c", "j@example.com", "bad")).rejects.toThrow(Refusal);
+  it("hands back the next session for a wrong code with tries left, as the site retries it", async () => {
+    fetchMock.mockResolvedValueOnce(answer(200, { ChallengeName: "CUSTOM_CHALLENGE", Session: "again" }));
+    expect(await confirmCode("c", CHALLENGE, "j@example.com", "000000")).toEqual({
+      ok: false,
+      retry: { username: "user-123", session: "again" },
+    });
   });
 
-  it("refuses an account that Cognito wants an extra step from", async () => {
-    fetchMock.mockResolvedValueOnce(answer(200, { ChallengeName: "NEW_PASSWORD_REQUIRED", Session: "s" }));
-    await expect(login("c", "j@example.com", "pw")).rejects.toThrow(/extra step/);
+  it("refuses a code once Cognito says the tries are over", async () => {
+    fetchMock.mockResolvedValueOnce(answer(400, { __type: "NotAuthorizedException" }));
+    await expect(confirmCode("c", CHALLENGE, "j@example.com", "000000")).rejects.toThrow(/Ask for a new one/);
+  });
+
+  it("is the provider breaking when the answer has no token to renew with", async () => {
+    fetchMock.mockResolvedValueOnce(answer(200, { AuthenticationResult: { IdToken: "id" } }));
+    await expect(confirmCode("c", CHALLENGE, "j@example.com", "123456")).rejects.toThrow(PapaJohnsError);
+  });
+});
+
+describe("refreshSession", () => {
+  it("gets a session from the stored token, with no code", async () => {
+    fetchMock.mockResolvedValueOnce(answer(200, { AuthenticationResult: { IdToken: "fresh" } }));
+    expect(await refreshSession("client-1", "rt", "J@Example.com")).toEqual({
+      session: { idToken: "fresh", email: "j@example.com" },
+      refreshToken: null,
+    });
+    expect(bodyOf(0)).toEqual({ AuthFlow: "REFRESH_TOKEN_AUTH", ClientId: "client-1", AuthParameters: { REFRESH_TOKEN: "rt" } });
+  });
+
+  it("hands back a rotated refresh token, so it can replace the stored one", async () => {
+    fetchMock.mockResolvedValueOnce(answer(200, { AuthenticationResult: { IdToken: "fresh", RefreshToken: "rt2" } }));
+    expect((await refreshSession("c", "rt", "j@example.com")).refreshToken).toBe("rt2");
+  });
+
+  it("tells the owner to connect again once the token is refused", async () => {
+    fetchMock.mockResolvedValueOnce(answer(400, { __type: "NotAuthorizedException", message: "Refresh Token has expired" }));
+    await expect(refreshSession("c", "rt", "j@example.com")).rejects.toThrow(/Connect your account again/);
   });
 
   it("treats anything else as the provider breaking", async () => {
-    fetchMock.mockResolvedValueOnce(answer(400, { __type: "InvalidParameterException" }));
-    await expect(login("c", "j@example.com", "pw")).rejects.toThrow(PapaJohnsError);
+    fetchMock.mockResolvedValueOnce(answer(500, { __type: "InternalErrorException" }));
+    await expect(refreshSession("c", "rt", "j@example.com")).rejects.toThrow(PapaJohnsError);
   });
 });
 

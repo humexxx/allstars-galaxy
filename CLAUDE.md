@@ -458,7 +458,7 @@ GOOGLE_PICKER_API_KEY   # Optional, with the two above. A browser API key
 
 # integrations (/portal/integrations)
 INTEGRATIONS_ENCRYPTION_KEY  # 32 bytes, base64 (`openssl rand -base64 32`).
-                        # Seals each account's third-party passwords (AES-256-GCM)
+                        # Seals each account's third-party sign-ins (AES-256-GCM)
                         # before they are stored. Unset = no account can connect;
                         # rotating it = every owner connects again. Read per
                         # call, never at import.

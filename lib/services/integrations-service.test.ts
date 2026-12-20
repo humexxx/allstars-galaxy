@@ -41,6 +41,7 @@ vi.mock("@/lib/integrations/bewe-client", () => ({
   getHours: vi.fn(),
   login: vi.fn(),
   book: vi.fn(),
+  getBookings: vi.fn(),
 }));
 
 vi.mock("@/lib/services/appointment-board-service", () => ({
@@ -61,6 +62,7 @@ import {
   connectIntegration,
   forgetAppointment,
   getBookingDay,
+  getPastAppointments,
   listUserIntegrations,
   readAppointments,
 } from "./integrations-service";
@@ -404,5 +406,74 @@ describe("bookAppointment", () => {
 
   it("refuses a day that has passed", async () => {
     await expect(bookAppointment(USER, { ...data, day: "2026-12-01" }, NOW)).rejects.toBeInstanceOf(Refusal);
+  });
+});
+
+describe("getPastAppointments", () => {
+  const connected = (): void => {
+    selects.push([row({ accountEmail: "j@example.com", credentialsSealed: sealSecret("pw") })]);
+    vi.mocked(bewe.login).mockResolvedValueOnce({ token: "t", client: {} as never });
+  };
+  const booking = (over: Record<string, unknown>) => ({
+    id: "b",
+    day: "2026-11-10",
+    hour: "10:00",
+    services: ["CORTE"],
+    employee: null,
+    state: "charged",
+    ...over,
+  });
+
+  it("reads the shop's record with the owner's sign-in: what is over, newest first", async () => {
+    connected();
+    vi.mocked(bewe.getBookings).mockResolvedValueOnce([
+      booking({ id: "old", day: "2026-10-01" }),
+      booking({ id: "ahead", day: "2026-12-20", state: "confirmed" }),
+      booking({ id: "recent", day: "2026-11-28", employee: "1-CARLOS" }),
+      booking({ id: "gone", day: "2026-11-05", state: "deleted" }),
+    ]);
+
+    const past = await getPastAppointments(USER, KEY, NOW);
+
+    expect(bewe.login).toHaveBeenCalledWith(CENTER, "j@example.com", "pw");
+    expect(bewe.getBookings).toHaveBeenCalledWith(CENTER, expect.objectContaining({ token: "t" }));
+    expect(past.map((p) => p.id)).toEqual(["recent", "old"]);
+    expect(past[0]).toEqual({ id: "recent", day: "2026-11-28", hour: "10:00", services: ["CORTE"], barber: "1-CARLOS", cancelled: null });
+  });
+
+  it("keeps today out, whatever the hour: it is still shown as upcoming until the day passes", async () => {
+    connected();
+    vi.mocked(bewe.getBookings).mockResolvedValueOnce([
+      booking({ id: "morning", day: "2026-12-11", hour: "09:30", state: "confirmed" }),
+      booking({ id: "afternoon", day: "2026-12-11", hour: "15:00", state: "confirmed" }),
+    ]);
+    expect((await getPastAppointments(USER, KEY, NOW)).map((p) => p.id)).toEqual([]);
+  });
+
+  it("says who cancelled one, and leaves out one cancelled for a day still ahead", async () => {
+    connected();
+    vi.mocked(bewe.getBookings).mockResolvedValueOnce([
+      booking({ id: "a", day: "2026-12-30", state: "res_client_rejected" }),
+      booking({ id: "b", day: "2026-11-02", state: "res_late_cancel" }),
+      booking({ id: "c", day: "2026-11-01", state: "res_rejected" }),
+    ]);
+    expect((await getPastAppointments(USER, KEY, NOW)).map((p) => p.cancelled)).toEqual(["late", "by-shop"]);
+  });
+
+  it("gives every row something to be told apart by when the shop sent no id", async () => {
+    connected();
+    vi.mocked(bewe.getBookings).mockResolvedValueOnce([booking({ id: "" }), booking({ id: "" })]);
+    const ids = (await getPastAppointments(USER, KEY, NOW)).map((p) => p.id);
+    expect(new Set(ids).size).toBe(2);
+  });
+
+  it("refuses without asking the shop when the account is not connected", async () => {
+    selects.push([row()]);
+    await expect(getPastAppointments(USER, KEY, NOW)).rejects.toBeInstanceOf(Refusal);
+    expect(bewe.login).not.toHaveBeenCalled();
+  });
+
+  it("refuses for an integration that takes no bookings", async () => {
+    await expect(getPastAppointments(USER, "papa-johns-cr", NOW)).rejects.toBeInstanceOf(Refusal);
   });
 });

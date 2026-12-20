@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { Refusal } from "@/lib/errors/refusal";
 
-import { book, BeweError, getEmployees, getHours, getServices, login } from "./bewe-client";
+import { book, BeweError, getBookings, getEmployees, getHours, getServices, login } from "./bewe-client";
 
 const fetchMock = vi.fn();
 
@@ -169,5 +169,58 @@ describe("book", () => {
   it("turns BEWE's refusal into one the user reads", async () => {
     fetchMock.mockResolvedValueOnce(answer(400, { message: "Hora no disponible" }));
     await expect(book(request)).rejects.toThrow("Hora no disponible");
+  });
+});
+
+describe("getBookings", () => {
+  it("asks for the client's bookings the way the widget does, with the session's token", async () => {
+    fetchMock.mockResolvedValueOnce(answer(200, []));
+    await getBookings("center1", SESSION);
+    expect(lastUrl().pathname).toBe("/v1/users/bookings");
+    expect(lastUrl().searchParams.get("center")).toBe("center1");
+    expect(lastUrl().searchParams.get("waitlist")).toBe("true");
+    expect(lastUrl().searchParams.get("from")).toBe("o_widget");
+    expect(new Headers(lastInit().headers).get("Authorization")).toBe("Bearer tok");
+    expect(lastInit().method).toBeUndefined();
+  });
+
+  it("reads the day, the hour, the services and the state, and a barber when one is named", async () => {
+    fetchMock.mockResolvedValueOnce(
+      answer(200, [
+        {
+          _id: "w1",
+          bookingType: "work",
+          day: "2026-11-28T00:00:00.000Z",
+          iniHour: "9:30",
+          idTreatment: [{ name: "CORTE DE CABELLO " }, { name: "BARBA" }],
+          idEmployee: { name: "1-CARLOS" },
+          state: "charged",
+        },
+        { _id: "w2", bookingType: "work", day: "2026-10-01T00:00:00.000Z", iniHour: "14:00", idTreatment: [], state: "res_rejected" },
+      ])
+    );
+    expect(await getBookings("c", SESSION)).toEqual([
+      { id: "w1", day: "2026-11-28", hour: "09:30", services: ["CORTE DE CABELLO", "BARBA"], employee: "1-CARLOS", state: "charged" },
+      { id: "w2", day: "2026-10-01", hour: "14:00", services: [], employee: null, state: "res_rejected" },
+    ]);
+  });
+
+  it("leaves out classes, and rows without a day or an hour it can read", async () => {
+    fetchMock.mockResolvedValueOnce(
+      answer(200, [
+        { _id: "e", bookingType: "event-class", eventClass: { dateStart: "2026-11-01" } },
+        { _id: "x", bookingType: "work", day: "nonsense", iniHour: "10:00" },
+        { _id: "y", bookingType: "work", day: "2026-11-01T00:00:00.000Z" },
+        null,
+      ])
+    );
+    expect(await getBookings("c", SESSION)).toEqual([]);
+  });
+
+  it("is a BeweError when the answer is not a list, or an error", async () => {
+    fetchMock.mockResolvedValueOnce(answer(200, { bookings: [] }));
+    await expect(getBookings("c", SESSION)).rejects.toBeInstanceOf(BeweError);
+    fetchMock.mockResolvedValueOnce(answer(401, { code: 401 }));
+    await expect(getBookings("c", SESSION)).rejects.toBeInstanceOf(BeweError);
   });
 });

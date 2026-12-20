@@ -25,7 +25,8 @@ describe("secret box", () => {
   it("refuses a blob that was altered", () => {
     vi.stubEnv("INTEGRATIONS_ENCRYPTION_KEY", KEY);
     const [v, iv, tag, body] = sealSecret("hunter2").split(".");
-    const flipped = body.slice(0, -2) + (body.endsWith("A") ? "BB" : "AA");
+    // The first character: every bit of it is data. The last one carries padding bits a swap can miss.
+    const flipped = (body.startsWith("A") ? "B" : "A") + body.slice(1);
     expect(() => openSecret([v, iv, tag, flipped].join("."))).toThrow();
   });
 

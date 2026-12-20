@@ -25,7 +25,7 @@ vi.mock("@/db", () => ({
 
 vi.mock("@/lib/integrations/papajohns-client", async (actual) => ({
   OrderUnconfirmed: (await actual<typeof import("@/lib/integrations/papajohns-client")>()).OrderUnconfirmed,
-  login: vi.fn(),
+  refreshSession: vi.fn(),
   getMe: vi.fn(),
   getAddresses: vi.fn(),
   getDeliveryStore: vi.fn(),
@@ -70,7 +70,7 @@ function row(settings: unknown = { addressId: 7, lines: LINES, payment: "cash" }
     userId: USER,
     integrationKey: KEY,
     accountEmail: "j@example.com",
-    credentialsSealed: sealSecret("pw"),
+    credentialsSealed: sealSecret(JSON.stringify({ refreshToken: "rt", username: "user-123" })),
     lastBookedAt,
     settings,
     createdAt: new Date(),
@@ -80,7 +80,7 @@ function row(settings: unknown = { addressId: 7, lines: LINES, payment: "cash" }
 
 beforeEach(() => {
   vi.stubEnv("INTEGRATIONS_ENCRYPTION_KEY", Buffer.alloc(32, 7).toString("base64"));
-  vi.mocked(pj.login).mockResolvedValue({ idToken: "t", email: "j@example.com" });
+  vi.mocked(pj.refreshSession).mockResolvedValue({ idToken: "t", email: "j@example.com" });
   vi.mocked(pj.getAddresses).mockResolvedValue([ADDRESS]);
   vi.mocked(pj.getDeliveryStore).mockResolvedValue(STORE);
   vi.mocked(pj.getMenu).mockResolvedValue([]);
@@ -107,10 +107,10 @@ describe("readSettings", () => {
 });
 
 describe("getFoodOrderSetup", () => {
-  it("signs in with the sealed password and reads the menu of the store that delivers to the saved address", async () => {
+  it("renews the stored sign-in and reads the menu of the store that delivers to the saved address", async () => {
     selects.push([row()]);
     const setup = await getFoodOrderSetup(USER, KEY);
-    expect(pj.login).toHaveBeenCalledWith("6qhatnjrkft514c5kl21mldt0s", "j@example.com", "pw");
+    expect(pj.refreshSession).toHaveBeenCalledWith("6qhatnjrkft514c5kl21mldt0s", "rt", "j@example.com");
     expect(pj.getMenu).toHaveBeenCalledWith("https://api.papajohns.cr", 14);
     expect(setup.addresses).toEqual([{ id: 7, label: "Casa", textAddress: "Calle 1, Heredia" }]);
     expect(setup.store).toEqual({ name: "Heredia", open: true, waitMinutes: 30, cash: true, card: false });
@@ -163,12 +163,20 @@ describe("quoteFoodOrder", () => {
   });
 });
 
+describe("a row from before the emailed code", () => {
+  it("asks the owner to connect again instead of sending a password that no longer exists", async () => {
+    selects.push([{ ...row(), credentialsSealed: sealSecret("an-old-password") }]);
+    await expect(getFoodOrderSetup(USER, KEY)).rejects.toThrow(/Connect your account again/);
+    expect(pj.refreshSession).not.toHaveBeenCalled();
+  });
+});
+
 describe("placeFoodOrder", () => {
   const NOW = new Date("2026-12-11T21:00:00Z");
 
   it("is switched off unless the server opts in, and then sends nothing", async () => {
     await expect(placeFoodOrder(USER, { key: KEY, expectedTotal: 10880 }, NOW)).rejects.toThrow(/switched off/);
-    expect(pj.login).not.toHaveBeenCalled();
+    expect(pj.refreshSession).not.toHaveBeenCalled();
     expect(pj.placeOrder).not.toHaveBeenCalled();
   });
 

@@ -423,12 +423,35 @@ const STAGES: Record<string, FoodOrderStage> = {
   in_transit: "on-the-way",
 };
 
-/** The account's latest order still under way, or null: what the dashboard shows. */
-export async function getActiveFoodOrder(userId: string, key: IntegrationKey): Promise<ActiveFoodOrder | null> {
+/** The delivery service's words for a trip that is over, and for one on the road. */
+const DELIVERY_OVER = new Set(["delivered", "canceled", "cancelled", "failed", "returned", "rejected"]);
+const DELIVERY_ON_ROAD = new Set(["picked_up", "on_route", "in_route", "in_transit", "dispatched", "delivering", "on_the_way"]);
+
+/**
+ * How long past its promised time an order is still shown as under way. The
+ * store does not always close it: an order eaten hours ago stayed "prepared".
+ */
+const STALE_AFTER_PROMISE_MS = 2 * 60 * 60_000;
+const DEFAULT_PROMISE_MINUTES = 45;
+
+/**
+ * The account's latest order still under way, or null: what the dashboard
+ * shows. The delivery service's state wins over the store's status (it says
+ * "delivered" while the store's stays "prepared"), and an order long past
+ * its promised time is over whatever either says.
+ */
+export async function getActiveFoodOrder(
+  userId: string,
+  key: IntegrationKey,
+  now: Date = new Date()
+): Promise<ActiveFoodOrder | null> {
   const { p, session } = await signIn(userId, key);
   const orders = await papajohns.getActiveOrders(p.apiBase, session);
   for (const order of orders) {
-    const stage = STAGES[order.status];
+    if (DELIVERY_OVER.has(order.deliveryState)) continue;
+    const promised = (order.promiseMinutes ?? DEFAULT_PROMISE_MINUTES) * 60_000;
+    if (now.getTime() - Date.parse(order.createdAt) > promised + STALE_AFTER_PROMISE_MS) continue;
+    const stage = DELIVERY_ON_ROAD.has(order.deliveryState) ? "on-the-way" : STAGES[order.status];
     if (stage) return { id: order.id, createdAt: order.createdAt, stage, delayed: order.status === "kitchen_delay", items: order.items };
   }
   return null;

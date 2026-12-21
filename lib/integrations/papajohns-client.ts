@@ -336,6 +336,13 @@ export type PapaJohnsPastOrder = {
   total: number | null;
   status: string;
   items: { name: string; quantity: number }[];
+  /**
+   * The delivery service's own word for the trip (`external_delivery_order`):
+   * "delivered" while the store's `status` can stay at "prepared" for good.
+   */
+  deliveryState: string;
+  /** Minutes the store promised the order in (`promise_time`), when it says. */
+  promiseMinutes: number | null;
 };
 
 function itemName(i: Raw): string {
@@ -353,6 +360,8 @@ function toPastOrder(o: Raw): PapaJohnsPastOrder | null {
     createdAt: new Date(createdAt).toISOString(),
     total: total || null,
     status: str(o.status) || str(o.state),
+    deliveryState: str(obj(o.external_delivery_order)?.state),
+    promiseMinutes: num(o.promise_time) || null,
     items: lines.flatMap((i) => {
       const name = itemName(i);
       return name ? [{ name, quantity: num(i.quantity) || 1 }] : [];
@@ -369,6 +378,8 @@ export async function getActiveOrders(apiBase: string, session: PapaJohnsSession
   const r = await call(`${base(apiBase)}/v1/orders/active`, { headers: authed(session) });
   if (r.status === 204 || r.status === 404) return [];
   const raw = ok(r, "active orders");
+
+
   const rows = Array.isArray(raw) ? list(raw) : obj(raw)?.id ? [obj(raw) as Raw] : list(obj(raw)?.orders ?? obj(raw)?.page ?? obj(raw)?.data);
   return rows.flatMap((o) => toPastOrder(o) ?? []).sort((a, b) => b.createdAt.localeCompare(a.createdAt));
 }

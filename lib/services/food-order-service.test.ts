@@ -394,21 +394,50 @@ describe("Papa Points", () => {
 });
 
 describe("getActiveFoodOrder", () => {
-  const order = (id: string, status: string) => ({ id, createdAt: "2026-12-20T23:10:00.000Z", total: null, status, items: [] });
+  const NOW = new Date("2026-12-20T23:30:00.000Z");
+  const order = (id: string, status: string, over: Partial<pj.PapaJohnsPastOrder> = {}): pj.PapaJohnsPastOrder => ({
+    id,
+    createdAt: "2026-12-20T23:10:00.000Z",
+    total: null,
+    status,
+    items: [],
+    deliveryState: "",
+    promiseMinutes: 30,
+    ...over,
+  });
+
+  it("drops an order the delivery service delivered, though the store still says prepared", async () => {
+    selects.push([row()]);
+    vi.mocked(pj.getActiveOrders).mockResolvedValueOnce([order("1", "prepared", { deliveryState: "delivered" })]);
+    expect(await getActiveFoodOrder(USER, KEY, NOW)).toBeNull();
+  });
+
+  it("shows on its way when the courier has it, whatever the store's status", async () => {
+    selects.push([row()]);
+    vi.mocked(pj.getActiveOrders).mockResolvedValueOnce([order("1", "prepared", { deliveryState: "picked_up" })]);
+    expect((await getActiveFoodOrder(USER, KEY, NOW))?.stage).toBe("on-the-way");
+  });
+
+  it("drops an order long past its promised time, which the store never closed", async () => {
+    selects.push([row()]);
+    vi.mocked(pj.getActiveOrders).mockResolvedValueOnce([order("1", "prepared")]);
+    // Ordered 23:10, promised in 30 min: 2 h 31 min later it is over.
+    expect(await getActiveFoodOrder(USER, KEY, new Date("2026-12-21T02:11:00.000Z"))).toBeNull();
+  });
 
   it("shows the latest order still under way at its stage, and says when the kitchen is late", async () => {
     selects.push([row()]);
     vi.mocked(pj.getActiveOrders).mockResolvedValueOnce([order("9", "fulfilled"), order("8", "kitchen_delay"), order("7", "in_transit")]);
-    expect(await getActiveFoodOrder(USER, KEY)).toMatchObject({ id: "8", stage: "cooking", delayed: true });
+    expect(await getActiveFoodOrder(USER, KEY, NOW)).toMatchObject({ id: "8", stage: "cooking", delayed: true });
   });
 
   it("is none when every order is over, or there are none", async () => {
     selects.push([row()]);
     vi.mocked(pj.getActiveOrders).mockResolvedValueOnce([order("1", "fulfilled"), order("2", "canceled"), order("3", "payment_failed")]);
-    expect(await getActiveFoodOrder(USER, KEY)).toBeNull();
+    expect(await getActiveFoodOrder(USER, KEY, NOW)).toBeNull();
     selects.push([row()]);
     vi.mocked(pj.getActiveOrders).mockResolvedValueOnce([]);
-    expect(await getActiveFoodOrder(USER, KEY)).toBeNull();
+    expect(await getActiveFoodOrder(USER, KEY, NOW)).toBeNull();
   });
 
   it("names each stage Papa John's moves an order through", async () => {
@@ -424,7 +453,7 @@ describe("getActiveFoodOrder", () => {
     for (const [status, stage] of cases) {
       selects.push([row()]);
       vi.mocked(pj.getActiveOrders).mockResolvedValueOnce([order("1", status)]);
-      expect((await getActiveFoodOrder(USER, KEY))?.stage).toBe(stage);
+      expect((await getActiveFoodOrder(USER, KEY, NOW))?.stage).toBe(stage);
     }
   });
 });

@@ -445,8 +445,24 @@ describe("getPastOrders", () => {
     const orders = await getPastOrders(API, SESSION);
     expect(lastUrl().searchParams.get("page")).toBe("1");
     expect(orders).toEqual([
-      { id: "2", createdAt: "2026-12-05T19:30:00.000Z", total: 7500, status: "", items: [{ name: "Breadsticks", quantity: 1 }] },
-      { id: "1", createdAt: "2026-11-01T20:00:00.000Z", total: 10880, status: "delivered", items: [{ name: "Pepperoni", quantity: 2 }] },
+      {
+        id: "2",
+        createdAt: "2026-12-05T19:30:00.000Z",
+        total: 7500,
+        status: "",
+        items: [{ name: "Breadsticks", quantity: 1 }],
+        deliveryState: "",
+        promiseMinutes: null,
+      },
+      {
+        id: "1",
+        createdAt: "2026-11-01T20:00:00.000Z",
+        total: 10880,
+        status: "delivered",
+        items: [{ name: "Pepperoni", quantity: 2 }],
+        deliveryState: "",
+        promiseMinutes: null,
+      },
     ]);
   });
 
@@ -460,7 +476,14 @@ describe("getActiveOrders", () => {
   it("reads the orders under way, newest first, whether they come as a list or as one", async () => {
     fetchMock.mockResolvedValueOnce(
       answer(200, [
-        { id: 7, created_at: "2026-12-20T23:10:00Z", status: "cooking", order_items: [{ name: "Pepperoni", quantity: 1 }] },
+        {
+          id: 7,
+          created_at: "2026-12-20T23:10:00Z",
+          status: "cooking",
+          promise_time: 30,
+          external_delivery_order: { state: "assigned" },
+          order_items: [{ name: "Pepperoni", quantity: 1 }],
+        },
         { id: 8, created_at: "2026-12-20T23:40:00Z", status: "created" },
       ])
     );

@@ -20,11 +20,13 @@ import {
   type SaveFoodFavoriteData,
 } from "@/schemas/integrations";
 import type {
+  ActiveFoodOrder,
   FoodFavorite,
   FoodOrderConfirmation,
   FoodOrderQuote,
   FoodOrderSettings,
   FoodOrderSetup,
+  FoodOrderStage,
   FoodPoints,
   PastFoodOrder,
 } from "@/types/integrations";
@@ -377,4 +379,33 @@ const ORDERS_SHOWN = 20;
 export async function getPastFoodOrders(userId: string, key: IntegrationKey): Promise<PastFoodOrder[]> {
   const { p, session } = await signIn(userId, key);
   return (await papajohns.getPastOrders(p.apiBase, session)).slice(0, ORDERS_SHOWN);
+}
+
+/**
+ * Papa John's own words for where an order stands (its site's status list),
+ * and the stage each is shown as. Anything not here is over (fulfilled,
+ * failed, canceled, payment_failed) or not an order under way.
+ */
+const STAGES: Record<string, FoodOrderStage> = {
+  created: "received",
+  approved: "received",
+  pending_online_payment: "received",
+  creation_scheduled: "scheduled",
+  for_later: "scheduled",
+  cooking: "cooking",
+  prepared: "cooking",
+  kitchen_delay: "cooking",
+  ready: "ready",
+  in_transit: "on-the-way",
+};
+
+/** The account's latest order still under way, or null: what the dashboard shows. */
+export async function getActiveFoodOrder(userId: string, key: IntegrationKey): Promise<ActiveFoodOrder | null> {
+  const { p, session } = await signIn(userId, key);
+  const orders = await papajohns.getActiveOrders(p.apiBase, session);
+  for (const order of orders) {
+    const stage = STAGES[order.status];
+    if (stage) return { id: order.id, createdAt: order.createdAt, stage, delayed: order.status === "kitchen_delay", items: order.items };
+  }
+  return null;
 }

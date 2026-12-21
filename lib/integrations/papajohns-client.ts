@@ -16,6 +16,7 @@ import { Refusal } from "@/lib/errors/refusal";
  *   GET  /v1/users/me                                 its Papa Points (`total_points`)
  *   GET  /v1/loyalties                                the rewards points buy
  *   GET  /v1/orders?page=1                            its past orders (`page` is the list)
+ *   GET  /v1/orders/active                            the ones still under way
  *   GET  /v1/stores/delivery?latitude&longitude&…     the store that delivers there
  *   GET  /v1/prices?store_id&dispatch_method          the store's menu, with prices
  *   POST /v1/shopping_carts/prices                    a cart priced: subtotal, delivery, total
@@ -342,6 +343,36 @@ function itemName(i: Raw): string {
   return (str(i.name) || str(i.product_name) || str(nested.name) || str(obj(nested.product)?.name)).trim();
 }
 
+function toPastOrder(o: Raw): PapaJohnsPastOrder | null {
+  const createdAt = str(o.created_at) || str(o.createdAt);
+  if (!createdAt || Number.isNaN(Date.parse(createdAt))) return null;
+  const lines = list(o.order_items ?? o.items ?? obj(o.shopping_cart)?.items ?? o.shopping_cart_items);
+  const total = num(o.total_price) || num(o.total) || num(o.totalPrice);
+  return {
+    id: str(o.id) || createdAt,
+    createdAt: new Date(createdAt).toISOString(),
+    total: total || null,
+    status: str(o.status) || str(o.state),
+    items: lines.flatMap((i) => {
+      const name = itemName(i);
+      return name ? [{ name, quantity: num(i.quantity) || 1 }] : [];
+    }),
+  };
+}
+
+/**
+ * The account's orders still under way, as the site asks for them
+ * (`orders/active`, with the account's email as it sends it). Nothing under
+ * way answers 204 or an empty list.
+ */
+export async function getActiveOrders(apiBase: string, session: PapaJohnsSession): Promise<PapaJohnsPastOrder[]> {
+  const r = await call(`${base(apiBase)}/v1/orders/active`, { headers: authed(session) });
+  if (r.status === 204 || r.status === 404) return [];
+  const raw = ok(r, "active orders");
+  const rows = Array.isArray(raw) ? list(raw) : obj(raw)?.id ? [obj(raw) as Raw] : list(obj(raw)?.orders ?? obj(raw)?.page ?? obj(raw)?.data);
+  return rows.flatMap((o) => toPastOrder(o) ?? []).sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+}
+
 /**
  * The account's past orders, newest first, as its "Mis pedidos" pages them
  * (`page` is the list). The site reads each order's date, total and items;
@@ -351,24 +382,7 @@ export async function getPastOrders(apiBase: string, session: PapaJohnsSession, 
   const raw = ok(await call(`${base(apiBase)}/v1/orders?page=${page}`, { headers: authed(session) }), "orders");
   const rows = Array.isArray(raw) ? list(raw) : list(obj(raw)?.page ?? obj(raw)?.orders ?? obj(raw)?.data);
   return rows
-    .flatMap((o): PapaJohnsPastOrder[] => {
-      const createdAt = str(o.created_at) || str(o.createdAt);
-      if (!createdAt || Number.isNaN(Date.parse(createdAt))) return [];
-      const lines = list(o.order_items ?? o.items ?? obj(o.shopping_cart)?.items ?? o.shopping_cart_items);
-      const total = num(o.total_price) || num(o.total) || num(o.totalPrice);
-      return [
-        {
-          id: str(o.id) || createdAt,
-          createdAt: new Date(createdAt).toISOString(),
-          total: total || null,
-          status: str(o.state) || str(o.status),
-          items: lines.flatMap((i) => {
-            const name = itemName(i);
-            return name ? [{ name, quantity: num(i.quantity) || 1 }] : [];
-          }),
-        },
-      ];
-    })
+    .flatMap((o) => toPastOrder(o) ?? [])
     .sort((a, b) => b.createdAt.localeCompare(a.createdAt));
 }
 

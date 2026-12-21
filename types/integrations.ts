@@ -106,6 +106,19 @@ export type FoodPoints = {
   rewards: { id: number; name: string; points: number; image: string | null }[];
 };
 
+/** Where an order under way stands, in the order Papa John's moves it along. */
+export type FoodOrderStage = "received" | "cooking" | "ready" | "on-the-way" | "scheduled";
+
+/** An order under way at Papa John's: where it stands and when it was made. */
+export type ActiveFoodOrder = {
+  id: string;
+  createdAt: string;
+  stage: FoodOrderStage;
+  /** The kitchen said it is running late. */
+  delayed: boolean;
+  items: { name: string; quantity: number }[];
+};
+
 /** A past order at Papa John's, wherever it was placed. */
 export type PastFoodOrder = {
   id: string;

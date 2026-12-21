@@ -11,7 +11,6 @@ import { FoodOrder } from "@/components/integrations/food-order";
 import { BarbershopTabs } from "@/components/integrations/barbershop-tabs";
 import { IntegrationLogo } from "@/components/integrations/integration-logo";
 import { FoodPoints } from "@/components/integrations/food-points";
-import { MapCard } from "@/components/integrations/map-card";
 import { PastFoodOrders, PastFoodOrdersSkeleton } from "@/components/integrations/past-food-orders";
 import { ShopLocation } from "@/components/integrations/shop-location";
 import { ShopPicker } from "@/components/integrations/shop-picker";
@@ -208,9 +207,6 @@ async function SingleIntegration({
                 <Suspense fallback={<SideCardSkeleton />}>
                   <FoodPointsPanel userId={userId} integrationKey={key} />
                 </Suspense>
-                <Suspense fallback={<SideCardSkeleton grow />}>
-                  <DeliveryMapPanel userId={userId} integrationKey={key} />
-                </Suspense>
               </>
             )}
           </>
@@ -247,32 +243,6 @@ async function FoodPointsPanel({ userId, integrationKey }: { userId: string; int
     if (!(err instanceof Refusal)) console.error("[integrations] papa points unavailable:", err);
   }
   return <FoodPoints points={points} />;
-}
-
-async function DeliveryMapPanel({
-  userId,
-  integrationKey,
-}: {
-  userId: string;
-  integrationKey: IntegrationKey;
-}): Promise<React.ReactElement | null> {
-  const setup = await foodOrderSetup(userId, integrationKey).catch((): FoodOrderSetup | null => null);
-  const address = setup?.addresses.find((a) => a.id === setup.settings.addressId) ?? setup?.addresses[0];
-  if (!setup || !address) return null;
-  const store = setup.store;
-  return (
-    <MapCard
-      title="Delivery"
-      description={
-        store
-          ? `From ${store.name}${store.waitMinutes ? `, about ${store.waitMinutes} min` : ""}`
-          : "No store delivers here right now"
-      }
-      query={`${address.latitude},${address.longitude}`}
-      address={address.textAddress}
-      label={`your delivery address, ${address.label}`}
-    />
-  );
 }
 
 async function PastFoodOrdersPanel({

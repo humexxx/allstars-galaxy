@@ -34,6 +34,7 @@ vi.mock("@/lib/integrations/papajohns-client", async (actual) => ({
   getPoints: vi.fn(),
   getRewards: vi.fn(),
   getPastOrders: vi.fn(),
+  getActiveOrders: vi.fn(),
   getMe: vi.fn(),
   getAddresses: vi.fn(),
   getDeliveryStore: vi.fn(),
@@ -50,6 +51,7 @@ import { Refusal } from "@/lib/errors/refusal";
 import { openSecret, sealSecret } from "@/lib/integrations/secret-box";
 
 import {
+  getActiveFoodOrder,
   getFoodOrderSetup,
   getFoodPoints,
   placeFoodOrder,
@@ -368,5 +370,41 @@ describe("Papa Points", () => {
     expect(rewardName(reward(1, 40, { name: "Brownie 4 unidades" }), [])).toBe("Brownie 4 unidades");
     expect(rewardName(reward(1, 40, { name: "10 unidades", category: "side" }), [])).toBe("A side · 10 unidades");
     expect(rewardName(reward(1, 40, { name: "", category: "pizza" }), [])).toBe("A pizza");
+  });
+});
+
+describe("getActiveFoodOrder", () => {
+  const order = (id: string, status: string) => ({ id, createdAt: "2026-12-20T23:10:00.000Z", total: null, status, items: [] });
+
+  it("shows the latest order still under way at its stage, and says when the kitchen is late", async () => {
+    selects.push([row()]);
+    vi.mocked(pj.getActiveOrders).mockResolvedValueOnce([order("9", "fulfilled"), order("8", "kitchen_delay"), order("7", "in_transit")]);
+    expect(await getActiveFoodOrder(USER, KEY)).toMatchObject({ id: "8", stage: "cooking", delayed: true });
+  });
+
+  it("is none when every order is over, or there are none", async () => {
+    selects.push([row()]);
+    vi.mocked(pj.getActiveOrders).mockResolvedValueOnce([order("1", "fulfilled"), order("2", "canceled"), order("3", "payment_failed")]);
+    expect(await getActiveFoodOrder(USER, KEY)).toBeNull();
+    selects.push([row()]);
+    vi.mocked(pj.getActiveOrders).mockResolvedValueOnce([]);
+    expect(await getActiveFoodOrder(USER, KEY)).toBeNull();
+  });
+
+  it("names each stage Papa John's moves an order through", async () => {
+    const cases: [string, string][] = [
+      ["created", "received"],
+      ["approved", "received"],
+      ["cooking", "cooking"],
+      ["prepared", "cooking"],
+      ["ready", "ready"],
+      ["in_transit", "on-the-way"],
+      ["for_later", "scheduled"],
+    ];
+    for (const [status, stage] of cases) {
+      selects.push([row()]);
+      vi.mocked(pj.getActiveOrders).mockResolvedValueOnce([order("1", status)]);
+      expect((await getActiveFoodOrder(USER, KEY))?.stage).toBe(stage);
+    }
   });
 });

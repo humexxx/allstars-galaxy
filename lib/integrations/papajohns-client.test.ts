@@ -5,6 +5,7 @@ import { Refusal } from "@/lib/errors/refusal";
 import {
   getAddresses,
   getDeliveryStore,
+  getActiveOrders,
   getMenu,
   getPastOrders,
   getPoints,
@@ -452,5 +453,30 @@ describe("getPastOrders", () => {
   it("reads an empty history as none", async () => {
     fetchMock.mockResolvedValueOnce(answer(200, { page: [], total_count: 0 }));
     expect(await getPastOrders(API, SESSION)).toEqual([]);
+  });
+});
+
+describe("getActiveOrders", () => {
+  it("reads the orders under way, newest first, whether they come as a list or as one", async () => {
+    fetchMock.mockResolvedValueOnce(
+      answer(200, [
+        { id: 7, created_at: "2026-12-20T23:10:00Z", status: "cooking", order_items: [{ name: "Pepperoni", quantity: 1 }] },
+        { id: 8, created_at: "2026-12-20T23:40:00Z", status: "created" },
+      ])
+    );
+    expect((await getActiveOrders(API, SESSION)).map((o) => [o.id, o.status])).toEqual([
+      ["8", "created"],
+      ["7", "cooking"],
+    ]);
+    expect(lastUrl().pathname).toBe("/v1/orders/active");
+    fetchMock.mockResolvedValueOnce(answer(200, { id: 9, created_at: "2026-12-20T23:10:00Z", status: "in_transit" }));
+    expect((await getActiveOrders(API, SESSION))[0]).toMatchObject({ id: "9", status: "in_transit" });
+  });
+
+  it("reads nothing under way as none", async () => {
+    fetchMock.mockResolvedValueOnce(answer(204));
+    expect(await getActiveOrders(API, SESSION)).toEqual([]);
+    fetchMock.mockResolvedValueOnce(answer(200, []));
+    expect(await getActiveOrders(API, SESSION)).toEqual([]);
   });
 });

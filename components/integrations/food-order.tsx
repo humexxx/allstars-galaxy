@@ -1,6 +1,7 @@
 "use client";
 
 import { ThumbBar } from "@/components/portal/thumb-bar";
+import { PlaceMap } from "@/components/integrations/place-map";
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { ExternalLink, MapPinPlus, Minus, PackageCheck, Pencil, Pizza, Plus, RefreshCw, Shuffle, Star, Trash2 } from "lucide-react";
@@ -397,6 +398,22 @@ export function FoodOrder({ integrationKey, setup, ordersEnabled }: Props): Reac
               <dd>{PAYMENT_LABEL[saved.payment]}</dd>
             </div>
           </dl>
+        )}
+        {address && (
+          <div className="flex flex-col gap-2">
+            {/* The address being chosen while editing, the saved one otherwise. */}
+            <PlaceMap
+              query={`${address.latitude},${address.longitude}`}
+              label={`the delivery address, ${address.label}`}
+              className="h-48 sm:h-56"
+            />
+            {store && (
+              <Text variant="small">
+                From {store.name}
+                {store.waitMinutes ? `, about ${store.waitMinutes} min` : ""}
+              </Text>
+            )}
+          </div>
         )}
       </CardContent>
       <CardFooter className="flex-wrap justify-end gap-3">

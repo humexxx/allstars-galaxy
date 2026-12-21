@@ -714,12 +714,7 @@ function DayProgress({ done, total }: { done: number; total: number }): React.Re
       >
         {all ? (
           <>
-            <Check
-              className="chart-pop size-3.5"
-              strokeWidth={3}
-              style={{ "--chart-at": `${arrived ? MORPH_MS : SWEEP_MS}ms` } as React.CSSProperties}
-              aria-hidden="true"
-            />
+            <DoneTick arrived={arrived} className="size-3.5" aria-hidden="true" />
             All done
           </>
         ) : (
@@ -729,5 +724,23 @@ function DayProgress({ done, total }: { done: number; total: number }): React.Re
         )}
       </Text>
     </div>
+  );
+}
+
+/**
+ * The tick that pops when the last task is done. Its delay is fixed when it
+ * appears: on a day that loads already done it waits for the arrival
+ * (SWEEP_MS), after a live tick only for the move (MORPH_MS). Read live, the
+ * delay would shrink mid-wait at SWEEP_MS and end the pop before it played.
+ */
+function DoneTick({ arrived, className, ...props }: { arrived: boolean } & React.ComponentProps<typeof Check>): React.ReactElement {
+  const [at] = useState(() => (arrived ? MORPH_MS : SWEEP_MS));
+  return (
+    <Check
+      {...props}
+      className={cn("chart-pop", className)}
+      strokeWidth={3}
+      style={{ "--chart-at": `${at}ms` } as React.CSSProperties}
+    />
   );
 }

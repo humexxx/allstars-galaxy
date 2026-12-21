@@ -38,7 +38,7 @@ export function MarginChartSkeleton(): React.ReactElement {
         </div>
         <Skeleton className="h-8 w-80 max-w-full rounded-lg" />
       </div>
-      <ChartStandIn className="h-64 sm:h-80" />
+      <ChartStandIn className="h-72 sm:h-80" />
       <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
         <Skeleton className="h-8 w-full sm:h-4 sm:w-96" />
         <Skeleton className="h-6 w-72" />

@@ -4,7 +4,7 @@ import { beforeAll, describe, expect, it, vi } from "vitest";
 
 import type { MarginHistoryInput } from "@/types/margin";
 
-import { MarginChart, withMarginBands } from "./margin-chart";
+import { MarginChart, marginStops, withMarginBands } from "./margin-chart";
 
 // Recharts needs layout, which jsdom does not do; the chart body is not what
 // these assertions are about.
@@ -67,7 +67,9 @@ describe("MarginChart", () => {
     // 900 is capital, not debt.
     render(<MarginChart input={INPUT} />);
 
-    expect(screen.getAllByText("Allocations")[0]).toBeInTheDocument();
+    // The legend says it too; the header is the one outside it.
+    const headers = screen.getAllByText("Allocations").filter((el) => !el.closest('[aria-label="Legend"]'));
+    expect(headers).toHaveLength(1);
     expect(screen.getByText("$800.00")).toBeInTheDocument();
     expect(screen.getByText("-$100.00")).toBeInTheDocument();
   });
@@ -159,16 +161,45 @@ describe("withMarginBands", () => {
     invested: 0,
   });
 
-  it("spans the gap above Owed when Allocations clear it, and leaves the other band flat", () => {
-    const [p] = withMarginBands([point(1200, 900)]);
-    expect(p.ahead).toEqual([900, 1200]);
-    expect(p.behind).toEqual([900, 900]);
+  it("spans the gap between the lines, lower edge first, whichever is on top", () => {
+    expect(withMarginBands([point(1200, 900)])[0].gap).toEqual([900, 1200]);
+    expect(withMarginBands([point(700, 900)])[0].gap).toEqual([700, 900]);
+  });
+});
+
+describe("marginStops", () => {
+  const point = (deployed: number, liability: number) => ({
+    month: "2025-01",
+    deployed,
+    liability,
+    ownPosition: 0,
+    margin: deployed - liability,
+    invested: 0,
   });
 
-  it("spans the shortfall below Owed when Allocations fall short", () => {
-    const [p] = withMarginBands([point(700, 900)]);
-    expect(p.ahead).toEqual([900, 900]);
-    expect(p.behind).toEqual([700, 900]);
+  it("stays one colour while the lines do not cross", () => {
+    expect(marginStops([point(1200, 900), point(1100, 900), point(1300, 900)])).toEqual([
+      { offset: 0, ahead: true },
+      { offset: 1, ahead: true },
+    ]);
+  });
+
+  it("turns at the crossing between two months, not at a month", () => {
+    // +300 then -200: the straight line crosses 60% of the way across.
+    const stops = marginStops([point(1200, 900), point(700, 900)]);
+    expect(stops).toEqual([
+      { offset: 0, ahead: true },
+      { offset: 0.6, ahead: true },
+      { offset: 0.6, ahead: false },
+      { offset: 1, ahead: false },
+    ]);
+  });
+
+  it("places each crossing on the whole plot's width", () => {
+    const stops = marginStops([point(800, 900), point(800, 900), point(1000, 900)]);
+    // The second segment, -100 to +100, crosses half way: at (1 + 0.5) / 2.
+    expect(stops.map((s) => s.offset)).toEqual([0, 0.75, 0.75, 1]);
+    expect(stops.map((s) => s.ahead)).toEqual([false, false, true, true]);
   });
 });
 

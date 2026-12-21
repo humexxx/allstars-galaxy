@@ -2,25 +2,22 @@ import { describe, expect, it } from "vitest";
 
 import { yearMarkedTicks } from "./year-ticks";
 
-const format = (): ((value: string, index: number) => string) =>
+const format = (values: string[]): ((value: string) => string) =>
   yearMarkedTicks(
     (v) => `short ${v}`,
-    (v) => `year ${v}`
+    (v) => `year ${v}`,
+    values
   );
 
 describe("yearMarkedTicks", () => {
   it("names no year inside one year", () => {
-    const tick = format();
-    expect(["2025-03", "2025-06", "2025-09"].map(tick)).toEqual([
-      "short 2025-03",
-      "short 2025-06",
-      "short 2025-09",
-    ]);
+    const values = ["2025-03", "2025-06", "2025-09"];
+    expect(values.map(format(values))).toEqual(["short 2025-03", "short 2025-06", "short 2025-09"]);
   });
 
-  it("names the year on the first tick of each new year only", () => {
-    const tick = format();
-    expect(["2024-12-30", "2025-01-02", "2025-01-09", "2026-02-01"].map(tick)).toEqual([
+  it("names the year where it changes from the point before, and nowhere else", () => {
+    const values = ["2024-12-30", "2025-01-02", "2025-01-09", "2026-02-01"];
+    expect(values.map(format(values))).toEqual([
       "short 2024-12-30",
       "year 2025-01-02",
       "short 2025-01-09",
@@ -28,10 +25,13 @@ describe("yearMarkedTicks", () => {
     ]);
   });
 
-  it("starts again on every pass recharts makes", () => {
-    const tick = format();
-    ["2024-11", "2025-01"].forEach(tick);
-    expect(tick("2025-02", 0)).toBe("short 2025-02");
-    expect(tick("2025-05", 1)).toBe("short 2025-05");
+  it("gives the same label whatever order it is asked in, as recharts measures backwards", () => {
+    const values = ["2025-11", "2025-12", "2026-01", "2026-02"];
+    const tick = format(values);
+    const forward = values.map((v) => tick(v));
+    const backward = [...values].reverse().map((v) => tick(v)).reverse();
+    expect(backward).toEqual(forward);
+    expect(tick("2025-12")).toBe("short 2025-12");
+    expect(tick("2026-01")).toBe("year 2026-01");
   });
 });

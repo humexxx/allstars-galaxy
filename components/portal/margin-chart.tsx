@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState, type ReactNode } from "react";
+import { useId, useMemo, useState, type ReactNode } from "react";
 import { Area, AreaChart, CartesianGrid, ReferenceLine, XAxis, YAxis } from "recharts";
 import { ChartLine, SlidersHorizontal, X } from "lucide-react";
 
@@ -60,23 +60,44 @@ const CURSOR = { stroke: "var(--foreground)", strokeWidth: 1, strokeOpacity: 0.3
 const ACTIVE_DOT = { r: 4, strokeWidth: 2, fill: "var(--background)" };
 
 export type MarginBandPoint = MarginPoint & {
-  /** Owed to the line above it where Allocations clear it; flat on Owed elsewhere. */
-  ahead: [number, number];
-  /** Allocations up to Owed where they fall short; flat on Owed elsewhere. */
-  behind: [number, number];
+  /** The gap between the two lines, lower edge first, whichever is on top. */
+  gap: [number, number];
 };
 
-/**
- * The margin as two bands between the lines: what the money clears the
- * promise by, and what it falls short by. Each is flat (zero height) where
- * the other applies, so only one is ever drawn at a month.
- */
+/** The gap between the lines at every month: one band, coloured by `marginStops`. */
 export function withMarginBands(points: MarginPoint[]): MarginBandPoint[] {
   return points.map((p) => ({
     ...p,
-    ahead: [p.liability, Math.max(p.deployed, p.liability)],
-    behind: [Math.min(p.deployed, p.liability), p.liability],
+    gap: [Math.min(p.deployed, p.liability), Math.max(p.deployed, p.liability)],
   }));
+}
+
+export type MarginStop = { offset: number; ahead: boolean };
+
+/**
+ * Where the band turns from green (the money clears the promise) to red (it
+ * falls short), as hard gradient stops across the plot's width. A crossing
+ * between two months is placed where the straight line between them crosses,
+ * so the colour changes where the lines meet and not at a month: two bands
+ * that each switch at a month paint both sides of the crossing wrongly.
+ * Months are evenly spaced on the axis, so month i sits at i / (n - 1).
+ */
+export function marginStops(points: MarginPoint[]): MarginStop[] {
+  if (points.length === 0) return [];
+  const last = points.length - 1;
+  const at = (x: number): number => (last === 0 ? 0 : x / last);
+  let ahead = points[0].margin >= 0;
+  const stops: MarginStop[] = [{ offset: 0, ahead }];
+  for (let i = 0; i < last; i++) {
+    const a = points[i].margin;
+    const b = points[i + 1].margin;
+    if (a >= 0 === b >= 0) continue;
+    const t = a / (a - b);
+    stops.push({ offset: at(i + t), ahead }, { offset: at(i + t), ahead: !ahead });
+    ahead = !ahead;
+  }
+  stops.push({ offset: 1, ahead });
+  return stops;
 }
 
 /**
@@ -135,7 +156,13 @@ export function MarginChart({
     // bought before it and draw a position that never existed.
     return withMarginBands(months === null ? series : series.slice(-months));
   }, [input, investorIds, methodIds, months]);
-  const monthTick = yearMarkedTicks(shortMonth, (m) => formatProjectionMonth(new Date(`${m}-01T00:00:00Z`)));
+  const stops = useMemo(() => marginStops(data), [data]);
+  const bandId = `margin-band-${useId().replace(/:/g, "")}`;
+  const monthTick = yearMarkedTicks(
+    shortMonth,
+    (m) => formatProjectionMonth(new Date(`${m}-01T00:00:00Z`)),
+    data.map((p) => p.month)
+  );
 
   const filterCount = investorIds.length + methodIds.length;
   const filtered = filterCount > 0;
@@ -258,7 +285,7 @@ export function MarginChart({
       {data.length < 2 ? (
         noHistory
       ) : (
-      <ChartContainer ref={ref} waiting={waiting} config={CONFIG} className="h-64 w-full sm:h-80">
+      <ChartContainer ref={ref} waiting={waiting} config={CONFIG} className="h-72 w-full sm:h-80">
         <AreaChart accessibilityLayer data={data} margin={{ left: 0, right: 8, top: 8, bottom: 0 }}>
           <CartesianGrid vertical={false} />
           <XAxis
@@ -312,20 +339,24 @@ export function MarginChart({
             }
           />
           {/* The gap itself, the only fill: green where the money clears the promise, red
-              where it falls short. Two stacked tints under the lines only muddied it. */}
-          {(["ahead", "behind"] as const).map((band) => (
-            <Area
-              key={band}
-              dataKey={band}
-              type="monotone"
-              stroke="none"
-              fill={band === "ahead" ? "var(--success)" : "var(--destructive)"}
-              fillOpacity={0.12}
-              tooltipType="none"
-              activeDot={false}
-              {...draw(2)}
-            />
-          ))}
+              where it falls short, turning where the lines cross. */}
+          <defs>
+            <linearGradient id={bandId} x1="0" x2="1" y1="0" y2="0">
+              {stops.map((stop, i) => (
+                <stop key={i} offset={stop.offset} stopColor={stop.ahead ? "var(--success)" : "var(--destructive)"} />
+              ))}
+            </linearGradient>
+          </defs>
+          <Area
+            dataKey="gap"
+            type="monotone"
+            stroke="none"
+            fill={`url(#${bandId})`}
+            fillOpacity={0.12}
+            tooltipType="none"
+            activeDot={false}
+            {...draw(2)}
+          />
           <Area
             dataKey="liability"
             type="monotone"

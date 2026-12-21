@@ -171,14 +171,15 @@ function EquityChart({ journal }: { journal: TradingJournal }): React.ReactEleme
   const fill = useId().replace(/:/g, "");
   const { ref, waiting } = useDrawOnView();
   const draw = useChartDraw(2, !waiting);
-  const dayTick = yearMarkedTicks(
-    (d) => formatShortDay(d),
-    (d) => `${formatShortDay(d)} ’${d.slice(2, 4)}`
-  );
   const data =
     journal.equity.length > 0
       ? journal.equity
       : [`${journal.today.slice(0, 7)}-01`, journal.today].map((day) => ({ day, balance: 0, cumulativePnl: 0 }));
+  const dayTick = yearMarkedTicks(
+    (d) => formatShortDay(d),
+    (d) => `${formatShortDay(d)} ’${d.slice(2, 4)}`,
+    data.map((p) => p.day)
+  );
   const ticks = niceTicks(data.flatMap((p) => [p.balance, p.cumulativePnl]));
   const pnlLabel = journal.adjustments.length > 0 ? "P&L after adjustments" : "Realized P&L";
   return (

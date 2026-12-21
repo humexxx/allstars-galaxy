@@ -248,16 +248,30 @@ export function DayRing({ done, total }: { done: number; total: number }): React
         />
       </svg>
       {all ? (
-        <Check
-          className="chart-pop size-4 text-success"
-          strokeWidth={3}
-          style={{ "--chart-at": `${arrived ? MORPH_MS : SWEEP_MS}ms` } as React.CSSProperties}
-        />
+        <DoneTick arrived={arrived} className="size-4 text-success" />
       ) : (
         <Mono className="text-2xs font-medium text-muted-foreground">
           <CountUp value={share * 100} seen={!waiting} format={(n) => `${Math.round(n)}%`} className="text-center" />
         </Mono>
       )}
     </span>
+  );
+}
+
+/**
+ * The tick that pops when the last task is done. Its delay is fixed when it
+ * appears: on a day that loads already done it waits for the arrival
+ * (SWEEP_MS), after a live tick only for the move (MORPH_MS). Read live, the
+ * delay would shrink mid-wait at SWEEP_MS and end the pop before it played.
+ */
+function DoneTick({ arrived, className, ...props }: { arrived: boolean } & React.ComponentProps<typeof Check>): React.ReactElement {
+  const [at] = useState(() => (arrived ? MORPH_MS : SWEEP_MS));
+  return (
+    <Check
+      {...props}
+      className={cn("chart-pop", className)}
+      strokeWidth={3}
+      style={{ "--chart-at": `${at}ms` } as React.CSSProperties}
+    />
   );
 }

@@ -1,14 +1,18 @@
 "use client";
 
 import { Button } from "@/components/ui/button";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Check, Plus, Repeat } from "lucide-react";
 import { toast } from "sonner";
 
 import { createBoardTaskAction, setBoardTaskDoneAction } from "@/app/actions/board";
+import { SWEEP_MS } from "@/components/finance/dashboard-motion";
+import { MORPH_MS } from "@/components/ui/chart-motion";
+import { CountUp } from "@/components/ui/count-up";
 import { Eyebrow, Mono, Text } from "@/components/ui/typography";
+import { useDrawOnView } from "@/components/ui/use-draw-on-view";
 import type { DashboardTask } from "@/lib/productivity/dashboard";
 import { cn } from "@/lib/utils";
 
@@ -200,34 +204,74 @@ const STROKE = 4;
 const RADIUS = (RING - STROKE) / 2;
 const LENGTH = 2 * Math.PI * RADIUS;
 
-/** The day's share done as a ring that closes into a tick. */
-function DayRing({ done, total }: { done: number; total: number }): React.ReactElement {
+/**
+ * The day's share done as a ring that closes into a tick. It draws round from
+ * empty when it is first seen, its figure counting with it, and closes into
+ * the tick as the arc meets itself; a tick later moves it in the charts'
+ * short beat, and the tick pops once that move has landed.
+ */
+export function DayRing({ done, total }: { done: number; total: number }): React.ReactElement {
+  const { ref, waiting } = useDrawOnView<HTMLSpanElement>();
+  const [arrived, setArrived] = useState(false);
+  useEffect(() => {
+    if (waiting) return;
+    const settle = window.setTimeout(() => setArrived(true), SWEEP_MS);
+    return () => window.clearTimeout(settle);
+  }, [waiting]);
   const share = total > 0 ? done / total : 0;
   const all = total > 0 && done === total;
   return (
-    <span className="relative grid size-10 shrink-0 place-items-center" aria-hidden="true">
+    <span
+      ref={ref}
+      data-draw={waiting ? "wait" : undefined}
+      className="relative grid size-10 shrink-0 place-items-center"
+      aria-hidden="true"
+    >
       <svg viewBox={`0 0 ${RING} ${RING}`} className="absolute inset-0 -rotate-90">
         <circle cx={RING / 2} cy={RING / 2} r={RADIUS} fill="none" strokeWidth={STROKE} className="stroke-muted" />
         <circle
+          data-slot="day-ring-arc"
           cx={RING / 2}
           cy={RING / 2}
           r={RADIUS}
           fill="none"
           strokeWidth={STROKE}
-          strokeLinecap="round"
+          // A round cap paints a dot even on an empty dash.
+          strokeLinecap={share > 0 ? "round" : "butt"}
           strokeDasharray={LENGTH}
           strokeDashoffset={LENGTH * (1 - share)}
+          style={{ "--chart-arc": LENGTH } as React.CSSProperties}
           className={cn(
-            "transition-[stroke-dashoffset,stroke] duration-500 motion-reduce:transition-none",
+            "chart-arc transition-[stroke-dashoffset,stroke] duration-420 ease-(--ease-emphasized) motion-reduce:transition-none",
             all ? "stroke-success" : "stroke-primary-fill"
           )}
         />
       </svg>
       {all ? (
-        <Check className="chart-pop size-4 text-success" strokeWidth={3} />
+        <DoneTick arrived={arrived} className="size-4 text-success" />
       ) : (
-        <Mono className="text-2xs font-medium text-muted-foreground">{Math.round(share * 100)}%</Mono>
+        <Mono className="text-2xs font-medium text-muted-foreground">
+          <CountUp value={share * 100} seen={!waiting} format={(n) => `${Math.round(n)}%`} className="text-center" />
+        </Mono>
       )}
     </span>
+  );
+}
+
+/**
+ * The tick that pops when the last task is done. Its delay is fixed when it
+ * appears: on a day that loads already done it waits for the arrival
+ * (SWEEP_MS), after a live tick only for the move (MORPH_MS). Read live, the
+ * delay would shrink mid-wait at SWEEP_MS and end the pop before it played.
+ */
+function DoneTick({ arrived, className, ...props }: { arrived: boolean } & React.ComponentProps<typeof Check>): React.ReactElement {
+  const [at] = useState(() => (arrived ? MORPH_MS : SWEEP_MS));
+  return (
+    <Check
+      {...props}
+      className={cn("chart-pop", className)}
+      strokeWidth={3}
+      style={{ "--chart-at": `${at}ms` } as React.CSSProperties}
+    />
   );
 }

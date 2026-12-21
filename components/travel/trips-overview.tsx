@@ -27,6 +27,7 @@ import {
 } from "@/components/ui/card";
 import { EmptyState } from "@/components/ui/empty-state";
 import { Progress } from "@/components/ui/progress";
+import { STAGGER_MS } from "@/components/finance/dashboard-motion";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { Eyebrow, Heading, Mono, Text } from "@/components/ui/typography";
@@ -44,6 +45,7 @@ import { MAX_BUNDLE_TRIPS } from "@/schemas/travel";
 import { formatTripMoney, moneyRange } from "@/lib/travel/format";
 import type { Trip, TripProgress } from "@/types/travel";
 
+import { estimateBand, paidMeter } from "./paid-meter";
 import { TripPhoto } from "./trip-photo";
 import { TripsShareDialog, preloadTripsShare } from "./trips-share-dialog";
 import { PendingBadge, reviveTrip, usePendingProposal } from "./assistant/pending-preview";
@@ -68,6 +70,18 @@ type TripsOverviewProps = {
 
 
 const NEW_TRIP_PATH = "/portal/entertainment/travel-planner/new";
+
+/**
+ * A card's beat in its row, for the grid's two-column and three-column
+ * widths (the class picks the one in force): a row's bars grow left to
+ * right. One column has no row to cross, and no beat.
+ */
+export function columnBeat(index: number): React.CSSProperties {
+  return {
+    "--at-2": `${(index % 2) * STAGGER_MS}ms`,
+    "--at-3": `${(index % 3) * STAGGER_MS}ms`,
+  } as React.CSSProperties;
+}
 
 function tripPath(id: string): string {
   return `/portal/entertainment/travel-planner/${id}`;
@@ -491,9 +505,10 @@ function TripGrid({
   }
   return (
     <div ref={grid} className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
-      {trips.map((trip) => (
+      {trips.map((trip, index) => (
         <TripCard
           key={trip.id}
+          index={index}
           proposed={trip.id === proposedId}
           trip={trip}
           today={today}
@@ -511,6 +526,7 @@ function TripGrid({
 
 function TripCard({
   trip,
+  index = 0,
   today,
   dimmed = false,
   picked = null,
@@ -521,6 +537,8 @@ function TripCard({
   onPick,
 }: {
   trip: Trip;
+  /** Its place in the grid: a row's bars grow left to right. */
+  index?: number;
   today: string;
   /** Absent on a trip with nothing priced, and on one that is over. */
   money?: TripProgress;
@@ -536,6 +554,7 @@ function TripCard({
   onPick?: (id: string) => void;
 }) {
   const picking = picked !== null;
+  const meter = money && paidMeter(money.paid, money.low, money.high);
   const body = (
       <Card
         className={cn(
@@ -616,14 +635,15 @@ function TripCard({
             <CalendarDays className="size-3.5 shrink-0" />
             <Mono>{formatDayRange(trip.startDate, trip.endDate)}</Mono>
           </div>
-          {money && (
+          {money && meter && (
             // Pinned to the foot, so the bars of a row line up whatever the
             // titles above them run to.
             <div className="mt-auto flex flex-col gap-1.5 border-t pt-3">
               <Progress
-                value={Math.min(100, (money.paid / (money.low || money.high)) * 100)}
+                value={meter.fill}
                 aria-label="Paid so far"
-                className="h-1 bg-foreground/10"
+                className="h-1 bg-foreground/10 sm:[--chart-at:var(--at-2)] xl:[--chart-at:var(--at-3)]"
+                style={{ ...estimateBand(meter.low), ...columnBeat(index) }}
               />
               {/* Wraps rather than cuts: half a figure is worse than two lines. */}
               <div className="flex flex-wrap items-baseline justify-between gap-x-2 gap-y-0.5 text-xs text-muted-foreground">
@@ -726,12 +746,13 @@ export function TripsCalendar({ trips, today }: { trips: Trip[]; today: string }
     );
     // A trip that crosses three weeks is three bars and one link: the first
     // bar on screen is the one in the tab order and the accessibility tree.
-    const seen = new Set<string>();
-    return monthWeeks(month).map((week) => {
+    // A trip's later weeks grow with its first, so it reads as one stroke.
+    const beats = new Map<string, number>();
+    return monthWeeks(month).map((week, row) => {
       const bars = layOutTrips(week, sorted).map((bar) => {
-        const first = !seen.has(bar.value.id);
-        seen.add(bar.value.id);
-        return { ...bar, first };
+        const first = !beats.has(bar.value.id);
+        if (first) beats.set(bar.value.id, barBeat(row, bar.start));
+        return { ...bar, first, beat: beats.get(bar.value.id) ?? 0 };
       });
       return { week, bars, lanes: laneCount(bars) };
     });
@@ -785,6 +806,10 @@ export function TripsCalendar({ trips, today }: { trips: Trip[]; today: string }
             ))}
           </div>
 
+          {/* Keyed by the month: a new page's bars grow again. The days themselves do not
+              fade: the grid's lines are the container showing through the gaps between
+              cells, and a fading cell let them flash at full strength. */}
+          <div key={month} className="flex min-h-min flex-1 flex-col gap-px max-sm:gap-0">
           {weeks.map(({ week, bars, lanes }) => (
             <div
               key={week[0]}
@@ -813,11 +838,13 @@ export function TripsCalendar({ trips, today }: { trips: Trip[]; today: string }
                     bar={bar}
                     lit={lit === bar.value.id}
                     onLight={setLit}
+                    beat={bar.beat}
                   />
                 ))}
               </div>
             </div>
           ))}
+          </div>
         </div>
 
         {picked && picked.slice(0, 7) === month && (
@@ -917,16 +944,24 @@ function DayCell({
   );
 }
 
+/** When a bar starts to grow: the month fills from its top-left day to its bottom-right one. */
+export function barBeat(row: number, start: number): number {
+  return row * 60 + start * 20;
+}
+
 function TripBar({
   trip,
   bar,
   lit,
   onLight,
+  beat,
 }: {
   trip: Trip;
   bar: Omit<PackedRun<Trip>, "value"> & { first: boolean };
   lit: boolean;
   onLight: (id: string | null) => void;
+  /** Its trip's delay on the month's arrival, in ms. */
+  beat: number;
 }) {
   const range = formatDayRange(trip.startDate, trip.endDate);
   const light = () => onLight(trip.id);
@@ -950,9 +985,10 @@ function TripBar({
             // and 2.2:1 on yellow.
             backgroundColor: `color-mix(in oklch, ${trip.color} ${lit ? 40 : 22}%, var(--card))`,
             borderColor: `color-mix(in oklch, ${trip.color} 60%, transparent)`,
+            ...({ "--chart-at": `${beat}ms` } as React.CSSProperties),
           }}
           className={cn(
-            "pointer-events-auto flex min-w-0 items-center border px-1.5 text-2xs font-medium max-sm:pointer-events-none text-foreground outline-none transition-colors focus-visible:ring-2 focus-visible:ring-ring",
+            "chart-grow pointer-events-auto flex min-w-0 items-center border px-1.5 text-2xs font-medium max-sm:pointer-events-none text-foreground outline-none transition-colors focus-visible:ring-2 focus-visible:ring-ring",
             // A rounded, inset end is where the trip begins or ends; a square
             // one running into the edge with no rim is where the week cut it.
             bar.opensRun ? "ml-1 rounded-l-sm" : "rounded-l-none border-l-0",

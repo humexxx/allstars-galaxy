@@ -27,14 +27,19 @@ export type ChartDraw = {
  * one before it, and from then on a change of data moves the shape in a
  * shorter beat. Nothing moves under reduced motion — recharts animates there
  * unless told not to.
+ *
+ * `seen` is false while the chart is still below the fold (`useDrawOnView`,
+ * handed to `ChartContainer` as `waiting`): its clock starts when it shows,
+ * so a chart further down the page arrives when it is read, not unseen.
  */
-export function useChartDraw(series: number = 1): (order?: number) => ChartDraw {
+export function useChartDraw(series: number = 1, seen: boolean = true): (order?: number) => ChartDraw {
   const reducedMotion = usePrefersReducedMotion();
   const [intro, setIntro] = useState(true);
   useEffect(() => {
+    if (!seen) return;
     const done = window.setTimeout(() => setIntro(false), SWEEP_MS + series * STAGGER_MS);
     return () => window.clearTimeout(done);
-  }, [series]);
+  }, [series, seen]);
   return (order = 0) =>
     reducedMotion
       ? { isAnimationActive: false }

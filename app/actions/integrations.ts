@@ -1,5 +1,6 @@
 "use server";
 
+import { getIntegrationDefinition } from "@/lib/integrations/catalog";
 import { revalidatePath } from "next/cache";
 
 import { safe, type ActionResult } from "@/lib/actions/safe";
@@ -20,6 +21,8 @@ import {
   getFoodOrderSetup,
   placeFoodOrder,
   quoteFoodOrder,
+  removeFoodFavorite,
+  saveFoodFavorite,
   saveFoodOrderSettings,
 } from "@/lib/services/food-order-service";
 import {
@@ -30,6 +33,8 @@ import {
   connectIntegrationSchema,
   requestIntegrationCodeSchema,
   foodOrderSettingsSchema,
+  removeFoodFavoriteSchema,
+  saveFoodFavoriteSchema,
   integrationKeySchema,
   placeFoodOrderSchema,
   quoteFoodOrderSchema,
@@ -40,10 +45,13 @@ import {
   type ConnectIntegrationData,
   type RequestIntegrationCodeData,
   type FoodOrderSettingsData,
+  type RemoveFoodFavoriteData,
+  type SaveFoodFavoriteData,
   type PlaceFoodOrderData,
   type QuoteFoodOrderData,
 } from "@/schemas/integrations";
 import type {
+  FoodFavorite,
   ConfirmCodeResult,
   BookingConfirmation,
   BookingDay,
@@ -67,6 +75,9 @@ const OWNER_ONLY = "Only the account owner can do this, not while impersonating"
 function revalidate(key: string): void {
   revalidatePath(PAGE);
   revalidatePath(`${PAGE}/${key}`);
+  // A shop of a group is shown on the group's page.
+  const group = getIntegrationDefinition(key)?.group;
+  if (group) revalidatePath(`${PAGE}/${group}`);
 }
 
 export async function addIntegrationAction(key: string): Promise<ActionResult<UserIntegration>> {
@@ -210,6 +221,30 @@ export async function saveFoodOrderSettingsAction(
     const settings = await saveFoodOrderSettings(ctx.effectiveUserId, parsed.data);
     revalidate(parsed.data.key);
     return { success: true, data: settings };
+  });
+}
+
+export async function saveFoodFavoriteAction(input: SaveFoodFavoriteData): Promise<ActionResult<FoodFavorite[]>> {
+  return safe(LABEL, async () => {
+    const ctx = await requireModuleContext("integrations");
+    if (ctx.isImpersonating) return { success: false, error: OWNER_ONLY };
+    const parsed = saveFoodFavoriteSchema.safeParse(input);
+    if (!parsed.success) return { success: false, error: parsed.error.issues[0].message };
+    const favorites = await saveFoodFavorite(ctx.effectiveUserId, parsed.data);
+    revalidate(parsed.data.key);
+    return { success: true, data: favorites };
+  });
+}
+
+export async function removeFoodFavoriteAction(input: RemoveFoodFavoriteData): Promise<ActionResult<FoodFavorite[]>> {
+  return safe(LABEL, async () => {
+    const ctx = await requireModuleContext("integrations");
+    if (ctx.isImpersonating) return { success: false, error: OWNER_ONLY };
+    const parsed = removeFoodFavoriteSchema.safeParse(input);
+    if (!parsed.success) return { success: false, error: parsed.error.issues[0].message };
+    const favorites = await removeFoodFavorite(ctx.effectiveUserId, parsed.data);
+    revalidate(parsed.data.key);
+    return { success: true, data: favorites };
   });
 }
 

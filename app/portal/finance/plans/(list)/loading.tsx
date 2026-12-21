@@ -1,5 +1,6 @@
 import { Card, CardContent, CardHeader } from "@/components/ui/card"
 import { Skeleton } from "@/components/ui/skeleton"
+import { ChartStandIn } from "@/components/portal/dashboard-card-skeleton"
 import { PageHeaderSkeleton } from "@/components/skeletons/page-header-skeleton"
 
 /**
@@ -13,7 +14,7 @@ import { PageHeaderSkeleton } from "@/components/skeletons/page-header-skeleton"
  */
 export default function PlansLoading() {
   return (
-    <section className="flex flex-col gap-6">
+    <section data-skeleton-wave className="flex flex-col gap-6">
       <span role="status" className="sr-only">
         Loading plans…
       </span>
@@ -42,7 +43,8 @@ export default function PlansLoading() {
             </div>
           </CardHeader>
           <CardContent className="px-3 sm:px-6">
-            <Skeleton className="h-64 w-full sm:h-80 lg:h-115" />
+            {/* The chart's curve, not a block: it stands for a line */}
+            <ChartStandIn className="h-64 sm:h-80 lg:h-115" />
           </CardContent>
         </Card>
 

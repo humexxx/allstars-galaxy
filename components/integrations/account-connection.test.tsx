@@ -41,6 +41,9 @@ async function askForCode(): Promise<void> {
   fireEvent.change(screen.getByLabelText("Email"), { target: { value: "j@example.com" } });
   fireEvent.click(screen.getByRole("button", { name: "Send code" }));
   await screen.findByLabelText("Code from the email");
+  // The request's transition may still be settling: until it does, every button is disabled
+  // and a click does nothing, which on a busy runner made the next step fail at random.
+  await waitFor(() => expect(screen.getByRole("button", { name: "Connect" })).toBeEnabled());
 }
 
 describe("AccountConnection, signing in with an emailed code", () => {

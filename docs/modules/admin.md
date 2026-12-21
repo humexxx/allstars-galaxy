@@ -1,7 +1,7 @@
 # Admin
 
 > **Status:** Active
-> **Last reviewed:** 2026-12-16
+> **Last reviewed:** 2026-12-20
 
 ## Overview
 Admin-only operations: user management (roles and which modules each account
@@ -10,6 +10,7 @@ may use), transaction approval queue, and impersonation (with audit trail).
 ## Routes
 - `/portal/admin/users` — user management
 - `/portal/admin/transactions` — transaction approval queue
+- `/portal/admin/integration-requests` — integrations accounts suggested, newest first, with a status select per row (actions and service in [integrations.md](integrations.md))
 
 ## Server actions — `/app/actions/`
 - `admin-users.ts` — update user roles; returns `{ success: false, error }` for invalid input, a self-demote or an unknown user. `setUserModuleAction` turns one module on or off for an account
@@ -36,7 +37,7 @@ may use), transaction approval queue, and impersonation (with audit trail).
 - `transaction.ts`
 
 ## Components
-`components/admin/` — user tables, role editors, impersonation banner. `users/user-modules-dialog.tsx`: a switch per module, each saving on its own; the table shows "N off" beside the role.
+`components/admin/` — user tables, role editors, impersonation banner. `users/user-modules-dialog.tsx`: a switch per module, each saving on its own; the table shows "N off" beside the role. `integration-requests/requests-table.tsx`: the suggestions, each status saving on its own and shown at once.
 
 ## DB tables — `db/schema.ts`
 - `users` — user profiles (FK to Supabase `auth.users`). `disabled_modules text[]` (migration 0065) — the modules turned OFF for the account; empty means everything on

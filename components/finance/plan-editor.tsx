@@ -47,6 +47,7 @@ import {
 import { EmptyState } from "@/components/ui/empty-state";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { Skeleton } from "@/components/ui/skeleton";
+import { ChartStandIn } from "@/components/portal/dashboard-card-skeleton";
 import { Spinner } from "@/components/ui/spinner";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Toggle } from "@/components/ui/toggle";
@@ -101,7 +102,11 @@ const ProjectionChart = dynamic(
   () => import("./projection-chart").then((mod) => mod.ProjectionChart),
   {
     ssr: false,
-    loading: () => <Skeleton className="h-72 w-full sm:h-80 xl:h-full" />,
+    loading: () => (
+      <div data-skeleton-wave className="h-72 w-full sm:h-80 xl:h-full">
+        <ChartStandIn className="h-full" />
+      </div>
+    ),
   }
 );
 

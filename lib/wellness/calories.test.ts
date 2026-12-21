@@ -9,6 +9,7 @@ import {
   feetInchesToCm,
   kgToLb,
   lbToKg,
+  macroShares,
   macroSplit,
   mifflinStJeor,
   type CalorieInput,
@@ -102,6 +103,19 @@ describe("calorie maths", () => {
     expect(feetInchesToCm(5, 11)).toBeCloseTo(180.34);
     expect(cmToFeetInches(180)).toEqual({ feet: 5, inches: 11 });
     expect(cmToFeetInches(182.88)).toEqual({ feet: 6, inches: 0 });
+  });
+});
+
+describe("macro shares", () => {
+  it("weighs fat at 9 kcal a gram, so the smallest gram figure is not the smallest share", () => {
+    const shares = macroShares({ proteinG: 160, fatG: 80, carbsG: 300 });
+    expect(shares.fat).toBeGreaterThan(shares.protein);
+    expect(shares.fat).toBeCloseTo(720 / 2560);
+    expect(shares.protein + shares.fat + shares.carbs).toBeCloseTo(1);
+  });
+
+  it("shares nothing when there are no calories", () => {
+    expect(macroShares({ proteinG: 0, fatG: 0, carbsG: 0 })).toEqual({ protein: 0, fat: 0, carbs: 0 });
   });
 });
 

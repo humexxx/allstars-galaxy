@@ -9,8 +9,8 @@ import {
 } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { EmptyState } from "@/components/ui/empty-state";
-import { Progress } from "@/components/ui/progress";
 import { Heading, Mono, Text } from "@/components/ui/typography";
+import { PaidSoFar } from "@/components/travel/paid-so-far";
 import { isOptimizablePhoto } from "@/lib/travel/photo-host";
 import { formatShortDay } from "@/lib/utils/date";
 import type {
@@ -85,15 +85,6 @@ export function PublicTripViewRenderer({ view }: { view: PublicTripView }) {
   const groupKeys = [...groups.keys()].filter((k) => k !== NO_DATE_KEY).sort();
   if (groups.has(NO_DATE_KEY)) groupKeys.push(NO_DATE_KEY);
 
-  // A range, like everything else that is still an estimate. Only what has
-  // been paid is one figure — that money either moved or it did not.
-  // Against the low estimate: it is the figure that can actually be settled,
-  // and measuring against the high one leaves a fully-paid share reading as
-  // short.
-  const pct =
-    scope && scope.owedLow > 0
-      ? Math.min(100, (scope.paid / scope.owedLow) * 100)
-      : 0;
   /**
    * What the calendar draws, and nothing more.
    *
@@ -342,19 +333,11 @@ export function PublicTripViewRenderer({ view }: { view: PublicTripView }) {
               <CardHeader>
                 <CardTitle as="h2">Your share</CardTitle>
               </CardHeader>
-              {/* The same shape the planner's Payments card uses: the figure
-                  paid, what it is against, and a bar — a number on its own
-                  does not say whether it is nearly there or barely started. */}
+              {/* The planner's Payments card's own block: the figure paid,
+                  what it is against, and a bar — a number on its own does
+                  not say whether it is nearly there or barely started. */}
               <CardContent className="flex flex-col gap-1.5">
-                <div className="flex flex-wrap items-baseline justify-between gap-2">
-                  <Mono className="text-xl font-semibold tabular-nums sm:text-2xl">
-                    {formatTripMoney(scope.paid, trip.currency)}
-                  </Mono>
-                  <Mono className="shrink-0 text-xs text-muted-foreground">
-                    of {moneyRange(scope.owedLow, scope.owedHigh, trip.currency)}
-                  </Mono>
-                </div>
-                <Progress value={pct} aria-label="Paid so far" />
+                <PaidSoFar paid={scope.paid} low={scope.owedLow} high={scope.owedHigh} currency={trip.currency} />
                 <Text variant="small">
                   {left.low > 0 ? (
                     <>

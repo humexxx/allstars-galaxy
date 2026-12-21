@@ -101,6 +101,18 @@ describe("InvestorSummaryTable", () => {
     expect(screen.queryByText("$750.00")).not.toBeInTheDocument();
   });
 
+  it("colours the coverage meter by whether the promise is covered", () => {
+    const covered = { ...YALENA, investorId: "c", name: "Covered", positionValue: 8000 };
+    render(<InvestorSummaryTable rows={[YALENA, covered]} movements={NONE} />);
+
+    const fill = (name: string): HTMLElement | null =>
+      table()
+        .getByRole("progressbar", { name: `How much of what ${name} is owed their positions cover` })
+        .querySelector('[data-slot="progress-indicator"]');
+    expect(fill("Yalena Hume")).toHaveClass("bg-destructive/70");
+    expect(fill("Covered")).toHaveClass("bg-success/70");
+  });
+
   it("explains itself with nobody invested", () => {
     render(<InvestorSummaryTable rows={[]} movements={NONE} />);
 

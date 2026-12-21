@@ -29,13 +29,17 @@ type StandingsTableProps = {
   label?: string;
 };
 
-// Qualification bands are categories, not states: the first two take the
-// categorical chart slots in order; the rest keep their status meaning.
+// Qualification bands are categories, not states: they take the categorical
+// chart slots in order. The play-off sits on the row above relegation in the
+// Bundesliga and Ligue 1, and as --warning it was a second orange beside
+// Europa's (OKLab 11 apart, under the palette's floor of 15); violet clears
+// both it and relegation's red. Conference and relegation keep their status
+// colours.
 const BAND_STYLES: Record<Zone, string> = {
   champions: "bg-chart-1",
   europa: "bg-chart-2",
   conference: "bg-success",
-  playoff: "bg-warning",
+  playoff: "bg-chart-3",
   relegation: "bg-destructive",
 };
 

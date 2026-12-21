@@ -11,9 +11,9 @@ import { Skeleton } from "@/components/ui/skeleton"
  * takes — and only the cards inside the frames pulse. Pulsing bars for the
  * title and the column names read as more things loading than there are.
  */
-export default function BoardLoading() {
+export default function BoardLoading(): React.ReactElement {
   return (
-    <div className="flex min-h-0 flex-1 flex-col gap-6" aria-busy="true">
+    <div className="flex min-h-0 flex-1 flex-col gap-6" aria-busy="true" data-skeleton-wave>
       <PageHeader
         title="Task board"
         actions={
@@ -32,13 +32,19 @@ export default function BoardLoading() {
           </>
         }
       />
-      <div className="flex items-center gap-1" aria-hidden="true">
-        <Button variant="outline" size="icon-sm" disabled tabIndex={-1}>
-          <ChevronLeft />
-        </Button>
-        <Button variant="outline" size="icon-sm" disabled tabIndex={-1}>
-          <ChevronRight />
-        </Button>
+      <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-3" aria-hidden="true">
+        <div className="flex items-center gap-1">
+          <Button variant="outline" size="icon-sm" disabled tabIndex={-1}>
+            <ChevronLeft />
+          </Button>
+          <Button variant="outline" size="icon-sm" disabled tabIndex={-1}>
+            <ChevronRight />
+          </Button>
+        </div>
+        <div className="flex items-center gap-3">
+          <Skeleton className="h-1.5 w-28 rounded-full sm:w-40" />
+          <Skeleton className="h-4 w-20" />
+        </div>
       </div>
       <div className="-mx-1 flex min-h-0 flex-1 gap-3 overflow-hidden px-1 pb-2" aria-hidden="true">
         {Array.from({ length: 3 }).map((_, col) => (

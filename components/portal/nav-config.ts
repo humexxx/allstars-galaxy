@@ -15,6 +15,7 @@ import {
   ChartSpline,
   Flame,
   Kanban,
+  Lightbulb,
   LayoutDashboard,
   PieChart,
   Plug,
@@ -91,6 +92,7 @@ export const PORTAL_NAV: NavSection[] = [
       { title: "More apps", url: "/portal/more-apps", icon: AppWindow },
       { title: "Users", url: "/portal/admin/users", icon: Users },
       { title: "Transactions", short: "Moves", url: "/portal/admin/transactions", icon: ArrowLeftRight },
+      { title: "Integration requests", short: "Requests", url: "/portal/admin/integration-requests", icon: Lightbulb },
     ],
   },
 ];

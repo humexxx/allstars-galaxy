@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useDrawOnView } from "@/components/ui/use-draw-on-view";
 
 /**
  * Holds a drawing's arrival until it is on screen. The chart utilities
@@ -9,22 +9,7 @@ import { useEffect, useRef, useState } from "react";
  * a third of it shows. Without the observer nothing waits and it is simply drawn.
  */
 export function DrawOnView({ children, className }: { children: React.ReactNode; className?: string }): React.ReactElement {
-  const ref = useRef<HTMLDivElement>(null);
-  const [waiting, setWaiting] = useState(false);
-  useEffect(() => {
-    const el = ref.current;
-    if (!el || typeof IntersectionObserver === "undefined") return;
-    const observer = new IntersectionObserver(
-      ([entry]) => {
-        if (!entry.isIntersecting) return setWaiting(true);
-        setWaiting(false);
-        observer.disconnect();
-      },
-      { threshold: 0.35 }
-    );
-    observer.observe(el);
-    return () => observer.disconnect();
-  }, []);
+  const { ref, waiting } = useDrawOnView();
   return (
     <div ref={ref} data-draw={waiting ? "wait" : undefined} className={className}>
       {children}

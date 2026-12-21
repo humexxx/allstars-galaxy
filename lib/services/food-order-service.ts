@@ -1,5 +1,8 @@
 import "server-only";
 
+import { randomUUID } from "node:crypto";
+import { cache } from "react";
+
 import { and, eq, isNull, lt, or } from "drizzle-orm";
 
 import { db } from "@/db";
@@ -9,12 +12,24 @@ import * as papajohns from "@/lib/integrations/papajohns-client";
 import type { IntegrationKey } from "@/lib/integrations/catalog";
 import { definition, openCredentials, readStoredSignIn } from "@/lib/services/integrations-service";
 import { sealSecret } from "@/lib/integrations/secret-box";
-import type { FoodOrderSettingsData, PlaceFoodOrderData, QuoteFoodOrderData } from "@/schemas/integrations";
+import {
+  MAX_FOOD_FAVORITES,
+  type FoodOrderSettingsData,
+  type PlaceFoodOrderData,
+  type QuoteFoodOrderData,
+  type RemoveFoodFavoriteData,
+  type SaveFoodFavoriteData,
+} from "@/schemas/integrations";
 import type {
+  ActiveFoodOrder,
+  FoodFavorite,
   FoodOrderConfirmation,
   FoodOrderQuote,
   FoodOrderSettings,
   FoodOrderSetup,
+  FoodOrderStage,
+  FoodPoints,
+  PastFoodOrder,
 } from "@/types/integrations";
 
 /**
@@ -32,7 +47,7 @@ export const ORDER_COOLDOWN_MS = 2 * 60_000;
 
 type PapaJohnsProvider = Extract<ReturnType<typeof definition>["provider"], { kind: "papajohns-order" }>;
 
-const EMPTY: FoodOrderSettings = { addressId: null, lines: [], payment: "cash" };
+const EMPTY: FoodOrderSettings = { addressId: null, lines: [], payment: "cash", favorites: [] };
 
 function provider(key: IntegrationKey): PapaJohnsProvider {
   const p = definition(key).provider;
@@ -62,10 +77,40 @@ export function readSettings(raw: unknown): FoodOrderSettings {
     addressId: typeof r.addressId === "number" ? r.addressId : null,
     lines,
     payment: r.payment === "card" ? "card" : "cash",
+    favorites: readFavorites((raw as { favorites?: unknown }).favorites),
   };
 }
 
-async function signIn(userId: string, key: IntegrationKey): Promise<{
+const isLine = (l: unknown): l is FoodOrderSettings["lines"][number] => {
+  const x = l as FoodOrderSettings["lines"][number] | null;
+  return (
+    !!x &&
+    ["PizzaVariant", "ComplementVariant", "Complement"].includes(x.type) &&
+    Number.isInteger(x.id) &&
+    Number.isInteger(x.quantity) &&
+    x.quantity > 0
+  );
+};
+
+function readFavorites(raw: unknown): FoodFavorite[] {
+  if (!Array.isArray(raw)) return [];
+  return raw.flatMap((f): FoodFavorite[] => {
+    if (!f || typeof f !== "object") return [];
+    const { id, name, lines } = f as Record<string, unknown>;
+    if (typeof id !== "string" || typeof name !== "string" || !Array.isArray(lines)) return [];
+    const kept = lines.filter(isLine);
+    return kept.length ? [{ id, name, lines: kept }] : [];
+  });
+}
+
+/**
+ * Opens the stored sign-in and renews it into a session, once per request:
+ * a page reads its order, points and history in parallel, and three renewals
+ * of one refresh token at once would race a pool that rotates its tokens.
+ */
+const signIn = cache(signInOnce);
+
+async function signInOnce(userId: string, key: IntegrationKey): Promise<{
   p: PapaJohnsProvider;
   rowId: string;
   lastOrderedAt: Date | null;
@@ -105,7 +150,7 @@ export async function getFoodOrderSetup(userId: string, key: IntegrationKey): Pr
   const store = address ? await papajohns.getDeliveryStore(p.apiBase, address) : null;
   const menu = store ? await papajohns.getMenu(p.apiBase, store.id) : [];
   return {
-    addresses: addresses.map(({ id, label, textAddress }) => ({ id, label, textAddress })),
+    addresses: addresses.map(({ id, label, textAddress, latitude, longitude }) => ({ id, label, textAddress, latitude, longitude })),
     settings: { ...settings, addressId: address?.id ?? null },
     store: store
       ? {
@@ -123,9 +168,37 @@ export async function getFoodOrderSetup(userId: string, key: IntegrationKey): Pr
 export async function saveFoodOrderSettings(userId: string, data: FoodOrderSettingsData): Promise<FoodOrderSettings> {
   provider(data.key);
   const { row } = await openCredentials(userId, data.key);
-  const settings: FoodOrderSettings = { addressId: data.addressId, lines: data.lines, payment: data.payment };
-  await db.update(userIntegrations).set({ settings, updatedAt: new Date() }).where(eq(userIntegrations.id, row.id));
-  return settings;
+  // The favourites ride along in the same jsonb: a save of the usual order keeps them.
+  return changeSettings(row.id, (current) => ({
+    addressId: data.addressId,
+    lines: data.lines,
+    payment: data.payment,
+    favorites: current.favorites,
+  }));
+}
+
+/**
+ * Changes the row's settings under a row lock: read, change, write, in one
+ * transaction. Two saves at once (two tabs, two devices) otherwise both read
+ * the same jsonb and the second write drops the first's change. `change`
+ * returning null writes nothing.
+ */
+async function changeSettings(
+  rowId: string,
+  change: (current: FoodOrderSettings) => FoodOrderSettings | null
+): Promise<FoodOrderSettings> {
+  return db.transaction(async (tx) => {
+    const [locked] = await tx
+      .select({ settings: userIntegrations.settings })
+      .from(userIntegrations)
+      .where(eq(userIntegrations.id, rowId))
+      .for("update");
+    const current = readSettings(locked?.settings);
+    const next = change(current);
+    if (!next) return current;
+    await tx.update(userIntegrations).set({ settings: next, updatedAt: new Date() }).where(eq(userIntegrations.id, rowId));
+    return next;
+  });
 }
 
 type Prepared = {
@@ -140,7 +213,7 @@ type Prepared = {
 };
 
 /** Prices the saved order, or `order` in its place when it is changed for this time only. */
-async function prepare(userId: string, key: IntegrationKey, order?: FoodOrderSettings): Promise<Prepared> {
+async function prepare(userId: string, key: IntegrationKey, order?: Omit<FoodOrderSettings, "favorites">): Promise<Prepared> {
   const signedIn = await signIn(userId, key);
   const { p, rowId, lastOrderedAt, session } = signedIn;
   const settings = order ?? signedIn.settings;
@@ -245,4 +318,118 @@ export async function placeFoodOrder(
   }
 
   return { orderId: placed.orderId, total: placed.total ?? prepared.cart.total, address: prepared.address.textAddress };
+}
+
+/**
+/**
+ * Keeps an order by name, newest first. A favourite with the same name is
+ * replaced rather than doubled; past MAX_FOOD_FAVORITES the account removes
+ * one first.
+ */
+export async function saveFoodFavorite(userId: string, data: SaveFoodFavoriteData): Promise<FoodFavorite[]> {
+  provider(data.key);
+  const { row } = await openCredentials(userId, data.key);
+  const saved = await changeSettings(row.id, (current) => {
+    const others = current.favorites.filter((f) => f.name.toLocaleLowerCase() !== data.name.toLocaleLowerCase());
+    if (others.length >= MAX_FOOD_FAVORITES) {
+      throw new Refusal(`You keep ${MAX_FOOD_FAVORITES} favourites at most. Remove one first`);
+    }
+    return { ...current, favorites: [{ id: randomUUID(), name: data.name, lines: data.lines }, ...others] };
+  });
+  return saved.favorites;
+}
+
+export async function removeFoodFavorite(userId: string, data: RemoveFoodFavoriteData): Promise<FoodFavorite[]> {
+  provider(data.key);
+  const { row } = await openCredentials(userId, data.key);
+  const saved = await changeSettings(row.id, (current) => {
+    const favorites = current.favorites.filter((f) => f.id !== data.id);
+    return favorites.length === current.favorites.length ? null : { ...current, favorites };
+  });
+  return saved.favorites;
+}
+
+const CATEGORY_NAME: Record<string, string> = { pizza: "A pizza", side: "A side", dessert: "A dessert", drink: "A drink" };
+
+/**
+ * What a reward is, in words: its menu item's product and option from the
+ * store's menu ("Brownie · 4 unidades"), else its own name when it is one
+ * ("Brownie 4 unidades"), else its category with whatever name it has.
+ */
+export function rewardName(reward: papajohns.PapaJohnsReward, menu: FoodOrderSetup["menu"]): string {
+  if (reward.item) {
+    for (const product of menu) {
+      const option = product.options.find((o) => o.type === reward.item?.type && o.id === reward.item.id);
+      if (option) return option.label ? `${product.name} · ${option.label}` : product.name;
+    }
+  }
+  const named = reward.name && !/^\d/.test(reward.name);
+  if (named) return reward.name;
+  const kind = CATEGORY_NAME[reward.category] ?? "A reward";
+  return reward.name ? `${kind} · ${reward.name}` : kind;
+}
+
+/** How many rewards the points card names: the ones just reached and the next ones. */
+const REWARDS_SHOWN = 3;
+
+/**
+ * The account's Papa Points and the rewards around them: the dearest ones it
+ * can already have, then the next it is saving for, at most three.
+ */
+export async function getFoodPoints(
+  userId: string,
+  key: IntegrationKey,
+  menu: FoodOrderSetup["menu"] = []
+): Promise<FoodPoints> {
+  const { p, session } = await signIn(userId, key);
+  const [points, rewards] = await Promise.all([
+    papajohns.getPoints(p.apiBase, session),
+    papajohns.getRewards(p.apiBase, session).catch((): papajohns.PapaJohnsReward[] => []),
+  ]);
+  const reached = rewards.filter((r) => r.points <= points.total);
+  const ahead = rewards.filter((r) => r.points > points.total);
+  const shown = [...reached.slice(-1), ...ahead].slice(0, REWARDS_SHOWN);
+  return {
+    total: points.total,
+    pending: points.pending,
+    rewards: shown.map((r) => ({ id: r.id, name: rewardName(r, menu), points: r.points, image: r.image })),
+  };
+}
+
+/** What the history tab lists at most: the first page of the account's orders. */
+const ORDERS_SHOWN = 20;
+
+/** The account's past orders at Papa John's, newest first, from its own record; nothing is stored. */
+export async function getPastFoodOrders(userId: string, key: IntegrationKey): Promise<PastFoodOrder[]> {
+  const { p, session } = await signIn(userId, key);
+  return (await papajohns.getPastOrders(p.apiBase, session)).slice(0, ORDERS_SHOWN);
+}
+
+/**
+ * Papa John's own words for where an order stands (its site's status list),
+ * and the stage each is shown as. Anything not here is over (fulfilled,
+ * failed, canceled, payment_failed) or not an order under way.
+ */
+const STAGES: Record<string, FoodOrderStage> = {
+  created: "received",
+  approved: "received",
+  pending_online_payment: "received",
+  creation_scheduled: "scheduled",
+  for_later: "scheduled",
+  cooking: "cooking",
+  prepared: "cooking",
+  kitchen_delay: "cooking",
+  ready: "ready",
+  in_transit: "on-the-way",
+};
+
+/** The account's latest order still under way, or null: what the dashboard shows. */
+export async function getActiveFoodOrder(userId: string, key: IntegrationKey): Promise<ActiveFoodOrder | null> {
+  const { p, session } = await signIn(userId, key);
+  const orders = await papajohns.getActiveOrders(p.apiBase, session);
+  for (const order of orders) {
+    const stage = STAGES[order.status];
+    if (stage) return { id: order.id, createdAt: order.createdAt, stage, delayed: order.status === "kitchen_delay", items: order.items };
+  }
+  return null;
 }

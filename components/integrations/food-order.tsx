@@ -1,9 +1,10 @@
 "use client";
 
 import { ThumbBar } from "@/components/portal/thumb-bar";
-import { useState, useTransition } from "react";
+import { PlaceMap } from "@/components/integrations/place-map";
+import { useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
-import { Minus, PackageCheck, Pencil, Pizza, Plus, Shuffle, Trash2 } from "lucide-react";
+import { ExternalLink, MapPinPlus, Minus, PackageCheck, Pencil, Pizza, Plus, RefreshCw, Shuffle, Star, Trash2 } from "lucide-react";
 
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import {
@@ -17,17 +18,27 @@ import {
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
 import { Button } from "@/components/ui/button";
+import { ConfirmAction } from "@/components/ui/confirm-action";
+import { Input } from "@/components/ui/input";
+import { EmptyState } from "@/components/ui/empty-state";
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from "@/components/ui/card";
 import { Field, FieldDescription, FieldGroup, FieldLabel, FieldLegend, FieldSet } from "@/components/ui/field";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Separator } from "@/components/ui/separator";
 import { Mono, Text } from "@/components/ui/typography";
-import { placeFoodOrderAction, quoteFoodOrderAction, saveFoodOrderSettingsAction } from "@/app/actions/integrations";
+import {
+  placeFoodOrderAction,
+  quoteFoodOrderAction,
+  removeFoodFavoriteAction,
+  saveFoodFavoriteAction,
+  saveFoodOrderSettingsAction,
+} from "@/app/actions/integrations";
 import { runAction } from "@/lib/actions/run";
 import { formatColones } from "@/lib/integrations/format";
 import type { IntegrationKey } from "@/lib/integrations/catalog";
 import type {
+  FoodFavorite,
   FoodMenuOption,
   FoodMenuProduct,
   FoodOrderConfirmation,
@@ -37,6 +48,9 @@ import type {
   FoodOrderSetup,
 } from "@/types/integrations";
 import { cn } from "@/lib/utils";
+
+/** Where papajohns.cr keeps an account's addresses (its "Perfil" page). */
+const PROFILE_URL = "https://www.papajohns.cr/perfil";
 
 type Props = {
   integrationKey: IntegrationKey;
@@ -74,6 +88,8 @@ export function FoodOrder({ integrationKey, setup, ordersEnabled }: Props): Reac
   const [optionKey, setOptionKey] = useState<string>("");
   const [quote, setQuote] = useState<{ quote: FoodOrderQuote; once: FoodOrderSettings | null } | null>(null);
   const [placed, setPlaced] = useState<FoodOrderConfirmation | null>(null);
+  const [favorites, setFavorites] = useState<FoodFavorite[]>(setup.settings.favorites);
+  const orderCard = useRef<HTMLDivElement>(null);
   const [saving, startSaving] = useTransition();
   const [quoting, startQuoting] = useTransition();
   const [placing, startPlacing] = useTransition();
@@ -154,12 +170,31 @@ export function FoodOrder({ integrationKey, setup, ordersEnabled }: Props): Reac
 
   if (addresses.length === 0) {
     return (
-      <Alert>
-        <AlertTitle>No saved address</AlertTitle>
-        <AlertDescription>
-          Add your delivery address on papajohns.cr (Perfil → Direcciones), then reload this page.
-        </AlertDescription>
-      </Alert>
+      <EmptyState
+        icon={MapPinPlus}
+        title="Where should the pizza go?"
+        description={
+          <>
+            Your Papa John’s account has no delivery address yet. Add one in your profile there, under{" "}
+            <span className="font-medium text-foreground">Direcciones</span>, then check again here.
+          </>
+        }
+        action={
+          <div className="flex flex-wrap justify-center gap-2">
+            <Button asChild>
+              <a href={PROFILE_URL} target="_blank" rel="noreferrer">
+                Add an address on papajohns.cr
+                <ExternalLink data-icon="inline-end" />
+                <span className="sr-only">(opens in a new tab)</span>
+              </a>
+            </Button>
+            <Button variant="outline" onClick={() => router.refresh()}>
+              <RefreshCw data-icon="inline-start" />
+              Check again
+            </Button>
+          </div>
+        }
+      />
     );
   }
 
@@ -168,7 +203,8 @@ export function FoodOrder({ integrationKey, setup, ordersEnabled }: Props): Reac
   const address = addresses.find((a) => a.id === (editing ? draft.addressId : saved.addressId)) ?? addresses[0];
 
   return (
-    <Card>
+    <div className="flex flex-col gap-6 *:last:flex-1">
+    <Card ref={orderCard}>
       <CardHeader>
         <CardTitle>
           {mode === "once" ? "Change it for this order" : mode === "edit" ? "Set up your usual order" : "Your usual order"}
@@ -321,7 +357,15 @@ export function FoodOrder({ integrationKey, setup, ordersEnabled }: Props): Reac
                   ))}
                 </SelectContent>
               </Select>
-              <FieldDescription>Your addresses on papajohns.cr. Add one there to see it here.</FieldDescription>
+              <FieldDescription>
+                    Your addresses on papajohns.cr.{" "}
+                    <a href={PROFILE_URL} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 underline underline-offset-2">
+                      Add another there
+                      <ExternalLink className="size-3" aria-hidden="true" />
+                      <span className="sr-only">(opens in a new tab)</span>
+                    </a>
+                    , then come back: it shows here.
+                  </FieldDescription>
             </Field>
             <FieldSet>
               <FieldLegend variant="label">Pay</FieldLegend>
@@ -355,6 +399,22 @@ export function FoodOrder({ integrationKey, setup, ordersEnabled }: Props): Reac
               <dd>{PAYMENT_LABEL[saved.payment]}</dd>
             </div>
           </dl>
+        )}
+        {address && (
+          <div className="flex flex-col gap-2">
+            {/* The address being chosen while editing, the saved one otherwise. */}
+            <PlaceMap
+              query={`${address.latitude},${address.longitude}`}
+              label={`the delivery address, ${address.label}`}
+              className="h-48 sm:h-56"
+            />
+            {store && (
+              <Text variant="small">
+                From {store.name}
+                {store.waitMinutes ? `, about ${store.waitMinutes} min` : ""}
+              </Text>
+            )}
+          </div>
         )}
       </CardContent>
       <CardFooter className="flex-wrap justify-end gap-3">
@@ -464,6 +524,158 @@ export function FoodOrder({ integrationKey, setup, ordersEnabled }: Props): Reac
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
+    </Card>
+    <FoodFavorites
+      integrationKey={integrationKey}
+      menu={menu}
+      saved={saved}
+      favorites={favorites}
+      onFavorites={setFavorites}
+      onOrder={(lines) => askQuote({ ...saved, lines })}
+      onMakeUsual={(lines) => {
+        setDraft({ ...saved, lines });
+        setMode("edit");
+        // The editor opens in the card above; on a phone that is off screen, so take the reader there.
+        requestAnimationFrame(() => {
+          const card = orderCard.current;
+          if (!card) return;
+          const smooth = !window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+          card.scrollIntoView({ behavior: smooth ? "smooth" : "auto", block: "start" });
+          card.querySelector<HTMLElement>("button, [tabindex]:not([tabindex='-1'])")?.focus({ preventScroll: true });
+        });
+      }}
+      busy={quoting || saving || placing}
+    />
+    </div>
+  );
+}
+
+/** "2 × Pepperoni · Large, Breadsticks", from the menu the store has today. */
+function linesSummary(menu: FoodMenuProduct[], lines: FoodOrderLine[]): string {
+  return lines
+    .map((line) => {
+      const found = findOption(menu, line);
+      const name = found ? `${found.product.name}${found.option.label ? ` · ${found.option.label}` : ""}` : "An item off today's menu";
+      return line.quantity > 1 ? `${line.quantity} × ${name}` : name;
+    })
+    .join(", ");
+}
+
+/**
+ * Orders kept by name: ordered again in one step (priced and confirmed like
+ * the usual one, without changing it), or made the usual order. The usual
+ * order can be kept as a favourite from here too.
+ */
+function FoodFavorites({
+  integrationKey,
+  menu,
+  saved,
+  favorites,
+  onFavorites,
+  onOrder,
+  onMakeUsual,
+  busy,
+}: {
+  integrationKey: IntegrationKey;
+  menu: FoodMenuProduct[];
+  saved: FoodOrderSettings;
+  favorites: FoodFavorite[];
+  onFavorites: (favorites: FoodFavorite[]) => void;
+  onOrder: (lines: FoodOrderLine[]) => void;
+  onMakeUsual: (lines: FoodOrderLine[]) => void;
+  busy: boolean;
+}): React.ReactElement {
+  const [name, setName] = useState("");
+  const [pending, startTransition] = useTransition();
+  const canKeep = saved.lines.length > 0;
+
+  const keep = (e: React.FormEvent): void => {
+    e.preventDefault();
+    startTransition(async () => {
+      const result = await runAction(saveFoodFavoriteAction({ key: integrationKey, name, lines: saved.lines }), {
+        success: "Kept as a favourite",
+        failure: "Failed to keep the favourite",
+      });
+      if (!result.ok || !result.data) return;
+      onFavorites(result.data);
+      setName("");
+    });
+  };
+
+  const remove = async (id: string): Promise<void> => {
+    const result = await runAction(removeFoodFavoriteAction({ key: integrationKey, id }), {
+      success: "Favourite removed",
+      failure: "Failed to remove the favourite",
+    });
+    if (result.ok && result.data) onFavorites(result.data);
+  };
+
+  return (
+    <Card>
+      <CardHeader>
+        <CardTitle>Favourites</CardTitle>
+        <CardDescription>Orders you keep by name, to order again in one step.</CardDescription>
+      </CardHeader>
+      <CardContent className="flex flex-col gap-4">
+        {favorites.length === 0 ? (
+          <Text variant="muted">None yet. Keep your usual order below to start.</Text>
+        ) : (
+          <ul className="flex flex-col gap-2">
+            {favorites.map((favorite) => (
+              <li key={favorite.id} className="flex flex-wrap items-center gap-3 rounded-lg bg-muted/40 p-3">
+                <Star className="size-4 shrink-0 text-warning" aria-hidden="true" />
+                <div className="flex min-w-0 flex-1 flex-col">
+                  <Text as="span" weight="medium" className="wrap-anywhere">
+                    {favorite.name}
+                  </Text>
+                  <Text as="span" variant="muted" className="wrap-anywhere">
+                    {linesSummary(menu, favorite.lines)}
+                  </Text>
+                </div>
+                <div className="flex shrink-0 items-center gap-2">
+                  <Button size="sm" onClick={() => onOrder(favorite.lines)} disabled={busy}>
+                    Order this
+                  </Button>
+                  <Button size="sm" variant="outline" onClick={() => onMakeUsual(favorite.lines)} disabled={busy}>
+                    Make usual
+                  </Button>
+                  <ConfirmAction
+                    title={`Remove “${favorite.name}”?`}
+                    description="It leaves your favourites. Your usual order stays as it is."
+                    confirmLabel="Remove"
+                    onConfirm={() => remove(favorite.id)}
+                  >
+                    <Button size="icon-sm" variant="ghost" aria-label={`Remove ${favorite.name}`}>
+                      <Trash2 />
+                    </Button>
+                  </ConfirmAction>
+                </div>
+              </li>
+            ))}
+          </ul>
+        )}
+        {canKeep && (
+          <form onSubmit={keep} className="flex flex-col gap-2 sm:flex-row sm:items-end">
+            <Field className="flex-1">
+              <FieldLabel htmlFor="favorite-name">Keep your usual order as</FieldLabel>
+              <Input
+                id="favorite-name"
+                name="favorite-name"
+                value={name}
+                onChange={(e) => setName(e.target.value)}
+                placeholder="e.g. Friday movie night"
+                maxLength={40}
+                autoComplete="off"
+                required
+              />
+            </Field>
+            <Button type="submit" variant="outline" disabled={pending || name.trim() === ""}>
+              <Star data-icon="inline-start" />
+              {pending ? "Keeping…" : "Keep as favourite"}
+            </Button>
+          </form>
+        )}
+      </CardContent>
     </Card>
   );
 }

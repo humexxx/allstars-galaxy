@@ -2,6 +2,7 @@
 
 import {
   Fragment,
+  useEffect,
   useLayoutEffect,
   useMemo,
   useRef,
@@ -51,6 +52,9 @@ type KnockoutBracketProps = {
 };
 
 /** Index of the round being played: the first with an undecided tie, or -1. */
+/** Long enough for the opening round's branches to finish drawing in. */
+const BRACKET_ARRIVAL_MS = 2_000;
+
 function playingRoundIndex(rounds: BracketRound[]): number {
   return rounds.findIndex((r) => r.matches.some((m) => !m.winnerTeamId));
 }
@@ -239,6 +243,13 @@ export function KnockoutBracket({
   const shape = tree.rounds.map((r) => r.id).join();
   const opening = { shape, round: openingRound(tree.rounds), section: 0, moved: 0 };
   const [focusState, setFocus] = useState(opening);
+  // The branches draw in once. After that, a tap on a round or a section remounts the canvas
+  // (it slides in from the side) without drawing every branch again.
+  const [arrived, setArrived] = useState(false);
+  useEffect(() => {
+    const done = window.setTimeout(() => setArrived(true), BRACKET_ARRIVAL_MS);
+    return () => window.clearTimeout(done);
+  }, []);
   if (focusState.shape !== shape) setFocus(opening);
   // This render already draws the new bracket, so it reads the new one's
   // opening focus rather than wait for the state: the old round could lie past
@@ -264,7 +275,8 @@ export function KnockoutBracket({
       // Under the final, with no branch into it: the semi-finals' losers play it.
       after: i === last ? (thirdPlace?.matches ?? []).map((m) => item(m, thirdPlace?.label)) : [],
     }));
-    const edges: BracketEdge[] =
+    const settled = new Set(tree.rounds.flatMap((round) => round.matches.filter((m) => m.winnerTeamId).map((m) => m.id)));
+    const edges: BracketEdge[] = (
       links ??
       tree.rounds.slice(0, last).flatMap((round, i) => {
         if (!tree.paired[i]) return [];
@@ -273,7 +285,8 @@ export function KnockoutBracket({
             .filter((feeder): feeder is BracketMatch => Boolean(feeder))
             .map((feeder) => ({ from: feeder.id, to: target.id }))
         );
-      });
+      })
+    ).map((edge) => ({ ...edge, decided: settled.has(edge.from) }));
     // Two halves only for a knockout: every round before the final splits
     // evenly, and from the second on each feeds the next (the NFL's wild-card
     // round of six does not halve into four, but the rest does).
@@ -477,11 +490,13 @@ export function KnockoutBracket({
           }}
           className={cn(
             "[--bracket-column:max(var(--bracket-min),min(72cqw,18rem))] @xl:[--bracket-column:var(--bracket-min)]",
-            focus.moved > 0 && "motion-safe:animate-in motion-safe:fade-in-0 motion-safe:slide-in-from-right-8",
-            focus.moved < 0 && "motion-safe:animate-in motion-safe:fade-in-0 motion-safe:slide-in-from-left-8"
+            focus.moved !== 0 && "motion-safe:animate-in motion-safe:fade-in-0 motion-safe:duration-300 motion-safe:ease-(--ease-emphasized)",
+            focus.moved > 0 && "motion-safe:slide-in-from-right-8",
+            focus.moved < 0 && "motion-safe:slide-in-from-left-8"
           )}
         >
           <BracketCanvas
+            arrive={!arrived}
             columns={shown}
             edges={edges}
             minColumnWidth="var(--bracket-column)"

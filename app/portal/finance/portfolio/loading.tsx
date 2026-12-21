@@ -1,5 +1,6 @@
 import { Card, CardContent } from "@/components/ui/card"
 import { Skeleton } from "@/components/ui/skeleton"
+import { MarginChartSkeleton } from "@/components/portfolio/chart-skeletons"
 import { PageHeaderSkeleton } from "@/components/skeletons/page-header-skeleton"
 import { PortalPageContainer } from "@/components/portal/page-container"
 
@@ -20,7 +21,7 @@ import { PortalPageContainer } from "@/components/portal/page-container"
 export default function PortfolioLoading() {
   return (
     <PortalPageContainer>
-      <section className="flex flex-col gap-6" aria-hidden="true">
+      <section data-skeleton-wave className="flex flex-col gap-6" aria-hidden="true">
         <PageHeaderSkeleton size="compact" actions={3} description={false} />
 
         {/* Tab strip */}
@@ -33,22 +34,10 @@ export default function PortfolioLoading() {
           ))}
         </div>
 
-        {/* Chart */}
+        {/* Chart: an owner's, in its card (an investor's sits on the page) */}
         <Card>
-          <CardContent className="flex flex-col gap-3">
-            <div className="flex flex-wrap items-start justify-between gap-3">
-              <div className="flex flex-col gap-1">
-                <Skeleton className="h-4 w-24" />
-                <Skeleton className="h-9 w-56 sm:h-10" />
-                <Skeleton className="h-4 w-48" />
-              </div>
-              <Skeleton className="h-10 w-64 rounded-lg sm:h-8" />
-            </div>
-            <Skeleton className="h-64 w-full sm:h-80" />
-            <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
-              <Skeleton className="h-8 w-full sm:h-3.5 sm:w-96" />
-              <Skeleton className="h-6 w-72" />
-            </div>
+          <CardContent>
+            <MarginChartSkeleton />
           </CardContent>
         </Card>
       </section>

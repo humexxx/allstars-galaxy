@@ -3,12 +3,12 @@ import { cn } from "@/lib/utils";
 import { ArrowRight, CalendarDays, Image as ImageIcon, MapPin } from "lucide-react";
 
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { Progress } from "@/components/ui/progress";
 import { Heading, Mono, Text } from "@/components/ui/typography";
 import { formatTripMoney, moneyRange } from "@/lib/travel/format";
 import { formatDayRange } from "@/lib/utils/date";
 import type { PublicBundleTrip, PublicTripBundle } from "@/types/travel";
 
+import { PaidSoFar } from "./paid-so-far";
 import { TripPhoto } from "./trip-photo";
 
 type Bill = { low: number; high: number; paid: number; currency: string };
@@ -65,18 +65,7 @@ export function PublicBundleView({ bundle, token }: { bundle: PublicTripBundle; 
             </CardTitle>
           </CardHeader>
           <CardContent className="flex flex-col gap-1.5">
-            <div className="flex flex-wrap items-baseline justify-between gap-2">
-              <Mono className="text-xl font-semibold tabular-nums sm:text-2xl">
-                {formatTripMoney(bill.paid, bill.currency)}
-              </Mono>
-              <Mono className="shrink-0 text-xs text-muted-foreground">
-                of {moneyRange(bill.low, bill.high, bill.currency)}
-              </Mono>
-            </div>
-            <Progress
-              value={bill.low > 0 ? Math.min(100, (bill.paid / bill.low) * 100) : 100}
-              aria-label="Paid so far"
-            />
+            <PaidSoFar paid={bill.paid} low={bill.low} high={bill.high} currency={bill.currency} />
             <Text variant="small">
               {leftOf(bill.low, bill.paid) > 0
                 ? `${formatTripMoney(leftOf(bill.low, bill.paid), bill.currency)} still to go`

@@ -5,11 +5,11 @@ import { Skeleton } from "@/components/ui/skeleton"
 /**
  * The trip list: the header with the List / Calendar switch and "New trip" on
  * its row, then the "Upcoming" label over a grid of cover cards — the silhouette
- * the page swaps into.
+ * the page swaps into, each card down to its paid-so-far meter.
  */
 export default function TravelPlannerLoading() {
   return (
-    <div className="flex flex-col gap-6" aria-hidden="true">
+    <div className="flex flex-col gap-6" aria-hidden="true" data-skeleton-wave>
       <PageHeaderSkeleton actions={2} description={false} />
       <div className="flex flex-col gap-3">
         <Skeleton className="my-0.5 h-3 w-20" />
@@ -17,10 +17,18 @@ export default function TravelPlannerLoading() {
           {Array.from({ length: 3 }).map((_, i) => (
             <Card key={i} className="pt-0">
               <Skeleton className="aspect-video w-full rounded-none" />
-              <CardContent className="flex flex-col gap-2">
+              <CardContent className="flex flex-1 flex-col gap-2">
                 <Skeleton className="h-5 w-40" />
                 <Skeleton className="h-4 w-28" />
                 <Skeleton className="h-4 w-32" />
+                {/* The paid-so-far footer: the meter over its two figures. */}
+                <div className="mt-auto flex flex-col gap-1.5 border-t pt-3">
+                  <Skeleton className="h-1 w-full rounded-full" />
+                  <div className="flex justify-between gap-2">
+                    <Skeleton className="h-4 w-20" />
+                    <Skeleton className="h-4 w-24" />
+                  </div>
+                </div>
               </CardContent>
             </Card>
           ))}

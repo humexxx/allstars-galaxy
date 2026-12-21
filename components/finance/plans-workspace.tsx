@@ -19,7 +19,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { EmptyState } from "@/components/ui/empty-state";
-import { Skeleton } from "@/components/ui/skeleton";
+import { ChartStandIn } from "@/components/portal/dashboard-card-skeleton";
 import {
   Select,
   SelectContent,
@@ -43,6 +43,7 @@ import {
   setMainPlanAction,
 } from "@/app/actions/finance-plans";
 import { CountUpCurrency } from "./count-up";
+import { STAGGER_MS } from "./dashboard-motion";
 import { DeltaChip } from "./delta-chip";
 import { PlanColorPicker } from "./plan-color-picker";
 import { runAction } from "@/lib/actions/run";
@@ -66,7 +67,12 @@ const ComparePlansChart = dynamic(
   () => import("./projection-chart").then((mod) => mod.ComparePlansChart),
   {
     ssr: false,
-    loading: () => <Skeleton className={`w-full ${CHART_HEIGHT}`} />,
+    // The chart's own curve, on the wave, as the route's skeleton draws it.
+    loading: () => (
+      <div data-skeleton-wave className={cn("w-full", CHART_HEIGHT)}>
+        <ChartStandIn className="h-full" />
+      </div>
+    ),
   }
 );
 
@@ -380,7 +386,7 @@ export function PlansWorkspace({
                   </Link>
                 </li>
               )}
-              {plans.map((plan) => {
+              {plans.map((plan, row) => {
                 const s = summaries[plan.id];
                 const end = atHorizon.get(plan.id) ?? null;
                 const inChart = selected.has(plan.id);
@@ -481,7 +487,11 @@ export function PlansWorkspace({
                             )}
                           </Text>
                           {debt && debt.kind !== "no-debt" && paidDown !== null && paidDown > 0 && (
-                            <div className="mt-1 flex items-center gap-2">
+                            // Each row's meter fills a beat after the one above it.
+                            <div
+                              className="mt-1 flex items-center gap-2"
+                              style={{ "--chart-at": `${Math.min(row, 8) * STAGGER_MS}ms` } as React.CSSProperties}
+                            >
                               <Progress
                                 value={paidDown}
                                 aria-label="Debt paid down"

@@ -3,7 +3,7 @@
 import { useRef, useState, useTransition } from "react";
 import { toast } from "sonner";
 import { useRouter } from "next/navigation";
-import { KeyRound, LockKeyhole, MailCheck, Trash2, Unplug } from "lucide-react";
+import { ArrowLeftRight, KeyRound, LockKeyhole, MailCheck, Trash2, Unplug } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from "@/components/ui/card";
@@ -259,8 +259,9 @@ export function AccountConnection({
           </div>
         )}
       </CardContent>
-      <CardFooter className="flex-wrap gap-2">
-        <ConfirmAction
+      {editing ? (
+        <CardFooter className="flex-wrap gap-2">
+          <ConfirmAction
           title={`Remove ${definition.name}?`}
           description={`The integration and its saved sign-in are deleted. ${food ? "Orders already placed are not cancelled." : "Appointments already booked stay booked."}`}
           confirmLabel="Remove"
@@ -271,49 +272,60 @@ export function AccountConnection({
             Remove
           </Button>
         </ConfirmAction>
-        <div className="ml-auto flex flex-wrap items-center justify-end gap-2">
-          {editing ? (
-            <>
-              {challenge !== null ? (
-                <Button variant="ghost" onClick={integration.connected ? cancel : switchEmail} disabled={pending}>
-                  {integration.connected ? "Cancel" : "Use another email"}
-                </Button>
-              ) : (
-                integration.connected && (
-                  <Button variant="ghost" onClick={cancel} disabled={pending}>
-                    Cancel
-                  </Button>
-                )
-              )}
-              {challenge !== null && !spent && (
-                <Button variant="outline" onClick={sendCode} disabled={pending}>
-                  {resending ? "Sending…" : "Send a new code"}
-                </Button>
-              )}
-              <Button type="submit" form="connect-account" disabled={pending}>
-                {submitLabel}
+          <div className="ml-auto flex flex-wrap items-center justify-end gap-2">
+            {challenge !== null ? (
+              <Button variant="ghost" onClick={integration.connected ? cancel : switchEmail} disabled={pending}>
+                {integration.connected ? "Cancel" : "Use another email"}
               </Button>
-            </>
-          ) : (
-            <>
-              <ConfirmAction
-                title="Disconnect this account?"
-                description="The saved sign-in is deleted. You can connect again any time."
-                confirmLabel="Disconnect"
-                onConfirm={disconnect}
-              >
-                <Button variant="ghost" size="sm">
-                  <Unplug data-icon="inline-start" />
-                  Disconnect
+            ) : (
+              integration.connected && (
+                <Button variant="ghost" onClick={cancel} disabled={pending}>
+                  Cancel
                 </Button>
-              </ConfirmAction>
-              <Button variant="outline" size="sm" onClick={() => setEditing(true)}>
-                Change account
+              )
+            )}
+            {challenge !== null && !spent && (
+              <Button variant="outline" onClick={sendCode} disabled={pending}>
+                {resending ? "Sending…" : "Send a new code"}
               </Button>
-            </>
-          )}
-        </div>
-      </CardFooter>
+            )}
+            <Button type="submit" form="connect-account" disabled={pending}>
+              {submitLabel}
+            </Button>
+          </div>
+        </CardFooter>
+      ) : (
+        // Connected: three actions sharing one row, the destructive one last. They wrap rather
+        // than squeeze: a third of a narrow card is too small for "Disconnect" and its icon.
+        <CardFooter className="flex flex-wrap gap-2 *:min-w-fit *:flex-1">
+          <Button variant="outline" size="sm" onClick={() => setEditing(true)} aria-label="Change account">
+            <ArrowLeftRight data-icon="inline-start" />
+            Change
+          </Button>
+          <ConfirmAction
+            title="Disconnect this account?"
+            description="The saved sign-in is deleted. You can connect again any time."
+            confirmLabel="Disconnect"
+            onConfirm={disconnect}
+          >
+            <Button variant="outline" size="sm">
+              <Unplug data-icon="inline-start" />
+              Disconnect
+            </Button>
+          </ConfirmAction>
+          <ConfirmAction
+            title={`Remove ${definition.name}?`}
+            description={`The integration and its saved sign-in are deleted. ${food ? "Orders already placed are not cancelled." : "Appointments already booked stay booked."}`}
+            confirmLabel="Remove"
+            onConfirm={remove}
+          >
+            <Button variant="outline" size="sm" className="text-destructive hover:text-destructive">
+              <Trash2 data-icon="inline-start" />
+              Remove
+            </Button>
+          </ConfirmAction>
+        </CardFooter>
+      )}
     </Card>
   );
 }

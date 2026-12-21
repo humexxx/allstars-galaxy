@@ -15,7 +15,6 @@ import { PageHeader } from "@/components/portal/page-header";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
-import { Skeleton } from "@/components/ui/skeleton";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { Eyebrow, Mono, Text } from "@/components/ui/typography";
@@ -31,6 +30,7 @@ import {
   JournalCalendarSide,
   type CalendarState,
 } from "./journal-calendar";
+import { JournalAnalyticsMainSkeleton, JournalAnalyticsSideSkeleton } from "./journal-analytics-skeleton";
 import { JournalCashCard, JournalTradesTable, TradeFilterControl, type TradeFilter } from "./journal-trades";
 import { ThumbBar } from "@/components/portal/thumb-bar";
 import { deferred, useWarm } from "@/components/ui/deferred";
@@ -39,11 +39,11 @@ import { deferred, useWarm } from "@/components/ui/deferred";
 // so they load when the reader asks for them.
 const JournalAnalyticsMain = dynamic(
   () => import("./journal-analytics").then((mod) => mod.JournalAnalyticsMain),
-  { loading: () => <Skeleton className="min-h-80 w-full xl:flex-1" /> }
+  { loading: () => <JournalAnalyticsMainSkeleton /> }
 );
 const JournalAnalyticsSide = dynamic(
   () => import("./journal-analytics").then((mod) => mod.JournalAnalyticsSide),
-  { loading: () => <Skeleton className="min-h-80 w-full xl:flex-1" /> }
+  { loading: () => <JournalAnalyticsSideSkeleton /> }
 );
 
 const loadDialogs = (): Promise<typeof import("./journal-dialogs")> => import("./journal-dialogs");

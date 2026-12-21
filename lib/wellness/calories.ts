@@ -95,6 +95,22 @@ export function macroSplit(targetKcal: number, weightKg: number): CalorieResult[
   return { proteinG, fatG, carbsG };
 }
 
+export type MacroShares = { protein: number; fat: number; carbs: number };
+
+/**
+ * Each macro's part of the calories, 0..1, summing to 1 — not of the grams:
+ * fat is 9 kcal a gram, so its smallest gram figure can be a quarter of the day.
+ * All zero when there are no calories to share.
+ */
+export function macroShares({ proteinG, fatG, carbsG }: CalorieResult["macros"]): MacroShares {
+  const protein = proteinG * 4;
+  const fat = fatG * 9;
+  const carbs = carbsG * 4;
+  const total = protein + fat + carbs;
+  if (total <= 0) return { protein: 0, fat: 0, carbs: 0 };
+  return { protein: protein / total, fat: fat / total, carbs: carbs / total };
+}
+
 /**
  * The floor only stops a deficit: maintaining or gaining already eats at or
  * above maintenance, and raising those to a floor would turn them into a gain.

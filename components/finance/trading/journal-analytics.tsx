@@ -6,20 +6,30 @@ import { Area, AreaChart, Bar, BarChart, CartesianGrid, Cell, ReferenceLine, XAx
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
 import { ChartContainer, ChartTooltip } from "@/components/ui/chart";
 import { useChartDraw } from "@/components/ui/chart-motion";
+import { useDrawOnView } from "@/components/ui/use-draw-on-view";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { Eyebrow, Mono, Text } from "@/components/ui/typography";
 import { cn } from "@/lib/utils";
 import { niceTicks, yAxisWidth } from "@/lib/utils/chart-axis";
-import { formatDay, formatProjectionMonth } from "@/lib/utils/date";
+import { formatDay, formatProjectionMonth, formatShortDay } from "@/lib/utils/date";
 import { formatCurrency, formatCurrencyCompact, formatSignedCurrency, moneySign } from "@/lib/utils/format";
+import { yearMarkedTicks } from "@/lib/utils/year-ticks";
 import type { JournalBreakdownRow, TradingJournal } from "@/types/trading";
 
+/** Series identity takes the chart slots in order; green and red only ever say a sign. */
 const EQUITY = "var(--chart-1)";
+const PNL = "var(--chart-2)";
 const GAIN = "var(--success)";
 const LOSS = "var(--destructive)";
 
 const toneText = (n: number): string =>
   moneySign(n) > 0 ? "text-success" : moneySign(n) < 0 ? "text-destructive" : "";
+
+const CURSOR = { stroke: "var(--foreground)", strokeWidth: 1, strokeOpacity: 0.3 };
+const ACTIVE_DOT = { r: 4, strokeWidth: 2, fill: "var(--background)" };
+
+/** The equity chart's two series arrive first; the bar charts take the next beats. */
+const BARS_ORDER = { month: 2, weekday: 3 } as const;
 
 const pct = (n: number | null): string => (n == null ? "—" : `${(n * 100).toFixed(1)}%`);
 
@@ -46,8 +56,9 @@ export function JournalAnalyticsMain({ journal }: { journal: TradingJournal }): 
         <BarsChart
           title={journal.adjustments.length > 0 ? "P&L by month, after adjustments" : "P&L by month"}
           rows={monthRows(journal)}
+          order={BARS_ORDER.month}
         />
-        <BarsChart title="P&L by weekday" rows={journal.byWeekday} />
+        <BarsChart title="P&L by weekday" rows={journal.byWeekday} order={BARS_ORDER.weekday} />
       </div>
     </div>
   );
@@ -153,16 +164,22 @@ export function JournalAnalyticsSide({ journal }: { journal: TradingJournal }): 
 
 const equityConfig = {
   balance: { label: "Balance", color: EQUITY },
-  cumulativePnl: { label: "Realized P&L", color: GAIN },
+  cumulativePnl: { label: "Realized P&L", color: PNL },
 };
 
 function EquityChart({ journal }: { journal: TradingJournal }): React.ReactElement {
   const fill = useId().replace(/:/g, "");
-  const draw = useChartDraw(2);
+  const { ref, waiting } = useDrawOnView();
+  const draw = useChartDraw(2, !waiting);
   const data =
     journal.equity.length > 0
       ? journal.equity
       : [`${journal.today.slice(0, 7)}-01`, journal.today].map((day) => ({ day, balance: 0, cumulativePnl: 0 }));
+  const dayTick = yearMarkedTicks(
+    (d) => formatShortDay(d),
+    (d) => `${formatShortDay(d)} ’${d.slice(2, 4)}`,
+    data.map((p) => p.day)
+  );
   const ticks = niceTicks(data.flatMap((p) => [p.balance, p.cumulativePnl]));
   const pnlLabel = journal.adjustments.length > 0 ? "P&L after adjustments" : "Realized P&L";
   return (
@@ -173,16 +190,18 @@ function EquityChart({ journal }: { journal: TradingJournal }): React.ReactEleme
         </Eyebrow>
         <div className="flex items-center gap-3 text-2xs text-muted-foreground">
           <span className="flex items-center gap-1.5">
-            <span aria-hidden className="inline-block size-2 rounded-full" style={{ background: EQUITY }} />
+            <span aria-hidden className="inline-block h-0.5 w-3 rounded-full" style={{ background: EQUITY }} />
             Balance
           </span>
           <span className="flex items-center gap-1.5">
-            <span aria-hidden className="inline-block h-0.5 w-3" style={{ background: GAIN }} />
+            <span aria-hidden className="inline-block h-0 w-3 border-t-2 border-dashed" style={{ borderColor: PNL }} />
             {pnlLabel}
           </span>
         </div>
       </div>
       <ChartContainer
+        ref={ref}
+        waiting={waiting}
         config={equityConfig}
         role="group"
         aria-label={`Balance and ${pnlLabel} over time`}
@@ -195,14 +214,14 @@ function EquityChart({ journal }: { journal: TradingJournal }): React.ReactEleme
               <stop offset="100%" stopColor={EQUITY} stopOpacity={0} />
             </linearGradient>
           </defs>
-          <CartesianGrid vertical={false} strokeOpacity={0.15} />
+          <CartesianGrid vertical={false} />
           <XAxis
             dataKey="day"
             tickLine={false}
             axisLine={false}
             tickMargin={8}
             minTickGap={32}
-            tickFormatter={(d: string) => formatDay(d).replace(/, \d{4}$/, "")}
+            tickFormatter={dayTick}
           />
           <YAxis
             tickLine={false}
@@ -214,7 +233,7 @@ function EquityChart({ journal }: { journal: TradingJournal }): React.ReactEleme
           />
           <ReferenceLine y={0} stroke="var(--border)" />
           <ChartTooltip
-            cursor={{ stroke: "var(--border)" }}
+            cursor={CURSOR}
             content={({ active, payload }) => {
               const row = active ? (payload?.[0]?.payload as (typeof data)[number] | undefined) : undefined;
               if (!row) return null;
@@ -240,18 +259,18 @@ function EquityChart({ journal }: { journal: TradingJournal }): React.ReactEleme
             strokeWidth={2}
             fill={`url(#${fill})`}
             dot={false}
-            activeDot={{ r: 4 }}
+            activeDot={ACTIVE_DOT}
             {...draw(0)}
           />
           <Area
             type="monotone"
             dataKey="cumulativePnl"
-            stroke={GAIN}
+            stroke={PNL}
             strokeWidth={1.5}
             strokeDasharray="5 4"
             fill="none"
             dot={false}
-            activeDot={{ r: 3 }}
+            activeDot={{ ...ACTIVE_DOT, r: 3 }}
             {...draw(1)}
           />
         </AreaChart>
@@ -260,22 +279,35 @@ function EquityChart({ journal }: { journal: TradingJournal }): React.ReactEleme
   );
 }
 
-function BarsChart({ title, rows }: { title: string; rows: JournalBreakdownRow[] }): React.ReactElement {
+function BarsChart({
+  title,
+  rows,
+  order,
+}: {
+  title: string;
+  rows: JournalBreakdownRow[];
+  /** Its beat on the page's clock, after the series drawn before it. */
+  order: number;
+}): React.ReactElement {
   const ticks = niceTicks(rows.map((r) => r.pnl));
-  const draw = useChartDraw();
+  const { ref, waiting } = useDrawOnView();
+  // Counted as `order + 1` series so the intro lasts until this one's late start has played.
+  const draw = useChartDraw(order + 1, !waiting);
   return (
     <section className="flex flex-col gap-3">
       <Eyebrow size="sm" asChild>
         <h2>{title}</h2>
       </Eyebrow>
       <ChartContainer
+        ref={ref}
+        waiting={waiting}
         config={{ pnl: { label: "P&L", color: GAIN } }}
         role="group"
         aria-label={title}
         className="aspect-auto h-40 w-full"
       >
         <BarChart accessibilityLayer data={rows} margin={{ top: 8, right: 8, bottom: 0, left: 0 }}>
-          <CartesianGrid vertical={false} strokeOpacity={0.15} />
+          <CartesianGrid vertical={false} />
           <XAxis dataKey="key" tickLine={false} axisLine={false} tickMargin={8} />
           <YAxis
             tickLine={false}
@@ -304,7 +336,9 @@ function BarsChart({ title, rows }: { title: string; rows: JournalBreakdownRow[]
               );
             }}
           />
-          <Bar dataKey="pnl" radius={4} {...draw()}>
+          {/* recharts starts a bar's path at its tip, below zero too: these corners round the end
+              away from the baseline whichever way the bar points. */}
+          <Bar dataKey="pnl" radius={[4, 4, 0, 0]} {...draw(order)}>
             {rows.map((r) => (
               <Cell key={r.key} fill={r.pnl >= 0 ? GAIN : LOSS} fillOpacity={0.8} />
             ))}
@@ -317,11 +351,15 @@ function BarsChart({ title, rows }: { title: string; rows: JournalBreakdownRow[]
 
 function Breakdown({ rows }: { rows: JournalBreakdownRow[] }): React.ReactElement {
   const top = Math.max(0, ...rows.map((r) => Math.abs(r.pnl)));
+  // Held until its first row shows: a long list could never be a third on screen at once.
+  const { ref, waiting } = useDrawOnView(0);
   return (
-    <div className="flex flex-col gap-2">
+    <div ref={ref} data-draw={waiting ? "wait" : undefined} className="flex flex-col gap-2">
         {rows.length === 0 && <Text variant="small">No closed trades yet.</Text>}
+        {/* Keyed by place, so switching Symbol and Setup moves each bar to its new length
+            instead of drawing the list again. */}
         {rows.map((r, i) => (
-          <div key={r.key} className="flex flex-col gap-1">
+          <div key={i} className="flex flex-col gap-1">
             <div className="flex items-baseline justify-between gap-3">
               <span className="truncate text-sm font-medium">{r.key}</span>
               <span className="flex shrink-0 items-baseline gap-2">
@@ -333,7 +371,10 @@ function Breakdown({ rows }: { rows: JournalBreakdownRow[] }): React.ReactElemen
             </div>
             <div className="h-1.5 overflow-hidden rounded-full bg-muted">
               <div
-                className={cn("chart-grow h-full rounded-full", r.pnl >= 0 ? "bg-success/70" : "bg-destructive/70")}
+                className={cn(
+                  "chart-sweep h-full rounded-full transition-[width] duration-420 ease-(--ease-emphasized) motion-reduce:transition-none",
+                  r.pnl >= 0 ? "bg-success/70" : "bg-destructive/70"
+                )}
                 style={{ width: `${top > 0 ? (Math.abs(r.pnl) / top) * 100 : 0}%`, "--chart-at": `${Math.min(i, 8) * 60}ms` } as React.CSSProperties}
               />
             </div>

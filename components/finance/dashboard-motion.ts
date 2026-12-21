@@ -29,6 +29,16 @@ export function drawDelay(key: keyof typeof DRAW_ORDER): number {
 }
 
 /**
+ * Fired on `window` when a projection chart starts drawing. The card's
+ * figures count up from it, not from hydration: the chart arrives in its own
+ * chunk and measures itself first, so a count started at hydration ended
+ * before the line it names had begun.
+ */
+export const CHART_START_EVENT = "finance-chart:start";
+/** How long a figure waits for that chart before counting anyway (no chart, a slow chunk). */
+export const CHART_START_FALLBACK_MS = 600;
+
+/**
  * CSS `cubic-bezier(x1, y1, x2, y2)` as a function of time (0..1): solves the
  * curve's x for `t` (Newton, falling back to bisection), then reads its y.
  */
@@ -83,6 +93,22 @@ function inverse(easing: (t: number) => number, progress: number): number {
     else hi = mid;
   }
   return (lo + hi) / 2;
+}
+
+/**
+ * When a sweep of `durationMs` reaches `share` (0..1) of the chart's width:
+ * where a mark on the line (a milestone, the selected period) lands, so it
+ * arrives with the stroke instead of before it.
+ */
+export function sweepReachMs(
+  share: number,
+  durationMs: number = SWEEP_MS,
+  easing: (t: number) => number = sweepEasing
+): number {
+  const s = Math.min(1, Math.max(0, share));
+  if (s <= 0) return 0;
+  if (s >= 1) return durationMs;
+  return Math.round(durationMs * inverse(easing, s));
 }
 
 /**

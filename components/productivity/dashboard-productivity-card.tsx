@@ -75,8 +75,8 @@ export async function DashboardProductivityCard({ userId }: DashboardProductivit
             </div>
             {habits.length > 0 ? (
               <ul className="flex flex-col gap-3">
-                {habits.slice(0, SHOWN).map((habit) => (
-                  <DashboardHabitRow key={habit.id} habit={habit} today={today} />
+                {habits.slice(0, SHOWN).map((habit, index) => (
+                  <DashboardHabitRow key={habit.id} habit={habit} today={today} order={index} />
                 ))}
               </ul>
             ) : (

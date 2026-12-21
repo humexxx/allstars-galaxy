@@ -139,7 +139,7 @@ export function InvestorSummaryTable({
     );
   };
 
-  const cells = (r: InvestorSummaryRow, layout: "list" | "table") => ({
+  const cells = (r: InvestorSummaryRow, layout: "list" | "table", index: number) => ({
     worth: (
       <>
         <Mono className="text-xs tabular-nums">{money(r.positionValue)}</Mono>
@@ -158,6 +158,9 @@ export function InvestorSummaryTable({
               value={Math.max(0, Math.min(100, (r.positionValue / r.owed) * 100))}
               aria-label={`How much of what ${r.name} is owed their positions cover`}
               className={cn("mt-1.5 h-1 w-16 bg-foreground/10", layout === "table" ? "ml-auto" : "mx-auto")}
+              // A shortfall reads at a glance, not only from the percentage under it.
+              indicatorClassName={r.positionValue >= r.owed ? "bg-success/70" : "bg-destructive/70"}
+              style={{ "--chart-at": `${Math.min(index, 8) * 60}ms` } as React.CSSProperties}
             />
             <span className="mt-0.5 block text-2xs text-muted-foreground">
               <Mono>{formatPercent(Math.max(0, (r.positionValue / r.owed) * 100), 0)}</Mono> covered
@@ -185,8 +188,8 @@ export function InvestorSummaryTable({
     <div className="@container">
       {/* A list where six columns do not fit; the table where they do. */}
       <ul className="flex flex-col divide-y @2xl:hidden">
-        {rows.map((r) => {
-          const c = cells(r, "list");
+        {rows.map((r, i) => {
+          const c = cells(r, "list", i);
           return (
             <li key={r.investorId} className="flex flex-col gap-3 py-3 first:pt-0 last:pb-0">
               <div className="flex items-start justify-between gap-3">
@@ -246,8 +249,8 @@ export function InvestorSummaryTable({
             </TableRow>
           </TableHeader>
           <TableBody>
-            {rows.map((r) => {
-              const c = cells(r, "table");
+            {rows.map((r, i) => {
+              const c = cells(r, "table", i);
               return [
                 <TableRow key={r.investorId} className="[&>td]:align-top">
                   <TableCell>{nameToggle(r, "table")}</TableCell>

@@ -28,6 +28,9 @@ import {
   ChartLegendContent,
   ChartTooltip,
 } from "@/components/ui/chart";
+import { MORPH_MS } from "@/components/ui/chart-motion";
+import { useDrawOnView } from "@/components/ui/use-draw-on-view";
+import { ChartStandIn } from "@/components/portal/dashboard-card-skeleton";
 import {
   Tooltip,
   TooltipContent,
@@ -48,7 +51,14 @@ import type { FinancePlan } from "@/types/finance";
 import { usePrefersReducedMotion } from "@/hooks/use-prefers-reduced-motion";
 
 import { dashboardSeries } from "./dashboard-finance-series";
-import { splitEasedStroke, STAGGER_MS, sweepEasing, SWEEP_MS } from "./dashboard-motion";
+import {
+  CHART_START_EVENT,
+  drawDelay,
+  STAGGER_MS,
+  sweepEasing,
+  sweepReachMs,
+  SWEEP_MS,
+} from "./dashboard-motion";
 
 /**
  * The parts wear the dashboard card's colours here too, so a colour means the
@@ -69,6 +79,67 @@ type Easing = "ease-out";
 // (-1.3e-9), and the area's reveal clip took that as a width, which an SVG
 // <rect> refuses with a console error on every load.
 const asEasing = (fn: (t: number) => number): Easing => ((t: number): number => Math.max(0, fn(t))) as unknown as Easing;
+
+const STILL = { isAnimationActive: false } as const;
+
+/**
+ * A series' arrival: the sweep, from `begin`. recharts reveals an area through
+ * a clip across the whole plot, not along its own points, so a solid past and
+ * a dashed projection given the same sweep draw as one stroke through today;
+ * split into two consecutive animations, the stroke stalled at today while
+ * the projection's clip crossed the past.
+ */
+function sweepFrom(begin: number): {
+  isAnimationActive: true;
+  animationBegin: number;
+  animationDuration: number;
+  animationEasing: Easing;
+} {
+  return { isAnimationActive: true, animationBegin: begin, animationDuration: SWEEP_MS, animationEasing: asEasing(sweepEasing) };
+}
+
+/** A change after the arrival: the shape moves to its new place in the charts' short beat. */
+const MORPH = {
+  isAnimationActive: true,
+  animationBegin: 0,
+  animationDuration: MORPH_MS,
+  animationEasing: asEasing(sweepEasing),
+} as const;
+
+/** A part's own delay for the CSS chart utilities. */
+function arriveAt(ms: number): React.CSSProperties {
+  return { "--chart-at": `${Math.round(ms)}ms` } as React.CSSProperties;
+}
+
+/** The chart's placeholder until it can measure itself: the dashboard's curve, on the wave. */
+function ChartPlaceholder({ className }: { className: string }): React.JSX.Element {
+  return (
+    <div data-skeleton-wave className={cn(className, "w-full")}>
+      <ChartStandIn className="h-full" />
+    </div>
+  );
+}
+
+/**
+ * Whole dollars for a projected point ("$184,302"): cents ten years out are
+ * a precision the forecast does not have, and they widened the readout on a
+ * phone. A recorded point keeps its cents.
+ */
+const WHOLE_DOLLARS = new Intl.NumberFormat("en-US", {
+  style: "currency",
+  currency: "USD",
+  maximumFractionDigits: 0,
+});
+export function formatProjectedMoney(value: number): string {
+  const whole = Math.round(value);
+  return WHOLE_DOLLARS.format(whole === 0 ? 0 : whole);
+}
+/** "+$1,204", "-$310", a bare "$0": `formatSignedCurrency` in whole dollars. */
+export function formatProjectedSigned(value: number): string {
+  const whole = Math.round(value);
+  const sign = whole > 0 ? "+" : whole < 0 ? "-" : "";
+  return `${sign}${WHOLE_DOLLARS.format(Math.abs(whole))}`;
+}
 
 /**
  * Where a series' fade starts, as a share of the chart's height: at the
@@ -104,23 +175,6 @@ const config = {
 
 // Axis ticks and milestone labels: "$350k", "$1.5M".
 const formatMoneyTick = formatCurrencyCompact;
-
-/**
- * Y-axis gutter sized to the widest tick it will draw. A fixed 40px clipped
- * the "$" off "$28.5k" on phones, and a fixed width that always fits wastes
- * plot area on a 375px card. Recharts' ticks are "nice" numbers just beyond
- * the data, which can be one glyph longer than the data's own label ("$95k"
- * vs a "$100k" tick), hence the extra glyph. ~7px per Geist glyph at text-xs
- * plus the 8px tick margin.
- */
-export function yAxisWidthFor(values: readonly (number | null | undefined)[]): number {
-  let widest = 1;
-  for (const v of values) {
-    if (v == null || !Number.isFinite(v)) continue;
-    widest = Math.max(widest, formatMoneyTick(v).length);
-  }
-  return Math.max(32, (widest + 1) * 7 + 8);
-}
 
 // Friendly distance-from-today string for milestone tooltips. Whole months
 // only — fractional months feel awkward in a casual hover tip.
@@ -182,8 +236,10 @@ function MilestoneLabel(props: {
   tooltip: string;
   widthPx: number;
   row: 0 | 1;
+  /** During the arrival: when the stroke reaches it, so it pops in then. */
+  arriveMs?: number;
   viewBox?: { x?: number; y?: number };
-}) {
+}): React.JSX.Element {
   // (viewBox.x, viewBox.y) is the top of the vertical reference line. Centre
   // the label horizontally on the line and nudge it just above the top; one
   // that would land on its neighbour sits a row higher.
@@ -202,7 +258,11 @@ function MilestoneLabel(props: {
           {/* Focusable so the time-gap tip is reachable without a pointer. */}
           <span
             tabIndex={0}
-            className="block cursor-help rounded-sm text-center text-2xs font-medium leading-none text-muted-foreground outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            style={props.arriveMs === undefined ? undefined : arriveAt(props.arriveMs)}
+            className={cn(
+              props.arriveMs !== undefined && "chart-pop",
+              "block cursor-help rounded-sm text-center text-2xs font-medium leading-none text-muted-foreground outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            )}
           >
             {formatMoneyTick(props.milestone)}
           </span>
@@ -215,8 +275,9 @@ function MilestoneLabel(props: {
   );
 }
 
-// Full-precision money for the hover tooltip ("-$52,102.02"), the same form
-// the sidebar beside the chart uses. The axis ticks use the compact formatter.
+// Full-precision money ("-$52,102.02"), the same form the sidebar beside the
+// chart uses; a projected point's readout drops the cents
+// (`formatProjectedMoney`). The axis ticks use the compact formatter.
 const formatMoneyFull = formatCurrency;
 
 // One labelled line inside the custom tooltip: colour swatch + label on the
@@ -292,11 +353,16 @@ function PointTooltip(props: {
   payload?: Array<{ value: number | null; payload: ChartRow }>;
   lineColor: string;
   ghostLabel?: string;
-}) {
-  const { active, payload, lineColor, ghostLabel } = props;
+  /** Rows past this index are the projection, read in whole dollars. */
+  pastCount?: number;
+}): React.JSX.Element | null {
+  const { active, payload, lineColor, ghostLabel, pastCount = 0 } = props;
   if (!active || !payload?.length) return null;
   const row = payload.find((p) => p?.value != null)?.payload;
   if (!row) return null;
+  const projected = row.idx > pastCount;
+  const money = projected ? formatProjectedMoney : formatCurrency;
+  const signedMoney = projected ? formatProjectedSigned : formatSignedCurrency;
 
   // The plotted portfolio line already holds what the Portfolio card adds up
   // (the plan's own investments and the managed margin); adding the
@@ -315,7 +381,7 @@ function PointTooltip(props: {
         <TooltipRow
           swatch={lineColor}
           label="Net worth"
-          value={formatMoneyFull(row.rawValue)}
+          value={money(row.rawValue)}
           valueClass={row.rawValue < 0 ? "text-destructive" : "text-success"}
         />
         {/* Our own investments plus the managed margin (positions less what
@@ -325,25 +391,25 @@ function PointTooltip(props: {
           <TooltipRow
             swatch={PORTFOLIO}
             label="Portfolio"
-            value={formatMoneyFull(portfolioTotal)}
+            value={money(portfolioTotal)}
             valueClass={portfolioTotal < 0 ? "text-destructive" : undefined}
           />
         )}
         {trading != null && (
-          <TooltipRow swatch={TRADING} label="Trading" value={formatMoneyFull(trading)} />
+          <TooltipRow swatch={TRADING} label="Trading" value={money(trading)} />
         )}
         {/* Never under zero (see `shownCash`). */}
         {moneySign(row.savings ?? 0) > 0 && (
-          <TooltipRow swatch={CASH} label="Cash" value={formatMoneyFull(row.savings ?? 0)} />
+          <TooltipRow swatch={CASH} label="Cash" value={money(row.savings ?? 0)} />
         )}
         {owed != null && (
-          <TooltipRow swatch={OWED} label="Owed to you" value={formatMoneyFull(owed)} />
+          <TooltipRow swatch={OWED} label="Owed to you" value={money(owed)} />
         )}
         {debt != null && (
           <TooltipRow
             swatch={DEBT}
             label="Debt"
-            value={formatMoneyFull(debt)}
+            value={money(debt)}
             valueClass={moneySign(debt) > 0 ? "text-destructive" : undefined}
           />
         )}
@@ -351,7 +417,7 @@ function PointTooltip(props: {
           <TooltipRow
             swatch="var(--muted-foreground)"
             label={ghostLabel ?? "Base plan"}
-            value={`${formatMoneyFull(ghost)} (${formatSignedCurrency(delta)})`}
+            value={`${money(ghost)} (${signedMoney(delta)})`}
             valueClass={delta >= 0 ? "text-success" : "text-destructive"}
           />
         )}
@@ -368,9 +434,10 @@ type DotRenderProps = {
   payload?: { idx?: number; skipped?: boolean };
 };
 
-// Pulsing "you are here" marker for today's point: a solid dot with an
-// expanding, fading ring (SMIL — self-contained, no global CSS needed). SMIL
-// ignores `prefers-reduced-motion`, so the ring is left out when it is set.
+// The "you are here" marker for today's point: a solid dot with a ring that
+// breathes out three times (`chart-pulse`). A CSS animation starts when the
+// dot mounts — recharts mounts it as its line lands — where SMIL ran on the
+// svg's clock and played half a ring, or none on a dot mounted late.
 function TodayPulseDot({
   cx,
   cy,
@@ -379,26 +446,10 @@ function TodayPulseDot({
   cx: number;
   cy: number;
   color: string;
-}) {
-  const reducedMotion = usePrefersReducedMotion();
+}): React.JSX.Element {
   return (
     <g>
-      {!reducedMotion && (
-        <circle cx={cx} cy={cy} r={5} fill={color} opacity={0.35}>
-          <animate
-            attributeName="r"
-            values="5;16"
-            dur="1.6s"
-            repeatCount="3"
-          />
-          <animate
-            attributeName="opacity"
-            values="0.4;0"
-            dur="1.6s"
-            repeatCount="3"
-          />
-        </circle>
-      )}
+      <circle cx={cx} cy={cy} r={5} fill={color} className="chart-pulse" />
       <circle cx={cx} cy={cy} r={5} fill={color} />
     </g>
   );
@@ -605,7 +656,9 @@ export const ProjectionChart = memo(function ProjectionChart({
 
   // Measure the rendered container so the milestone-label layout can reason in
   // real pixels (labels have a fixed px width; crossings are in axis units).
-  const containerRef = useRef<HTMLDivElement>(null);
+  // The same element tells when the chart is on screen: below the fold it
+  // holds its arrival until it is seen.
+  const { ref: containerRef, waiting } = useDrawOnView<HTMLDivElement>();
   const [containerWidth, setContainerWidth] = useState<number | null>(null);
   useEffect(() => {
     const el = containerRef.current;
@@ -616,7 +669,7 @@ export const ProjectionChart = memo(function ProjectionChart({
     });
     observer.observe(el);
     return () => observer.disconnect();
-  }, []);
+  }, [containerRef]);
 
   const isNarrow = containerWidth !== null && containerWidth < NARROW_CONTAINER;
   const labelWidthPx = isNarrow ? LABEL_WIDTH_NARROW : LABEL_WIDTH;
@@ -663,8 +716,9 @@ export const ProjectionChart = memo(function ProjectionChart({
       }
       // A clean line: only where it stands today and where it ends carry
       // a mark. A dot on every month turned the trend into a string of beads.
+      // recharts mounts it as the projection's stroke lands, so it pops then.
       const isEnd = isFutureSeries && payload?.idx === data.length - 1;
-      return isEnd ? <circle key={key} cx={cx} cy={cy} r={4} fill={lineColor} /> : <g key={key} />;
+      return isEnd ? <circle key={key} cx={cx} cy={cy} r={4} fill={lineColor} className="chart-pop" /> : <g key={key} />;
     };
     return Dot;
   };
@@ -673,31 +727,38 @@ export const ProjectionChart = memo(function ProjectionChart({
   const last = data.at(-1);
   const today = data[pastCount];
 
-  // The draw-in, on the dashboard card's clock: the portfolio sweeps in, debt
-  // after it, then net worth draws as one stroke — solid past, dashed projection — each half
-  // taking its slice of time and curve (see `splitEasedStroke`).
-  const stroke = splitEasedStroke(data.length > 1 ? pastCount / (data.length - 1) : 1, SWEEP_MS);
-  const lineBegin = STAGGER_MS * 2;
-  // Once, on mount: picking a point re-renders the chart, and replaying the
-  // draw-in on every click wiped the lines and drew them again.
+  // The draw-in, on the dashboard card's clock (`DRAW_ORDER`, which its
+  // figures count up on too): trading, the portfolio, debt, what is owed to
+  // you, then net worth.
+  const lineBegin = drawDelay("netWorth");
   const [intro, setIntro] = useState(true);
-  const measured = containerWidth !== null;
+  const drawing = containerWidth !== null && !waiting;
+  const announced = useRef(false);
   useEffect(() => {
-    if (!measured) return;
+    if (!drawing) return;
+    if (!announced.current) {
+      announced.current = true;
+      window.dispatchEvent(new Event(CHART_START_EVENT));
+    }
     const done = window.setTimeout(() => setIntro(false), lineBegin + SWEEP_MS + STAGGER_MS);
     return () => window.clearTimeout(done);
-  }, [lineBegin, measured]);
-  const draw = (half: "past" | "future" | "whole", begin: number) =>
-    reducedMotion || !intro
-      ? { isAnimationActive: false }
-      : half === "whole"
-        ? { isAnimationActive: true, animationBegin: begin, animationDuration: SWEEP_MS, animationEasing: asEasing(sweepEasing) }
-        : {
-            isAnimationActive: true,
-            animationBegin: begin + (half === "future" ? stroke.second.delay : 0),
-            animationDuration: half === "future" ? stroke.second.duration : stroke.first.duration,
-            animationEasing: asEasing(half === "future" ? stroke.second.easing : stroke.first.easing),
-          };
+  }, [lineBegin, drawing]);
+  // After the arrival a change of data (a horizon, an edited line, a part or
+  // the ghost coming and going) moves in the short beat. A render that moves
+  // no point (picking a period) draws in place: recharts animates only
+  // points that differ from the last ones.
+  const draw = (begin: number) => (reducedMotion ? STILL : !intro ? MORPH : sweepFrom(begin));
+
+  // The marks on the line arrive with the stroke that reaches them, not
+  // before it; once it has drawn they are simply there.
+  const reachMs = (x: number): number | undefined =>
+    intro && !reducedMotion ? lineBegin + sweepReachMs(xMax > 0 ? x / xMax : 0) : undefined;
+  const fadeLine = (at: number | undefined) =>
+    at === undefined
+      ? undefined
+      : (props: React.SVGProps<SVGLineElement>): React.ReactElement<SVGElement> => (
+          <line {...props} className="recharts-reference-line-line chart-fade" style={arriveAt(at)} />
+        );
 
   return (
     // h-full so a `heightClass` of h-full reaches the card: with an auto-height
@@ -717,9 +778,9 @@ export const ProjectionChart = memo(function ProjectionChart({
       {/* Drawn once the width is known: the measurement re-renders the chart,
           and a re-render in the middle of the draw-in ends it on the spot. */}
       {containerWidth === null ? (
-        <div className={cn(heightClass, "w-full")} />
+        <ChartPlaceholder className={heightClass} />
       ) : (
-      <ChartContainer config={config} className={cn(heightClass, "w-full")}>
+      <ChartContainer config={config} className={cn(heightClass, "w-full")} waiting={waiting}>
         <ComposedChart
           accessibilityLayer
           data={data}
@@ -766,7 +827,7 @@ export const ProjectionChart = memo(function ProjectionChart({
           {/* Horizontal-only grid (vertical={false}) matches the shadcn
               Line-Label example — the vertical milestone markers below carry
               the x-axis storytelling, so we don't double up. */}
-          <CartesianGrid vertical={false} strokeOpacity={0.15} />
+          <CartesianGrid vertical={false} />
           <XAxis
             dataKey="idx"
             type="number"
@@ -792,36 +853,48 @@ export const ProjectionChart = memo(function ProjectionChart({
             stroke="currentColor"
             strokeOpacity={0.2}
             strokeDasharray="2 2"
+            shape={fadeLine(reachMs(0))}
           />
           {selectedIndex !== null && (
-            <ReferenceLine x={selectedIndex} stroke="currentColor" strokeOpacity={0.55} strokeWidth={1.5} />
+            <ReferenceLine
+              x={selectedIndex}
+              stroke="currentColor"
+              strokeOpacity={0.55}
+              strokeWidth={1.5}
+              shape={fadeLine(reachMs(selectedIndex))}
+            />
           )}
           {/* Milestone crossings — vertical dashed line at the EXACT fractional
               x where the trajectory hits the milestone. The numeric x-axis lets
               the line land between months so distinct milestones don't collide.
               Hovering a label surfaces the time-gap tooltip ("in about 5
               months"). */}
-          {crossings.map((c, i) => (
-            <ReferenceLine
-              key={c.milestone}
-              x={c.x}
-              stroke="currentColor"
-              strokeOpacity={0.18}
-              strokeDasharray="2 4"
-              label={
-                labelRows[i] == null ? undefined : (
-                  <MilestoneLabel
-                    milestone={c.milestone}
-                    tooltip={c.tooltip}
-                    widthPx={labelWidthPx}
-                    row={labelRows[i]}
-                  />
-                )
-              }
-            />
-          ))}
+          {crossings.map((c, i) => {
+            const at = reachMs(c.x);
+            return (
+              <ReferenceLine
+                key={c.milestone}
+                x={c.x}
+                stroke="currentColor"
+                strokeOpacity={0.18}
+                strokeDasharray="2 4"
+                shape={fadeLine(at)}
+                label={
+                  labelRows[i] == null ? undefined : (
+                    <MilestoneLabel
+                      milestone={c.milestone}
+                      tooltip={c.tooltip}
+                      widthPx={labelWidthPx}
+                      row={labelRows[i]}
+                      arriveMs={at}
+                    />
+                  )
+                }
+              />
+            );
+          })}
           <ChartTooltip
-            content={<PointTooltip lineColor={lineColor} ghostLabel={ghostLabel} />}
+            content={<PointTooltip lineColor={lineColor} ghostLabel={ghostLabel} pastCount={pastCount} />}
           />
 
           {/* Base plan ghost (scenario comparison) — subdued and underneath the
@@ -835,7 +908,7 @@ export const ProjectionChart = memo(function ProjectionChart({
               strokeOpacity={0.5}
               strokeWidth={1.5}
               strokeDasharray="3 3"
-              {...draw("whole", lineBegin)}
+              {...draw(lineBegin)}
               connectNulls
               dot={false}
               activeDot={false}
@@ -853,7 +926,7 @@ export const ProjectionChart = memo(function ProjectionChart({
               stroke={PORTFOLIO}
               strokeWidth={1.25}
               fill="none"
-              {...draw("past", 0)}
+              {...draw(drawDelay("investments"))}
               connectNulls
               dot={false}
               activeDot={{ r: 4 }}
@@ -869,7 +942,7 @@ export const ProjectionChart = memo(function ProjectionChart({
               strokeOpacity={0.7}
               strokeDasharray="2 4"
               fill="none"
-              {...draw("future", 0)}
+              {...draw(drawDelay("investments"))}
               connectNulls
               dot={false}
               activeDot={{ r: 4 }}
@@ -886,7 +959,7 @@ export const ProjectionChart = memo(function ProjectionChart({
               stroke={TRADING}
               strokeWidth={1.25}
               fill="none"
-              {...draw("past", 0)}
+              {...draw(drawDelay("trading"))}
               connectNulls
               dot={false}
               activeDot={{ r: 4 }}
@@ -902,7 +975,7 @@ export const ProjectionChart = memo(function ProjectionChart({
               strokeOpacity={0.7}
               strokeDasharray="2 4"
               fill="none"
-              {...draw("future", 0)}
+              {...draw(drawDelay("trading"))}
               connectNulls
               dot={false}
               activeDot={{ r: 4 }}
@@ -919,7 +992,7 @@ export const ProjectionChart = memo(function ProjectionChart({
               stroke={DEBT}
               strokeWidth={1.25}
               fill="none"
-              {...draw("past", STAGGER_MS)}
+              {...draw(drawDelay("debt"))}
               connectNulls={false}
               dot={false}
               activeDot={{ r: 4 }}
@@ -935,7 +1008,7 @@ export const ProjectionChart = memo(function ProjectionChart({
               strokeOpacity={0.7}
               strokeDasharray="2 4"
               fill="none"
-              {...draw("future", STAGGER_MS)}
+              {...draw(drawDelay("debt"))}
               connectNulls={false}
               dot={false}
               activeDot={{ r: 4 }}
@@ -952,7 +1025,7 @@ export const ProjectionChart = memo(function ProjectionChart({
               stroke={OWED}
               strokeWidth={1.25}
               fill="none"
-              {...draw("past", STAGGER_MS)}
+              {...draw(drawDelay("receivables"))}
               connectNulls={false}
               dot={false}
               activeDot={{ r: 4 }}
@@ -968,7 +1041,7 @@ export const ProjectionChart = memo(function ProjectionChart({
               strokeOpacity={0.7}
               strokeDasharray="2 4"
               fill="none"
-              {...draw("future", STAGGER_MS)}
+              {...draw(drawDelay("receivables"))}
               connectNulls={false}
               dot={false}
               activeDot={{ r: 4 }}
@@ -984,7 +1057,7 @@ export const ProjectionChart = memo(function ProjectionChart({
             stroke={lineColor}
             strokeWidth={2}
             fill={netFill}
-            {...draw("past", lineBegin)}
+            {...draw(lineBegin)}
             connectNulls={false}
             dot={renderDot(false)}
             activeDot={{ r: 5 }}
@@ -1000,7 +1073,7 @@ export const ProjectionChart = memo(function ProjectionChart({
             strokeWidth={2}
             strokeDasharray="6 4"
             fill={netFill}
-            {...draw("future", lineBegin)}
+            {...draw(lineBegin)}
             connectNulls={false}
             dot={renderDot(true)}
             activeDot={{ r: 5 }}
@@ -1019,23 +1092,19 @@ export const ProjectionChart = memo(function ProjectionChart({
  *
  * `boundary < 0` means no window is applied, so there is no "today" to mark.
  */
-function renderTodayDot(color: string, boundary: number, dimmed: boolean) {
+function renderTodayDot(color: string, boundary: number) {
   const Dot = (props: {
     cx?: number;
     cy?: number;
     index?: number;
     payload?: { idx?: number };
-  }) => {
+  }): React.JSX.Element => {
     const { cx, cy, index, payload } = props;
     const key = `today-${index ?? "x"}`;
     if (cx == null || cy == null || boundary < 0 || payload?.idx !== boundary) {
       return <g key={key} />;
     }
-    return (
-      <g key={key} opacity={dimmed ? 0.22 : 1}>
-        <TodayPulseDot cx={cx} cy={cy} color={color} />
-      </g>
-    );
+    return <TodayPulseDot key={key} cx={cx} cy={cy} color={color} />;
   };
   return Dot;
 }
@@ -1050,11 +1119,14 @@ function ComparePlansTooltip(props: {
   active?: boolean;
   payload?: Array<{ payload: Record<string, string | number | null> }>;
   seriesByPlan: Array<{ plan: ComparePlan; key: string }>;
-}) {
-  const { active, payload, seriesByPlan } = props;
+  /** Today's row: the rows after it are projected, read in whole dollars. */
+  boundary: number;
+}): React.JSX.Element | null {
+  const { active, payload, seriesByPlan, boundary } = props;
   if (!active || !payload?.length) return null;
   const row = payload[0]?.payload;
   if (!row) return null;
+  const money = boundary >= 0 && Number(row.idx) > boundary ? formatProjectedMoney : formatCurrency;
 
   return (
     <div className="grid min-w-40 gap-1.5 rounded-lg border border-border/50 bg-popover px-2.5 py-1.5 text-xs shadow-xl">
@@ -1068,7 +1140,7 @@ function ComparePlansTooltip(props: {
               key={key}
               swatch={plan.color}
               label={plan.name}
-              value={formatMoneyFull(Number(value))}
+              value={money(Number(value))}
               valueClass={Number(value) < 0 ? "text-destructive" : undefined}
             />
           );
@@ -1082,7 +1154,7 @@ function ComparePlansTooltip(props: {
               key={`${key}Debt`}
               swatch={DEBT}
               label={seriesByPlan.length > 1 ? `Debt · ${plan.name}` : "Debt"}
-              value={formatMoneyFull(debt)}
+              value={money(debt)}
               valueClass="text-destructive"
             />
           );
@@ -1120,6 +1192,41 @@ type CompareChartProps = {
   pastMonths?: number;
 };
 
+/**
+ * A plan's series key, CSS-safe (it names a `--color-…` variable) and its
+ * own: keyed by position, removing one plan handed its key to the next, whose
+ * line then morphed out of the removed plan's shape.
+ */
+export function compareSeriesKey(planId: string): string {
+  return `plan${planId.replace(/[^A-Za-z0-9]/g, "")}`;
+}
+
+/**
+ * How a plan's line stands for the plan pointed at: the one pointed at (else
+ * the main plan) is emphasised, and with a plan pointed at every other fades
+ * back.
+ */
+export function compareEmphasis(
+  plan: Pick<ComparePlan, "id" | "isMain">,
+  focusedPlanId: string | null
+): { dimmed: boolean; emphasised: boolean } {
+  return {
+    dimmed: focusedPlanId !== null && plan.id !== focusedPlanId,
+    emphasised: focusedPlanId ? plan.id === focusedPlanId : plan.isMain,
+  };
+}
+
+/**
+ * Pointing at a plan restyles the lines; it does not draw them again. Their
+ * opacity, width and wash cross over in a short beat instead of strobing as
+ * the pointer runs down the rail.
+ */
+const EMPHASIS_TRANSITION =
+  "[&_.recharts-area-curve]:transition-[stroke-opacity,stroke-width] [&_.recharts-area-area]:transition-[fill-opacity] [&_.recharts-area-curve]:duration-200 [&_.recharts-area-area]:duration-200 [&_.recharts-area-curve]:ease-out [&_.recharts-area-area]:ease-out motion-reduce:[&_.recharts-area-curve]:transition-none motion-reduce:[&_.recharts-area-area]:transition-none";
+
+/** recharts' own default under an area's gradient. */
+const WASH_OPACITY = 0.6;
+
 export function ComparePlansChart({
   series,
   today,
@@ -1128,20 +1235,12 @@ export function ComparePlansChart({
   focusedPlanId = null,
   months,
   pastMonths = 3,
-}: CompareChartProps) {
+}: CompareChartProps): React.JSX.Element | null {
   const reducedMotion = usePrefersReducedMotion();
-  const fillId = `${useId().replace(/:/g, "")}-emphasis`;
-  // True until the first draw-in has played (see `drawIn` below).
-  const [intro, setIntro] = useState(true);
-  useEffect(() => {
-    const done = window.setTimeout(() => setIntro(false), SWEEP_MS + STAGGER_MS * (series.length + 2));
-    return () => window.clearTimeout(done);
-    // Once, on mount: later prop changes redraw without animating.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
-  const animate = intro && !reducedMotion;
-  // Width drives how many month ticks fit (~72px per "May 27" label).
-  const containerRef = useRef<HTMLDivElement>(null);
+  const fillId = `${useId().replace(/:/g, "")}-wash`;
+  // Width drives how many month ticks fit (~72px per "May 27" label); the
+  // same element tells when the chart is on screen.
+  const { ref: containerRef, waiting } = useDrawOnView<HTMLDivElement>();
   const [containerWidth, setContainerWidth] = useState<number | null>(null);
   useEffect(() => {
     const el = containerRef.current;
@@ -1152,335 +1251,310 @@ export function ComparePlansChart({
     });
     observer.observe(el);
     return () => observer.disconnect();
-  }, []);
+  }, [containerRef]);
 
-  // Every derived table below is O(periods × plans) and the parents re-render
-  // on each focus change and metric switch, so it is computed once per input.
-  const { seriesByPlan, boundary, data, compareConfig, yAxisWidth, rowMonths, hasDebt, pastKey } = useMemo(() => {
-    if (series.length === 0) {
-      return {
-        seriesByPlan: [],
-        boundary: -1,
-        data: [],
-        compareConfig: {},
-        yAxisWidth: 32,
-        rowMonths: [] as Date[],
-        hasDebt: false,
-        pastKey: "",
-      };
-    }
-    // Stable, CSS-safe series keys (series0, series1, …) rather than raw UUIDs.
-    const seriesByPlan = series.map((s, i) => ({ plan: s.plan, key: `series${i}` }));
+  // Drawn once the width is known and it is on screen: the measurement
+  // re-renders the chart, and a re-render mid-way through the draw-in ended
+  // it on the spot.
+  const drawing = containerWidth !== null && !waiting;
+  const [intro, setIntro] = useState(true);
+  useEffect(() => {
+    if (!drawing || !intro) return;
+    const done = window.setTimeout(() => setIntro(false), SWEEP_MS + STAGGER_MS * (series.length + 2));
+    return () => window.clearTimeout(done);
+  }, [drawing, intro, series.length]);
+  // Pointing at a plan while the lines arrive would cut their draw-in short;
+  // the emphasis applies once they have landed.
+  const focus = intro && !reducedMotion ? null : focusedPlanId;
 
-    // Rows are CALENDAR MONTHS and every plan contributes the point whose
-    // period starts in that month (see `buildCompareRows`). They used to be
-    // joined by array index, which drew a plan that started five months later
-    // five months early, and took the window and "today" from the first plan.
-    const { rows, boundary } = buildCompareRows(
-      series.map((s, i) => ({ key: `series${i}`, timeline: s.timeline })),
-      "netWorth",
-      today,
-      months,
-      pastMonths
-    );
-
-    // The past is the user's one history, the same under every plan (each
-    // projects from the same real position today), so one series draws it:
-    // the plan being pointed at, so the past lights up with it instead of
-    // fading with the main plan; otherwise the main plan, or the first.
-    const pastKey = (
-      seriesByPlan.find(({ plan }) => plan.id === focusedPlanId) ??
-      seriesByPlan.find(({ plan }) => plan.isMain) ??
-      seriesByPlan[0]
-    ).key;
-
-    // Beside net worth, each plan's debt, as on a plan's own page: what is
-    // still owed, falling to zero, and drawn across the whole window when it
-    // is owed anywhere in it (see `wholeSeries`). Same window, so the rows
-    // line up; a month the plan doesn't cover stays empty.
-    const debtRows = buildCompareRows(
-      series.map((s, i) => ({ key: `series${i}`, timeline: s.timeline })),
-      "totalDebt",
-      today,
-      months,
-      pastMonths
-    ).rows;
-    const debtByKey = new Map(
-      seriesByPlan.map(({ key }) => {
-        const values = debtRows.map((r) => r.values[key] ?? null);
-        return [key, wholeSeries(values) && values] as const;
-      })
-    );
-    const debtAt = (i: number, key: string): number | null => debtByKey.get(key)?.[i] ?? null;
-    const hasDebt = [...debtByKey.values()].some((v) => v !== null);
-
-    const data = rows.map((r, i) => {
-      const row: Record<string, string | number | null> = {
-        month: MONTH_FORMATTER.format(r.month),
-        // The tooltip's title: the month spelled out, or today itself.
-        title: i === boundary ? `Today · ${TODAY_DAY.format(today)}` : LONG_MONTH.format(r.month),
-        // Carried so the dot renderer can spot today's row from the payload.
-        idx: i,
-      };
-      for (const { key } of seriesByPlan) {
-        // Null where a plan has no point (before it starts, after it ends):
-        // the line stops instead of dropping to $0.
-        const value = r.values[key] ?? null;
-        // The boundary row carries BOTH keys so solid and dashed meet.
-        const past = boundary < 0 || i === boundary || (i < boundary && key === pastKey);
-        row[`${key}Past`] = past ? value : null;
-        row[`${key}Future`] = boundary >= 0 && i >= boundary ? value : null;
-        if (hasDebt) {
-          const debt = debtAt(i, key);
-          row[`${key}DebtPast`] = past ? debt : null;
-          row[`${key}DebtFuture`] = boundary >= 0 && i >= boundary ? debt : null;
-        }
+  // Every derived table below is O(periods × plans), so it is computed once
+  // per input — and it does not depend on the plan pointed at, so pointing
+  // moves no point and recharts draws nothing again.
+  const { seriesByPlan, boundary, data, compareConfig, yTicks, axisWidth, rowMonths, hasDebt, pastKey, fades } =
+    useMemo(() => {
+      if (series.length === 0) {
+        return {
+          seriesByPlan: [],
+          boundary: -1,
+          data: [],
+          compareConfig: {},
+          yTicks: [0],
+          axisWidth: 32,
+          rowMonths: [] as Date[],
+          hasDebt: false,
+          pastKey: "",
+          fades: {} as Record<string, string>,
+        };
       }
-      return row;
-    });
+      const seriesByPlan = series.map((s) => ({ plan: s.plan, key: compareSeriesKey(s.plan.id) }));
 
-    // Keyed by the real dataKeys: ChartLegendContent resolves labels through
-    // `item.dataKey`, so a bare `series0` entry would leave the legend swatches
-    // unlabelled now that each plan draws `series0Past` + `series0Future`.
-    const compareConfig: ChartConfig = seriesByPlan.reduce((acc, { plan, key }) => {
-      const entry = { label: plan.name, color: plan.color };
-      acc[`${key}Past`] = entry;
-      acc[`${key}Future`] = entry;
-      acc[`${key}DebtPast`] = { label: "Debt", color: DEBT };
-      return acc;
-    }, {} as ChartConfig);
+      // Rows are CALENDAR MONTHS and every plan contributes the point whose
+      // period starts in that month (see `buildCompareRows`). They used to be
+      // joined by array index, which drew a plan that started five months later
+      // five months early, and took the window and "today" from the first plan.
+      const keyed = series.map((s, i) => ({ key: seriesByPlan[i].key, timeline: s.timeline }));
+      const { rows, boundary } = buildCompareRows(keyed, "netWorth", today, months, pastMonths);
 
-    // Sized to the widest tick actually drawn (see `yAxisWidthFor`).
-    const yAxisWidth = yAxisWidthFor(
-      data.flatMap((row) =>
-        seriesByPlan.flatMap(({ key }) =>
-          [row[`${key}Past`] ?? row[`${key}Future`], row[`${key}DebtPast`] ?? row[`${key}DebtFuture`]].map((v) =>
-            v == null ? null : Number(v)
-          )
-        )
-      )
-    );
+      // The past is the user's one history, the same under every plan (each
+      // projects from the same real position today), so one series draws it:
+      // the main plan's, or the first. It stays put while plans are pointed
+      // at — repainted in each hovered plan's colour, it flickered under the
+      // pointer.
+      const pastKey = (seriesByPlan.find(({ plan }) => plan.isMain) ?? seriesByPlan[0]).key;
 
-    return {
-      seriesByPlan,
-      boundary,
-      data,
-      compareConfig,
-      yAxisWidth,
-      rowMonths: rows.map((r) => r.month),
-      hasDebt,
-      pastKey,
-    };
-  }, [series, today, months, pastMonths, focusedPlanId]);
+      // Beside net worth, each plan's debt, as on a plan's own page: what is
+      // still owed, falling to zero, and drawn across the whole window when it
+      // is owed anywhere in it (see `wholeSeries`). Same window, so the rows
+      // line up; a month the plan doesn't cover stays empty.
+      const debtRows = buildCompareRows(keyed, "totalDebt", today, months, pastMonths).rows;
+      const debtByKey = new Map(
+        seriesByPlan.map(({ key }) => {
+          const values = debtRows.map((r) => r.values[key] ?? null);
+          return [key, wholeSeries(values) && values] as const;
+        })
+      );
+      const debtAt = (i: number, key: string): number | null => debtByKey.get(key)?.[i] ?? null;
+      const hasDebt = [...debtByKey.values()].some((v) => v !== null);
+
+      const plotted: number[] = [];
+      const data = rows.map((r, i) => {
+        const row: Record<string, string | number | null> = {
+          month: MONTH_FORMATTER.format(r.month),
+          // The tooltip's title: the month spelled out, or today itself.
+          title: i === boundary ? `Today · ${TODAY_DAY.format(today)}` : LONG_MONTH.format(r.month),
+          // Carried so the dot renderer can spot today's row from the payload.
+          idx: i,
+        };
+        for (const { key } of seriesByPlan) {
+          // Null where a plan has no point (before it starts, after it ends):
+          // the line stops instead of dropping to $0.
+          const value = r.values[key] ?? null;
+          // The boundary row carries BOTH keys so solid and dashed meet.
+          const past = boundary < 0 || i === boundary || (i < boundary && key === pastKey);
+          const future = boundary >= 0 && i >= boundary;
+          row[`${key}Past`] = past ? value : null;
+          row[`${key}Future`] = future ? value : null;
+          if (value !== null && (past || future)) plotted.push(value);
+          if (hasDebt) {
+            const debt = debtAt(i, key);
+            row[`${key}DebtPast`] = past ? debt : null;
+            row[`${key}DebtFuture`] = future ? debt : null;
+            if (debt !== null && (past || future)) plotted.push(debt);
+          }
+        }
+        return row;
+      });
+
+      // Keyed by the real dataKeys: ChartLegendContent resolves labels through
+      // `item.dataKey`, so a bare key entry would leave the legend swatches
+      // unlabelled now that each plan draws `…Past` + `…Future`.
+      const compareConfig: ChartConfig = seriesByPlan.reduce((acc, { plan, key }) => {
+        const entry = { label: plan.name, color: plan.color };
+        acc[`${key}Past`] = entry;
+        acc[`${key}Future`] = entry;
+        acc[`${key}DebtPast`] = { label: "Debt", color: DEBT };
+        return acc;
+      }, {} as ChartConfig);
+
+      // The axis draws exactly these round ticks, sized to its widest label,
+      // as on a plan's own chart.
+      const yTicks = niceTicks(plotted);
+      const axisWidth = yAxisWidth(yTicks.map(formatMoneyTick), { tickMargin: Y_TICK_MARGIN, marginLeft: 0 });
+      const fades = Object.fromEntries(
+        seriesByPlan.map(({ key }) => [
+          key,
+          fadeStart(
+            data.map((r) => (r[`${key}Past`] ?? r[`${key}Future`]) as number | null),
+            yTicks[yTicks.length - 1],
+            yTicks[0]
+          ),
+        ])
+      );
+
+      return {
+        seriesByPlan,
+        boundary,
+        data,
+        compareConfig,
+        yTicks,
+        axisWidth,
+        rowMonths: rows.map((r) => r.month),
+        hasDebt,
+        pastKey,
+        fades,
+      };
+    }, [series, today, months, pastMonths]);
 
   const xTicks = useMemo(
     () =>
-      calendarTicks(
-        rowMonths,
-        Math.max(2, ((containerWidth ?? 640) - yAxisWidth) / 72)
-      ).map((i) => String(data[i]?.month ?? "")),
-    [rowMonths, containerWidth, yAxisWidth, data]
+      calendarTicks(rowMonths, Math.max(2, ((containerWidth ?? 640) - axisWidth) / 72)).map((i) =>
+        String(data[i]?.month ?? "")
+      ),
+    [rowMonths, containerWidth, axisWidth, data]
   );
 
   if (series.length === 0) return null;
 
-  // The draw-in, on the dashboard's clock, once: the shared past, then the
-  // debt, then each plan's projection in turn — every line one eased stroke,
-  // solid past and dashed future taking their slice of time and curve. Later
-  // renders (a focus, a horizon) redraw in place, or the rail would feel slow.
-  const stroke = splitEasedStroke(
-    boundary > 0 && data.length > 1 ? boundary / (data.length - 1) : 1,
-    SWEEP_MS
-  );
-  const drawIn = (half: "past" | "future", begin: number) =>
-    animate
-      ? {
-          isAnimationActive: true,
-          animationBegin: begin + (half === "future" ? stroke.second.delay : 0),
-          animationDuration: half === "future" ? stroke.second.duration : stroke.first.duration,
-          animationEasing: asEasing(half === "future" ? stroke.second.easing : stroke.first.easing),
-        }
-      : { isAnimationActive: false };
+  // The draw-in, on the dashboard's clock, once: the debt and the shared
+  // past, then each plan's projection in turn. After it a new horizon or plan
+  // moves the lines in the short beat, as the hero figure above them does.
+  const drawIn = (begin: number) => (reducedMotion ? STILL : !intro ? MORPH : sweepFrom(begin));
   const planBegin = (i: number): number => STAGGER_MS * (1 + i);
-  // The emphasised series (the one pointed at, else the main plan) wears the
-  // soft fill a plan's own page gives net worth.
-  // The value range the chart spans, for where each fade starts. recharts
-  // rounds its axis to nice ticks, so this is a close floor, not exact.
-  const plotted = data.flatMap((r) =>
-    Object.entries(r)
-      .filter(([k, v]) => /^series\d+(Debt)?(Past|Future)$/.test(k) && typeof v === "number")
-      .map(([, v]) => v as number)
-  );
-  const valueTop = plotted.length ? Math.max(0, ...plotted) : 0;
-  const valueBottom = plotted.length ? Math.min(0, ...plotted) : 0;
-  const emphasisedKey = seriesByPlan.find(({ plan }) =>
-    focusedPlanId ? plan.id === focusedPlanId : plan.isMain
-  )?.key;
 
   return (
     <div ref={containerRef} className="min-w-0">
-    <ChartContainer config={compareConfig} className={cn(heightClass, "w-full")}>
-      {/* No left margin: the YAxis already reserves its own label gutter, so a
-          margin on top of it is pure dead space. */}
-      <ComposedChart
-        accessibilityLayer
-        data={data}
-        margin={{ left: 0, right: 4, top: 10, bottom: 0 }}
-      >
-        {/* Every plan is an area fading to the baseline, as on the other
-            charts: the emphasised one fuller, the rest faint. The gradients
-            span the whole chart, so a series' past and projection share one
-            shade where they meet. */}
-        <defs>
-          {seriesByPlan.map(({ key }) => {
-            // One wash, under the emphasised plan: a tint per plan stacked
-            // into a haze where the projections overlap.
-            if (key !== emphasisedKey) return null;
-            const top = 0.2;
-            return (
-              <linearGradient
-                key={key}
-                id={`${fillId}-${key}`}
-                gradientUnits="userSpaceOnUse"
-                x1="0"
-                y1={fadeStart(
-                  data.map((r) => (r[`${key}Past`] ?? r[`${key}Future`]) as number | null),
-                  valueTop,
-                  valueBottom
-                )}
-                x2="0"
-                y2="100%"
-              >
-                <stop offset="0%" stopColor={`var(--color-${key}Past)`} stopOpacity={top} />
-                <stop offset="100%" stopColor={`var(--color-${key}Past)`} stopOpacity={0} />
-              </linearGradient>
-            );
-          })}
-        </defs>
-        {/* Horizontal rules only, as faint as the single-plan chart's: the
-            dashed full grid drew a cage the lines had to be read through. */}
-        <CartesianGrid vertical={false} strokeOpacity={0.15} />
-        <XAxis
-          dataKey="month"
-          ticks={xTicks}
-          interval={0}
-          tickLine={false}
-          axisLine={false}
-          tickMargin={8}
-        />
-        <YAxis
-          tickLine={false}
-          axisLine={false}
-          tickMargin={4}
-          width={yAxisWidth}
-          tickFormatter={formatMoneyTick}
-        />
-        {/* Each plan is two series (solid past, dashed future) that overlap at
-            today, so the stock tooltip would list every plan twice on that row.
-            This one reads the row once instead. */}
-        <ChartTooltip
-          content={<ComparePlansTooltip seriesByPlan={seriesByPlan} />}
-        />
-        {/* Explicit payload in plan order. Without it the legend mirrors the
-            render order, which we re-sort so the focused line paints on top —
-            so the legend would reshuffle every time the pointer moved. */}
-        <ChartLegend
-          payload={[
-            ...seriesByPlan.map(({ plan, key }) => ({
-              dataKey: `${key}Past`,
-              value: plan.name,
-              type: "line" as const,
-              color: plan.color,
-            })),
-            ...(hasDebt
-              ? [{ dataKey: `${pastKey}DebtPast`, value: "Debt", type: "line" as const, color: DEBT }]
-              : []),
-          ]}
-          content={<ChartLegendContent className={legendClassName} />}
-        />
-        {/* Debt underneath net worth: red as everywhere, thinner, dimmed with
-            its plan. */}
-        {hasDebt &&
-          seriesByPlan.flatMap(({ plan, key }) => {
-            const dimmed = focusedPlanId !== null && plan.id !== focusedPlanId;
-            const shared = {
-              type: "monotone" as const,
-              stroke: DEBT,
-              strokeWidth: 1.25,
-              strokeOpacity: dimmed ? 0.22 : 0.85,
-              dot: false as const,
-              // The hovered month's dot, as on net worth's line.
-              activeDot: { r: 4, fill: DEBT, strokeWidth: 0 },
-              connectNulls: false,
-              legendType: "none" as const,
-            };
-            // A bare line, as on a plan's own page: debt is read off its
-            // slope to zero, and a red field under it fought net worth's wash.
-            const fill = "none";
-            return [
-              <Area key={`${key}DebtPast`} dataKey={`${key}DebtPast`} {...shared} fill={fill} {...drawIn("past", 0)} />,
-              <Area
-                key={`${key}DebtFuture`}
-                dataKey={`${key}DebtFuture`}
-                strokeDasharray="2 4"
-                {...shared}
-                fill={fill}
-                {...drawIn("future", 0)}
-              />,
-            ];
-          })}
-        {/* Recharts paints children in order, so the emphasised series (the
-            one pointed at, else the main plan) goes last, on top. */}
-        {[...seriesByPlan]
-          .sort((a, b) => {
-            const top = (p: ComparePlan): number => Number(focusedPlanId ? p.id === focusedPlanId : p.isMain);
-            return top(a.plan) - top(b.plan);
-          })
-          .flatMap(({ plan, key }) => {
-            const dimmed =
-              focusedPlanId !== null && plan.id !== focusedPlanId;
-            // With nothing pointed at, the main plan stands out: it is the one
-            // the user lives by, and it draws the shared past.
-            const emphasised = focusedPlanId ? plan.id === focusedPlanId : plan.isMain;
-            const order = seriesByPlan.findIndex((s) => s.key === key);
-            const shared = {
-              type: "monotone" as const,
-              strokeWidth: dimmed ? 1.5 : emphasised ? 2.5 : 1.5,
-              strokeOpacity: dimmed ? 0.22 : 1,
-              dot: false as const,
-              connectNulls: false,
-            };
-            const past = {
-              dataKey: `${key}Past`,
-              stroke: `var(--color-${key}Past)`,
-              ...shared,
-              ...drawIn("past", STAGGER_MS),
-              // "You are here" pulse where solid meets dashed — the same
-              // marker the single-plan chart uses. Once, on the series that
-              // draws the shared past: every plan is at the same point today,
-              // and one dot per plan stacked them, the last plan's on top.
-              dot: key === pastKey ? renderTodayDot(`var(--color-${key}Past)`, boundary, false) : (false as const),
-            };
-            // Dashed = projected. Kept out of the legend so each plan is
-            // named once.
-            const future = {
-              dataKey: `${key}Future`,
-              stroke: `var(--color-${key}Future)`,
-              legendType: "none" as const,
-              strokeDasharray: "6 4",
-              ...shared,
-              ...drawIn("future", planBegin(order)),
-            };
-            // Every plan an area; the emphasised one is the fuller wash and the
-            // heavier line. No halo: a clean line reads better than a glowing one.
-            const fill = key === emphasisedKey ? `url(#${fillId}-${key})` : "none";
-            return [
-              <Area key={`${key}Past`} {...past} fill={fill} />,
-              <Area key={`${key}Future`} {...future} fill={fill} />,
-            ];
-          })}
-      </ComposedChart>
-    </ChartContainer>
+      {containerWidth === null ? (
+        <ChartPlaceholder className={heightClass} />
+      ) : (
+        <ChartContainer config={compareConfig} className={cn(heightClass, "w-full", EMPHASIS_TRANSITION)} waiting={waiting}>
+          {/* No left margin: the YAxis already reserves its own label gutter, so a
+              margin on top of it is pure dead space. */}
+          <ComposedChart
+            accessibilityLayer
+            data={data}
+            margin={{ left: 0, right: 4, top: 10, bottom: 0 }}
+          >
+            {/* A wash per plan, shown under the emphasised one only (a tint per
+                plan stacked into a haze where the projections overlap): kept
+                for all, so pointing at another plan crossfades it. The
+                gradients span the whole chart, so a series' past and projection
+                share one shade where they meet. */}
+            <defs>
+              {seriesByPlan.map(({ key }) => (
+                <linearGradient
+                  key={key}
+                  id={`${fillId}-${key}`}
+                  gradientUnits="userSpaceOnUse"
+                  x1="0"
+                  y1={fades[key]}
+                  x2="0"
+                  y2="100%"
+                >
+                  <stop offset="0%" stopColor={`var(--color-${key}Past)`} stopOpacity={0.2} />
+                  <stop offset="100%" stopColor={`var(--color-${key}Past)`} stopOpacity={0} />
+                </linearGradient>
+              ))}
+            </defs>
+            {/* Horizontal rules only: the dashed full grid drew a cage the lines
+                had to be read through. */}
+            <CartesianGrid vertical={false} />
+            <XAxis
+              dataKey="month"
+              ticks={xTicks}
+              interval={0}
+              tickLine={false}
+              axisLine={false}
+              tickMargin={8}
+            />
+            <YAxis
+              tickLine={false}
+              axisLine={false}
+              tickMargin={Y_TICK_MARGIN}
+              width={axisWidth}
+              ticks={yTicks}
+              domain={[yTicks[0], yTicks[yTicks.length - 1]]}
+              tickFormatter={formatMoneyTick}
+            />
+            {/* Each plan is two series (solid past, dashed future) that overlap at
+                today, so the stock tooltip would list every plan twice on that row.
+                This one reads the row once instead. */}
+            <ChartTooltip
+              content={<ComparePlansTooltip seriesByPlan={seriesByPlan} boundary={boundary} />}
+            />
+            {/* Explicit payload in plan order: the legend would otherwise mirror
+                the render order, which puts the main plan last. */}
+            <ChartLegend
+              payload={[
+                ...seriesByPlan.map(({ plan, key }) => ({
+                  dataKey: `${key}Past`,
+                  value: plan.name,
+                  type: "line" as const,
+                  color: plan.color,
+                })),
+                ...(hasDebt
+                  ? [{ dataKey: `${pastKey}DebtPast`, value: "Debt", type: "line" as const, color: DEBT }]
+                  : []),
+              ]}
+              content={<ChartLegendContent className={legendClassName} />}
+            />
+            {/* Debt underneath net worth: red as everywhere, thinner, dimmed with
+                its plan. A bare line, as on a plan's own page: debt is read off
+                its slope to zero, and a red field under it fought net worth's
+                wash. */}
+            {hasDebt &&
+              seriesByPlan.flatMap(({ plan, key }) => {
+                const { dimmed } = compareEmphasis(plan, focus);
+                const shared = {
+                  type: "monotone" as const,
+                  stroke: DEBT,
+                  strokeWidth: 1.25,
+                  strokeOpacity: dimmed ? 0.22 : 0.85,
+                  fill: "none",
+                  dot: false as const,
+                  // The hovered month's dot, as on net worth's line.
+                  activeDot: { r: 4, fill: DEBT, strokeWidth: 0 },
+                  connectNulls: false,
+                  legendType: "none" as const,
+                };
+                return [
+                  <Area key={`${key}DebtPast`} dataKey={`${key}DebtPast`} {...shared} {...drawIn(0)} />,
+                  <Area
+                    key={`${key}DebtFuture`}
+                    dataKey={`${key}DebtFuture`}
+                    strokeDasharray="2 4"
+                    {...shared}
+                    {...drawIn(0)}
+                  />,
+                ];
+              })}
+            {/* Recharts paints children in order: the main plan goes last, on
+                top. The order does not follow the plan pointed at — moving a
+                line in the DOM cut its crossfade short — the fade of the others
+                is what brings it forward. */}
+            {[...seriesByPlan]
+              .sort((a, b) => Number(a.plan.isMain) - Number(b.plan.isMain))
+              .flatMap(({ plan, key }) => {
+                const { dimmed, emphasised } = compareEmphasis(plan, focus);
+                const order = seriesByPlan.findIndex((s) => s.key === key);
+                const sharedPast = key === pastKey && boundary >= 0;
+                const shared = {
+                  type: "monotone" as const,
+                  strokeWidth: emphasised ? 2.5 : 1.5,
+                  strokeOpacity: dimmed ? 0.22 : 1,
+                  fill: `url(#${fillId}-${key})`,
+                  fillOpacity: emphasised ? WASH_OPACITY : 0,
+                  dot: false as const,
+                  connectNulls: false,
+                };
+                const past = {
+                  dataKey: `${key}Past`,
+                  stroke: `var(--color-${key}Past)`,
+                  ...shared,
+                  // The shared past is everyone's history: it never fades back
+                  // with its plan.
+                  ...(sharedPast ? { strokeWidth: 2.5, strokeOpacity: 1 } : null),
+                  ...drawIn(STAGGER_MS),
+                  // "You are here" pulse where solid meets dashed — the same
+                  // marker the single-plan chart uses. Once, on the series that
+                  // draws the shared past: every plan is at the same point today,
+                  // and one dot per plan stacked them, the last plan's on top.
+                  dot: key === pastKey ? renderTodayDot(`var(--color-${key}Past)`, boundary) : (false as const),
+                };
+                // Dashed = projected. Kept out of the legend so each plan is
+                // named once.
+                const future = {
+                  dataKey: `${key}Future`,
+                  stroke: `var(--color-${key}Future)`,
+                  legendType: "none" as const,
+                  strokeDasharray: "6 4",
+                  ...shared,
+                  ...drawIn(planBegin(order)),
+                };
+                return [<Area key={`${key}Past`} {...past} />, <Area key={`${key}Future`} {...future} />];
+              })}
+          </ComposedChart>
+        </ChartContainer>
+      )}
     </div>
   );
 }

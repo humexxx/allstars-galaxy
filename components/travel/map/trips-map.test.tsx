@@ -263,6 +263,28 @@ describe("TripsMap", () => {
     expect(await screen.findByText(/The map could not be drawn/)).toBeInTheDocument();
   });
 
+  it("stands the land in while the shapes load, then fades the countries in over it", async () => {
+    vi.resetModules();
+    let arrive: () => void = () => {};
+    fetchMock.mockImplementationOnce(
+      (url: string) =>
+        new Promise((resolve) => {
+          arrive = () => resolve({ ok: true, json: async () => FILES[url] });
+        })
+    );
+    const { TripsMap: Fresh } = await import("./trips-map");
+    const { container } = render(<Fresh map={MAP} />);
+    expect(screen.getByRole("status")).toHaveTextContent("Drawing the map…");
+    expect(container.querySelector("[data-skeleton-wave]")).toBeInTheDocument();
+    expect(container.querySelector("[data-country]")).not.toBeInTheDocument();
+
+    await act(async () => arrive());
+    await screen.findByRole("button", { name: "Portugal: visited, 1 trip" });
+    expect(country(container, "PT").closest("g.chart-fade")).not.toBeNull();
+    expect(screen.queryByRole("status")).not.toBeInTheDocument();
+    expect((country(container, "US") as SVGElement).style.transitionDelay).toMatch(/^\d+ms, 0ms$/);
+  });
+
   it("draws the places a waiting proposal would log, without counting them as visited yet", async () => {
     const proposed = [
       { id: "v1", action: "add" as const, title: "Rio de Janeiro, Brazil", detail: "Feb 22 – Mar 1, 2025", places: [{ country: "BR", region: "BR-RJ" }] },

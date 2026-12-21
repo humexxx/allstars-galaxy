@@ -10,6 +10,7 @@ import { SheetSyncHost } from "@/components/finance/sheet/sheet-sync-host";
 import { DashboardConfirmationHost } from "@/components/finance/dashboard-confirmation-host";
 import { DashboardSportCards } from "@/components/entertainment/sports/dashboard-sport-cards";
 import { DashboardTravelCard } from "@/components/travel/dashboard-travel-card";
+import { DashboardIntegrationsCard } from "@/components/integrations/dashboard-integrations-card";
 import { DashboardVideosCard } from "@/components/videos/dashboard-videos-card";
 import { DashboardProductivityCard } from "@/components/productivity/dashboard-productivity-card";
 import { requireEffectiveContext } from "@/lib/services/impersonation";
@@ -49,6 +50,12 @@ export default async function PortalPage() {
           {!off.has("board") && (
             <Suspense fallback={<DashboardCardSkeleton board />}>
               <DashboardProductivityCard userId={userId} />
+            </Suspense>
+          )}
+          {/* Only drawn with something coming (a haircut, a pizza on its way): no skeleton to leave behind. */}
+          {!off.has("integrations") && (
+            <Suspense fallback={null}>
+              <DashboardIntegrationsCard userId={userId} impersonating={ctx.isImpersonating} />
             </Suspense>
           )}
           {!off.has("travel") && (

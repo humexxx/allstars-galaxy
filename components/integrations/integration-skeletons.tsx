@@ -90,3 +90,18 @@ export function AccountCardSkeleton(): React.ReactElement {
     </Card>
   );
 }
+
+/** A side-column card while its provider answers: a title, a line, and a body that can fill the rest. */
+export function SideCardSkeleton({ grow = false }: { grow?: boolean }): React.ReactElement {
+  return (
+    <Card aria-hidden="true" data-skeleton-wave className={grow ? "flex-1" : undefined}>
+      <CardHeader>
+        <Skeleton className="h-6 w-28" />
+        <Skeleton className="h-5 w-48 max-w-full" />
+      </CardHeader>
+      <CardContent className={grow ? "flex flex-1 flex-col" : undefined}>
+        <Skeleton className={grow ? "min-h-56 flex-1 rounded-xl" : "h-24 rounded-lg"} />
+      </CardContent>
+    </Card>
+  );
+}

@@ -87,6 +87,22 @@ const foodOrderShape = {
 };
 
 export const foodOrderSettingsSchema = z.object({ key: integrationKeySchema, ...foodOrderShape });
+
+/** How many orders an account may keep as favourites. */
+export const MAX_FOOD_FAVORITES = 8;
+
+export const saveFoodFavoriteSchema = z.object({
+  key: integrationKeySchema,
+  name: z.string().trim().min(1, "Name it").max(40, "Forty characters at most"),
+  lines: foodOrderShape.lines.min(1, "Add at least one item"),
+});
+export type SaveFoodFavoriteData = z.infer<typeof saveFoodFavoriteSchema>;
+
+export const removeFoodFavoriteSchema = z.object({
+  key: integrationKeySchema,
+  id: z.string().min(1).max(64),
+});
+export type RemoveFoodFavoriteData = z.infer<typeof removeFoodFavoriteSchema>;
 export type FoodOrderSettingsData = z.infer<typeof foodOrderSettingsSchema>;
 
 /** A one-off order: the usual one changed for this time only, never saved. */

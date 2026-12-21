@@ -36,7 +36,10 @@ export type PastAppointment = {
   hour: string;
   /** The shop's names for what was booked; empty when it kept none. */
   services: string[];
+  /** Who cut, when a barber was chosen and the shop still lists them. */
   barber: string | null;
+  /** Booked for whichever barber was free: the shop does not record who it was. */
+  anyBarber: boolean;
   /** How it ended, when the shop says it did not happen. */
   cancelled: "by-you" | "late" | "by-shop" | null;
 };
@@ -82,14 +85,48 @@ export type FoodOrderLine = {
   quantity: number;
 };
 
-/** What the Papa John's integration remembers: the usual order and where it goes. */
+/** An order kept by name, to order again in one step or make the usual one. */
+export type FoodFavorite = { id: string; name: string; lines: FoodOrderLine[] };
+
+/** What the Papa John's integration remembers: the usual order, where it goes, the favourites. */
 export type FoodOrderSettings = {
   addressId: number | null;
   lines: FoodOrderLine[];
   payment: "cash" | "card";
+  favorites: FoodFavorite[];
 };
 
-export type FoodOrderAddress = { id: number; label: string; textAddress: string };
+/** A delivery address; its coordinates place it on the map. */
+export type FoodOrderAddress = { id: number; label: string; textAddress: string; latitude: number; longitude: number };
+
+/** The account's Papa Points and the rewards nearest to them, cheapest first. */
+export type FoodPoints = {
+  total: number;
+  pending: number;
+  rewards: { id: number; name: string; points: number; image: string | null }[];
+};
+
+/** Where an order under way stands, in the order Papa John's moves it along. */
+export type FoodOrderStage = "received" | "cooking" | "ready" | "on-the-way" | "scheduled";
+
+/** An order under way at Papa John's: where it stands and when it was made. */
+export type ActiveFoodOrder = {
+  id: string;
+  createdAt: string;
+  stage: FoodOrderStage;
+  /** The kitchen said it is running late. */
+  delayed: boolean;
+  items: { name: string; quantity: number }[];
+};
+
+/** A past order at Papa John's, wherever it was placed. */
+export type PastFoodOrder = {
+  id: string;
+  createdAt: string;
+  total: number | null;
+  status: string;
+  items: { name: string; quantity: number }[];
+};
 
 export type FoodMenuOption = { type: FoodOrderLine["type"]; id: number; label: string; price: number };
 

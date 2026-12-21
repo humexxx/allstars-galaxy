@@ -11,7 +11,7 @@ vi.mock("sonner", () => ({ toast: { error: vi.fn() } }));
 import { updateAiSettingsAction } from "@/app/actions/ai-settings";
 import type { UserPreferences } from "@/types/preferences";
 
-import { AiSettingsPane } from "./ai-settings";
+import { AiSettingsPane, creditLevel, creditShare } from "./ai-settings";
 import { SettingsShell, type AiPaneData } from "./settings-shell";
 
 const AI: AiPaneData = {
@@ -67,5 +67,25 @@ describe("SettingsShell", () => {
     unmount();
     render(<SettingsShell preferences={PREFS} ai={AI} />);
     expect(screen.getByRole("tab", { name: "AI" })).toBeInTheDocument();
+  });
+});
+
+describe("the monthly credit meter", () => {
+  it("warns from 80% of the credit and turns once it is spent", () => {
+    expect(creditLevel(79.99, 100)).toBe("within");
+    expect(creditLevel(80, 100)).toBe("near");
+    expect(creditLevel(100, 100)).toBe("near");
+    expect(creditLevel(100.01, 100)).toBe("over");
+    expect(creditShare(130, 100)).toBe(100);
+    expect(creditShare(-1, 100)).toBe(0);
+  });
+
+  it("says by how much a month went over, in the destructive colour", () => {
+    const over = { ...AI, usage: { ...AI.usage, months: [{ month: "2026-10", costUsd: 112.5, requests: 900 }] } };
+    render(<AiSettingsPane {...over} />);
+    const line = screen.getByText("of $100.00 · $12.50 over");
+    expect(line).toHaveClass("text-destructive");
+    const meter = screen.getByRole("progressbar", { name: "Share of the monthly credit spent" });
+    expect(meter.querySelector('[data-slot="progress-indicator"]')).toHaveClass("bg-destructive");
   });
 });

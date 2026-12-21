@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { elbow } from "./bracket-canvas";
+import { branchDelay, columnStep, elbow } from "./bracket-canvas";
 
 describe("elbow", () => {
   it("runs right, turns down and in again", () => {
@@ -13,5 +13,23 @@ describe("elbow", () => {
 
   it("is a straight line where there is no room to turn", () => {
     expect(elbow(0, 10, 40, 10)).toBe("M0,10 L40,10");
+  });
+});
+
+describe("columnStep", () => {
+  it("counts a one-sided draw's columns from the left", () => {
+    const columns = [{}, {}, {}];
+    expect(columns.map((_, i) => columnStep(i, columns))).toEqual([0, 1, 2]);
+  });
+
+  it("closes a two-sided draw in on the final from both edges", () => {
+    const columns = [{ half: "top" as const }, { half: "top" as const }, {}, { half: "bottom" as const }, { half: "bottom" as const }];
+    expect(columns.map((_, i) => columnStep(i, columns))).toEqual([0, 1, 2, 1, 0]);
+  });
+});
+
+describe("branchDelay", () => {
+  it("draws the branches round by round on the charts' stagger", () => {
+    expect([0, 1, 2].map(branchDelay)).toEqual([0, 120, 240]);
   });
 });

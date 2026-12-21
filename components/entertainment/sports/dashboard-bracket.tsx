@@ -1,3 +1,5 @@
+import { STAGGER_MS } from "@/components/finance/dashboard-motion";
+import { DrawOnView } from "@/components/landing/draw-on-view";
 import { Eyebrow } from "@/components/ui/typography";
 import type { DashboardBracket as DashboardBracketData } from "@/types/sports";
 
@@ -34,28 +36,34 @@ export function DashboardBracket({
           <h3>{bracket.label}</h3>
         </Eyebrow>
       )}
-      <ol
-        role="list"
-        aria-label={bracket.label}
-        className="grid gap-1.5"
-        style={{ gridTemplateColumns: `repeat(${bracket.rounds.length}, minmax(0, 1fr))` }}
-      >
-        {bracket.rounds.map((round) => (
-          <li key={round.label} className="min-w-0">
-            <ul role="list" aria-label={round.label} className="flex h-full flex-col justify-around gap-1">
-              {round.ties.map((tie) => {
-                const when = tie.playedAt ? `${round.label} · ${format.shortDay(tie.playedAt)}` : round.label;
-                // The legs' days are written here, in the reader's zone: the tie is a client component.
-                const legDays = tie.legs?.map((leg, i) => (leg.playedAt ? format.shortDay(leg.playedAt) : `Leg ${i + 1}`));
-                const gameDays = tie.games?.map((game) => (game.playedAt ? format.shortDay(game.playedAt) : ""));
-                return (
-                  <BracketTie key={tie.id} tie={tie} when={legDays ? round.label : when} legDays={legDays} gameDays={gameDays} />
-                );
-              })}
-            </ul>
-          </li>
-        ))}
-      </ol>
+      <DrawOnView>
+        <ol
+          role="list"
+          aria-label={bracket.label}
+          className="grid gap-1.5"
+          style={{ gridTemplateColumns: `repeat(${bracket.rounds.length}, minmax(0, 1fr))` }}
+        >
+          {bracket.rounds.map((round, roundIndex) => (
+            <li
+              key={round.label}
+              className="chart-fade min-w-0"
+              style={{ "--chart-at": `${roundIndex * STAGGER_MS}ms` } as React.CSSProperties}
+            >
+              <ul role="list" aria-label={round.label} className="flex h-full flex-col justify-around gap-1">
+                {round.ties.map((tie) => {
+                  const when = tie.playedAt ? `${round.label} · ${format.shortDay(tie.playedAt)}` : round.label;
+                  // The legs' days are written here, in the reader's zone: the tie is a client component.
+                  const legDays = tie.legs?.map((leg, i) => (leg.playedAt ? format.shortDay(leg.playedAt) : `Leg ${i + 1}`));
+                  const gameDays = tie.games?.map((game) => (game.playedAt ? format.shortDay(game.playedAt) : ""));
+                  return (
+                    <BracketTie key={tie.id} tie={tie} when={legDays ? round.label : when} legDays={legDays} gameDays={gameDays} />
+                  );
+                })}
+              </ul>
+            </li>
+          ))}
+        </ol>
+      </DrawOnView>
     </div>
   );
 }

@@ -1,5 +1,6 @@
 import { Card, CardContent, CardHeader } from "@/components/ui/card"
 import { Skeleton } from "@/components/ui/skeleton"
+import { ChartStandIn } from "@/components/portal/dashboard-card-skeleton"
 import { PageHeaderSkeleton } from "@/components/skeletons/page-header-skeleton"
 
 /**
@@ -10,7 +11,7 @@ import { PageHeaderSkeleton } from "@/components/skeletons/page-header-skeleton"
  */
 export default function ComparePlansLoading() {
   return (
-    <section className="flex flex-col gap-6">
+    <section data-skeleton-wave className="flex flex-col gap-6">
       <span role="status" className="sr-only">
         Loading…
       </span>
@@ -34,7 +35,7 @@ export default function ComparePlansLoading() {
           <Skeleton className="h-6 w-44" />
         </CardHeader>
         <CardContent>
-          <Skeleton className="h-96 w-full" />
+          <ChartStandIn className="h-96" />
         </CardContent>
       </Card>
     </section>

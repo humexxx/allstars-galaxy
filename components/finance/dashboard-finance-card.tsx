@@ -292,7 +292,7 @@ export async function DashboardFinanceCard({ userId }: DashboardFinanceCardProps
                     statToneClass(moneySign(fig.netWorth) >= 0 ? "positive" : "negative")
                   )}
                 >
-                  <CountUpCurrency value={fig.netWorth} delay={drawDelay("netWorth")} />
+                  <CountUpCurrency value={fig.netWorth} delay={drawDelay("netWorth")} awaitChart />
                 </Mono>
                 {changeFrom && sinceClose !== null && (
                   <DeltaChip delta={sinceClose} since={changeFrom.since} />
@@ -411,7 +411,7 @@ function FigureItem({ figure }: { figure: Figure }) {
       <dd>
         <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
           <Mono className={cn("text-sm font-semibold sm:text-base", statToneClass(tone))}>
-            <CountUpCurrency value={amount} delay={drawDelay(series.key === "savings" ? "netWorth" : series.key)} />
+            <CountUpCurrency value={amount} delay={drawDelay(series.key === "savings" ? "netWorth" : series.key)} awaitChart />
           </Mono>
           {change}
         </div>

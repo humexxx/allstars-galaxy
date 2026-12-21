@@ -5,7 +5,7 @@ import { ArrowLeft, Minus, Plus, RotateCcw } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 import { stagger } from "@/components/assistant/spark";
-import { Eyebrow, Mono, Text } from "@/components/ui/typography";
+import { Eyebrow, Text } from "@/components/ui/typography";
 import { countryFlag } from "@/lib/travel/airports";
 import { areaState } from "@/lib/travel/map";
 import {
@@ -29,10 +29,13 @@ import type { PendingVisit } from "../assistant/pending-preview";
 import { AreaSummary } from "./area-summary";
 import { CountryLayer, RegionLayer, type AreaInfo, type AreaKind } from "./map-layers";
 import { CountryPanel, WorldPanel } from "./map-panels";
-import { MAP_STATES, STATE_DOT, STATE_LABEL } from "./map-style";
+import { MapLegend, WorldStandIn } from "./map-stand-in";
 import { regionShapes, useMapShapes, WORLD_SHAPES } from "./use-map-shapes";
 
 type Hover = { kind: AreaKind; id: string; x: number; y: number };
+
+/** The land's fade over its stand-in (`chart-fade`), and a frame to spare. */
+const LAND_FADE_MS = 450;
 
 /** One press of a zoom button. */
 const ZOOM_STEP = 1.6;
@@ -140,6 +143,8 @@ export function TripsMap({
   const shown = manual && manual.base === view ? manual.view : view;
   const moved = shown !== view;
   const [dragging, setDragging] = useState(false);
+  /** The land's stand-in, until the real shapes have faded in over it. */
+  const [standIn, setStandIn] = useState(true);
   const drag = useRef<Drag | null>(null);
   /** A drag ends in a click on whatever is under the pointer; that one is not a choice. */
   const swallowClick = useRef(false);
@@ -242,165 +247,182 @@ export function TripsMap({
       ? { shape: world.shapes?.find((s) => s.id === hover.id), area: map.countries[hover.id], info: countries[hover.id] }
       : { shape: regions?.find((s) => s.id === hover.id), area: map.regions[hover.id], info: regionAreas[hover.id] });
 
+  // Gone once the land has faded in over it: a skeleton's wave left running
+  // under the map would be animating unseen for as long as the page is open.
+  const landed = world.shapes !== null;
+  useEffect(() => {
+    if (!landed) return;
+    const done = window.setTimeout(() => setStandIn(false), LAND_FADE_MS);
+    return () => window.clearTimeout(done);
+  }, [landed]);
+
+  const legendCounts = {
+    visited: Object.values(countries).filter((info) => info.state === "visited" && !onlyProposed(info)).length,
+    upcoming: Object.values(countries).filter((info) => info.state === "upcoming" && !onlyProposed(info)).length,
+  };
+
   return (
     <div className="flex flex-col gap-6">
-      <div ref={box} className="relative overflow-hidden rounded-xl bg-card ring-1 ring-foreground/10">
-        <svg
-          viewBox={`0 0 ${MAP_WIDTH} ${MAP_HEIGHT}`}
-          role="group"
-          aria-label={country ? `Map of ${country.name}` : "Map of the world"}
-          ref={svg}
-          className={cn(
-            "block h-auto w-full select-none",
-            shown.k > 1 && (dragging ? "cursor-grabbing" : "cursor-grab"),
-            // Zoomed by hand, a finger moves the map; otherwise it scrolls the page.
-            moved && "touch-none"
+      <div className="relative overflow-hidden rounded-xl bg-card ring-1 ring-foreground/10">
+        <div ref={box} className="relative">
+          {standIn && !world.failed && (
+            <WorldStandIn
+              className={cn(
+                "transition-opacity duration-400 ease-out motion-reduce:transition-none",
+                world.shapes && "opacity-0"
+              )}
+            />
           )}
-          onPointerLeave={() => setHover(null)}
-          onPointerDown={onPointerDown}
-          onPointerMove={onPointerMove}
-          onPointerUp={onPointerEnd}
-          onPointerCancel={onPointerEnd}
-          onClickCapture={(event) => {
-            if (!swallowClick.current) return;
-            swallowClick.current = false;
-            event.stopPropagation();
-          }}
-        >
-          {/* The sea: a click on it steps back out of a country. */}
-          <rect
-            width={MAP_WIDTH}
-            height={MAP_HEIGHT}
-            className="fill-transparent"
-            onClick={() => setFocus(null)}
-            onPointerMove={() => setHover(null)}
-          />
-          <g
+          <svg
+            viewBox={`0 0 ${MAP_WIDTH} ${MAP_HEIGHT}`}
+            role="group"
+            aria-label={country ? `Map of ${country.name}` : "Map of the world"}
+            ref={svg}
             className={cn(
-              "ease-emphasized motion-reduce:transition-none",
-              // Under the hand it follows at once; a button or a country eases there.
-              !dragging && (moved ? "transition-transform duration-300" : "transition-transform duration-700")
+              "relative block h-auto w-full select-none",
+              shown.k > 1 && (dragging ? "cursor-grabbing" : "cursor-grab"),
+              // Zoomed by hand, a finger moves the map; otherwise it scrolls the page.
+              moved && "touch-none"
             )}
-            style={{ transform: `translate(${shown.x}px, ${shown.y}px) scale(${shown.k})`, transformOrigin: "0 0" }}
+            onPointerLeave={() => setHover(null)}
+            onPointerDown={onPointerDown}
+            onPointerMove={onPointerMove}
+            onPointerUp={onPointerEnd}
+            onPointerCancel={onPointerEnd}
+            onClickCapture={(event) => {
+              if (!swallowClick.current) return;
+              swallowClick.current = false;
+              event.stopPropagation();
+            }}
           >
-            {world.shapes && (
-              <CountryLayer
-                shapes={world.shapes}
-                areas={countries}
-                focus={focus}
-                split={regions !== null}
-                onRest={rest}
-                onFocusShape={focusShape}
-                onOpen={open}
-              />
+            {/* The sea: a click on it steps back out of a country. */}
+            <rect
+              width={MAP_WIDTH}
+              height={MAP_HEIGHT}
+              className="fill-transparent"
+              onClick={() => setFocus(null)}
+              onPointerMove={() => setHover(null)}
+            />
+            <g
+              className={cn(
+                "ease-emphasized motion-reduce:transition-none",
+                // Under the hand it follows at once; a button or a country eases there.
+                !dragging && (moved ? "transition-transform duration-300" : "transition-transform duration-700")
+              )}
+              style={{ transform: `translate(${shown.x}px, ${shown.y}px) scale(${shown.k})`, transformOrigin: "0 0" }}
+            >
+              {world.shapes && (
+                <g className="chart-fade">
+                  <CountryLayer
+                    shapes={world.shapes}
+                    areas={countries}
+                    focus={focus}
+                    split={regions !== null}
+                    onRest={rest}
+                    onFocusShape={focusShape}
+                    onOpen={open}
+                  />
+                </g>
+              )}
+              {regions && <RegionLayer shapes={regions} areas={regionAreas} onRest={rest} onFocusShape={focusShape} />}
+            </g>
+          </svg>
+
+          {country && (
+            <Button variant="secondary" size="sm" className="absolute top-3 left-3" onClick={() => setFocus(null)}>
+              <ArrowLeft />
+              World
+            </Button>
+          )}
+
+          {/* Along the top on a phone, where the map is under 200px tall and a
+              column of three would fill its side. */}
+          <div role="group" aria-label="Zoom" className="absolute top-3 right-3 flex gap-1 sm:top-auto sm:bottom-3 sm:flex-col">
+            {moved && (
+              <Button
+                variant="secondary"
+                size="icon-sm"
+                className="assistant-pop shadow-sm sm:mb-1"
+                aria-label="Reset the view"
+                title="Reset the view"
+                onClick={() => setManual(null)}
+              >
+                <RotateCcw />
+              </Button>
             )}
-            {regions && <RegionLayer shapes={regions} areas={regionAreas} onRest={rest} onFocusShape={focusShape} />}
-          </g>
-        </svg>
-
-        {country && (
-          <Button variant="secondary" size="sm" className="absolute top-3 left-3" onClick={() => setFocus(null)}>
-            <ArrowLeft />
-            World
-          </Button>
-        )}
-
-        {/* Along the top on a phone, where the map is under 200px tall and a
-            column of three would fill its side. */}
-        <div role="group" aria-label="Zoom" className="absolute top-3 right-3 flex gap-1 sm:top-auto sm:bottom-3 sm:flex-col">
-          {moved && (
             <Button
               variant="secondary"
               size="icon-sm"
-              className="assistant-pop shadow-sm sm:mb-1"
-              aria-label="Reset the view"
-              title="Reset the view"
-              onClick={() => setManual(null)}
+              className="shadow-sm"
+              aria-label="Zoom in"
+              title="Zoom in"
+              disabled={!canZoomIn(shown)}
+              onClick={() => zoom(ZOOM_STEP)}
             >
-              <RotateCcw />
+              <Plus />
             </Button>
-          )}
-          <Button
-            variant="secondary"
-            size="icon-sm"
-            className="shadow-sm"
-            aria-label="Zoom in"
-            title="Zoom in"
-            disabled={!canZoomIn(shown)}
-            onClick={() => zoom(ZOOM_STEP)}
-          >
-            <Plus />
-          </Button>
-          <Button
-            variant="secondary"
-            size="icon-sm"
-            className="shadow-sm"
-            aria-label="Zoom out"
-            title="Zoom out"
-            disabled={!canZoomOut(shown)}
-            onClick={() => zoom(1 / ZOOM_STEP)}
-          >
-            <Minus />
-          </Button>
-        </div>
+            <Button
+              variant="secondary"
+              size="icon-sm"
+              className="shadow-sm"
+              aria-label="Zoom out"
+              title="Zoom out"
+              disabled={!canZoomOut(shown)}
+              onClick={() => zoom(1 / ZOOM_STEP)}
+            >
+              <Minus />
+            </Button>
+          </div>
 
-        <ul className="pointer-events-none absolute bottom-3 left-3 flex items-center gap-4 rounded-md bg-card/80 px-2 py-1 text-xs backdrop-blur-sm">
-          {MAP_STATES.map((state) => (
-            <li key={state} className="flex items-center gap-1.5">
-              <span aria-hidden className={cn("size-2.5 rounded-sm", STATE_DOT[state])} />
-              {STATE_LABEL[state]}
-              {!country && !loading && (
-                <Mono className="text-xs text-muted-foreground">
-                  {Object.values(countries).filter((info) => info.state === state && !onlyProposed(info)).length}
-                </Mono>
+
+          {world.failed ? (
+            <div className="absolute inset-0 grid place-items-center">
+              <Text variant="small" role="status">
+                The map could not be drawn. Reload the page to try again.
+              </Text>
+            </div>
+          ) : (
+            !world.shapes && (
+              <span role="status" className="sr-only">
+                Drawing the map…
+              </span>
+            )
+          )}
+
+          {hover && hovered?.shape && (
+            <div
+              role="tooltip"
+              className={cn(
+                "pointer-events-none absolute z-10 w-72 max-w-full rounded-lg bg-popover p-3 text-popover-foreground shadow-lg ring-1 ring-foreground/10",
+                hover.x > MAP_WIDTH * 0.6 ? "-ml-3 -translate-x-full" : "ml-3",
+                hover.y > MAP_HEIGHT * 0.5 ? "-mt-3 -translate-y-full" : "mt-3"
               )}
-            </li>
-          ))}
-          {proposed.length > 0 && (
-            <li className="flex items-center gap-1.5">
-              <span aria-hidden className="size-2.5 rounded-sm bg-success" />
-              {settling ? "Added" : "Proposed"}
-            </li>
+              style={{ left: `${(hover.x / MAP_WIDTH) * 100}%`, top: `${(hover.y / MAP_HEIGHT) * 100}%` }}
+            >
+              <AreaSummary
+                name={hovered.shape.name}
+                flag={hover.kind === "country" ? countryFlag(hover.id) : ""}
+                state={hovered.info?.state ?? null}
+                trips={(hovered.area?.tripIds ?? []).map((id) => map.trips[id])}
+                visits={(hovered.area?.visitIds ?? []).flatMap((id) => map.visits?.[id] ?? [])}
+                hint={
+                  hovered.info?.pending
+                    ? `${hovered.info.pending === "add" ? "Proposed" : "Proposed to remove"}: ${proposed
+                        .filter((v) => v.places.some((p) => (hover.kind === "country" ? p.country : p.region) === hover.id))
+                        .map((v) => v.title)
+                        .join(" · ")}`
+                    : hover.kind === "country" && hovered.shape.hasRegions && hover.id !== focus
+                      ? "Click to see its regions"
+                      : null
+                }
+              />
+            </div>
           )}
-        </ul>
-
-        {!world.shapes && (
-          <div className="absolute inset-0 grid place-items-center">
-            <Text variant="small" role="status">
-              {world.failed ? "The map could not be drawn. Reload the page to try again." : "Drawing the map…"}
-            </Text>
-          </div>
-        )}
-
-        {hover && hovered?.shape && (
-          <div
-            role="tooltip"
-            className={cn(
-              "pointer-events-none absolute z-10 w-72 max-w-full rounded-lg bg-popover p-3 text-popover-foreground shadow-lg ring-1 ring-foreground/10",
-              hover.x > MAP_WIDTH * 0.6 ? "-ml-3 -translate-x-full" : "ml-3",
-              hover.y > MAP_HEIGHT * 0.5 ? "-mt-3 -translate-y-full" : "mt-3"
-            )}
-            style={{ left: `${(hover.x / MAP_WIDTH) * 100}%`, top: `${(hover.y / MAP_HEIGHT) * 100}%` }}
-          >
-            <AreaSummary
-              name={hovered.shape.name}
-              flag={hover.kind === "country" ? countryFlag(hover.id) : ""}
-              state={hovered.info?.state ?? null}
-              trips={(hovered.area?.tripIds ?? []).map((id) => map.trips[id])}
-              visits={(hovered.area?.visitIds ?? []).flatMap((id) => map.visits?.[id] ?? [])}
-              hint={
-                hovered.info?.pending
-                  ? `${hovered.info.pending === "add" ? "Proposed" : "Proposed to remove"}: ${proposed
-                      .filter((v) => v.places.some((p) => (hover.kind === "country" ? p.country : p.region) === hover.id))
-                      .map((v) => v.title)
-                      .join(" · ")}`
-                  : hover.kind === "country" && hovered.shape.hasRegions && hover.id !== focus
-                    ? "Click to see its regions"
-                    : null
-              }
-            />
-          </div>
-        )}
+        </div>
+        <MapLegend
+          counts={country || loading ? null : legendCounts}
+          proposed={proposed.length > 0 ? (settling ? "added" : "proposed") : null}
+        />
       </div>
 
       {proposed.length > 0 && <ProposedVisits visits={proposed} settling={settling} />}

@@ -17,7 +17,7 @@ import {
   CardHeader,
   CardTitle,
 } from "@/components/ui/card";
-import { Skeleton } from "@/components/ui/skeleton";
+import { ChartStandIn } from "@/components/portal/dashboard-card-skeleton";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Badge } from "@/components/ui/badge";
 import { EmptyState } from "@/components/ui/empty-state";
@@ -31,7 +31,11 @@ const ComparePlansChart = dynamic(
   () => import("./projection-chart").then((mod) => mod.ComparePlansChart),
   {
     ssr: false,
-    loading: () => <Skeleton className="h-96 w-full" />,
+    loading: () => (
+      <div data-skeleton-wave className="h-96 w-full">
+        <ChartStandIn className="h-full" />
+      </div>
+    ),
   }
 );
 

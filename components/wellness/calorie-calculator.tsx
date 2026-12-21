@@ -11,7 +11,10 @@ import { Field, FieldError, FieldLabel, FieldLegend, FieldSet } from "@/componen
 import { InputGroup, InputGroupAddon, InputGroupInput, InputGroupText } from "@/components/ui/input-group";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
+import { CountUp } from "@/components/ui/count-up";
 import { Eyebrow, Mono, Text } from "@/components/ui/typography";
+import { useDrawOnView } from "@/components/ui/use-draw-on-view";
+import { cn } from "@/lib/utils";
 import {
   ACTIVITY_LEVELS,
   CALORIE_FLOOR,
@@ -21,6 +24,7 @@ import {
   PROTEIN_G_PER_KG,
   calculateCalories,
   cmToFeetInches,
+  macroShares,
   feetInchesToCm,
   kgToLb,
   lbToKg,
@@ -433,7 +437,7 @@ function ResultCard({
         <CardHeader>
           <Eyebrow as="div">Daily target</Eyebrow>
           <div className="flex items-baseline gap-2">
-            <Mono data-testid="calorie-target" className="text-2xl font-semibold tracking-tight sm:text-3xl">{kcal(result.target)}</Mono>
+            <Mono data-testid="calorie-target" className="text-2xl font-semibold tracking-tight sm:text-3xl"><CountUp value={result.target} format={kcal} /></Mono>
             <Text variant="muted" as="span">
               kcal a day
             </Text>
@@ -464,10 +468,11 @@ function ResultCard({
             <Eyebrow size="sm" as="div">
               Macros
             </Eyebrow>
+            <MacroBar macros={result.macros} />
             <dl className="grid grid-cols-3 gap-2">
-              <Figure label="Protein" value={`${proteinG} g`} />
-              <Figure label="Fat" value={`${fatG} g`} />
-              <Figure label="Carbs" value={`${carbsG} g`} />
+              <Figure label="Protein" value={`${proteinG} g`} swatch={MACRO_SLOT.protein} />
+              <Figure label="Fat" value={`${fatG} g`} swatch={MACRO_SLOT.fat} />
+              <Figure label="Carbs" value={`${carbsG} g`} swatch={MACRO_SLOT.carbs} />
             </dl>
           </div>
         </CardContent>
@@ -513,10 +518,46 @@ function ResultCard({
   );
 }
 
-function Figure({ label, value }: { label: string; value: string }): React.ReactElement {
+/** The macros are categories, so they take the first three series slots, in this order. */
+const MACRO_SLOT = { protein: "bg-chart-1", fat: "bg-chart-2", carbs: "bg-chart-3" } as const;
+
+/**
+ * Each macro's share of the day's calories, not of its grams, as one bar: it
+ * sweeps in when it is seen and its parts slide when the inputs change.
+ */
+function MacroBar({ macros }: { macros: CalorieResult["macros"] }): React.ReactElement {
+  const { ref, waiting } = useDrawOnView();
+  const shares = macroShares(macros);
+  const parts = (["protein", "fat", "carbs"] as const).filter((key) => shares[key] > 0);
+  return (
+    <div ref={ref} data-draw={waiting ? "wait" : undefined}>
+      <div
+        className="chart-sweep flex h-2 gap-0.5 overflow-hidden rounded-full"
+        role="img"
+        aria-label={`Of the calories: protein ${pct(shares.protein)}, fat ${pct(shares.fat)}, carbs ${pct(shares.carbs)}`}
+      >
+        {parts.map((key) => (
+          <span
+            key={key}
+            className={cn(
+              "h-full basis-0 transition-[flex-grow] duration-420 ease-(--ease-emphasized) motion-reduce:transition-none",
+              MACRO_SLOT[key]
+            )}
+            style={{ flexGrow: shares[key] }}
+          />
+        ))}
+      </div>
+    </div>
+  );
+}
+
+const pct = (share: number): string => `${Math.round(share * 100)}%`;
+
+function Figure({ label, value, swatch }: { label: string; value: string; swatch?: string }): React.ReactElement {
   return (
     <div className="flex min-w-0 flex-col gap-1 rounded-lg bg-muted/50 p-3">
-      <dt>
+      <dt className="flex items-center gap-1.5">
+        {swatch ? <span className={cn("size-2 shrink-0 rounded-full", swatch)} aria-hidden="true" /> : null}
         <Eyebrow size="sm">{label}</Eyebrow>
       </dt>
       <dd>

@@ -1,13 +1,14 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 import { Mono } from "@/components/ui/typography";
 import { cn } from "@/lib/utils";
 import { formatCurrency } from "@/lib/utils/format";
 import { periodHealthBand, type PeriodHealthBand } from "@/lib/finance/period-health";
 
-import { COUNT_MS, countEasing } from "@/components/finance/dashboard-motion";
+import { COUNT_MS, countEasing, sweepEasing } from "@/components/finance/dashboard-motion";
+import { MORPH_MS } from "@/components/ui/chart-motion";
 import { usePrefersReducedMotion } from "@/hooks/use-prefers-reduced-motion";
 
 type FinancialHealthDonutProps = {
@@ -34,25 +35,32 @@ export function FinancialHealthDonut({
   income,
   size = 110,
   showFooter = true,
-}: FinancialHealthDonutProps) {
+}: FinancialHealthDonutProps): React.JSX.Element {
   const hasIncome = Number.isFinite(income) && income > 0;
   const targetRatio = hasIncome ? Math.max(0, obligations) / income : 0;
   const status = statusFor(targetRatio, hasIncome);
 
-  // Animated ratio for the ring fill + percentage label, on the clock and
-  // curve every figure of the dashboard counts up on. With
-  // reduced motion the ring is simply drawn at its value.
+  // Animated ratio for the ring fill + percentage label: the first count on
+  // the clock and curve every figure of the dashboard counts up on, every
+  // change after it in the charts' short beat — scrubbing the chart previews
+  // each period here, and a full count per hovered period left the ring
+  // chasing the pointer. With reduced motion the ring is simply drawn at its
+  // value.
   const reducedMotion = usePrefersReducedMotion();
   const [animatedRatio, setDisplayedRatio] = useState(0);
+  const counted = useRef(false);
   useEffect(() => {
     if (reducedMotion) return;
     let cancelled = false;
     let startRatio: number | null = null;
     const startTime = performance.now();
-    const duration = COUNT_MS;
-    const ease = countEasing;
+    const first = !counted.current;
+    // A count that has started is the arrival: a retarget mid-way (scrubbing) takes the short move.
+    counted.current = true;
+    const duration = first ? COUNT_MS : MORPH_MS;
+    const ease = first ? countEasing : sweepEasing;
 
-    const tick = (now: number) => {
+    const tick = (now: number): void => {
       if (cancelled) return;
       const t = Math.min(1, (now - startTime) / duration);
       setDisplayedRatio((curr) => {
@@ -98,10 +106,16 @@ export function FinancialHealthDonut({
       : digits >= 4
         ? "text-sm"
         : "text-lg";
-  // Clamp the displayed fill so the ring never overflows past full when the
-  // ratio exceeds 1 (e.g. someone owes more than they earn).
+  // The first lap is the ring itself. Past 100% (spending more than comes
+  // in) it fades back and a second lap draws over it, so 300% reads as more
+  // than 100% in the shape and not only in the colour; it stops at two laps.
   const filled = Math.min(1, Math.max(0, displayedRatio));
   const dashOffset = circumference * (1 - filled);
+  const overflow = Math.min(1, Math.max(0, displayedRatio - 1));
+  const firstLapOpacity = 1 - 0.55 * Math.min(1, overflow / 0.08);
+  // A round cap on an empty (or nearly empty) arc is a stray dot at 12
+  // o'clock: the first frame of the count, or a plan with no obligations.
+  const cap = (share: number): "round" | "butt" => (share < 0.02 ? "butt" : "round");
 
   return (
     <div className="flex flex-col items-center gap-1">
@@ -132,11 +146,25 @@ export function FinancialHealthDonut({
             r={r}
             fill="none"
             stroke={status.color ?? "currentColor"}
+            strokeOpacity={firstLapOpacity}
             strokeWidth={stroke}
-            strokeLinecap="round"
+            strokeLinecap={cap(filled)}
             strokeDasharray={circumference}
             strokeDashoffset={dashOffset}
           />
+          {overflow > 0 && (
+            <circle
+              cx={cx}
+              cy={cy}
+              r={r}
+              fill="none"
+              stroke={status.color ?? "currentColor"}
+              strokeWidth={stroke}
+              strokeLinecap={cap(overflow)}
+              strokeDasharray={circumference}
+              strokeDashoffset={circumference * (1 - overflow)}
+            />
+          )}
         </svg>
         <div
           aria-hidden="true"

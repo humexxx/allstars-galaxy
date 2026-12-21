@@ -3,8 +3,11 @@
 import { useMemo, useState } from "react";
 import { Check, ChevronLeft, ChevronRight } from "lucide-react";
 
+import { STAGGER_MS } from "@/components/finance/dashboard-motion";
 import { Button } from "@/components/ui/button";
+import { CountUp } from "@/components/ui/count-up";
 import { Eyebrow, Mono, Text } from "@/components/ui/typography";
+import { useDrawOnView } from "@/components/ui/use-draw-on-view";
 import {
   WEEKDAYS,
   addDays,
@@ -32,9 +35,17 @@ const CELL_TONE: Record<HabitDayStatus, string> = {
   missed: "bg-destructive/15 text-destructive ring-1 ring-destructive/50 ring-inset",
   due: "font-medium text-foreground ring-2 ring-primary ring-inset",
   upcoming: "border border-dashed border-primary/40 text-foreground",
-  rest: "text-muted-foreground",
-  outside: "text-muted-foreground/40",
+  rest: "bg-muted/60 text-muted-foreground",
+  outside: "bg-muted/30 text-muted-foreground/40",
 };
+
+/** The pause between one day's mark popping in and the next: a week is a short ripple, a month a sweep. */
+const WEEK_STEP_MS = 40;
+const MONTH_STEP_MS = 10;
+
+function at(ms: number): React.CSSProperties {
+  return { "--chart-at": `${ms}ms` } as React.CSSProperties;
+}
 
 /** The month grid's days, Sunday first, with blanks before the 1st and after the last. */
 function monthCells(month: string): (string | null)[] {
@@ -58,7 +69,8 @@ type HabitCalendarProps = {
  * The grid stops at a phone's width — square cells across a desktop card
  * were 120px tall — and the month's tally sits beside it where there is room.
  */
-export function HabitCalendar({ habit, checkIns, today }: HabitCalendarProps) {
+export function HabitCalendar({ habit, checkIns, today }: HabitCalendarProps): React.ReactElement {
+  const { ref, waiting } = useDrawOnView();
   const [month, setMonth] = useState(today.slice(0, 7));
   const done = useMemo(() => new Set(checkIns), [checkIns]);
   const cells = monthCells(month);
@@ -72,7 +84,7 @@ export function HabitCalendar({ habit, checkIns, today }: HabitCalendarProps) {
   const canGoBack = previous >= habit.startDay.slice(0, 7);
 
   return (
-    <div className="@container">
+    <div ref={ref} data-draw={waiting ? "wait" : undefined} className="@container">
       <div className="flex flex-col gap-4 @xl:flex-row @xl:items-start @xl:gap-10">
         <div className="flex w-full max-w-sm flex-col gap-3">
           <div className="flex items-center justify-between gap-2">
@@ -107,15 +119,17 @@ export function HabitCalendar({ habit, checkIns, today }: HabitCalendarProps) {
               </span>
             ))}
           </div>
-          <ol className="grid grid-cols-7 gap-1">
+          {/* Keyed on the month: paging plays the arrival again, so the new month reads as new. */}
+          <ol key={month} className="grid grid-cols-7 gap-1">
             {cells.map((day, index) => {
               const status = statuses[index];
               if (!day || !status) return <li key={`blank-${index}`} aria-hidden="true" />;
               return (
                 <li
                   key={day}
+                  style={at(index * MONTH_STEP_MS)}
                   className={cn(
-                    "flex aspect-square items-center justify-center rounded-md text-xs",
+                    "chart-pop flex aspect-square items-center justify-center rounded-md text-xs",
                     CELL_TONE[status],
                     day === today && status !== "due" && "ring-2 ring-foreground/30 ring-inset"
                   )}
@@ -136,7 +150,9 @@ export function HabitCalendar({ habit, checkIns, today }: HabitCalendarProps) {
           <div className="flex gap-8">
             <div className="flex flex-col gap-1">
               <Eyebrow as="div">Done</Eyebrow>
-              <Mono className="text-xl font-semibold text-success sm:text-2xl">{doneCount}</Mono>
+              <Mono className="text-xl font-semibold text-success sm:text-2xl">
+                <CountUp value={doneCount} seen={!waiting} />
+              </Mono>
             </div>
             <div className="flex flex-col gap-1">
               <Eyebrow as="div">Missed</Eyebrow>
@@ -146,7 +162,7 @@ export function HabitCalendar({ habit, checkIns, today }: HabitCalendarProps) {
                   missedCount > 0 && "text-destructive"
                 )}
               >
-                {missedCount}
+                <CountUp value={missedCount} seen={!waiting} />
               </Mono>
             </div>
           </div>
@@ -157,12 +173,13 @@ export function HabitCalendar({ habit, checkIns, today }: HabitCalendarProps) {
   );
 }
 
-function HabitLegend() {
+function HabitLegend(): React.ReactElement {
   const items: { status: HabitDayStatus; label: string }[] = [
     { status: "done", label: "Done" },
     { status: "missed", label: "Missed" },
     { status: "due", label: "Due" },
     { status: "upcoming", label: "Coming up" },
+    { status: "rest", label: "Day off" },
   ];
   return (
     <ul className="flex flex-wrap items-center gap-x-3 gap-y-1">
@@ -180,31 +197,54 @@ type HabitWeekProps = {
   habit: Habit;
   checkIns: readonly string[];
   today: string;
+  /** The habit's place in a list of them: each row's week ripples in a beat after the one above. */
+  order?: number;
 };
 
 /**
  * This week, Sunday to Saturday: seven marks, each its weekday's letter until
- * the day is done, then a tick.
+ * the day is done, then a tick. The marks ripple in when the week is first
+ * seen; a day ticked off afterwards fills and pops its tick, and a page of
+ * days already done does not.
  */
-export function HabitWeek({ habit, checkIns, today }: HabitWeekProps) {
+export function HabitWeek({ habit, checkIns, today, order = 0 }: HabitWeekProps): React.ReactElement {
+  const { ref, waiting } = useDrawOnView<HTMLOListElement>();
   const done = new Set(checkIns);
+  const key = [...done].sort().join();
+  const [previous, setPrevious] = useState({ key, days: done, fresh: new Set<string>() });
+  let fresh = previous.fresh;
+  if (previous.key !== key) {
+    fresh = new Set([...done].filter((day) => !previous.days.has(day)));
+    setPrevious({ key, days: done, fresh });
+  }
   return (
-    <ol className="flex items-center gap-1" aria-label="This week">
-      {weekOf(today).map((day) => {
+    <ol
+      ref={ref}
+      data-draw={waiting ? "wait" : undefined}
+      style={{ "--chart-delay": `${order * STAGGER_MS}ms` } as React.CSSProperties}
+      className="flex items-center gap-1"
+      aria-label="This week"
+    >
+      {weekOf(today).map((day, index) => {
         const status = dayStatus(habit, day, done, today);
         return (
           <li
             key={day}
+            style={status === "rest" || status === "outside" ? undefined : at(index * WEEK_STEP_MS)}
             className={cn(
-              "grid size-6 place-items-center rounded-full text-2xs",
+              "grid size-6 place-items-center rounded-full text-2xs transition-colors duration-300 ease-(--ease-emphasized) motion-reduce:transition-none",
+              status !== "rest" && status !== "outside" && "chart-pop",
               CELL_TONE[status],
-              status === "rest" && "bg-muted/60",
-              status === "outside" && "bg-muted/30",
               day === today && status !== "due" && "ring-2 ring-foreground/30 ring-inset"
             )}
           >
             {status === "done" ? (
-              <Check className="size-3.5" strokeWidth={3} aria-hidden="true" />
+              <Check
+                className={cn("size-3.5", fresh.has(day) && "chart-pop")}
+                style={fresh.has(day) ? JUST_TICKED : undefined}
+                strokeWidth={3}
+                aria-hidden="true"
+              />
             ) : (
               <span aria-hidden="true">{WEEKDAYS[weekdayOf(day)].letter}</span>
             )}
@@ -217,3 +257,6 @@ export function HabitWeek({ habit, checkIns, today }: HabitWeekProps) {
     </ol>
   );
 }
+
+/** A tick made now pops at once, not on its mark's place in the arrival. */
+const JUST_TICKED = { "--chart-delay": "0ms", "--chart-at": "0ms" } as React.CSSProperties;

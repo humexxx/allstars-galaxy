@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 
 vi.mock("@/lib/services/integrations-service", () => ({ listUserIntegrations: vi.fn() }));
+vi.mock("@/app/actions/integrations", () => ({ cancelAppointmentAction: vi.fn() }));
 vi.mock("@/lib/services/food-order-service", () => ({ getActiveFoodOrder: vi.fn() }));
 vi.mock("@/lib/utils/request-today", () => ({ getRequestTimeZone: vi.fn(async () => "America/Costa_Rica") }));
 
@@ -27,9 +28,9 @@ const APPOINTMENT = { bookingId: "b", serviceName: "CORTE Y BARBA", employeeName
 describe("DashboardHaircutCard", () => {
   it("is drawn only when a haircut is booked", async () => {
     vi.mocked(listUserIntegrations).mockResolvedValueOnce([integration("mens-barbershop-san-joaquin")]);
-    expect(await DashboardHaircutCard({ userId: "u" })).toBeNull();
+    expect(await DashboardHaircutCard({ userId: "u", impersonating: false })).toBeNull();
     vi.mocked(listUserIntegrations).mockResolvedValueOnce([integration("mens-barbershop-san-joaquin", { upcoming: [APPOINTMENT] })]);
-    expect(await DashboardHaircutCard({ userId: "u" })).not.toBeNull();
+    expect(await DashboardHaircutCard({ userId: "u", impersonating: false })).not.toBeNull();
   });
 });
 

@@ -1,13 +1,14 @@
 import Link from "next/link";
 import { ArrowRight } from "lucide-react";
 
+import { CancelAppointmentButton } from "@/components/integrations/cancel-appointment-button";
 import { IntegrationLogo } from "@/components/integrations/integration-logo";
 import { Button } from "@/components/ui/button";
 import { Card, CardAction, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Text } from "@/components/ui/typography";
 import { Refusal } from "@/lib/errors/refusal";
 import { formatSlotHour, prettyBarberName, prettyServiceName } from "@/lib/integrations/format";
-import { getIntegrationDefinition, type IntegrationDefinition } from "@/lib/integrations/catalog";
+import { getIntegrationDefinition, type IntegrationDefinition, type IntegrationKey } from "@/lib/integrations/catalog";
 import { getActiveFoodOrder } from "@/lib/services/food-order-service";
 import { listUserIntegrations } from "@/lib/services/integrations-service";
 import { formatTime, formatWeekdayDay } from "@/lib/utils/date";
@@ -65,9 +66,16 @@ function ComingUpCard({
 
 /**
  * The next haircut booked from here, as its own card: drawn only when there
- * is one. Read from what the app stored at booking, so it costs no call.
+ * is one, with the way to cancel it. Read from what the app stored at
+ * booking, so it costs no call.
  */
-export async function DashboardHaircutCard({ userId }: { userId: string }): Promise<React.ReactElement | null> {
+export async function DashboardHaircutCard({
+  userId,
+  impersonating,
+}: {
+  userId: string;
+  impersonating: boolean;
+}): Promise<React.ReactElement | null> {
   const added = await listUserIntegrations(userId);
   const haircut = added
     .filter((i) => i.connected && i.upcoming.length > 0)
@@ -84,6 +92,12 @@ export async function DashboardHaircutCard({ userId }: { userId: string }): Prom
         {prettyServiceName(next.serviceName)}
         {next.employeeName ? ` with ${prettyBarberName(next.employeeName)}` : ""}
       </Text>
+      {/* Cancelling is the owner's own; an admin looking at the account only reads. */}
+      {!impersonating && (
+        <div className="pt-1">
+          <CancelAppointmentButton integrationKey={def.key as IntegrationKey} appointment={next} />
+        </div>
+      )}
     </ComingUpCard>
   );
 }

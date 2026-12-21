@@ -137,13 +137,9 @@ export default async function IntegrationPage({ params, searchParams }: Params):
       ) : (
         <BarbershopTabs
           picker={picker}
-          asideFirstOnPhone={!integration.connected}
-          aside={
-            <>
-              <AccountConnection definition={def} integration={integration} />
-              {location}
-            </>
-          }
+          connected={integration.connected}
+          account={<AccountConnection definition={def} integration={integration} />}
+          aside={location}
           // Read with the owner's own sign-in, so never for an admin looking at the account.
           history={
             integration.connected && !ctx.isImpersonating ? (
@@ -198,18 +194,14 @@ async function SingleIntegration({
       {header}
       <BarbershopTabs
         main="order"
-        asideFirstOnPhone={!integration.connected}
+        connected={integration.connected}
+        account={<AccountConnection definition={def} integration={integration} />}
         aside={
-          <>
-            <AccountConnection definition={def} integration={integration} />
-            {live && (
-              <>
-                <Suspense fallback={<SideCardSkeleton />}>
-                  <FoodPointsPanel userId={userId} integrationKey={key} />
-                </Suspense>
-              </>
-            )}
-          </>
+          live ? (
+            <Suspense fallback={<SideCardSkeleton grow />}>
+              <FoodPointsPanel userId={userId} integrationKey={key} />
+            </Suspense>
+          ) : null
         }
         history={
           live ? (

@@ -2,7 +2,8 @@
 import { describe, expect, it, vi } from "vitest";
 import { render, screen } from "@testing-library/react";
 
-vi.mock("@/app/actions/integrations", () => ({ forgetAppointmentAction: vi.fn() }));
+vi.mock("@/app/actions/integrations", () => ({ forgetAppointmentAction: vi.fn(), cancelAppointmentAction: vi.fn() }));
+vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh: vi.fn() }) }));
 
 import { UpcomingAppointments } from "./upcoming-appointments";
 

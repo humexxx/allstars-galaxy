@@ -60,7 +60,7 @@ export default async function PortalPage() {
                 <DashboardPizzaCard userId={userId} impersonating={ctx.isImpersonating} />
               </Suspense>
               <Suspense fallback={null}>
-                <DashboardHaircutCard userId={userId} />
+                <DashboardHaircutCard userId={userId} impersonating={ctx.isImpersonating} />
               </Suspense>
             </>
           )}

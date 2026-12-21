@@ -18,7 +18,16 @@ const ROAD_PATHS_PATH = "/portal/productivity/road-paths";
  * One habit on the dashboard card: its name, where today stands, the week and
  * the streak. A tick made in the checklist beside it counts here at once.
  */
-export function DashboardHabitRow({ habit, today }: { habit: DashboardHabit; today: string }): React.ReactElement {
+export function DashboardHabitRow({
+  habit,
+  today,
+  order = 0,
+}: {
+  habit: DashboardHabit;
+  today: string;
+  /** The row's place in the list, for its week's arrival. */
+  order?: number;
+}): React.ReactElement {
   const ticked = useDashboardTicks().habits[habit.id];
   const doneToday = ticked ?? habit.today === "done";
   const checkIns =
@@ -58,7 +67,7 @@ export function DashboardHabitRow({ habit, today }: { habit: DashboardHabit; tod
         </Text>
       </div>
       <div className="flex items-center gap-3">
-        <HabitWeek habit={habit.habit} checkIns={checkIns} today={today} />
+        <HabitWeek habit={habit.habit} checkIns={checkIns} today={today} order={order} />
         <Text weight="medium" as="span" className="inline-flex w-10 items-center justify-end gap-1">
           <Flame
             className={cn("size-4", streak > 0 ? "text-warning" : "text-muted-foreground")}

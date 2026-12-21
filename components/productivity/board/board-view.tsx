@@ -25,10 +25,12 @@ import { BoardDayNav } from "./board-day-nav";
 import { CarryOverDialog } from "./carry-over-dialog";
 import { CreateColumnDialog } from "./create-column-dialog";
 import { TaskDialog } from "./task-dialog";
-import { Columns3, Maximize2, Minimize2 } from "lucide-react";
+import { Check, Columns3, Maximize2, Minimize2 } from "lucide-react";
 import { PageHeader } from "@/components/portal/page-header";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { MORPH_MS } from "@/components/ui/chart-motion";
+import { SWEEP_MS } from "@/components/finance/dashboard-motion";
 import { EmptyState } from "@/components/ui/empty-state";
 import { Progress } from "@/components/ui/progress";
 import { Spinner } from "@/components/ui/spinner";
@@ -682,19 +684,44 @@ export function BoardView({
   );
 }
 
-/** How much of the day's board is finished, beside the day it is. */
+/**
+ * How much of the day's board is finished, beside the day it is. At the last
+ * task the fill turns to success as it moves and a tick pops once it lands:
+ * on load, as the fill arrives; after a tick, after the shorter move.
+ */
 function DayProgress({ done, total }: { done: number; total: number }): React.ReactElement {
+  const [arrived, setArrived] = useState(false);
+  useEffect(() => {
+    const settle = window.setTimeout(() => setArrived(true), SWEEP_MS);
+    return () => window.clearTimeout(settle);
+  }, []);
   const all = done === total;
   return (
     <div className="flex items-center gap-3">
       <Progress
         value={(done / total) * 100}
         aria-label={`${done} of ${total} tasks done`}
-        className={cn("w-28 sm:w-40", all && "*:data-[slot=progress-indicator]:bg-success")}
+        className="w-28 sm:w-40"
+        indicatorClassName={cn(
+          "transition-[transform,background-color] motion-reduce:transition-none",
+          all && "bg-success"
+        )}
       />
-      <Text as="span" variant="small" className={cn("shrink-0", all && "font-medium text-success")}>
+      <Text
+        as="span"
+        variant="small"
+        className={cn("inline-flex shrink-0 items-center gap-1", all && "font-medium text-success")}
+      >
         {all ? (
-          "All done"
+          <>
+            <Check
+              className="chart-pop size-3.5"
+              strokeWidth={3}
+              style={{ "--chart-at": `${arrived ? MORPH_MS : SWEEP_MS}ms` } as React.CSSProperties}
+              aria-hidden="true"
+            />
+            All done
+          </>
         ) : (
           <>
             <Mono>{done}</Mono> of <Mono>{total}</Mono> done

@@ -356,11 +356,11 @@ type EspnStandings = {
 };
 
 /** Where ESPN's abbreviation is not the one balldontlie uses. */
-const ESPN_TO_BDL: Record<string, string> = {
+export const ESPN_TO_BDL: Record<string, string> = {
   GS: "GSW", NO: "NOP", NY: "NYK", SA: "SAS", UTAH: "UTA", WSH: "WAS",
 };
 
-const BDL_TO_ESPN = Object.fromEntries(
+export const BDL_TO_ESPN: Record<string, string> = Object.fromEntries(
   Object.entries(ESPN_TO_BDL).map(([espn, bdl]) => [bdl, espn])
 );
 

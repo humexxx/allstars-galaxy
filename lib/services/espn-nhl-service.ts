@@ -82,7 +82,7 @@ const POSTSEASON = "3";
 const EVERY_GAME_CHANNELS = ["ESPN+"];
 
 /** Utah's code in `/teams`; everything else ESPN sends calls it UTA. */
-const CODE_ALIASES: Record<string, string> = { UTAH: "UTA" };
+export const CODE_ALIASES: Record<string, string> = { UTAH: "UTA" };
 
 /** The Lightning's bolt is drawn in their own blue: on a disc of it only the outline showed. */
 const LOGO_ON_WHITE = new Set(["TB"]);

@@ -16,7 +16,7 @@ import type {
   NewsStory,
   Team,
 } from "@/types/sports";
-import { HIGHLIGHT_FOOTBALL_LEAGUES } from "@/types/sports";
+import { HIGHLIGHT_FOOTBALL_LEAGUES, TEAM_SHEET_FOOTBALL_LEAGUES, type TeamSheetSource } from "@/types/sports";
 
 import { CompetitionRail } from "../shared/competition-rail";
 import { KnockoutBracket } from "../shared/knockout-bracket";
@@ -29,6 +29,7 @@ import { SportShell } from "../shared/sport-shell";
 import { StandingsTable } from "../shared/standings-table";
 import { TableCard } from "../shared/table-primitives";
 import { TeamPicksProvider, useTeamPicks } from "../shared/team-picks";
+import { TeamSheetProvider } from "../shared/team-sheet";
 import { useSportsNavigation } from "../sports-navigation";
 import { WorldCupView } from "./world-cup-view";
 
@@ -118,6 +119,10 @@ function LeagueView({
   }, [leagueId]);
 
   const teamsMap = useTeamsMap(league.teams);
+  const sheet = useMemo((): TeamSheetSource | null => {
+    const sheetLeague = TEAM_SHEET_FOOTBALL_LEAGUES.find((id) => id === leagueId);
+    return sheetLeague ? { sport: "football", league: sheetLeague } : null;
+  }, [leagueId]);
 
   const hasKnockoutData = !!league.knockout && league.knockout.length > 0;
   // A league played in conferences (MLS) shows one at a time; its
@@ -155,34 +160,37 @@ function LeagueView({
       >
         {/* Every match day by day, and the whole table beside them: a Table
             tab of its own only repeated it with more columns. A club tapped
-            in either narrows the matches to its own, in every competition. */}
+            in either opens its sheet: its players and its games in every
+            competition, and the way to narrow the matches to its own. */}
         <TabsContent value="overview">
           <HighlightsSport.Provider value={highlights}>
           <TeamPicksProvider matches={league.matches}>
-            <OverviewSplit
-              matches={<LeagueMatches matches={league.matches} teams={teamsMap} clubs={clubs} />}
-              table={
-                conferences ? (
-                  <ConferenceStandings
-                    groups={conferences}
-                    teams={teamsMap}
-                    competition={leagueId}
-                    label={league.league.name}
-                  />
-                ) : (
-                  league.standings.length > 0 && (
-                    <TableCard>
-                      <StandingsTable
-                        standings={league.standings}
-                        teams={teamsMap}
-                        competition={leagueId}
-                        label={league.league.name}
-                      />
-                    </TableCard>
+            <SheetFor source={sheet} label={league.league.name} teams={league.teams}>
+              <OverviewSplit
+                matches={<LeagueMatches matches={league.matches} teams={teamsMap} clubs={clubs} />}
+                table={
+                  conferences ? (
+                    <ConferenceStandings
+                      groups={conferences}
+                      teams={teamsMap}
+                      competition={leagueId}
+                      label={league.league.name}
+                    />
+                  ) : (
+                    league.standings.length > 0 && (
+                      <TableCard>
+                        <StandingsTable
+                          standings={league.standings}
+                          teams={teamsMap}
+                          competition={leagueId}
+                          label={league.league.name}
+                        />
+                      </TableCard>
+                    )
                   )
-                )
-              }
-            />
+                }
+              />
+            </SheetFor>
           </TeamPicksProvider>
           </HighlightsSport.Provider>
         </TabsContent>
@@ -209,6 +217,27 @@ function LeagueView({
         )}
       </SportShell>
     </Tabs>
+  );
+}
+
+/** Team sheets for the league's clubs, where it has them (not the World Cup's sides). */
+function SheetFor({
+  source,
+  label,
+  teams,
+  children,
+}: {
+  source: TeamSheetSource | null;
+  label: string;
+  teams: readonly Team[];
+  children: React.ReactNode;
+}): React.ReactElement {
+  const teamIds = useMemo(() => new Set(teams.map((t) => t.id)), [teams]);
+  if (!source) return <>{children}</>;
+  return (
+    <TeamSheetProvider source={source} label={label} teamIds={teamIds}>
+      {children}
+    </TeamSheetProvider>
   );
 }
 

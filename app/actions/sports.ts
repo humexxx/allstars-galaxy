@@ -5,6 +5,7 @@ import { refresh } from "next/cache";
 import { safe, type ActionResult } from "@/lib/actions/safe";
 import { logImpersonatedMutation } from "@/lib/services/impersonation";
 import { getGameHighlights } from "@/lib/services/espn-highlights-service";
+import { getTeamDetails } from "@/lib/services/espn-team-service";
 import { requireModuleContext } from "@/lib/services/module-access-service";
 import {
   setSportCompetition,
@@ -16,12 +17,14 @@ import {
   setSportCompetitionSchema,
   setSportFavoriteSchema,
   setSportTeamFilterSchema,
+  teamDetailsSchema,
   type GameHighlightsData,
   type SetSportCompetitionData,
   type SetSportFavoriteData,
   type SetSportTeamFilterData,
+  type TeamDetailsData,
 } from "@/schemas/sports";
-import type { GameHighlights } from "@/types/sports";
+import type { GameHighlights, TeamDetails } from "@/types/sports";
 
 export async function setSportFavoriteAction(
   input: SetSportFavoriteData
@@ -128,5 +131,17 @@ export async function getGameHighlightsAction(
       return { success: false, error: "Invalid input" };
     }
     return { success: true, data: await getGameHighlights(parsed.data) };
+  });
+}
+
+/** A team's players and its games in every competition, read when its sheet opens. */
+export async function getTeamDetailsAction(input: TeamDetailsData): Promise<ActionResult<TeamDetails>> {
+  return safe("sports", async () => {
+    await requireModuleContext("sports");
+    const parsed = teamDetailsSchema.safeParse(input);
+    if (!parsed.success) {
+      return { success: false, error: "Invalid input" };
+    }
+    return { success: true, data: await getTeamDetails(parsed.data) };
   });
 }

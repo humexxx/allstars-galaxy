@@ -2,7 +2,11 @@
 import { fireEvent, render, screen, within } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 
-vi.mock("@/app/actions/sports", () => ({ setSportTeamFilterAction: vi.fn() }));
+vi.mock("@/app/actions/sports", () => ({
+  setSportTeamFilterAction: vi.fn(),
+  // A team's sheet stays on its skeleton: these tests are about the list it narrows.
+  getTeamDetailsAction: vi.fn(() => new Promise(() => {})),
+}));
 
 import { getFootballLeague } from "@/lib/data/sports/football";
 import type { BracketRound, FootballClubMatches, FootballLeagueId } from "@/types/sports";
@@ -136,6 +140,7 @@ describe("FootballView", () => {
     expect(screen.queryByText(/UCL · Matchday 5/)).toBeNull();
 
     fireEvent.click(within(screen.getByRole("table")).getByRole("button", { name: "Real Madrid" }));
+    fireEvent.click(screen.getByRole("button", { name: "Show only this team's games" }));
 
     expect(screen.getByText(/UCL · Matchday 5/)).toBeInTheDocument();
     expect(screen.getByText(/La Liga · Matchday 31 · El Clásico/)).toBeInTheDocument();
@@ -162,6 +167,7 @@ describe("FootballView", () => {
     };
     render(<FootballView league={league} options={OPTIONS} clubs={clubs} />);
     fireEvent.click(within(screen.getByRole("table")).getByRole("button", { name: "Real Madrid" }));
+    fireEvent.click(screen.getByRole("button", { name: "Show only this team's games" }));
     expect(screen.queryByText(/UCL · Matchday 5/)).toBeNull();
   });
 

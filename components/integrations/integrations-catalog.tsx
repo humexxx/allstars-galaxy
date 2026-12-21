@@ -3,8 +3,9 @@
 import { useMemo, useState, useTransition } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { ArrowRight, CalendarCheck, Pizza, Plus, Scissors, Search, X } from "lucide-react";
+import { ArrowRight, CalendarCheck, Lightbulb, Pizza, Plus, Scissors, Search, X } from "lucide-react";
 
+import { SuggestIntegrationDialog } from "@/components/integrations/suggest-integration-dialog";
 import { appointmentWhen } from "@/components/integrations/upcoming-appointments";
 import { useReaderTimeZone } from "@/components/reader-time-zone";
 import { Badge } from "@/components/ui/badge";
@@ -18,6 +19,7 @@ import { addIntegrationAction } from "@/app/actions/integrations";
 import { runAction } from "@/lib/actions/run";
 import { catalogEntries, searchIntegrations, type CatalogEntry, type IntegrationDefinition } from "@/lib/integrations/catalog";
 import { formatDay } from "@/lib/utils/date";
+import type { IntegrationRequest } from "@/types/integration-requests";
 import type { UserIntegration } from "@/types/integrations";
 
 type Filter = "all" | "added";
@@ -28,8 +30,16 @@ type Filter = "all" | "added";
  * thing to do next. Shops of one kind are one card ("Barbershop"), opened to
  * pick the shop. "Yours" narrows it to what the account added.
  */
-export function IntegrationsCatalog({ added }: { added: UserIntegration[] }): React.ReactElement {
+export function IntegrationsCatalog({
+  added,
+  suggestions,
+}: {
+  added: UserIntegration[];
+  /** The account's own suggestions; null while impersonating, when none may be sent. */
+  suggestions: IntegrationRequest[] | null;
+}): React.ReactElement {
   const [query, setQuery] = useState("");
+  const [suggesting, setSuggesting] = useState<{ name: string } | null>(null);
   // Opens on everything: on "Yours", an account with one integration never saw the next one arrive.
   const [filter, setFilter] = useState<Filter>("all");
   const byKey = useMemo(() => new Map<string, UserIntegration>(added.map((a) => [a.key, a])), [added]);
@@ -79,6 +89,12 @@ export function IntegrationsCatalog({ added }: { added: UserIntegration[] }): Re
           <ToggleGroupItem value="all">All</ToggleGroupItem>
           <ToggleGroupItem value="added">Yours · {added.length}</ToggleGroupItem>
         </ToggleGroup>
+        {suggestions && (
+          <Button variant="outline" size="sm" onClick={() => setSuggesting({ name: "" })}>
+            <Lightbulb data-icon="inline-start" />
+            Suggest an integration
+          </Button>
+        )}
       </div>
 
       {results.length > 0 ? (
@@ -123,7 +139,29 @@ export function IntegrationsCatalog({ added }: { added: UserIntegration[] }): Re
         <EmptyState
           icon={Search}
           title={`Nothing matches “${query}”`}
-          description={filter === "added" ? "Only your integrations are shown. Try All." : "Try a shop's name or a place."}
+          description={
+            filter === "added"
+              ? "Only your integrations are shown. Try All."
+              : suggestions
+                ? "Try a shop's name or a place, or tell us what you would like to connect."
+                : "Try a shop's name or a place."
+          }
+          action={
+            filter !== "added" && suggestions ? (
+              <Button variant="outline" size="sm" onClick={() => setSuggesting({ name: query })}>
+                <Lightbulb data-icon="inline-start" />
+                Suggest “{query.trim()}”
+              </Button>
+            ) : undefined
+          }
+        />
+      )}
+      {suggestions && (
+        <SuggestIntegrationDialog
+          open={suggesting !== null}
+          onOpenChange={(open) => !open && setSuggesting(null)}
+          initialName={suggesting?.name ?? ""}
+          suggestions={suggestions}
         />
       )}
     </div>

@@ -1873,6 +1873,28 @@ export const userIntegrations = pgTable(
   (t) => [uniqueIndex("user_integrations_user_key_idx").on(t.userId, t.integrationKey)]
 ).enableRLS();
 
+// A service an account asked for that the catalog does not have yet. Read by
+// admins, who move it from `new` to planned, done or declined.
+export const integrationRequests = pgTable(
+  "integration_requests",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    userId: uuid("user_id")
+      .references(() => users.id, { onDelete: "cascade" })
+      .notNull(),
+    name: text("name").notNull(),
+    purpose: text("purpose"),
+    url: text("url"),
+    status: text("status").$type<"new" | "planned" | "done" | "declined">().default("new").notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow().notNull(),
+  },
+  (t) => [
+    index("integration_requests_created_idx").on(t.createdAt),
+    index("integration_requests_user_created_idx").on(t.userId, t.createdAt),
+  ]
+).enableRLS();
+
 // ---------- Videos (Entertainment) ----------
 
 // A pack: YouTube channels somebody follows together ("Finance", "Growth").

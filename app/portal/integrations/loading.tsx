@@ -3,7 +3,7 @@ import { PageHeaderSkeleton } from "@/components/skeletons/page-header-skeleton"
 import { Card, CardContent, CardFooter, CardHeader } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
 
-/** Mirrors the page: the search and the All / Yours switch, then the grid of cards. */
+/** Mirrors the page: the search, the All / Yours switch and the suggest button, then the grid of cards. */
 export default function IntegrationsLoading(): React.ReactElement {
   return (
     <PortalPageContainer>
@@ -12,6 +12,7 @@ export default function IntegrationsLoading(): React.ReactElement {
         <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
           <Skeleton className="h-10 w-full sm:max-w-md" />
           <Skeleton className="h-8 w-36 sm:ml-auto" />
+          <Skeleton className="h-8 w-48" />
         </div>
         <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3">
           {Array.from({ length: 2 }).map((_, i) => (

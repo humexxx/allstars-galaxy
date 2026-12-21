@@ -2,7 +2,17 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { Refusal } from "@/lib/errors/refusal";
 
-import { book, BeweError, getBookings, getEmployees, getHours, getServices, login } from "./bewe-client";
+import {
+  book,
+  BeweError,
+  cancelBooking,
+  getBookings,
+  getCancelRules,
+  getEmployees,
+  getHours,
+  getServices,
+  login,
+} from "./bewe-client";
 
 const fetchMock = vi.fn();
 
@@ -239,5 +249,30 @@ describe("getBookings", () => {
     await expect(getBookings("c", SESSION)).rejects.toBeInstanceOf(BeweError);
     fetchMock.mockResolvedValueOnce(answer(401, { code: 401 }));
     await expect(getBookings("c", SESSION)).rejects.toBeInstanceOf(BeweError);
+  });
+});
+
+describe("cancelling", () => {
+  it("reads whether the shop lets clients cancel, and how long before", async () => {
+    fetchMock.mockResolvedValueOnce(answer(200, { clientCanCancelAppointment: true, minimumCancelTime: 30 }));
+    expect(await getCancelRules("center1")).toEqual({ allowed: true, minimumMinutes: 30 });
+    expect(lastUrl().pathname).toBe("/v1/centers/center1");
+    fetchMock.mockResolvedValueOnce(answer(200, {}));
+    expect(await getCancelRules("center1")).toEqual({ allowed: false, minimumMinutes: 0 });
+  });
+
+  it("cancels the booking as the widget does, with the session's token", async () => {
+    fetchMock.mockResolvedValueOnce(answer(200, { ok: true }));
+    await cancelBooking(SESSION, "bk1");
+    expect(lastUrl().pathname).toBe("/v1/users/bookings/bk1/cancel");
+    expect(lastInit().method).toBe("POST");
+    expect(new Headers(lastInit().headers).get("Authorization")).toBe("Bearer tok");
+  });
+
+  it("turns the shop's refusal into words the owner reads, and anything else into a BeweError", async () => {
+    fetchMock.mockResolvedValueOnce(answer(400, { message: "Too late" }));
+    await expect(cancelBooking(SESSION, "bk1")).rejects.toThrow("The barbershop did not cancel it: Too late");
+    fetchMock.mockResolvedValueOnce(answer(500, {}));
+    await expect(cancelBooking(SESSION, "bk1")).rejects.toBeInstanceOf(BeweError);
   });
 });

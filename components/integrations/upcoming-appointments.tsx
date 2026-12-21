@@ -1,13 +1,13 @@
 "use client";
 
-import { useTransition } from "react";
+import { useState, useTransition } from "react";
 import Link from "next/link";
 import { ArrowRight, CalendarCheck } from "lucide-react";
 
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { ConfirmAction } from "@/components/ui/confirm-action";
-import { forgetAppointmentAction } from "@/app/actions/integrations";
+import { cancelAppointmentAction, forgetAppointmentAction } from "@/app/actions/integrations";
 import { runAction } from "@/lib/actions/run";
 import { formatColones, formatSlotHour, prettyBarberName, prettyServiceName } from "@/lib/integrations/format";
 import type { IntegrationKey } from "@/lib/integrations/catalog";
@@ -29,7 +29,17 @@ export function appointmentWhen(appointment: Pick<UpcomingAppointment, "day" | "
 /** The bookings made from here that are still ahead, each with its day on the board. */
 export function UpcomingAppointments({ integrationKey, appointments, readOnly = false }: Props): React.ReactElement | null {
   const [pending, startTransition] = useTransition();
+  const [cancelling, setCancelling] = useState<string | null>(null);
   if (appointments.length === 0) return null;
+
+  const cancel = async (appointment: UpcomingAppointment): Promise<void> => {
+    setCancelling(`${appointment.day} ${appointment.hour}`);
+    await runAction(cancelAppointmentAction({ key: integrationKey, day: appointment.day, hour: appointment.hour }), {
+      success: "Appointment cancelled at the barbershop",
+      failure: "The appointment was not cancelled",
+    });
+    setCancelling(null);
+  };
 
   const forget = (appointment: UpcomingAppointment): void => {
     startTransition(async () => {
@@ -64,6 +74,21 @@ export function UpcomingAppointments({ integrationKey, appointments, readOnly = 
                         <ArrowRight data-icon="inline-end" />
                       </Link>
                     </Button>
+                  )}
+                  {!readOnly && (
+                    <ConfirmAction
+                      title="Cancel this appointment?"
+                      description={`${when} is cancelled at the barbershop now, and leaves this list${appointment.taskId ? " and your board" : ""}. It cannot be undone: to go, book again.`}
+                      confirmLabel="Cancel appointment"
+                      cancelLabel="Keep it"
+                      pending={cancelling === `${appointment.day} ${appointment.hour}`}
+                      pendingLabel="Cancelling…"
+                      onConfirm={() => cancel(appointment)}
+                    >
+                      <Button size="sm" variant="outline" className="text-destructive hover:text-destructive" disabled={pending || cancelling !== null}>
+                        Cancel appointment
+                      </Button>
+                    </ConfirmAction>
                   )}
                   {!readOnly && (
                     <ConfirmAction

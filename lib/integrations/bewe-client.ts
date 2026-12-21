@@ -15,6 +15,7 @@ import { Refusal } from "@/lib/errors/refusal";
  *   POST /users/login                               { username, password, centerId } → token
  *   POST /centers/:center/booking                   the appointment (Bearer token)
  *   GET  /users/bookings                            the client's own bookings, past and ahead (Bearer token)
+ *   POST /users/bookings/:booking/cancel            cancels one (Bearer token)
  *
  * Employees are identified by their RESOURCE id (`idResource`): the hours
  * call answers nothing for the employee id.
@@ -305,4 +306,38 @@ export async function getBookings(centerId: string, session: BeweSession): Promi
       },
     ];
   });
+}
+
+/** What the shop lets a client do about a booking online, from its public settings. */
+export type BeweCancelRules = {
+  /** The shop lets clients cancel online at all. */
+  allowed: boolean;
+  /** How long before the start a client can still cancel. */
+  minimumMinutes: number;
+};
+
+export async function getCancelRules(centerId: string): Promise<BeweCancelRules> {
+  const center = ok(
+    await call<{ clientCanCancelAppointment?: boolean; minimumCancelTime?: number }>(url(`/centers/${centerId}`)),
+    "cancel rules"
+  );
+  return { allowed: center.clientCanCancelAppointment === true, minimumMinutes: num(center.minimumCancelTime) };
+}
+
+/**
+ * Cancels one of the client's bookings, as the widget's "cancelar reserva"
+ * does. A refusal from the shop (too late, already cancelled) is a `Refusal`
+ * with its words when it gives any.
+ */
+export async function cancelBooking(session: BeweSession, bookingId: string): Promise<void> {
+  const r = await call<Record<string, unknown>>(url(`/users/bookings/${encodeURIComponent(bookingId)}/cancel`), {
+    method: "POST",
+    headers: { Authorization: `Bearer ${session.token}` },
+    body: JSON.stringify({}),
+  });
+  if (r.status >= 400 && r.status < 500) {
+    const message = r.body && typeof r.body.message === "string" ? r.body.message : null;
+    throw new Refusal(message ? `The barbershop did not cancel it: ${message}` : "The barbershop did not cancel it");
+  }
+  if (r.status < 200 || r.status >= 300) throw new BeweError(`BEWE cancel answered ${r.status}`);
 }

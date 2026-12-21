@@ -16,6 +16,7 @@ vi.mock("@/lib/services/integrations-service", () => ({
   getBookingDay: vi.fn(),
   bookAppointment: vi.fn(),
   forgetAppointment: vi.fn(),
+  cancelAppointment: vi.fn(),
 }));
 
 vi.mock("@/lib/services/food-order-service", () => ({
@@ -31,6 +32,7 @@ import { requireModuleContext } from "@/lib/services/module-access-service";
 import {
   addIntegration,
   bookAppointment,
+  cancelAppointment,
   forgetAppointment,
   confirmIntegrationCode,
   connectIntegration,
@@ -46,6 +48,7 @@ import {
   saveFoodOrderSettingsAction,
   addIntegrationAction,
   bookAppointmentAction,
+  cancelAppointmentAction,
   forgetAppointmentAction,
   confirmIntegrationCodeAction,
   connectIntegrationAction,
@@ -229,5 +232,17 @@ describe("connecting with an emailed code", () => {
     expect((await confirmIntegrationCodeAction({ key: FOOD, code: "123456", challenge: "sealed" })).success).toBe(false);
     expect(requestIntegrationCode).not.toHaveBeenCalled();
     expect(confirmIntegrationCode).not.toHaveBeenCalled();
+  });
+});
+
+describe("cancelAppointmentAction", () => {
+  it("cancels for the effective user, and never while an admin impersonates", async () => {
+    signedIn();
+    expect(await cancelAppointmentAction({ key: KEY, day: "2026-12-14", hour: "10:00" })).toEqual({ success: true });
+    expect(cancelAppointment).toHaveBeenCalledWith(USER, { key: KEY, day: "2026-12-14", hour: "10:00" });
+    vi.mocked(cancelAppointment).mockClear();
+    signedIn(true);
+    expect((await cancelAppointmentAction({ key: KEY, day: "2026-12-14", hour: "10:00" })).success).toBe(false);
+    expect(cancelAppointment).not.toHaveBeenCalled();
   });
 });

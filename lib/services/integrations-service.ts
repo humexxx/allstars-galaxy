@@ -480,3 +480,51 @@ export async function forgetAppointment(userId: string, data: ForgetAppointmentD
     });
   }
 }
+
+/** BEWE states of a booking that no longer stands: cancelled by anyone, or deleted. */
+const GONE = new Set(["deleted", "res_client_rejected", "res_rejected", "res_late_cancel"]);
+
+/**
+ * Cancels an appointment booked from here, at the shop, with the owner's own
+ * account. It is refused when the shop does not let clients cancel online, or
+ * when it is closer to the start than the shop allows (its `minimumCancelTime`,
+ * on the shop's clock); then the owner calls the shop. A booking the shop no
+ * longer has is only forgotten here. Once the shop has cancelled it, the
+ * appointment leaves the list and its task leaves the board.
+ */
+export async function cancelAppointment(userId: string, data: ForgetAppointmentData, now: Date = new Date()): Promise<void> {
+  const provider = beweProvider(data.key);
+  const { row, email, password } = await openCredentials(userId, data.key);
+  const appointment = readAppointments(row.settings, bookingWindow(data.key, now).first).find(
+    (a) => a.day === data.day && a.hour === data.hour
+  );
+  if (!appointment) throw new Refusal("That appointment is no longer here");
+
+  const rules = await bewe.getCancelRules(provider.centerId);
+  if (!rules.allowed) throw new Refusal("The barbershop does not take cancellations online. Call it to cancel");
+  // The day and hour are the shop's; its offset is minutes behind UTC (Costa Rica, no DST).
+  const [y, m, d] = data.day.split("-").map(Number);
+  const [h, min] = data.hour.split(":").map(Number);
+  const startsAt = Date.UTC(y, m - 1, d, h, min) + provider.timezoneOffset * 60_000;
+  if (now.getTime() > startsAt - rules.minimumMinutes * 60_000) {
+    throw new Refusal(`It is less than ${rules.minimumMinutes} minutes to the appointment. Call the barbershop to cancel`);
+  }
+
+  const session = await bewe.login(provider.centerId, email, password);
+  let bookingId = appointment.bookingId;
+  if (!bookingId) {
+    const match = (await bewe.getBookings(provider.centerId, session)).find(
+      (b) => b.day === data.day && b.hour === data.hour && !GONE.has(b.state)
+    );
+    if (!match?.id) {
+      await forgetAppointment(userId, data, now);
+      throw new Refusal("The barbershop no longer has this appointment, so it is no longer shown here");
+    }
+    bookingId = match.id;
+  }
+  await bewe.cancelBooking(session, bookingId);
+  // Cancelled at the shop: nothing after this may read as a failure.
+  await forgetAppointment(userId, data, now).catch((err: unknown) => {
+    console.error("[integrations] cancelled appointment still listed:", err);
+  });
+}

@@ -43,7 +43,7 @@ function ComingUpCard({
     <Card>
       <CardHeader>
         <div className="flex items-center gap-3">
-          <IntegrationLogo definition={definition} size="sm" />
+          <IntegrationLogo definition={definition} size="sm" icon />
           <div className="flex min-w-0 flex-col gap-0.5">
             <CardTitle as="h2">{title}</CardTitle>
             <CardDescription>{description}</CardDescription>

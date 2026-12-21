@@ -42,6 +42,8 @@ vi.mock("@/lib/integrations/bewe-client", () => ({
   login: vi.fn(),
   book: vi.fn(),
   getBookings: vi.fn(),
+  getCancelRules: vi.fn(),
+  cancelBooking: vi.fn(),
 }));
 
 vi.mock("@/lib/integrations/papajohns-client", () => ({
@@ -65,6 +67,7 @@ import {
   addIntegration,
   bookAppointment,
   bookingWindow,
+  cancelAppointment,
   confirmIntegrationCode,
   connectIntegration,
   forgetAppointment,
@@ -594,5 +597,69 @@ describe("connecting with an emailed code", () => {
     expect(readStoredSignIn("hunter2")).toBeNull();
     expect(readStoredSignIn('{"refreshToken":"","username":"u"}')).toBeNull();
     expect(readStoredSignIn('{"refreshToken":"rt","username":"u"}')).toEqual({ refreshToken: "rt", username: "u" });
+  });
+});
+
+describe("cancelAppointment", () => {
+  // NOW is 2026-12-11 12:00 at the shop; APPOINTMENT is 2026-12-14 at 10:00 there.
+  const connected = (appointments: { bookingId: string | null }[] = [APPOINTMENT]): void => {
+    const sealed = row({ accountEmail: "j@example.com", credentialsSealed: sealSecret("pw"), settings: { appointments } });
+    // openCredentials, then forgetAppointment's own read.
+    selects.push([sealed], [sealed]);
+    vi.mocked(bewe.login).mockResolvedValueOnce({ token: "t", client: {} as never });
+  };
+
+  it("cancels it at the shop by its booking id, then forgets it and takes its task off the board", async () => {
+    connected();
+    vi.mocked(bewe.getCancelRules).mockResolvedValueOnce({ allowed: true, minimumMinutes: 30 });
+    vi.mocked(bewe.cancelBooking).mockResolvedValueOnce(undefined);
+    await cancelAppointment(USER, { key: KEY, day: "2026-12-14", hour: "10:00" }, NOW);
+    expect(bewe.cancelBooking).toHaveBeenCalledWith(expect.objectContaining({ token: "t" }), "bk0");
+    expect(calls.update[0]).toMatchObject({ settings: { appointments: [] } });
+    expect(board.takeAppointmentOffBoard).toHaveBeenCalledWith(USER, "task-1");
+  });
+
+  it("finds the booking in the shop's record when it was stored without an id", async () => {
+    connected([{ ...APPOINTMENT, bookingId: null }]);
+    vi.mocked(bewe.getCancelRules).mockResolvedValueOnce({ allowed: true, minimumMinutes: 30 });
+    vi.mocked(bewe.getBookings).mockResolvedValueOnce([
+      { id: "old", day: "2026-12-14", hour: "10:00", services: [], serviceIds: [], employeeId: null, employee: null, state: "res_client_rejected" },
+      { id: "live", day: "2026-12-14", hour: "10:00", services: [], serviceIds: [], employeeId: null, employee: null, state: "confirmed" },
+    ]);
+    await cancelAppointment(USER, { key: KEY, day: "2026-12-14", hour: "10:00" }, NOW);
+    expect(bewe.cancelBooking).toHaveBeenCalledWith(expect.anything(), "live");
+  });
+
+  it("refuses when the shop takes no cancellations online, asking nothing of it", async () => {
+    connected();
+    vi.mocked(bewe.getCancelRules).mockResolvedValueOnce({ allowed: false, minimumMinutes: 30 });
+    await expect(cancelAppointment(USER, { key: KEY, day: "2026-12-14", hour: "10:00" }, NOW)).rejects.toThrow(/Call it to cancel/);
+    expect(bewe.cancelBooking).not.toHaveBeenCalled();
+  });
+
+  it("refuses closer to the start than the shop allows, on the shop's clock", async () => {
+    connected();
+    vi.mocked(bewe.getCancelRules).mockResolvedValueOnce({ allowed: true, minimumMinutes: 30 });
+    // 09:40 at the shop (15:40 UTC) on the day: 20 minutes before 10:00.
+    const late = new Date("2026-12-14T15:40:00Z");
+    await expect(cancelAppointment(USER, { key: KEY, day: "2026-12-14", hour: "10:00" }, late)).rejects.toThrow(/less than 30 minutes/);
+    expect(bewe.cancelBooking).not.toHaveBeenCalled();
+  });
+
+  it("only forgets one the shop no longer has", async () => {
+    connected([{ ...APPOINTMENT, bookingId: null }]);
+    vi.mocked(bewe.getCancelRules).mockResolvedValueOnce({ allowed: true, minimumMinutes: 30 });
+    vi.mocked(bewe.getBookings).mockResolvedValueOnce([]);
+    await expect(cancelAppointment(USER, { key: KEY, day: "2026-12-14", hour: "10:00" }, NOW)).rejects.toThrow(/no longer has/);
+    expect(bewe.cancelBooking).not.toHaveBeenCalled();
+    expect(calls.update[0]).toMatchObject({ settings: { appointments: [] } });
+  });
+
+  it("keeps the appointment when the shop refuses to cancel it", async () => {
+    connected();
+    vi.mocked(bewe.getCancelRules).mockResolvedValueOnce({ allowed: true, minimumMinutes: 30 });
+    vi.mocked(bewe.cancelBooking).mockRejectedValueOnce(new Refusal("The barbershop did not cancel it"));
+    await expect(cancelAppointment(USER, { key: KEY, day: "2026-12-14", hour: "10:00" }, NOW)).rejects.toThrow(/did not cancel/);
+    expect(calls.update).toHaveLength(0);
   });
 });

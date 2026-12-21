@@ -8,9 +8,10 @@ import { AccountConnection } from "@/components/integrations/account-connection"
 import { AddIntegrationButton } from "@/components/integrations/add-integration-button";
 import { BarbershopBooking } from "@/components/integrations/barbershop-booking";
 import { FoodOrder } from "@/components/integrations/food-order";
+import { FOOD_FAVORITES_SLOT } from "@/components/integrations/slots";
 import { BarbershopTabs } from "@/components/integrations/barbershop-tabs";
 import { IntegrationLogo } from "@/components/integrations/integration-logo";
-import { FoodPoints } from "@/components/integrations/food-points";
+import { CurrentFoodOrder } from "@/components/integrations/current-food-order";
 import { FoodRewards, FoodRewardsSkeleton } from "@/components/integrations/food-rewards";
 import { PastFoodOrders, PastFoodOrdersSkeleton } from "@/components/integrations/past-food-orders";
 import { ShopLocation } from "@/components/integrations/shop-location";
@@ -36,7 +37,14 @@ import {
   getUserIntegration,
   listUserIntegrations,
 } from "@/lib/services/integrations-service";
-import { getFoodOrderSetup, getFoodPoints, getPastFoodOrders, ordersEnabled } from "@/lib/services/food-order-service";
+import {
+  getActiveFoodOrder,
+  getFoodOrderSetup,
+  getFoodPoints,
+  getPastFoodOrders,
+  ordersEnabled,
+} from "@/lib/services/food-order-service";
+import { getRequestTimeZone } from "@/lib/utils/request-today";
 import { requireModulePage } from "@/lib/services/module-access-service";
 import { Refusal } from "@/lib/errors/refusal";
 import type {
@@ -47,7 +55,7 @@ import type {
   PastFoodOrder,
 } from "@/types/integrations";
 
-type Params = { params: Promise<{ key: string }>; searchParams: Promise<{ shop?: string | string[] }> };
+type Params = { params: Promise<{ key: string }>; searchParams: Promise<{ shop?: string | string[]; tab?: string | string[] }> };
 
 export async function generateMetadata({ params }: Params): Promise<Metadata> {
   const { key } = await params;
@@ -99,7 +107,15 @@ export default async function IntegrationPage({ params, searchParams }: Params):
     if (!def) notFound();
     // A shop of a group lives on the group's page, with the shop picked.
     if (def.group) redirect(`/portal/integrations/${def.group}?shop=${encodeURIComponent(def.key)}`);
-    return <SingleIntegration def={def} userId={ctx.effectiveUserId} impersonating={ctx.isImpersonating} />;
+    const { tab } = await searchParams;
+    return (
+      <SingleIntegration
+        def={def}
+        userId={ctx.effectiveUserId}
+        impersonating={ctx.isImpersonating}
+        tab={typeof tab === "string" ? tab : undefined}
+      />
+    );
   }
 
   const shops = integrationsInGroup(group.key);
@@ -166,10 +182,12 @@ async function SingleIntegration({
   def,
   userId,
   impersonating,
+  tab,
 }: {
   def: IntegrationDefinition;
   userId: string;
   impersonating: boolean;
+  tab?: string;
 }): Promise<React.ReactElement> {
   const key = def.key as IntegrationKey;
   const integration = await getUserIntegration(userId, key);
@@ -190,6 +208,14 @@ async function SingleIntegration({
 
   // Read with the owner's own sign-in, so never for an admin looking at the account.
   const live = integration.connected && !impersonating;
+  // Read up front: whether there is an order under way decides whether the Current tab exists.
+  const active = live
+    ? await getActiveFoodOrder(userId, key).catch((err: unknown) => {
+        if (!(err instanceof Refusal)) console.error("[integrations] papa john's active order unavailable:", err);
+        return null;
+      })
+    : null;
+  const timeZone = active ? ((await getRequestTimeZone()) ?? undefined) : undefined;
   return (
     <PortalPageContainer>
       {header}
@@ -197,11 +223,16 @@ async function SingleIntegration({
         main="order"
         connected={integration.connected}
         account={<AccountConnection definition={def} integration={integration} />}
+        initialTab={tab}
+        current={active ? <CurrentFoodOrder order={active} timeZone={timeZone} /> : null}
         aside={
           live ? (
-            <Suspense fallback={<SideCardSkeleton grow />}>
-              <FoodPointsPanel userId={userId} integrationKey={key} />
-            </Suspense>
+            // The order card draws its favourites here, so a favourite can fill the order in.
+            <div id={FOOD_FAVORITES_SLOT} className="flex flex-col gap-6">
+              <div className="not-only:hidden">
+                <SideCardSkeleton />
+              </div>
+            </div>
           ) : null
         }
         points={
@@ -232,18 +263,6 @@ async function SingleIntegration({
  * map both need it, and each read signs in and asks Papa John's three times.
  */
 const foodOrderSetup = cache(getFoodOrderSetup);
-
-async function FoodPointsPanel({ userId, integrationKey }: { userId: string; integrationKey: IntegrationKey }): Promise<React.ReactElement> {
-  let points: FoodPointsData | null = null;
-  try {
-    // The store's menu names the rewards; without it they still show, by category.
-    const setup = await foodOrderSetup(userId, integrationKey).catch((): FoodOrderSetup | null => null);
-    points = await getFoodPoints(userId, integrationKey, setup?.menu);
-  } catch (err) {
-    if (!(err instanceof Refusal)) console.error("[integrations] papa points unavailable:", err);
-  }
-  return <FoodPoints points={points} />;
-}
 
 async function FoodRewardsPanel({ userId, integrationKey }: { userId: string; integrationKey: IntegrationKey }): Promise<React.ReactElement> {
   let points: FoodPointsData | null = null;

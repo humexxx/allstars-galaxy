@@ -44,7 +44,10 @@ describe("DashboardPizzaCard", () => {
     expect(await DashboardPizzaCard({ userId: "u", impersonating: false })).toBeNull();
 
     vi.mocked(getActiveFoodOrder).mockResolvedValueOnce({ id: "1", createdAt: "2026-12-21T00:26:00.000Z", stage: "cooking", delayed: false, items: [], total: 12870, expectedAt: null, trackingUrl: null });
-    expect(await DashboardPizzaCard({ userId: "u", impersonating: false })).not.toBeNull();
+    const card = await DashboardPizzaCard({ userId: "u", impersonating: false });
+    expect(card).not.toBeNull();
+    // Opening it lands on the Current tab of the integration's page.
+    expect(JSON.stringify(card?.props)).toContain("/portal/integrations/papa-johns-cr?tab=current");
 
     vi.mocked(getActiveFoodOrder).mockClear();
     expect(await DashboardPizzaCard({ userId: "u", impersonating: true })).toBeNull();

@@ -1,8 +1,13 @@
 // @vitest-environment jsdom
-import { render, screen } from "@testing-library/react";
+import { fireEvent, render, screen } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 
-import { BarbershopTabs } from "./barbershop-tabs";
+import { BarbershopTabs, useIntegrationTab } from "./barbershop-tabs";
+
+function OpenOrder(): React.ReactElement {
+  const open = useIntegrationTab();
+  return <button onClick={() => open("main")}>Fill in</button>;
+}
 
 describe("BarbershopTabs", () => {
   it("opens on Account, the only tab that opens, while the account is not connected", () => {
@@ -36,5 +41,35 @@ describe("BarbershopTabs", () => {
     );
     expect(screen.queryByRole("tablist")).not.toBeInTheDocument();
     expect(screen.getByText("Map")).toBeInTheDocument();
+  });
+
+  it("shows Current only while there is an order under way, and opens on it when asked", () => {
+    const { unmount } = render(
+      <BarbershopTabs account={<p>Account</p>} connected main="order" current={<p>On its way</p>} initialTab="current">
+        <p>Order card</p>
+      </BarbershopTabs>
+    );
+    expect(screen.getByRole("tab", { name: "Current" })).toHaveAttribute("aria-selected", "true");
+    expect(screen.getByText("On its way")).toBeVisible();
+    unmount();
+
+    render(
+      <BarbershopTabs account={<p>Account</p>} connected main="order" initialTab="current">
+        <p>Order card</p>
+      </BarbershopTabs>
+    );
+    expect(screen.queryByRole("tab", { name: "Current" })).not.toBeInTheDocument();
+    expect(screen.getByRole("tab", { name: "Order" })).toHaveAttribute("aria-selected", "true");
+  });
+
+  it("lets a control in the side column bring the main tab forward", () => {
+    render(
+      <BarbershopTabs account={<p>Account</p>} connected main="order" history={<p>History</p>} initialTab="history" aside={<OpenOrder />}>
+        <p>Order card</p>
+      </BarbershopTabs>
+    );
+    expect(screen.getByRole("tab", { name: "History" })).toHaveAttribute("aria-selected", "true");
+    fireEvent.click(screen.getByRole("button", { name: "Fill in" }));
+    expect(screen.getByRole("tab", { name: "Order" })).toHaveAttribute("aria-selected", "true");
   });
 });

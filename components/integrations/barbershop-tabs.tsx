@@ -1,6 +1,7 @@
 "use client";
 
-import { CalendarPlus, Gift, History, Pizza, UserRound, type LucideIcon } from "lucide-react";
+import { createContext, useContext, useState } from "react";
+import { Bike, CalendarPlus, Gift, History, Pizza, UserRound, type LucideIcon } from "lucide-react";
 
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { cn } from "@/lib/utils";
@@ -23,6 +24,8 @@ export function BarbershopTabs({
   children,
   history = null,
   points = null,
+  current = null,
+  initialTab,
   account,
   connected = false,
   picker,
@@ -31,6 +34,10 @@ export function BarbershopTabs({
 }: {
   children: React.ReactNode;
   history?: React.ReactNode | null;
+  /** The order under way, while there is one. */
+  current?: React.ReactNode | null;
+  /** The tab to open on, from the address (`?tab=current`); ignored when it is not one shown. */
+  initialTab?: string;
   /** A points tab, for an integration with a loyalty programme. */
   points?: React.ReactNode | null;
   /** The account card. Absent before the integration is added: then the page has no tabs. */
@@ -46,6 +53,10 @@ export function BarbershopTabs({
   // The side column keeps its own height: a map that stretched to the left column grew with it.
   const side = hasSide ? <div className="flex min-w-0 flex-col gap-6 self-start">{aside}</div> : null;
   const wide = hasSide ? "xl:col-span-2" : "xl:col-span-3";
+  const shown = ["main", "account", ...(current !== null ? ["current"] : []), ...(history !== null ? ["history"] : []), ...(points !== null ? ["points"] : [])];
+  // Until the account is connected only its tab opens; once it is, the page opens on the main tab.
+  const [picked, setTab] = useState<string | null>(initialTab && shown.includes(initialTab) ? initialTab : null);
+  const tab = !connected ? "account" : picked && shown.includes(picked) ? picked : "main";
 
   if (account === undefined) {
     return (
@@ -60,7 +71,8 @@ export function BarbershopTabs({
   }
 
   return (
-    <Tabs key={connected ? "connected" : "not-connected"} defaultValue={connected ? "main" : "account"} className="gap-6">
+    <IntegrationTabContext.Provider value={setTab}>
+    <Tabs value={tab} onValueChange={(v) => connected && setTab(v)} className="gap-6">
       <div className="flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-center">
         {picker}
         <TabsList>
@@ -68,6 +80,12 @@ export function BarbershopTabs({
             <Icon data-icon="inline-start" />
             {label}
           </TabsTrigger>
+          {current !== null && (
+            <TabsTrigger value="current" disabled={!connected}>
+              <Bike data-icon="inline-start" />
+              Current
+            </TabsTrigger>
+          )}
           {history !== null && (
             <TabsTrigger value="history" disabled={!connected}>
               <History data-icon="inline-start" />
@@ -91,6 +109,11 @@ export function BarbershopTabs({
           <TabsContent value="main" className="flex flex-1 flex-col gap-6 *:last:flex-1">
             {children}
           </TabsContent>
+          {current !== null && (
+            <TabsContent value="current" className="flex flex-1 flex-col gap-6">
+              {current}
+            </TabsContent>
+          )}
           {history !== null && (
             // Mounted while hidden: the record streams in behind the main tab, ready when opened.
             <TabsContent value="history" forceMount className="flex-1 flex-col *:flex-1 data-[state=active]:flex data-[state=inactive]:hidden">
@@ -109,5 +132,13 @@ export function BarbershopTabs({
         {side}
       </div>
     </Tabs>
+    </IntegrationTabContext.Provider>
   );
+}
+
+const IntegrationTabContext = createContext<(tab: string) => void>(() => {});
+
+/** Opens one of the integration page's tabs, for a control outside the tab bar (a favourite in the side column). */
+export function useIntegrationTab(): (tab: string) => void {
+  return useContext(IntegrationTabContext);
 }

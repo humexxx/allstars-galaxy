@@ -184,11 +184,10 @@ export async function DashboardPizzaCard({
   });
   if (!order) return null;
   const timeZone = (await getRequestTimeZone()) ?? undefined;
-  const items = order.items.map((i) => (i.quantity > 1 ? `${i.quantity} × ${i.name}` : i.name)).join(", ");
 
   return (
     <ComingUpCard
-      href={`${PAGE}/${def.key}`}
+      href={`${PAGE}/${def.key}?tab=current`}
       definition={def}
       title="Your pizza"
       badge={order.delayed ? <Badge variant="warning">Running late</Badge> : undefined}
@@ -204,35 +203,43 @@ export async function DashboardPizzaCard({
         ) : undefined
       }
     >
-      <div className="flex flex-col gap-4">
-        <OrderSteps order={order} />
-        <dl className="grid grid-cols-2 gap-3">
+      <ActiveFoodOrderDetails order={order} timeZone={timeZone} />
+    </ComingUpCard>
+  );
+}
+
+/** Where an order under way stands: its steps, when it arrives, its total and what is in it. */
+export function ActiveFoodOrderDetails({ order, timeZone }: { order: ActiveFoodOrder; timeZone?: string }): React.ReactElement {
+  const items = order.items.map((i) => (i.quantity > 1 ? `${i.quantity} × ${i.name}` : i.name)).join(", ");
+  return (
+    <div className="flex flex-col gap-4">
+      <OrderSteps order={order} />
+      <dl className="grid grid-cols-2 gap-3">
+        <div className="flex flex-col gap-0.5">
+          <Eyebrow asChild>
+            <dt>{order.expectedAt ? "Arrives around" : "Ordered at"}</dt>
+          </Eyebrow>
+          <dd>
+            <Mono className="font-medium tabular-nums">{formatTime(order.expectedAt ?? order.createdAt, timeZone)}</Mono>
+          </dd>
+        </div>
+        {order.total !== null && (
           <div className="flex flex-col gap-0.5">
             <Eyebrow asChild>
-              <dt>{order.expectedAt ? "Arrives around" : "Ordered at"}</dt>
+              <dt>Total</dt>
             </Eyebrow>
             <dd>
-              <Mono className="font-medium tabular-nums">{formatTime(order.expectedAt ?? order.createdAt, timeZone)}</Mono>
+              <Mono className="font-medium tabular-nums">{formatColones(order.total)}</Mono>
             </dd>
           </div>
-          {order.total !== null && (
-            <div className="flex flex-col gap-0.5">
-              <Eyebrow asChild>
-                <dt>Total</dt>
-              </Eyebrow>
-              <dd>
-                <Mono className="font-medium tabular-nums">{formatColones(order.total)}</Mono>
-              </dd>
-            </div>
-          )}
-        </dl>
-        {(items || order.expectedAt) && (
-          <Text variant="small" className="wrap-anywhere">
-            {[items, order.expectedAt ? `ordered at ${formatTime(order.createdAt, timeZone)}` : ""].filter(Boolean).join(" · ")}
-          </Text>
         )}
-      </div>
-    </ComingUpCard>
+      </dl>
+      {(items || order.expectedAt) && (
+        <Text variant="small" className="wrap-anywhere">
+          {[items, order.expectedAt ? `ordered at ${formatTime(order.createdAt, timeZone)}` : ""].filter(Boolean).join(" · ")}
+        </Text>
+      )}
+    </div>
   );
 }
 

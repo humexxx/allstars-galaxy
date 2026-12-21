@@ -2,6 +2,7 @@
 
 import {
   Fragment,
+  useEffect,
   useLayoutEffect,
   useMemo,
   useRef,
@@ -51,6 +52,9 @@ type KnockoutBracketProps = {
 };
 
 /** Index of the round being played: the first with an undecided tie, or -1. */
+/** Long enough for the opening round's branches to finish drawing in. */
+const BRACKET_ARRIVAL_MS = 2_000;
+
 function playingRoundIndex(rounds: BracketRound[]): number {
   return rounds.findIndex((r) => r.matches.some((m) => !m.winnerTeamId));
 }
@@ -239,6 +243,13 @@ export function KnockoutBracket({
   const shape = tree.rounds.map((r) => r.id).join();
   const opening = { shape, round: openingRound(tree.rounds), section: 0, moved: 0 };
   const [focusState, setFocus] = useState(opening);
+  // The branches draw in once. After that, a tap on a round or a section remounts the canvas
+  // (it slides in from the side) without drawing every branch again.
+  const [arrived, setArrived] = useState(false);
+  useEffect(() => {
+    const done = window.setTimeout(() => setArrived(true), BRACKET_ARRIVAL_MS);
+    return () => window.clearTimeout(done);
+  }, []);
   if (focusState.shape !== shape) setFocus(opening);
   // This render already draws the new bracket, so it reads the new one's
   // opening focus rather than wait for the state: the old round could lie past
@@ -485,6 +496,7 @@ export function KnockoutBracket({
           )}
         >
           <BracketCanvas
+            arrive={!arrived}
             columns={shown}
             edges={edges}
             minColumnWidth="var(--bracket-column)"

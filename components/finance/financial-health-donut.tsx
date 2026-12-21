@@ -55,6 +55,8 @@ export function FinancialHealthDonut({
     let startRatio: number | null = null;
     const startTime = performance.now();
     const first = !counted.current;
+    // A count that has started is the arrival: a retarget mid-way (scrubbing) takes the short move.
+    counted.current = true;
     const duration = first ? COUNT_MS : MORPH_MS;
     const ease = first ? countEasing : sweepEasing;
 
@@ -66,7 +68,6 @@ export function FinancialHealthDonut({
         return startRatio + (targetRatio - startRatio) * ease(t);
       });
       if (t < 1) requestAnimationFrame(tick);
-      else counted.current = true;
     };
     const raf = requestAnimationFrame(tick);
     return () => {

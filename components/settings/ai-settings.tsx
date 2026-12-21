@@ -59,7 +59,8 @@ function nextMonth(today: string): string {
 export type CreditLevel = "within" | "near" | "over";
 
 export function creditLevel(spent: number, credit: number): CreditLevel {
-  if (spent >= credit) return "over";
+  // Exactly the credit is all of it, not past it.
+  if (spent > credit) return "over";
   return spent >= credit * 0.8 ? "near" : "within";
 }
 

@@ -122,6 +122,7 @@ export function BracketCanvas({
   minColumnWidth = "8rem",
   className,
   viewportRef,
+  arrive = true,
 }: {
   columns: BracketColumn[];
   edges: BracketEdge[];
@@ -130,6 +131,8 @@ export function BracketCanvas({
   className?: string;
   /** The part that scrolls sideways, for controls that move it. Its columns carry `data-column`. */
   viewportRef?: Ref<HTMLDivElement>;
+  /** Draw the branches in. False once the bracket has arrived, so moving between rounds does not draw it again. */
+  arrive?: boolean;
 }): React.ReactElement {
   const canvasRef = useRef<HTMLDivElement>(null);
   const boxes = useRef(new Map<string, HTMLElement>());
@@ -197,7 +200,8 @@ export function BracketCanvas({
                 stroke="currentColor"
                 strokeWidth={1.5}
                 className={cn(
-                  "chart-draw transition-[color] duration-420 ease-(--ease-emphasized) motion-reduce:transition-none",
+                  arrive && "chart-draw",
+                  "transition-[color] duration-420 ease-(--ease-emphasized) motion-reduce:transition-none",
                   branch.decided ? "text-foreground/60" : "text-muted-foreground/40"
                 )}
                 style={{ "--chart-at": `${branchDelay(branch.step)}ms` } as React.CSSProperties}

@@ -74,7 +74,8 @@ describe("the monthly credit meter", () => {
   it("warns from 80% of the credit and turns once it is spent", () => {
     expect(creditLevel(79.99, 100)).toBe("within");
     expect(creditLevel(80, 100)).toBe("near");
-    expect(creditLevel(100, 100)).toBe("over");
+    expect(creditLevel(100, 100)).toBe("near");
+    expect(creditLevel(100.01, 100)).toBe("over");
     expect(creditShare(130, 100)).toBe(100);
     expect(creditShare(-1, 100)).toBe(0);
   });

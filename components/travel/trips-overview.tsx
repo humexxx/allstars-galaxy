@@ -806,9 +806,10 @@ export function TripsCalendar({ trips, today }: { trips: Trip[]; today: string }
             ))}
           </div>
 
-          {/* Keyed by the month: a new page fades in and its bars grow again,
-              rather than the old month's cells being swapped under the eye. */}
-          <div key={month} className="chart-fade flex min-h-min flex-1 flex-col gap-px max-sm:gap-0">
+          {/* Keyed by the month: a new page's bars grow again. The days themselves do not
+              fade: the grid's lines are the container showing through the gaps between
+              cells, and a fading cell let them flash at full strength. */}
+          <div key={month} className="flex min-h-min flex-1 flex-col gap-px max-sm:gap-0">
           {weeks.map(({ week, bars, lanes }) => (
             <div
               key={week[0]}

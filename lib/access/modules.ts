@@ -16,7 +16,7 @@ export const APP_MODULES = [
   { key: "sports", label: "Sports", area: "Entertainment", url: "/portal/entertainment/sports" },
   { key: "videos", label: "Videos", area: "Entertainment", url: "/portal/entertainment/videos" },
   { key: "wellness", label: "Calories", area: "Wellness", url: "/portal/wellness/calories" },
-  { key: "integrations", label: "Integrations", area: "Automation", url: "/portal/integrations" },
+  { key: "integrations", label: "Integrations", area: "Services", url: "/portal/integrations" },
 ] as const;
 
 export type AppModule = (typeof APP_MODULES)[number]["key"];

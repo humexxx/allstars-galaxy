@@ -12,7 +12,7 @@ import {
   Wallet,
 } from "lucide-react";
 
-export type LandingArea = "Finance" | "Productivity" | "Entertainment" | "Wellness" | "Automation";
+export type LandingArea = "Finance" | "Productivity" | "Entertainment" | "Wellness" | "Services";
 
 export type LandingModule = {
   /** The portal nav section it lives under. */
@@ -158,7 +158,7 @@ export const LANDING_MODULES: LandingModule[] = [
     href: "/portal/wellness/calories",
   },
   {
-    area: "Automation",
+    area: "Services",
     name: "Integrations",
     title: "Integrations",
     description:

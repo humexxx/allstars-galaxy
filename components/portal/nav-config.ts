@@ -82,7 +82,7 @@ export const PORTAL_NAV: NavSection[] = [
     items: [{ title: "Calories", url: "/portal/wellness/calories", icon: Flame }],
   },
   {
-    label: "Automation",
+    label: "Services",
     items: [{ title: "Integrations", short: "Apps", url: "/portal/integrations", icon: Plug }],
   },
   {
@@ -92,7 +92,7 @@ export const PORTAL_NAV: NavSection[] = [
       { title: "More apps", url: "/portal/more-apps", icon: AppWindow },
       { title: "Users", url: "/portal/admin/users", icon: Users },
       { title: "Transactions", short: "Moves", url: "/portal/admin/transactions", icon: ArrowLeftRight },
-      { title: "Integration requests", short: "Requests", url: "/portal/admin/integration-requests", icon: Lightbulb },
+      { title: "Suggestions", url: "/portal/admin/integration-requests", icon: Lightbulb },
     ],
   },
 ];

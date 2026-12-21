@@ -57,6 +57,7 @@ import { openSecret, sealSecret } from "@/lib/integrations/secret-box";
 
 import {
   getActiveFoodOrder,
+  getPastFoodOrders,
   getFoodOrderSetup,
   getFoodPoints,
   placeFoodOrder,
@@ -463,5 +464,32 @@ describe("getActiveFoodOrder", () => {
       vi.mocked(pj.getActiveOrders).mockResolvedValueOnce([order("1", status)]);
       expect((await getActiveFoodOrder(USER, KEY, NOW))?.stage).toBe(stage);
     }
+  });
+});
+
+describe("getPastFoodOrders", () => {
+  const order = (id: string, createdAt: string, status = "fulfilled"): pj.PapaJohnsPastOrder => ({
+    id,
+    createdAt,
+    total: 10_000,
+    status,
+    items: [],
+    deliveryState: "",
+    promiseMinutes: null,
+    trackingUrl: null,
+  });
+
+  it("merges in an order the store never closed, once, newest first", async () => {
+    selects.push([row()]);
+    vi.mocked(pj.getPastOrders).mockResolvedValueOnce([order("1", "2026-11-01T20:00:00.000Z"), order("2", "2026-12-05T20:00:00.000Z")]);
+    vi.mocked(pj.getActiveOrders).mockResolvedValueOnce([order("3", "2026-12-21T00:26:00.000Z", "prepared"), order("2", "2026-12-05T20:00:00.000Z")]);
+    expect((await getPastFoodOrders(USER, KEY)).map((o) => o.id)).toEqual(["3", "2", "1"]);
+  });
+
+  it("keeps the history when the orders under way cannot be read", async () => {
+    selects.push([row()]);
+    vi.mocked(pj.getPastOrders).mockResolvedValueOnce([order("1", "2026-11-01T20:00:00.000Z")]);
+    vi.mocked(pj.getActiveOrders).mockRejectedValueOnce(new Error("down"));
+    expect((await getPastFoodOrders(USER, KEY)).map((o) => o.id)).toEqual(["1"]);
   });
 });

@@ -32,12 +32,13 @@ describe("UpcomingAppointments", () => {
       "href",
       "/portal/productivity/board?day=2026-12-14"
     );
-    expect(screen.getByRole("button", { name: "Stop showing" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Cancel appointment" })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Stop showing" })).not.toBeInTheDocument();
   });
 
-  it("has no board link without a task, and no remove control when read-only", () => {
+  it("has no board link without a task, and no cancel when read-only", () => {
     render(<UpcomingAppointments integrationKey={KEY} appointments={[{ ...APPOINTMENT, taskId: null }]} readOnly />);
     expect(screen.queryByRole("link")).not.toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: "Stop showing" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Cancel appointment" })).not.toBeInTheDocument();
   });
 });

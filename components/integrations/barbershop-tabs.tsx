@@ -14,8 +14,7 @@ const MAIN: Record<"book" | "order", { label: string; icon: LucideIcon }> = {
  * An integration's page: a toolbar (which shop, and its tabs), then the chosen
  * tab beside the side column (a map, points). The toolbar sits above both
  * columns, so the side column lines up with the first card and not with the
- * tabs; both columns stretch to the row and each one's last card fills the
- * rest. The tabs are the main one (Book or Order), History when it can be
+ * tabs. The side column keeps its own size. The tabs are the main one (Book or Order), History when it can be
  * read, Points for a loyalty programme, and Account. Until the account is connected, Account is the only one
  * that opens and the page starts on it; connecting draws the page again on
  * the main tab. Without an account to set (not added yet) there are no tabs.
@@ -44,7 +43,8 @@ export function BarbershopTabs({
 }): React.ReactElement {
   const { label, icon: Icon } = MAIN[main];
   const hasSide = aside !== null && aside !== undefined && aside !== false;
-  const side = hasSide ? <div className="flex min-w-0 flex-col gap-6 *:last:flex-1">{aside}</div> : null;
+  // The side column keeps its own height: a map that stretched to the left column grew with it.
+  const side = hasSide ? <div className="flex min-w-0 flex-col gap-6 self-start">{aside}</div> : null;
   const wide = hasSide ? "xl:col-span-2" : "xl:col-span-3";
 
   if (account === undefined) {

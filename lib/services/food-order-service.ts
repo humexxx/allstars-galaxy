@@ -401,10 +401,23 @@ export async function getFoodPoints(
 /** What the history tab lists at most: the first page of the account's orders. */
 const ORDERS_SHOWN = 20;
 
-/** The account's past orders at Papa John's, newest first, from its own record; nothing is stored. */
+/**
+ * The account's orders at Papa John's, newest first, from its own record;
+ * nothing is stored. The history list leaves out an order the store has not
+ * closed (one delivered and eaten stayed "prepared"), so the orders still
+ * listed as under way are read too and merged in, each once.
+ */
 export async function getPastFoodOrders(userId: string, key: IntegrationKey): Promise<PastFoodOrder[]> {
   const { p, session } = await signIn(userId, key);
-  return (await papajohns.getPastOrders(p.apiBase, session)).slice(0, ORDERS_SHOWN);
+  const [past, open] = await Promise.all([
+    papajohns.getPastOrders(p.apiBase, session),
+    papajohns.getActiveOrders(p.apiBase, session).catch((): papajohns.PapaJohnsPastOrder[] => []),
+  ]);
+  const seen = new Set(past.map((o) => o.id));
+  return [...past, ...open.filter((o) => !seen.has(o.id))]
+    .sort((a, b) => b.createdAt.localeCompare(a.createdAt))
+    .slice(0, ORDERS_SHOWN)
+    .map(({ id, createdAt, total, status, items }) => ({ id, createdAt, total, status, items }));
 }
 
 /**

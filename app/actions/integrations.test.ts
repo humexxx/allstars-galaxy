@@ -180,10 +180,26 @@ describe("food order actions", () => {
   const FOOD = "papa-johns-cr";
 
   it("places the order for the effective user at the total they confirmed", async () => {
-    vi.mocked(placeFoodOrder).mockResolvedValueOnce({ orderId: "1", total: 10880, address: "Casa" });
+    vi.mocked(placeFoodOrder).mockResolvedValueOnce({ orderId: "1", total: 10880, address: "Casa", payment: "cash", paymentLinked: null });
     const result = await placeFoodOrderAction({ key: FOOD, expectedTotal: 10880 });
     expect(result.success).toBe(true);
     expect(placeFoodOrder).toHaveBeenCalledWith(USER, { key: FOOD, expectedTotal: 10880 });
+  });
+
+  it("refuses a SINPE ID that is not one, before anything is sent", async () => {
+    const result = await placeFoodOrderAction({ key: FOOD, expectedTotal: 10880, sinpeId: { kind: "fisica", number: "123" } });
+    expect(result).toEqual({ success: false, error: "That is not a valid Cédula física number" });
+    expect(placeFoodOrder).not.toHaveBeenCalled();
+  });
+
+  it("passes the SINPE ID written the way Papa John's matches it", async () => {
+    vi.mocked(placeFoodOrder).mockResolvedValueOnce({ orderId: "1", total: 10880, address: "Casa", payment: "sinpe", paymentLinked: true });
+    await placeFoodOrderAction({ key: FOOD, expectedTotal: 10880, sinpeId: { kind: "fisica", number: "1 2345 6789" } });
+    expect(placeFoodOrder).toHaveBeenCalledWith(USER, {
+      key: FOOD,
+      expectedTotal: 10880,
+      sinpeId: { kind: "fisica", number: "01-2345-6789" },
+    });
   });
 
   it("never orders as somebody being impersonated", async () => {

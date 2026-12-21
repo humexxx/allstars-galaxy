@@ -13,6 +13,7 @@ import {
   confirmCode,
   PapaJohnsError,
   OrderUnconfirmed,
+  notifySinpePayment,
   placeOrder,
   priceCart,
   refreshSession,
@@ -211,6 +212,7 @@ describe("getDeliveryStore", () => {
       deliveryWaitMinutes: 30,
       acceptsCash: true,
       acceptsCardOnDelivery: false,
+      acceptsSinpe: true,
     });
   });
 
@@ -299,11 +301,18 @@ describe("priceCart", () => {
   });
 });
 
-describe("placeOrder", () => {
-  const REQUEST: OrderRequest = {
+const REQUEST: OrderRequest = {
     session: SESSION,
     user: { name: "Jason", email: "j@example.com", phone: "88888888" },
-    store: { id: 14, name: "Heredia", deliveryOpen: true, deliveryWaitMinutes: 30, acceptsCash: true, acceptsCardOnDelivery: false },
+    store: {
+      id: 14,
+      name: "Heredia",
+      deliveryOpen: true,
+      deliveryWaitMinutes: 30,
+      acceptsCash: true,
+      acceptsCardOnDelivery: false,
+      acceptsSinpe: true,
+    },
     address: {
       id: 7,
       label: "Casa",
@@ -325,6 +334,9 @@ describe("placeOrder", () => {
     },
     paymentMethod: "cash",
   };
+const SINPE_REQUEST: OrderRequest = { ...REQUEST, paymentMethod: "sinpe" };
+
+describe("placeOrder", () => {
 
   it("posts a cash-at-the-door order and follows its job until the order exists", async () => {
     vi.useFakeTimers();
@@ -503,5 +515,39 @@ describe("getActiveOrders", () => {
     expect(await getActiveOrders(API, SESSION)).toEqual([]);
     fetchMock.mockResolvedValueOnce(answer(200, []));
     expect(await getActiveOrders(API, SESSION)).toEqual([]);
+  });
+});
+
+describe("SINPE Móvil", () => {
+  it("sends a SINPE order as papajohns.cr does: an online payment named sinpeMovil", async () => {
+    vi.useFakeTimers();
+    fetchMock
+      .mockResolvedValueOnce(answer(200, { token: "job-1" }))
+      .mockResolvedValueOnce(answer(200, { id: 992, total: 10880 }));
+    const pending = placeOrder(API, { ...SINPE_REQUEST });
+    await vi.runAllTimersAsync();
+    await pending;
+    const body = JSON.parse((fetchMock.mock.calls[0] as [string, RequestInit])[1].body as string);
+    expect(body.online_payment).toBe(true);
+    expect(body.order.payment_method).toBe("sinpeMovil");
+    vi.useRealTimers();
+  });
+
+  it("gives Papa John's the ID the transfer was made with, for that order", async () => {
+    fetchMock.mockResolvedValueOnce(answer(200, {}));
+    await notifySinpePayment(API, SESSION, "992", "01-2345-6789");
+    const [url, init] = fetchMock.mock.calls[0] as [string, RequestInit];
+    const u = new URL(url);
+    expect(u.pathname).toBe("/v1/orders/992/payments/sinpe_movil/notification");
+    expect(u.searchParams.get("client_id")).toBe("01-2345-6789");
+    expect(u.searchParams.get("reference_id")).toBe("-1");
+    expect(init.method).toBe("POST");
+  });
+
+  it("fails without echoing the ID when Papa John's refuses", async () => {
+    fetchMock.mockResolvedValueOnce(answer(422, { message: "bad" }));
+    const failure = notifySinpePayment(API, SESSION, "992", "01-2345-6789");
+    await expect(failure).rejects.toThrow("Papa John's SINPE notification answered 422");
+    await expect(notifySinpePayment(API, SESSION, "992", "01-2345-6789").catch((e: Error) => e.message)).resolves.not.toContain("2345");
   });
 });

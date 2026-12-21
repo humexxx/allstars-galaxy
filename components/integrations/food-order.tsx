@@ -36,6 +36,14 @@ import {
 } from "@/app/actions/integrations";
 import { runAction } from "@/lib/actions/run";
 import { formatColones } from "@/lib/integrations/format";
+import {
+  PAPAJOHNS_SINPE_NUMBER,
+  SINPE_ID_KINDS,
+  SINPE_ID_LABEL,
+  SINPE_ID_PLACEHOLDER,
+  formatSinpeId,
+  type SinpeIdKind,
+} from "@/lib/integrations/sinpe";
 import type { IntegrationKey } from "@/lib/integrations/catalog";
 import type {
   FoodFavorite,
@@ -72,7 +80,18 @@ function findOption(menu: FoodMenuProduct[], line: FoodOrderLine): { product: Fo
 const PAYMENT_LABEL: Record<FoodOrderSettings["payment"], string> = {
   cash: "Cash at the door",
   card: "Card at the door",
+  sinpe: "SINPE Móvil",
 };
+
+const PAYMENTS = ["cash", "card", "sinpe"] as const;
+
+function StepNumber({ n }: { n: number }): React.ReactElement {
+  return (
+    <span className="flex size-6 shrink-0 items-center justify-center rounded-full bg-primary text-xs font-medium text-primary-foreground" aria-hidden="true">
+      {n}
+    </span>
+  );
+}
 
 /** The usual order, kept once and placed in one click after a priced confirmation. */
 export function FoodOrder({ integrationKey, setup, ordersEnabled }: Props): React.ReactElement {
@@ -88,6 +107,9 @@ export function FoodOrder({ integrationKey, setup, ordersEnabled }: Props): Reac
   const [optionKey, setOptionKey] = useState<string>("");
   const [quote, setQuote] = useState<{ quote: FoodOrderQuote; once: FoodOrderSettings | null } | null>(null);
   const [placed, setPlaced] = useState<FoodOrderConfirmation | null>(null);
+  // The ID a SINPE transfer was made with: held only while the dialog is open, never saved.
+  const [sinpeKind, setSinpeKind] = useState<SinpeIdKind>("fisica");
+  const [sinpeNumber, setSinpeNumber] = useState("");
   const [favorites, setFavorites] = useState<FoodFavorite[]>(setup.settings.favorites);
   const orderCard = useRef<HTMLDivElement>(null);
   const [saving, startSaving] = useTransition();
@@ -155,13 +177,19 @@ export function FoodOrder({ integrationKey, setup, ordersEnabled }: Props): Reac
     if (!quote) return;
     startPlacing(async () => {
       const result = await runAction(
-        placeFoodOrderAction({ key: integrationKey, expectedTotal: quote.quote.total, order: quote.once ?? undefined }),
+        placeFoodOrderAction({
+          key: integrationKey,
+          expectedTotal: quote.quote.total,
+          order: quote.once ?? undefined,
+          sinpeId: quote.quote.payment === "sinpe" ? { kind: sinpeKind, number: sinpeNumber } : undefined,
+        }),
         {
           success: "Order placed",
           failure: "The order was not placed",
         }
       );
       setQuote(null);
+      setSinpeNumber("");
       if (!result.ok || !result.data) return;
       setPlaced(result.data);
       if (mode === "once") cancelEdit();
@@ -200,6 +228,7 @@ export function FoodOrder({ integrationKey, setup, ordersEnabled }: Props): Reac
 
   const shownLines = editing ? draft.lines : saved.lines;
   const q = quote?.quote ?? null;
+  const sinpeId = formatSinpeId(sinpeKind, sinpeNumber);
   const address = addresses.find((a) => a.id === (editing ? draft.addressId : saved.addressId)) ?? addresses[0];
 
   return (
@@ -222,8 +251,11 @@ export function FoodOrder({ integrationKey, setup, ordersEnabled }: Props): Reac
             <PackageCheck />
             <AlertTitle>Order placed{placed.orderId ? ` · #${placed.orderId}` : ""}</AlertTitle>
             <AlertDescription>
-              {formatColones(placed.total)} to {placed.address}, paid at the door. Papa John&apos;s emails you the
+              {formatColones(placed.total)} to {placed.address}
+              {placed.payment === "sinpe" ? ", paid by SINPE Móvil." : ", paid at the door."} Papa John&apos;s emails you the
               confirmation and tracking.
+              {placed.paymentLinked === false &&
+                " Papa John's did not confirm it matched your transfer: if the order stays pending, call the store with your receipt."}
             </AlertDescription>
           </Alert>
         )}
@@ -371,10 +403,10 @@ export function FoodOrder({ integrationKey, setup, ordersEnabled }: Props): Reac
               <FieldLegend variant="label">Pay</FieldLegend>
               <RadioGroup
                 value={draft.payment}
-                onValueChange={(v) => setDraft((d) => ({ ...d, payment: v === "card" ? "card" : "cash" }))}
+                onValueChange={(v) => setDraft((d) => ({ ...d, payment: PAYMENTS.find((p) => p === v) ?? "cash" }))}
               >
-                {(["cash", "card"] as const).map((p) => {
-                  const unavailable = store ? !(p === "cash" ? store.cash : store.card) : false;
+                {PAYMENTS.map((p) => {
+                  const unavailable = store ? !store[p] : false;
                   return (
                     <Field key={p} orientation="horizontal" data-disabled={unavailable || undefined}>
                       <RadioGroupItem value={p} id={`food-pay-${p}`} disabled={unavailable} />
@@ -386,6 +418,12 @@ export function FoodOrder({ integrationKey, setup, ordersEnabled }: Props): Reac
                   );
                 })}
               </RadioGroup>
+              {draft.payment === "sinpe" && (
+                <FieldDescription>
+                  When you confirm, you transfer the total from your bank app and give your ID: Papa John&apos;s matches the
+                  transfer to the order.
+                </FieldDescription>
+              )}
             </FieldSet>
           </FieldGroup>
         ) : (
@@ -503,6 +541,55 @@ export function FoodOrder({ integrationKey, setup, ordersEnabled }: Props): Reac
                 <span>Total</span>
                 <Mono className="tabular-nums">{formatColones(q.total)}</Mono>
               </div>
+              {q.payment === "sinpe" && (
+                <ol className="mt-2 flex flex-col gap-3 rounded-xl bg-muted/40 p-3" aria-label="Pay by SINPE Móvil">
+                  <li className="flex gap-3">
+                    <StepNumber n={1} />
+                    <span>
+                      From your bank app, send exactly <Mono className="font-medium">{formatColones(q.total)}</Mono> by SINPE
+                      Móvil to <Mono className="font-medium">{PAPAJOHNS_SINPE_NUMBER}</Mono>, Papa John&apos;s number.
+                    </span>
+                  </li>
+                  <li className="flex gap-3">
+                    <StepNumber n={2} />
+                    <div className="flex min-w-0 flex-1 flex-col gap-2">
+                      <span>Enter the ID of the account you paid from.</span>
+                      <div className="flex flex-wrap gap-2">
+                        <Select
+                          value={sinpeKind}
+                          onValueChange={(v) => setSinpeKind(SINPE_ID_KINDS.find((k) => k === v) ?? "fisica")}
+                        >
+                          <SelectTrigger className="w-40" aria-label="ID type">
+                            <SelectValue />
+                          </SelectTrigger>
+                          <SelectContent>
+                            {SINPE_ID_KINDS.map((k) => (
+                              <SelectItem key={k} value={k}>
+                                {SINPE_ID_LABEL[k]}
+                              </SelectItem>
+                            ))}
+                          </SelectContent>
+                        </Select>
+                        <Input
+                          className="min-w-40 flex-1"
+                          inputMode="numeric"
+                          autoComplete="off"
+                          aria-label="ID number"
+                          placeholder={SINPE_ID_PLACEHOLDER[sinpeKind]}
+                          value={sinpeNumber}
+                          onChange={(e) => setSinpeNumber(e.target.value)}
+                          aria-invalid={sinpeNumber.length > 0 && sinpeId === null}
+                        />
+                      </div>
+                      <Text variant="small">Only used to match your transfer. It is not saved.</Text>
+                    </div>
+                  </li>
+                  <li className="flex gap-3">
+                    <StepNumber n={3} />
+                    <span>Complete the order: Papa John&apos;s finds your transfer at the bank and links it.</span>
+                  </li>
+                </ol>
+              )}
               {!ordersEnabled && (
                 <Text variant="small">
                   Ordering is switched off on this server, so this is a preview. Nothing will be sent.
@@ -513,13 +600,19 @@ export function FoodOrder({ integrationKey, setup, ordersEnabled }: Props): Reac
           <AlertDialogFooter>
             <AlertDialogCancel disabled={placing}>Not now</AlertDialogCancel>
             <AlertDialogAction
-              disabled={placing || !ordersEnabled}
+              disabled={placing || !ordersEnabled || (q?.payment === "sinpe" && sinpeId === null)}
               onClick={(e) => {
                 e.preventDefault();
                 place();
               }}
             >
-              {placing ? "Placing…" : q ? `Order for ${formatColones(q.total)}` : "Order"}
+              {placing
+                ? "Placing…"
+                : q?.payment === "sinpe"
+                  ? "I've paid, complete order"
+                  : q
+                    ? `Order for ${formatColones(q.total)}`
+                    : "Order"}
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>

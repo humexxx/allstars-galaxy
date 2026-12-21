@@ -1,5 +1,7 @@
 import { z } from "zod";
 
+import { SINPE_ID_KINDS, SINPE_ID_LABEL, formatSinpeId } from "@/lib/integrations/sinpe";
+
 import { INTEGRATION_KEYS } from "@/lib/integrations/catalog";
 import { isoDateSchema } from "@/schemas/common";
 
@@ -83,7 +85,7 @@ const foodOrderLineSchema = z.object({
 const foodOrderShape = {
   addressId: z.number().int().positive().nullable(),
   lines: z.array(foodOrderLineSchema).max(10, "Ten different items at most"),
-  payment: z.enum(["cash", "card"]),
+  payment: z.enum(["cash", "card", "sinpe"]),
 };
 
 export const foodOrderSettingsSchema = z.object({ key: integrationKeySchema, ...foodOrderShape });
@@ -116,8 +118,23 @@ export const quoteFoodOrderSchema = z.object({
 });
 export type QuoteFoodOrderData = z.infer<typeof quoteFoodOrderSchema>;
 
+/** The ID a SINPE transfer was made with, written the way Papa John's matches it. Never stored. */
+export const sinpeIdSchema = z
+  .object({ kind: z.enum(SINPE_ID_KINDS), number: z.string().max(20) })
+  .transform((v, ctx) => {
+    const number = formatSinpeId(v.kind, v.number);
+    if (number === null) {
+      ctx.addIssue({ code: "custom", path: ["number"], message: `That is not a valid ${SINPE_ID_LABEL[v.kind]} number` });
+      return z.NEVER;
+    }
+    return { kind: v.kind, number };
+  });
+
 export const placeFoodOrderSchema = quoteFoodOrderSchema.extend({
   /** The total the owner confirmed; the order is refused if the store's price moved. */
   expectedTotal: z.number().positive(),
+  /** Only for SINPE Móvil: the ID the transfer was made with. */
+  sinpeId: sinpeIdSchema.optional(),
 });
+export type PlaceFoodOrderInput = z.input<typeof placeFoodOrderSchema>;
 export type PlaceFoodOrderData = z.infer<typeof placeFoodOrderSchema>;

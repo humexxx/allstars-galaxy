@@ -76,7 +76,7 @@ export function readSettings(raw: unknown): FoodOrderSettings {
   return {
     addressId: typeof r.addressId === "number" ? r.addressId : null,
     lines,
-    payment: r.payment === "card" ? "card" : "cash",
+    payment: r.payment === "card" || r.payment === "sinpe" ? r.payment : "cash",
     favorites: readFavorites((raw as { favorites?: unknown }).favorites),
   };
 }
@@ -159,6 +159,7 @@ export async function getFoodOrderSetup(userId: string, key: IntegrationKey): Pr
           waitMinutes: store.deliveryWaitMinutes,
           cash: store.acceptsCash,
           card: store.acceptsCardOnDelivery,
+          sinpe: store.acceptsSinpe,
         }
       : null,
     menu: menu.map(({ productId, name, category, options }) => ({ productId, name, category, options })),
@@ -228,6 +229,7 @@ async function prepare(userId: string, key: IntegrationKey, order?: Omit<FoodOrd
   if (settings.payment === "card" && !store.acceptsCardOnDelivery) {
     throw new Refusal(`${store.name} does not bring a card machine. Pick cash`);
   }
+  if (settings.payment === "sinpe" && !store.acceptsSinpe) throw new Refusal(`${store.name} does not take SINPE Móvil`);
   const cart = await papajohns.priceCart(p.apiBase, store.id, settings.lines);
   return {
     rowId,
@@ -277,6 +279,8 @@ export async function placeFoodOrder(
   if (prepared.cart.total !== data.expectedTotal) {
     throw new Refusal("The price changed since you confirmed it. Check the new total and confirm again");
   }
+  const sinpe = prepared.quote.payment === "sinpe";
+  if (sinpe && !data.sinpeId) throw new Refusal("Enter the ID you paid with, so Papa John's can match your SINPE transfer");
   const user = await papajohns.getMe(prepared.p.apiBase, prepared.session);
   if (!user.phone) throw new Refusal("Your Papa John's account has no phone number. Add one on papajohns.cr first");
 
@@ -317,7 +321,27 @@ export async function placeFoodOrder(
     throw err;
   }
 
-  return { orderId: placed.orderId, total: placed.total ?? prepared.cart.total, address: prepared.address.textAddress };
+  let paymentLinked: boolean | null = null;
+  if (sinpe && data.sinpeId) {
+    const { number } = data.sinpeId;
+    paymentLinked = placed.orderId
+      ? await papajohns.notifySinpePayment(prepared.p.apiBase, prepared.session, placed.orderId, number).then(
+          () => true,
+          (err: unknown) => {
+            console.error("[papajohns] SINPE payment not linked:", err instanceof Error ? err.message : "unknown error");
+            return false;
+          }
+        )
+      : false;
+  }
+
+  return {
+    orderId: placed.orderId,
+    total: placed.total ?? prepared.cart.total,
+    address: prepared.address.textAddress,
+    payment: prepared.quote.payment,
+    paymentLinked,
+  };
 }
 
 /**

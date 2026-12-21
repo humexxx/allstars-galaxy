@@ -48,7 +48,7 @@ import {
   type FoodOrderSettingsData,
   type RemoveFoodFavoriteData,
   type SaveFoodFavoriteData,
-  type PlaceFoodOrderData,
+  type PlaceFoodOrderInput,
   type QuoteFoodOrderData,
 } from "@/schemas/integrations";
 import type {
@@ -273,7 +273,7 @@ export async function quoteFoodOrderAction(input: QuoteFoodOrderData): Promise<A
   });
 }
 
-export async function placeFoodOrderAction(input: PlaceFoodOrderData): Promise<ActionResult<FoodOrderConfirmation>> {
+export async function placeFoodOrderAction(input: PlaceFoodOrderInput): Promise<ActionResult<FoodOrderConfirmation>> {
   return safe(LABEL, async () => {
     const ctx = await requireModuleContext("integrations");
     if (ctx.isImpersonating) return { success: false, error: OWNER_ONLY };

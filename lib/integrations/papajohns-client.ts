@@ -65,6 +65,7 @@ export type PapaJohnsStore = {
   /** Whether the store takes cash at the door (`cash`) and a card machine at the door (`credit`). */
   acceptsCash: boolean;
   acceptsCardOnDelivery: boolean;
+  acceptsSinpe: boolean;
 };
 
 export type MenuItemType = "PizzaVariant" | "ComplementVariant" | "Complement";
@@ -425,6 +426,7 @@ function toStore(s: Raw): PapaJohnsStore {
     deliveryWaitMinutes: wait || null,
     acceptsCash: methods.cash === true,
     acceptsCardOnDelivery: methods.credit === true,
+    acceptsSinpe: methods.sinpe_movil === true || methods.sinpeMovil === true,
   };
 }
 
@@ -544,14 +546,18 @@ export type OrderRequest = {
   store: PapaJohnsStore;
   address: PapaJohnsAddress;
   cart: PricedCart;
-  paymentMethod: "cash" | "card";
+  paymentMethod: "cash" | "card" | "sinpe";
   notes?: string;
 };
 
+/** What papajohns.cr sends for each way of paying; SINPE Móvil is its one online payment used here. */
+const PAYMENT_METHOD: Record<OrderRequest["paymentMethod"], string> = { cash: "cash", card: "card", sinpe: "sinpeMovil" };
+
 /**
- * Places the order, paid at the door, and waits for Papa John's to accept
- * it: the post answers a job token, and the job answers 204 until the order
- * exists. Nothing here pays online.
+ * Places the order and waits for Papa John's to accept it: the post answers
+ * a job token, and the job answers 204 until the order exists. No money
+ * passes through here: it is paid at the door, or by a SINPE transfer the
+ * owner makes from their own bank app.
  *
  * Once the post has left, only a plain refusal from Papa John's means the
  * order does not exist. Everything else is `OrderUnconfirmed`.
@@ -582,7 +588,7 @@ async function sendOrder(apiBase: string, req: OrderRequest): Promise<PlacedOrde
         dispatch_note: req.address.dispatchNote,
         delivery_latitude: req.address.latitude,
         delivery_longitude: req.address.longitude,
-        payment_method: req.paymentMethod,
+        payment_method: PAYMENT_METHOD[req.paymentMethod],
         notes: req.notes ?? "",
         accept_poll: false,
         privacy_policies: true,
@@ -595,7 +601,7 @@ async function sendOrder(apiBase: string, req: OrderRequest): Promise<PlacedOrde
           with_loyalty: false,
         })),
       },
-      online_payment: false,
+      online_payment: req.paymentMethod === "sinpe",
     }),
   });
   if (r.status === 400 || r.status === 409 || r.status === 422) {
@@ -604,6 +610,25 @@ async function sendOrder(apiBase: string, req: OrderRequest): Promise<PlacedOrde
   const token = str(obj(ok(r, "order"))?.token);
   if (!token) throw new PapaJohnsError("Papa John's took the order without a job token, so it cannot be followed");
   return pollOrder(apiBase, req.session, token);
+}
+
+/**
+ * Gives Papa John's the ID a SINPE transfer was made with, so it matches the
+ * transfer to the order, the way papajohns.cr does. It goes in the query
+ * string because that is where Papa John's reads it; it is never logged.
+ */
+export async function notifySinpePayment(
+  apiBase: string,
+  session: PapaJohnsSession,
+  orderId: string,
+  clientId: string
+): Promise<void> {
+  const query = new URLSearchParams({ client_id: clientId, source_news: "webhooks", reference_id: "-1" });
+  const r = await call(`${base(apiBase)}/v1/orders/${encodeURIComponent(orderId)}/payments/sinpe_movil/notification?${query}`, {
+    method: "POST",
+    headers: authed(session),
+  });
+  if (r.status < 200 || r.status >= 300) throw new PapaJohnsError(`Papa John's SINPE notification answered ${r.status}`);
 }
 
 async function pollOrder(apiBase: string, session: PapaJohnsSession, token: string): Promise<PlacedOrder> {

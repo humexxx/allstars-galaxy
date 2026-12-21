@@ -45,6 +45,7 @@ vi.mock("@/lib/integrations/papajohns-client", async (actual) => ({
   getMenu: vi.fn(),
   priceCart: vi.fn(),
   placeOrder: vi.fn(),
+  notifySinpePayment: vi.fn(),
 }));
 
 import { PgDialect } from "drizzle-orm/pg-core";
@@ -83,7 +84,7 @@ const ADDRESS = {
   apartmentDetails: "",
   dispatchNote: "",
 };
-const STORE = { id: 14, name: "Heredia", deliveryOpen: true, deliveryWaitMinutes: 30, acceptsCash: true, acceptsCardOnDelivery: false };
+const STORE = { id: 14, name: "Heredia", deliveryOpen: true, deliveryWaitMinutes: 30, acceptsCash: true, acceptsCardOnDelivery: false, acceptsSinpe: true };
 const CART = {
   lines: [{ ...LINES[0], name: "Classic Pepperoni", detail: "Medium · Traditional", total: 8980 }],
   subtotal: 8980,
@@ -143,7 +144,7 @@ describe("getFoodOrderSetup", () => {
     expect(pj.refreshSession).toHaveBeenCalledWith("6qhatnjrkft514c5kl21mldt0s", "rt", "j@example.com");
     expect(pj.getMenu).toHaveBeenCalledWith("https://api.papajohns.cr", 14);
     expect(setup.addresses).toEqual([{ id: 7, label: "Casa", textAddress: "Calle 1, Heredia", latitude: 9.99, longitude: -84.11 }]);
-    expect(setup.store).toEqual({ name: "Heredia", open: true, waitMinutes: 30, cash: true, card: false });
+    expect(setup.store).toEqual({ name: "Heredia", open: true, waitMinutes: 30, cash: true, card: false, sinpe: true });
   });
 
   it("falls back to the first address when none is saved", async () => {
@@ -226,6 +227,44 @@ describe("a row from before the emailed code", () => {
 
 describe("placeFoodOrder", () => {
   const NOW = new Date("2026-12-11T21:00:00Z");
+  const SINPE_ROW = { addressId: 7, lines: LINES, payment: "sinpe" };
+  const ID = { kind: "fisica" as const, number: "01-2345-6789" };
+
+  it("refuses a SINPE order without the ID it was paid with, before anything leaves", async () => {
+    vi.stubEnv("PAPAJOHNS_ORDERS_ENABLED", "true");
+    selects.push([row(SINPE_ROW)]);
+    await expect(placeFoodOrder(USER, { key: KEY, expectedTotal: 10880 }, NOW)).rejects.toThrow(/ID you paid with/);
+    expect(pj.placeOrder).not.toHaveBeenCalled();
+  });
+
+  it("refuses SINPE at a store that does not take it", async () => {
+    vi.stubEnv("PAPAJOHNS_ORDERS_ENABLED", "true");
+    selects.push([row(SINPE_ROW)]);
+    vi.mocked(pj.getDeliveryStore).mockResolvedValueOnce({ ...STORE, acceptsSinpe: false });
+    await expect(placeFoodOrder(USER, { key: KEY, expectedTotal: 10880, sinpeId: ID }, NOW)).rejects.toThrow(/SINPE/);
+    expect(pj.placeOrder).not.toHaveBeenCalled();
+  });
+
+  it("places a SINPE order, then gives Papa John's the ID to match the transfer", async () => {
+    vi.stubEnv("PAPAJOHNS_ORDERS_ENABLED", "true");
+    selects.push([row(SINPE_ROW)]);
+    vi.mocked(pj.notifySinpePayment).mockResolvedValueOnce();
+    const placed = await placeFoodOrder(USER, { key: KEY, expectedTotal: 10880, sinpeId: ID }, NOW);
+    expect(vi.mocked(pj.placeOrder).mock.calls[0][1]).toMatchObject({ paymentMethod: "sinpe" });
+    expect(pj.notifySinpePayment).toHaveBeenCalledWith("https://api.papajohns.cr", expect.anything(), "991", "01-2345-6789");
+    expect(placed).toMatchObject({ payment: "sinpe", paymentLinked: true });
+  });
+
+  it("keeps the placed order when the match fails, says so, and never logs the ID", async () => {
+    vi.stubEnv("PAPAJOHNS_ORDERS_ENABLED", "true");
+    selects.push([row(SINPE_ROW)]);
+    const log = vi.spyOn(console, "error").mockImplementation(() => {});
+    vi.mocked(pj.notifySinpePayment).mockRejectedValueOnce(new Error("Papa John's SINPE notification answered 500"));
+    const placed = await placeFoodOrder(USER, { key: KEY, expectedTotal: 10880, sinpeId: ID }, NOW);
+    expect(placed).toMatchObject({ orderId: "991", paymentLinked: false });
+    expect(JSON.stringify(log.mock.calls)).not.toContain("2345");
+    log.mockRestore();
+  });
 
   it("is switched off unless the server opts in, and then sends nothing", async () => {
     await expect(placeFoodOrder(USER, { key: KEY, expectedTotal: 10880 }, NOW)).rejects.toThrow(/switched off/);
@@ -237,7 +276,8 @@ describe("placeFoodOrder", () => {
     vi.stubEnv("PAPAJOHNS_ORDERS_ENABLED", "true");
     selects.push([row()]);
     const placed = await placeFoodOrder(USER, { key: KEY, expectedTotal: 10880 }, NOW);
-    expect(placed).toEqual({ orderId: "991", total: 10880, address: "Calle 1, Heredia" });
+    expect(placed).toEqual({ orderId: "991", total: 10880, address: "Calle 1, Heredia", payment: "cash", paymentLinked: null });
+    expect(pj.notifySinpePayment).not.toHaveBeenCalled();
     expect(vi.mocked(pj.placeOrder).mock.calls[0][1]).toMatchObject({ paymentMethod: "cash", cart: CART, store: STORE });
     expect(updates[0]).toMatchObject({ lastBookedAt: NOW });
   });

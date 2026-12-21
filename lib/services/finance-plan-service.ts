@@ -170,10 +170,9 @@ export const listUserPlansWithLines = cache(async function listUserPlansWithLine
 });
 
 /**
- * One plan out of the user's whole set. A page that also draws the module
- * mascot or a scenario's base plan has the set loaded already (the mascot's
- * mood reads every plan), so asking for this plan and its base by id was the
- * same five queries two and three times over.
+ * One plan out of the user's whole set. The set is request-cached, so a page
+ * that also needs a scenario's base plan reads it once: asking for this plan
+ * and its base by id was the same five queries twice over.
  */
 export async function findUserPlanWithLines(
   planId: string,
@@ -1076,7 +1075,6 @@ export async function deleteLineOverride(
 // can run it too). Re-exported here for the existing server callers.
 export {
   compareDebtStrategies,
-  deriveFinanceMood,
   projectPlan,
   projectStateAt,
 } from "@/lib/finance/projection";

@@ -1625,11 +1625,10 @@ export const userPreferences = pgTable("user_preferences", {
     .notNull()
     .references(() => users.id, { onDelete: "cascade" })
     .unique(),
-  // Decorative module mascot shown after page content (e.g. the miner on
-  // finance pages). Toggleable from /portal/settings.
+  // No longer used by the app: the module mascots were removed. Kept, and
+  // left to their defaults on insert, because production reads them until the
+  // release that removes the mascots is live; a later migration drops both.
   showContextAvatar: boolean("show_context_avatar").notNull().default(true),
-  // Who that mascot is drawn as: a `MascotCharacter` id. Text, not an enum, so
-  // adding a character is a code change and never a migration.
   mascotCharacter: text("mascot_character").notNull().default("explorer"),
   // Net-worth milestones annotated on the projection charts. Global (not
   // per-plan) and editable from /portal/settings. NULL means "never touched

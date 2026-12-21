@@ -31,7 +31,6 @@
 import type {
   DebtPaymentType,
   DebtStrategy,
-  FinanceMood,
   FinancePlan,
   FinancePlanDebt,
   FinancePlanExpense,
@@ -796,27 +795,4 @@ export function compareDebtStrategies(
     ),
     surplusToDebtsPercent: Math.max(0, Math.min(1, num(plan.surplusToDebtsPercent))),
   };
-}
-
-/**
- * Reads a projection as one of four moods, used to pose the finance mascot.
- *
- * | mood       | when                                                    |
- * | ---------- | ------------------------------------------------------- |
- * | `strained` | the plan ends underwater (negative net worth)            |
- * | `steady`   | solvent, but debt outlives the horizon or growth is flat |
- * | `thriving` | debt cleared **and** net worth grew over the horizon     |
- */
-export function deriveFinanceMood(projection: Projection): FinanceMood {
-  const first = projection.months[0];
-  const last = projection.months.at(-1);
-  if (!last) return "idle";
-
-  if (projection.endingNetWorth < 0) return "strained";
-
-  const debtCleared =
-    projection.monthsToDebtFree !== null || projection.endingDebt <= DEBT_PAID_EPS;
-  const grew = first ? last.netWorth > first.netWorth : last.netWorth > 0;
-
-  return debtCleared && grew ? "thriving" : "steady";
 }

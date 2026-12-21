@@ -1,12 +1,11 @@
 "use client";
 
 import { useId, useState, type ReactElement, type ReactNode } from "react";
-import { Palette, Sparkles, Wallet, type LucideIcon } from "lucide-react";
+import { Sparkles, Wallet, type LucideIcon } from "lucide-react";
 
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Text } from "@/components/ui/typography";
-import { AppearanceSettings } from "@/components/settings/preferences-form";
 import { FinanceSettings } from "@/components/settings/milestones-form";
 import { AiSettingsPane } from "@/components/settings/ai-settings";
 import type { AiSettings, AiUsageSummary } from "@/types/ai";
@@ -34,14 +33,6 @@ type Category = {
 };
 
 const CATEGORIES: Category[] = [
-  {
-    id: "appearance",
-    label: "Appearance",
-    blurb: "How the portal looks and feels.",
-    icon: Palette,
-    tint: "bg-primary/10 text-primary",
-    render: (p) => <AppearanceSettings preferences={p} />,
-  },
   {
     id: "finance",
     label: "Finance",

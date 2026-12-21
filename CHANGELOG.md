@@ -1,5 +1,30 @@
 # Changelog
 
+## [0.37.0](https://github.com/humexxx/allstars-galaxy/compare/v0.36.1...v0.37.0) (2026-12-21)
+
+
+### Features
+
+* **entertainment:** sports graphics arrive on the charts' clock ([16554c8](https://github.com/humexxx/allstars-galaxy/commit/16554c875008fac63308a3ce79e905fc8189e702))
+* **finance:** plan charts arrive with their figures and move when the data changes ([1fb3a37](https://github.com/humexxx/allstars-galaxy/commit/1fb3a37ac6db920494950fdb44ad182c7051c69e))
+* **integrations:** each catalog card shows its business's logo ([05ae218](https://github.com/humexxx/allstars-galaxy/commit/05ae218a102991a57cfe4ac51e2f9109105b841c))
+* **integrations:** let accounts suggest integrations and admins triage them ([a756967](https://github.com/humexxx/allstars-galaxy/commit/a756967bf57d2215b46df46aafef14972e20150b))
+* **integrations:** one Barbershop integration to pick the shop in, with its location ([513795d](https://github.com/humexxx/allstars-galaxy/commit/513795d4416f36ab1ccbd4429d0aabd48628ebf2))
+* **integrations:** Papa John's points, order history, favourites and delivery map, and logos ([9a25be5](https://github.com/humexxx/allstars-galaxy/commit/9a25be5eccb065abe59696a085b17f6b0c895c7f))
+* **integrations:** the delivery map in the order card, and what is coming up on the dashboard ([9c46940](https://github.com/humexxx/allstars-galaxy/commit/9c46940c548506affce94c3f8ea0381d8adf869c))
+* **portal:** productivity charts arrive and change on the charts' clock ([1fde216](https://github.com/humexxx/allstars-galaxy/commit/1fde216790da5de2a9ac2accb0c6c75834bf0aa2))
+* **portfolio:** portfolio and journal charts arrive when seen, on the shared clock ([0453ccb](https://github.com/humexxx/allstars-galaxy/commit/0453ccb5294c66eafd11f5e060192596766a074f))
+* **travel:** travel charts arrive on the charts' clock, and the map loads in its own shape ([2aa3aac](https://github.com/humexxx/allstars-galaxy/commit/2aa3aac7daee100c8fa735a982b28e947aca9012))
+* **ui:** charts that arrive when seen, and integrations with history, maps and suggestions ([229c889](https://github.com/humexxx/allstars-galaxy/commit/229c88982595bfcb16893390acc6f2b1ff1e532c))
+
+
+### Bug Fixes
+
+* **integrations:** link the delivery address field to papajohns.cr ([a0df98e](https://github.com/humexxx/allstars-galaxy/commit/a0df98e4d018b0810c59df82c069f13fee060315))
+* **portfolio:** the margin band turns where the lines cross, and what the chart review found ([42c8f7a](https://github.com/humexxx/allstars-galaxy/commit/42c8f7a6d1e6737d2c95ce14b00fe2f835459246))
+* **ui:** what the chart reviews found in plans, travel and sports ([625f0c3](https://github.com/humexxx/allstars-galaxy/commit/625f0c3584a0105e495d9d4d54e58a413b556891))
+* **ui:** what the pre-merge review found ([40d0918](https://github.com/humexxx/allstars-galaxy/commit/40d091830ef50291db63762da44e7f3c6150932e))
+
 ## [0.36.1](https://github.com/humexxx/allstars-galaxy/compare/v0.36.0...v0.36.1) (2026-12-20)
 
 

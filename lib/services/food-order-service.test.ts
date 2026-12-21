@@ -375,6 +375,13 @@ describe("Papa Points", () => {
     expect(points.rewards.map((r) => r.id)).toEqual([2, 3, 4]);
   });
 
+  it("lists every reward, cheapest first, for the points tab", async () => {
+    selects.push([row()]);
+    vi.mocked(pj.getPoints).mockResolvedValueOnce({ total: 50, pending: 0 });
+    vi.mocked(pj.getRewards).mockResolvedValueOnce([reward(1, 20), reward(2, 40), reward(3, 60), reward(4, 80), reward(5, 100)]);
+    expect((await getFoodPoints(USER, KEY, [], { all: true })).rewards.map((r) => r.id)).toEqual([1, 2, 3, 4, 5]);
+  });
+
   it("still shows the points when the rewards cannot be read", async () => {
     selects.push([row()]);
     vi.mocked(pj.getPoints).mockResolvedValueOnce({ total: 30, pending: 0 });
@@ -403,6 +410,7 @@ describe("getActiveFoodOrder", () => {
     items: [],
     deliveryState: "",
     promiseMinutes: 30,
+    trackingUrl: null,
     ...over,
   });
 

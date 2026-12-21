@@ -11,6 +11,7 @@ import { FoodOrder } from "@/components/integrations/food-order";
 import { BarbershopTabs } from "@/components/integrations/barbershop-tabs";
 import { IntegrationLogo } from "@/components/integrations/integration-logo";
 import { FoodPoints } from "@/components/integrations/food-points";
+import { FoodRewards, FoodRewardsSkeleton } from "@/components/integrations/food-rewards";
 import { PastFoodOrders, PastFoodOrdersSkeleton } from "@/components/integrations/past-food-orders";
 import { ShopLocation } from "@/components/integrations/shop-location";
 import { ShopPicker } from "@/components/integrations/shop-picker";
@@ -203,6 +204,13 @@ async function SingleIntegration({
             </Suspense>
           ) : null
         }
+        points={
+          live ? (
+            <Suspense fallback={<FoodRewardsSkeleton />}>
+              <FoodRewardsPanel userId={userId} integrationKey={key} />
+            </Suspense>
+          ) : null
+        }
         history={
           live ? (
             <Suspense fallback={<PastFoodOrdersSkeleton />}>
@@ -235,6 +243,17 @@ async function FoodPointsPanel({ userId, integrationKey }: { userId: string; int
     if (!(err instanceof Refusal)) console.error("[integrations] papa points unavailable:", err);
   }
   return <FoodPoints points={points} />;
+}
+
+async function FoodRewardsPanel({ userId, integrationKey }: { userId: string; integrationKey: IntegrationKey }): Promise<React.ReactElement> {
+  let points: FoodPointsData | null = null;
+  try {
+    const setup = await foodOrderSetup(userId, integrationKey).catch((): FoodOrderSetup | null => null);
+    points = await getFoodPoints(userId, integrationKey, setup?.menu, { all: true });
+  } catch (err) {
+    if (!(err instanceof Refusal)) console.error("[integrations] papa points unavailable:", err);
+  }
+  return <FoodRewards points={points} />;
 }
 
 async function PastFoodOrdersPanel({

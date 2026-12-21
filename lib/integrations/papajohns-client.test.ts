@@ -453,6 +453,7 @@ describe("getPastOrders", () => {
         items: [{ name: "Breadsticks", quantity: 1 }],
         deliveryState: "",
         promiseMinutes: null,
+        trackingUrl: null,
       },
       {
         id: "1",
@@ -462,6 +463,7 @@ describe("getPastOrders", () => {
         items: [{ name: "Pepperoni", quantity: 2 }],
         deliveryState: "",
         promiseMinutes: null,
+        trackingUrl: null,
       },
     ]);
   });

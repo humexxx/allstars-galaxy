@@ -1,6 +1,9 @@
 import { describe, expect, it, vi } from "vitest";
 
-vi.mock("@/lib/services/integrations-service", () => ({ listUserIntegrations: vi.fn() }));
+vi.mock("@/lib/services/integrations-service", () => ({
+  listUserIntegrations: vi.fn(),
+  bookingWindow: () => ({ first: "2026-12-20", last: "2027-02-18" }),
+}));
 vi.mock("@/app/actions/integrations", () => ({ cancelAppointmentAction: vi.fn() }));
 vi.mock("@/lib/services/food-order-service", () => ({ getActiveFoodOrder: vi.fn() }));
 vi.mock("@/lib/utils/request-today", () => ({ getRequestTimeZone: vi.fn(async () => "America/Costa_Rica") }));
@@ -10,7 +13,7 @@ import { getActiveFoodOrder } from "@/lib/services/food-order-service";
 import { listUserIntegrations } from "@/lib/services/integrations-service";
 import type { UserIntegration } from "@/types/integrations";
 
-import { DashboardHaircutCard, DashboardPizzaCard } from "./dashboard-integrations-card";
+import { DashboardHaircutCard, DashboardPizzaCard, daysAway } from "./dashboard-integrations-card";
 
 const integration = (key: UserIntegration["key"], over: Partial<UserIntegration> = {}): UserIntegration => ({
   id: key,
@@ -40,7 +43,7 @@ describe("DashboardPizzaCard", () => {
     vi.mocked(getActiveFoodOrder).mockResolvedValueOnce(null);
     expect(await DashboardPizzaCard({ userId: "u", impersonating: false })).toBeNull();
 
-    vi.mocked(getActiveFoodOrder).mockResolvedValueOnce({ id: "1", createdAt: "2026-12-21T00:26:00.000Z", stage: "cooking", delayed: false, items: [] });
+    vi.mocked(getActiveFoodOrder).mockResolvedValueOnce({ id: "1", createdAt: "2026-12-21T00:26:00.000Z", stage: "cooking", delayed: false, items: [], total: 12870, expectedAt: null, trackingUrl: null });
     expect(await DashboardPizzaCard({ userId: "u", impersonating: false })).not.toBeNull();
 
     vi.mocked(getActiveFoodOrder).mockClear();
@@ -55,5 +58,14 @@ describe("DashboardPizzaCard", () => {
     expect(await DashboardPizzaCard({ userId: "u", impersonating: false })).toBeNull();
     expect(error).not.toHaveBeenCalled();
     error.mockRestore();
+  });
+});
+
+describe("daysAway", () => {
+  it("says today, tomorrow, or in how many days, against the shop's today", () => {
+    expect(daysAway("2026-12-20", "2026-12-20")).toBe("Today");
+    expect(daysAway("2026-12-21", "2026-12-20")).toBe("Tomorrow");
+    expect(daysAway("2026-12-23", "2026-12-20")).toBe("In 3 days");
+    expect(daysAway("2027-01-02", "2026-12-30")).toBe("In 3 days");
   });
 });

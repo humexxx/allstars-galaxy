@@ -379,7 +379,8 @@ const REWARDS_SHOWN = 3;
 export async function getFoodPoints(
   userId: string,
   key: IntegrationKey,
-  menu: FoodOrderSetup["menu"] = []
+  menu: FoodOrderSetup["menu"] = [],
+  { all = false }: { all?: boolean } = {}
 ): Promise<FoodPoints> {
   const { p, session } = await signIn(userId, key);
   const [points, rewards] = await Promise.all([
@@ -388,7 +389,8 @@ export async function getFoodPoints(
   ]);
   const reached = rewards.filter((r) => r.points <= points.total);
   const ahead = rewards.filter((r) => r.points > points.total);
-  const shown = [...reached.slice(-1), ...ahead].slice(0, REWARDS_SHOWN);
+  // The points tab lists them all, cheapest first; the side card the few around the balance.
+  const shown = all ? rewards : [...reached.slice(-1), ...ahead].slice(0, REWARDS_SHOWN);
   return {
     total: points.total,
     pending: points.pending,
@@ -452,7 +454,17 @@ export async function getActiveFoodOrder(
     const promised = (order.promiseMinutes ?? DEFAULT_PROMISE_MINUTES) * 60_000;
     if (now.getTime() - Date.parse(order.createdAt) > promised + STALE_AFTER_PROMISE_MS) continue;
     const stage = DELIVERY_ON_ROAD.has(order.deliveryState) ? "on-the-way" : STAGES[order.status];
-    if (stage) return { id: order.id, createdAt: order.createdAt, stage, delayed: order.status === "kitchen_delay", items: order.items };
+    if (!stage) continue;
+    return {
+      id: order.id,
+      createdAt: order.createdAt,
+      stage,
+      delayed: order.status === "kitchen_delay",
+      items: order.items,
+      total: order.total,
+      expectedAt: order.promiseMinutes ? new Date(Date.parse(order.createdAt) + order.promiseMinutes * 60_000).toISOString() : null,
+      trackingUrl: order.trackingUrl,
+    };
   }
   return null;
 }

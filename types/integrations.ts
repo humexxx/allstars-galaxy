@@ -117,6 +117,11 @@ export type ActiveFoodOrder = {
   /** The kitchen said it is running late. */
   delayed: boolean;
   items: { name: string; quantity: number }[];
+  total: number | null;
+  /** When the store promised it by: the order time plus its promise. */
+  expectedAt: string | null;
+  /** The delivery service's page following the courier. */
+  trackingUrl: string | null;
 };
 
 /** A past order at Papa John's, wherever it was placed. */

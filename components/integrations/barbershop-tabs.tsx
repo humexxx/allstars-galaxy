@@ -1,6 +1,6 @@
 "use client";
 
-import { CalendarPlus, History, Pizza, UserRound, type LucideIcon } from "lucide-react";
+import { CalendarPlus, Gift, History, Pizza, UserRound, type LucideIcon } from "lucide-react";
 
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { cn } from "@/lib/utils";
@@ -16,13 +16,14 @@ const MAIN: Record<"book" | "order", { label: string; icon: LucideIcon }> = {
  * columns, so the side column lines up with the first card and not with the
  * tabs; both columns stretch to the row and each one's last card fills the
  * rest. The tabs are the main one (Book or Order), History when it can be
- * read, and Account. Until the account is connected, Account is the only one
+ * read, Points for a loyalty programme, and Account. Until the account is connected, Account is the only one
  * that opens and the page starts on it; connecting draws the page again on
  * the main tab. Without an account to set (not added yet) there are no tabs.
  */
 export function BarbershopTabs({
   children,
   history = null,
+  points = null,
   account,
   connected = false,
   picker,
@@ -31,6 +32,8 @@ export function BarbershopTabs({
 }: {
   children: React.ReactNode;
   history?: React.ReactNode | null;
+  /** A points tab, for an integration with a loyalty programme. */
+  points?: React.ReactNode | null;
   /** The account card. Absent before the integration is added: then the page has no tabs. */
   account?: React.ReactNode;
   connected?: boolean;
@@ -71,6 +74,12 @@ export function BarbershopTabs({
               History
             </TabsTrigger>
           )}
+          {points !== null && (
+            <TabsTrigger value="points" disabled={!connected}>
+              <Gift data-icon="inline-start" />
+              Points
+            </TabsTrigger>
+          )}
           <TabsTrigger value="account">
             <UserRound data-icon="inline-start" />
             Account
@@ -86,6 +95,11 @@ export function BarbershopTabs({
             // Mounted while hidden: the record streams in behind the main tab, ready when opened.
             <TabsContent value="history" forceMount className="flex-1 flex-col *:flex-1 data-[state=active]:flex data-[state=inactive]:hidden">
               {history}
+            </TabsContent>
+          )}
+          {points !== null && (
+            <TabsContent value="points" className="flex flex-1 flex-col gap-6 *:last:flex-1">
+              {points}
             </TabsContent>
           )}
           <TabsContent value="account" className="flex flex-col gap-6">

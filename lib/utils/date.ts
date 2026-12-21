@@ -43,6 +43,7 @@ const WEEKDAY_DAY_YEAR = new Intl.DateTimeFormat("en-US", {
 const MONTH = new Intl.DateTimeFormat("en-US", { month: "short", year: "numeric" });
 const MONTH_LONG = new Intl.DateTimeFormat("en-US", { month: "long", year: "numeric" });
 const WEEKDAY = new Intl.DateTimeFormat("en-US", { weekday: "short" });
+const MONTH_SHORT = new Intl.DateTimeFormat("en-US", { month: "short" });
 const DATE_TIME = new Intl.DateTimeFormat("en-US", {
   month: "short",
   day: "numeric",
@@ -168,6 +169,11 @@ export function formatMonthLong(value: DateInput, timeZone?: string): string {
 /** "Thu" */
 export function formatWeekday(value: DateInput): string {
   return WEEKDAY.format(toDay(value));
+}
+
+/** "Sep" */
+export function formatMonthShort(value: DateInput): string {
+  return MONTH_SHORT.format(toDay(value));
 }
 
 /** "Sep 3, 2026, 4:05 PM" */

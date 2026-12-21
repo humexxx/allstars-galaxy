@@ -343,11 +343,22 @@ export type PapaJohnsPastOrder = {
   deliveryState: string;
   /** Minutes the store promised the order in (`promise_time`), when it says. */
   promiseMinutes: number | null;
+  /** The delivery service's page following the courier, when there is one. */
+  trackingUrl: string | null;
 };
 
 function itemName(i: Raw): string {
   const nested = obj(i.menuable) ?? obj(i.product) ?? obj(i.variant) ?? {};
   return (str(i.name) || str(i.product_name) || str(nested.name) || str(obj(nested.product)?.name)).trim();
+}
+
+/** A link only when it is an https page: it is put in front of the owner as a button. */
+function safeUrl(value: string): string | null {
+  try {
+    return new URL(value).protocol === "https:" ? value : null;
+  } catch {
+    return null;
+  }
 }
 
 function toPastOrder(o: Raw): PapaJohnsPastOrder | null {
@@ -362,6 +373,7 @@ function toPastOrder(o: Raw): PapaJohnsPastOrder | null {
     status: str(o.status) || str(o.state),
     deliveryState: str(obj(o.external_delivery_order)?.state),
     promiseMinutes: num(o.promise_time) || null,
+    trackingUrl: safeUrl(str(obj(o.external_delivery_order)?.external_tracking_link)),
     items: lines.flatMap((i) => {
       const name = itemName(i);
       return name ? [{ name, quantity: num(i.quantity) || 1 }] : [];

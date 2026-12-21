@@ -4,7 +4,7 @@ import { beforeAll, describe, expect, it, vi } from "vitest";
 
 import type { MarginHistoryInput } from "@/types/margin";
 
-import { MarginChart } from "./margin-chart";
+import { MarginChart, withMarginBands } from "./margin-chart";
 
 // Recharts needs layout, which jsdom does not do; the chart body is not what
 // these assertions are about.
@@ -67,7 +67,7 @@ describe("MarginChart", () => {
     // 900 is capital, not debt.
     render(<MarginChart input={INPUT} />);
 
-    expect(screen.getByText("Allocations")).toBeInTheDocument();
+    expect(screen.getAllByText("Allocations")[0]).toBeInTheDocument();
     expect(screen.getByText("$800.00")).toBeInTheDocument();
     expect(screen.getByText("-$100.00")).toBeInTheDocument();
   });
@@ -146,5 +146,38 @@ describe("MarginChart", () => {
     );
 
     expect(screen.getByText(/not enough history/i)).toBeInTheDocument();
+  });
+});
+
+describe("withMarginBands", () => {
+  const point = (deployed: number, liability: number) => ({
+    month: "2025-01",
+    deployed,
+    liability,
+    ownPosition: 0,
+    margin: deployed - liability,
+    invested: 0,
+  });
+
+  it("spans the gap above Owed when Allocations clear it, and leaves the other band flat", () => {
+    const [p] = withMarginBands([point(1200, 900)]);
+    expect(p.ahead).toEqual([900, 1200]);
+    expect(p.behind).toEqual([900, 900]);
+  });
+
+  it("spans the shortfall below Owed when Allocations fall short", () => {
+    const [p] = withMarginBands([point(700, 900)]);
+    expect(p.ahead).toEqual([900, 900]);
+    expect(p.behind).toEqual([700, 900]);
+  });
+});
+
+describe("MarginChart legend", () => {
+  it("names both lines beside the note, out of the plot", () => {
+    render(<MarginChart input={INPUT} />);
+
+    const legend = screen.getByRole("list", { name: "Legend" });
+    expect(within(legend).getByText("Allocations")).toBeInTheDocument();
+    expect(within(legend).getByText("Owed to investors")).toBeInTheDocument();
   });
 });

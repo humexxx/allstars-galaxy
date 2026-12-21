@@ -6,6 +6,7 @@ import { useId, useMemo, useState } from "react";
 import { useChartDraw } from "@/components/ui/chart-motion";
 import { ChartContainer, ChartTooltip, ChartTooltipContent } from "@/components/ui/chart";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
+import { useDrawOnView } from "@/components/ui/use-draw-on-view";
 import { Heading, Mono, Text } from "@/components/ui/typography";
 import { cn } from "@/lib/utils";
 import { useReaderTimeZone } from "@/components/reader-time-zone";
@@ -45,7 +46,8 @@ export function PerformanceChart({
   const timeZone = useReaderTimeZone();
   const gradientId = `performance-${useId().replace(/:/g, "")}`;
   const [timeRange, setTimeRange] = useState<Range>("All");
-  const draw = useChartDraw();
+  const { ref, waiting } = useDrawOnView();
+  const draw = useChartDraw(1, !waiting);
 
   const filteredData = useMemo(() => {
     if (timeRange === "All" || data.length === 0) return data;
@@ -101,72 +103,78 @@ export function PerformanceChart({
       </div>
 
       {/* Chart body — no card, no border. The page background carries it. */}
-      <ChartContainer config={chartConfig} className="h-72 w-full sm:h-80">
-        <AreaChart
-          accessibilityLayer
-          data={filteredData}
-          margin={{ left: 0, right: 0, top: 8, bottom: 0 }}
-        >
-          {/* A wash that fades to nothing at the baseline: a flat fill under
-              a tall area was a slab of colour, and the line got lost on it. */}
-          <defs>
-            <linearGradient id={gradientId} x1="0" y1="0" x2="0" y2="1">
-              <stop offset="0%" stopColor="var(--color-value)" stopOpacity={0.22} />
-              <stop offset="100%" stopColor="var(--color-value)" stopOpacity={0} />
-            </linearGradient>
-          </defs>
-          <CartesianGrid vertical={false} stroke="var(--border)" strokeOpacity={0.6} />
-          <XAxis
-            dataKey="date"
-            tickLine={false}
-            axisLine={false}
-            tickMargin={8}
-            minTickGap={48}
-            tickFormatter={(value: string) => formatShortDay(value, timeZone)}
-          />
-          <YAxis
-            orientation="right"
-            tickLine={false}
-            axisLine={false}
-            tickMargin={4}
-            width={56}
-            tickFormatter={(value: number) =>
-              hideValues
-                ? first === 0
-                  ? ""
-                  : formatPercent(((value - first) / first) * 100, 0)
-                : formatCurrencyCompact(value)
-            }
-            domain={["auto", "auto"]}
-          />
-          <ChartTooltip
-            cursor={{ stroke: "var(--foreground)", strokeWidth: 1, strokeOpacity: 0.3 }}
-            content={
-              <ChartTooltipContent
-                indicator="line"
-                // Hovering must not leak the amount the axis is hiding.
-                formatter={(value) =>
-                  hideValues
-                    ? first === 0
-                      ? "—"
-                      : `${formatSignedPercent((((value as number) - first) / first) * 100, 1)} vs start`
-                    : formatCurrency(value as number)
-                }
-                labelFormatter={(value: string) => formatDay(value, timeZone)}
-              />
-            }
-          />
-          <Area
-            dataKey="value"
-            type="monotone"
-            fill={`url(#${gradientId})`}
-            stroke="var(--color-value)"
-            strokeWidth={2}
-            activeDot={{ r: 4, strokeWidth: 2, fill: "var(--background)" }}
-            {...draw()}
-          />
-        </AreaChart>
-      </ChartContainer>
+      {filteredData.length < 2 ? (
+        <div className="flex h-72 w-full items-center justify-center sm:h-80">
+          <Text variant="small">No movement in this range</Text>
+        </div>
+      ) : (
+        <ChartContainer ref={ref} waiting={waiting} config={chartConfig} className="h-72 w-full sm:h-80">
+          <AreaChart
+            accessibilityLayer
+            data={filteredData}
+            margin={{ left: 0, right: 0, top: 8, bottom: 0 }}
+          >
+            {/* A wash that fades to nothing at the baseline: a flat fill under
+                a tall area was a slab of colour, and the line got lost on it. */}
+            <defs>
+              <linearGradient id={gradientId} x1="0" y1="0" x2="0" y2="1">
+                <stop offset="0%" stopColor="var(--color-value)" stopOpacity={0.22} />
+                <stop offset="100%" stopColor="var(--color-value)" stopOpacity={0} />
+              </linearGradient>
+            </defs>
+            <CartesianGrid vertical={false} />
+            <XAxis
+              dataKey="date"
+              tickLine={false}
+              axisLine={false}
+              tickMargin={8}
+              minTickGap={48}
+              tickFormatter={(value: string) => formatShortDay(value, timeZone)}
+            />
+            <YAxis
+              orientation="right"
+              tickLine={false}
+              axisLine={false}
+              tickMargin={4}
+              width={56}
+              tickFormatter={(value: number) =>
+                hideValues
+                  ? first === 0
+                    ? ""
+                    : formatPercent(((value - first) / first) * 100, 0)
+                  : formatCurrencyCompact(value)
+              }
+              domain={["auto", "auto"]}
+            />
+            <ChartTooltip
+              cursor={{ stroke: "var(--foreground)", strokeWidth: 1, strokeOpacity: 0.3 }}
+              content={
+                <ChartTooltipContent
+                  indicator="line"
+                  // Hovering must not leak the amount the axis is hiding.
+                  formatter={(value) =>
+                    hideValues
+                      ? first === 0
+                        ? "—"
+                        : `${formatSignedPercent((((value as number) - first) / first) * 100, 1)} vs start`
+                      : formatCurrency(value as number)
+                  }
+                  labelFormatter={(value: string) => formatDay(value, timeZone)}
+                />
+              }
+            />
+            <Area
+              dataKey="value"
+              type="monotone"
+              fill={`url(#${gradientId})`}
+              stroke="var(--color-value)"
+              strokeWidth={2}
+              activeDot={{ r: 4, strokeWidth: 2, fill: "var(--background)" }}
+              {...draw()}
+            />
+          </AreaChart>
+        </ChartContainer>
+      )}
 
       {filteredData.length > 1 && (
         <Text variant="small">The gain leaves out money added or withdrawn.</Text>

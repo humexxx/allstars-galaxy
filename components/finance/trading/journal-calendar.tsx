@@ -72,13 +72,27 @@ function barsFor(week: string[], trades: readonly JournalTrade[], today: string)
   return { bars, hidden };
 }
 
-/** Tint by how big the day was against the month's biggest. */
-function tint(pnl: number, scale: number): string {
-  if (moneySign(pnl) === 0 || scale <= 0) return "";
+/** How big the day was against the month's biggest: none, then three steps. */
+export function tintStrength(pnl: number, scale: number): 0 | 1 | 2 | 3 {
+  if (moneySign(pnl) === 0 || scale <= 0) return 0;
   const share = Math.abs(pnl) / scale;
-  const strength = share > 0.66 ? 3 : share > 0.33 ? 2 : 1;
-  if (pnl > 0) return ["", "bg-success/10", "bg-success/15", "bg-success/25"][strength];
-  return ["", "bg-destructive/10", "bg-destructive/15", "bg-destructive/25"][strength];
+  return share > 0.66 ? 3 : share > 0.33 ? 2 : 1;
+}
+
+/** Steps far enough apart to read as three, in the dark theme too (/10 and /15 read as one). */
+function tint(pnl: number, scale: number): string {
+  const strength = tintStrength(pnl, scale);
+  if (pnl > 0) return ["", "bg-success/10", "bg-success/20", "bg-success/30"][strength];
+  return ["", "bg-destructive/10", "bg-destructive/20", "bg-destructive/30"][strength];
+}
+
+/**
+ * The day's figure on its tint. On the deepest step green on green (or red on
+ * red) falls under 3:1, worst in the dark theme, so the figure turns to the
+ * text colour there; the tint and the minus still say which way it went.
+ */
+function amountTone(pnl: number, scale: number): string {
+  return tintStrength(pnl, scale) === 3 ? "text-foreground" : toneText(pnl);
 }
 
 /**
@@ -190,136 +204,145 @@ export function JournalCalendarGrid({
           </Eyebrow>
         ))}
       </div>
-      {weeks.map((week) => {
-        const { bars, hidden } = barsFor(week, trades, today);
-        const lanes = Math.max(-1, ...bars.map((b) => b.lane)) + 1 + (hidden > 0 ? 1 : 0);
-        const weekDays = week.map((d) => byDay.get(d)).filter((d): d is JournalDay => Boolean(d));
-        const weekPnl = weekDays.reduce((s, d) => s + d.pnl, 0);
-        const weekTrades = weekDays.reduce((s, d) => s + d.trades, 0);
-        return (
-          <div
-            key={week[0]}
-            className="grid grid-cols-7 gap-0.5 @xl:grid-cols-8 sm:gap-1 xl:min-h-0 xl:flex-1"
-            // The day cells take what the bars under them leave.
-            style={{ gridTemplateRows: `minmax(0, 1fr) repeat(${lanes}, auto)` }}
-          >
-            {week.map((day, i) => {
-              const d = byDay.get(day);
-              const adjustment = adjusted.get(day);
-              const outside = !day.startsWith(month);
-              return (
-                <button
-                  key={day}
-                  type="button"
-                  onClick={() => onPick(day)}
-                  aria-pressed={picked === day}
-                  aria-label={`${formatDay(day)}${d ? `, ${formatSignedCurrency(d.pnl)} over ${d.trades} trades` : ""}${adjustment == null ? "" : `, balance adjustment ${formatSignedCurrency(adjustment)}`}`}
-                  title={adjustment == null ? undefined : `Balance adjustment ${formatSignedCurrency(adjustment)}`}
-                  style={{ gridColumn: i + 1, gridRow: 1 }}
-                  className={cn(
-                    // Narrow: a day is a soft tile, its number and figure centred, with no
-                    // box around the empty ones. Seven outlined 45px cells read as a form.
-                    "flex min-h-16 min-w-0 cursor-pointer flex-col items-center gap-0.5 overflow-hidden rounded-xl border border-transparent px-0.5 py-1.5 text-center outline-none transition-colors hover:border-foreground/30 focus-visible:ring-2 focus-visible:ring-ring @xl:items-start @xl:rounded-md @xl:border-border @xl:p-1.5 @xl:text-left sm:min-h-20 xl:min-h-12",
-                    d ? tint(d.pnl, scale) : "@xl:bg-card",
-                    outside && "opacity-40",
-                    picked === day && "ring-2 ring-primary/60"
-                  )}
-                >
-                  {/* The count shares the date's row: under the bars a cell is a
-                      short box, and a third line cut the amount in half. */}
-                  <span className="flex w-full items-center justify-center gap-1 @xl:justify-between">
-                    <span
-                      className={cn(
-                        "font-mono text-2xs",
-                        day === today &&
-                          "inline-flex h-5 min-w-5 items-center justify-center rounded-full bg-primary-fill px-1 font-semibold text-primary-foreground"
+      {/* A new month settles in week by week, as the charts do, instead of
+          swapping at once. */}
+      <div key={month} className="contents">
+        {weeks.map((week, weekIndex) => {
+          const { bars, hidden } = barsFor(week, trades, today);
+          const lanes = Math.max(-1, ...bars.map((b) => b.lane)) + 1 + (hidden > 0 ? 1 : 0);
+          const weekDays = week.map((d) => byDay.get(d)).filter((d): d is JournalDay => Boolean(d));
+          const weekPnl = weekDays.reduce((s, d) => s + d.pnl, 0);
+          const weekTrades = weekDays.reduce((s, d) => s + d.trades, 0);
+          return (
+            <div
+              key={week[0]}
+              className="chart-fade grid grid-cols-7 gap-0.5 @xl:grid-cols-8 sm:gap-1 xl:min-h-0 xl:flex-1"
+              // The day cells take what the bars under them leave.
+              style={
+                {
+                  gridTemplateRows: `minmax(0, 1fr) repeat(${lanes}, auto)`,
+                  "--chart-at": `${weekIndex * 40}ms`,
+                } as React.CSSProperties
+              }
+            >
+              {week.map((day, i) => {
+                const d = byDay.get(day);
+                const adjustment = adjusted.get(day);
+                const outside = !day.startsWith(month);
+                return (
+                  <button
+                    key={day}
+                    type="button"
+                    onClick={() => onPick(day)}
+                    aria-pressed={picked === day}
+                    aria-label={`${formatDay(day)}${d ? `, ${formatSignedCurrency(d.pnl)} over ${d.trades} trades` : ""}${adjustment == null ? "" : `, balance adjustment ${formatSignedCurrency(adjustment)}`}`}
+                    title={adjustment == null ? undefined : `Balance adjustment ${formatSignedCurrency(adjustment)}`}
+                    style={{ gridColumn: i + 1, gridRow: 1 }}
+                    className={cn(
+                      // Narrow: a day is a soft tile, its number and figure centred, with no
+                      // box around the empty ones. Seven outlined 45px cells read as a form.
+                      "flex min-h-16 min-w-0 cursor-pointer flex-col items-center gap-0.5 overflow-hidden rounded-xl border border-transparent px-0.5 py-1.5 text-center outline-none transition-colors hover:border-foreground/30 focus-visible:ring-2 focus-visible:ring-ring @xl:items-start @xl:rounded-md @xl:border-border @xl:p-1.5 @xl:text-left sm:min-h-20 xl:min-h-12",
+                      d ? tint(d.pnl, scale) : "@xl:bg-card",
+                      outside && "opacity-40",
+                      picked === day && "ring-2 ring-primary/60"
+                    )}
+                  >
+                    {/* The count shares the date's row: under the bars a cell is a
+                        short box, and a third line cut the amount in half. */}
+                    <span className="flex w-full items-center justify-center gap-1 @xl:justify-between">
+                      <span
+                        className={cn(
+                          "font-mono text-2xs",
+                          day === today &&
+                            "inline-flex h-5 min-w-5 items-center justify-center rounded-full bg-primary-fill px-1 font-semibold text-primary-foreground"
+                        )}
+                      >
+                        {Number(day.slice(8))}
+                      </span>
+                      {d && (
+                        <span className="hidden truncate text-2xs text-muted-foreground @2xl:block">
+                          {d.trades} {d.trades === 1 ? "trade" : "trades"}
+                        </span>
                       )}
-                    >
-                      {Number(day.slice(8))}
                     </span>
-                    {d && (
-                      <span className="hidden truncate text-2xs text-muted-foreground @2xl:block">
-                        {d.trades} {d.trades === 1 ? "trade" : "trades"}
+                    {adjustment != null && (
+                      // A short cell gives these lines up whole, the label first, never sliced: a line
+                      // this box has no height for wraps to a further column, which the box clips.
+                      <span className="flex min-h-0 w-full shrink flex-col-reverse flex-wrap overflow-hidden">
+                        <span className="h-0 w-full" />
+                        {/* A phone's cell has no room for an exact figure, and a rounded one misstates a
+                            small adjustment: the mark says there is one, the day's panel says how much. */}
+                        <span className={cn("flex w-full items-center gap-1", toneText(adjustment))}>
+                          <Scale aria-hidden className="size-3 shrink-0" />
+                          <Mono className="hidden truncate text-2xs @2xl:inline">{formatSignedCurrency(adjustment)}</Mono>
+                        </span>
+                        <span className="hidden w-full text-2xs leading-tight text-muted-foreground @3xl:block">
+                          Balance adjustment
+                        </span>
                       </span>
                     )}
+                    {d && (
+                      <Mono
+                        className={cn(
+                          "mt-auto w-full shrink-0 overflow-hidden whitespace-nowrap text-2xs font-semibold @xl:text-xs @5xl:text-sm",
+                          amountTone(d.pnl, scale)
+                        )}
+                      >
+                        <span className="@xl:hidden">{cellAmount(d.pnl)}</span>
+                        <span className="hidden @xl:inline @3xl:hidden">{formatCurrencyCompact(d.pnl)}</span>
+                        <span className="hidden @3xl:inline">{formatSignedCurrency(d.pnl)}</span>
+                      </Mono>
+                    )}
+                  </button>
+                );
+              })}
+              <div
+                style={{ gridColumn: 8, gridRow: 1 }}
+                className="hidden min-w-0 flex-col items-end justify-center gap-0.5 rounded-md bg-muted/40 p-1.5 @xl:flex"
+              >
+                <Mono className={cn("truncate text-xs font-semibold", toneText(weekPnl))}>
+                  {weekTrades > 0 ? formatCurrencyCompact(weekPnl) : "—"}
+                </Mono>
+                {weekTrades > 0 && (
+                  <span className="hidden text-2xs text-muted-foreground @2xl:block">
+                    {weekTrades} {weekTrades === 1 ? "trade" : "trades"}
                   </span>
-                  {adjustment != null && (
-                    // A short cell gives these lines up whole, the label first, never sliced: a line
-                    // this box has no height for wraps to a further column, which the box clips.
-                    <span className="flex min-h-0 w-full shrink flex-col-reverse flex-wrap overflow-hidden">
-                      <span className="h-0 w-full" />
-                      {/* A phone's cell has no room for an exact figure, and a rounded one misstates a
-                          small adjustment: the mark says there is one, the day's panel says how much. */}
-                      <span className={cn("flex w-full items-center gap-1", toneText(adjustment))}>
-                        <Scale aria-hidden className="size-3 shrink-0" />
-                        <Mono className="hidden truncate text-2xs @2xl:inline">{formatSignedCurrency(adjustment)}</Mono>
-                      </span>
-                      <span className="hidden w-full text-2xs leading-tight text-muted-foreground @3xl:block">
-                        Balance adjustment
-                      </span>
-                    </span>
+                )}
+              </div>
+              {bars.map((b) => (
+                <button
+                  key={`${b.trade.id}-${week[0]}`}
+                  type="button"
+                  onClick={() => onOpenTrade(b.trade)}
+                  style={{ gridColumn: `${b.start + 1} / ${b.end + 2}`, gridRow: b.lane + 2 }}
+                  title={`${b.trade.symbol}${isResultOnly(b.trade) ? "" : ` ${b.trade.side}`} · ${formatDay(b.trade.openedDay)} → ${b.trade.closedDay ? formatDay(b.trade.closedDay) : "open"}`}
+                  className={cn(
+                    "relative flex h-5 min-w-0 cursor-pointer items-center justify-between gap-2 rounded px-1.5 text-2xs font-medium outline-none focus-visible:ring-2 focus-visible:ring-ring pointer-coarse:after:absolute pointer-coarse:after:inset-x-0 pointer-coarse:after:-inset-y-px",
+                    b.trade.status === "open"
+                      ? "border border-dashed border-primary/60 bg-primary/10 text-primary"
+                      : (b.trade.pnl ?? 0) >= 0
+                        ? "bg-success/15 text-success"
+                        : "bg-destructive/15 text-destructive"
                   )}
-                  {d && (
-                    <Mono
-                      className={cn(
-                        "mt-auto w-full shrink-0 overflow-hidden whitespace-nowrap text-2xs font-semibold @xl:text-xs @5xl:text-sm",
-                        toneText(d.pnl)
-                      )}
-                    >
-                      <span className="@xl:hidden">{cellAmount(d.pnl)}</span>
-                      <span className="hidden @xl:inline @3xl:hidden">{formatCurrencyCompact(d.pnl)}</span>
-                      <span className="hidden @3xl:inline">{formatSignedCurrency(d.pnl)}</span>
-                    </Mono>
-                  )}
+                >
+                  <span className="truncate">
+                    {b.trade.symbol}
+                    {!isResultOnly(b.trade) && (b.trade.side === "long" ? " ↑" : " ↓")}
+                  </span>
+                  <Mono className="hidden shrink-0 @xl:inline">
+                    {b.trade.status === "open" ? "open" : formatCurrencyCompact(b.trade.pnl ?? 0)}
+                  </Mono>
                 </button>
-              );
-            })}
-            <div
-              style={{ gridColumn: 8, gridRow: 1 }}
-              className="hidden min-w-0 flex-col items-end justify-center gap-0.5 rounded-md bg-muted/40 p-1.5 @xl:flex"
-            >
-              <Mono className={cn("truncate text-xs font-semibold", toneText(weekPnl))}>
-                {weekTrades > 0 ? formatCurrencyCompact(weekPnl) : "—"}
-              </Mono>
-              {weekTrades > 0 && (
-                <span className="hidden text-2xs text-muted-foreground @2xl:block">
-                  {weekTrades} {weekTrades === 1 ? "trade" : "trades"}
-                </span>
+              ))}
+              {hidden > 0 && (
+                <Text variant="small" as="span" style={{ gridColumn: "1 / 8", gridRow: lanes + 1 }} className="text-2xs">
+                  +{hidden} more held this week
+                </Text>
               )}
             </div>
-            {bars.map((b) => (
-              <button
-                key={`${b.trade.id}-${week[0]}`}
-                type="button"
-                onClick={() => onOpenTrade(b.trade)}
-                style={{ gridColumn: `${b.start + 1} / ${b.end + 2}`, gridRow: b.lane + 2 }}
-                title={`${b.trade.symbol}${isResultOnly(b.trade) ? "" : ` ${b.trade.side}`} · ${formatDay(b.trade.openedDay)} → ${b.trade.closedDay ? formatDay(b.trade.closedDay) : "open"}`}
-                className={cn(
-                  "relative flex h-5 min-w-0 cursor-pointer items-center justify-between gap-2 rounded px-1.5 text-2xs font-medium outline-none focus-visible:ring-2 focus-visible:ring-ring pointer-coarse:after:absolute pointer-coarse:after:inset-x-0 pointer-coarse:after:-inset-y-px",
-                  b.trade.status === "open"
-                    ? "border border-dashed border-primary/60 bg-primary/10 text-primary"
-                    : (b.trade.pnl ?? 0) >= 0
-                      ? "bg-success/15 text-success"
-                      : "bg-destructive/15 text-destructive"
-                )}
-              >
-                <span className="truncate">
-                  {b.trade.symbol}
-                  {!isResultOnly(b.trade) && (b.trade.side === "long" ? " ↑" : " ↓")}
-                </span>
-                <Mono className="hidden shrink-0 @xl:inline">
-                  {b.trade.status === "open" ? "open" : formatCurrencyCompact(b.trade.pnl ?? 0)}
-                </Mono>
-              </button>
-            ))}
-            {hidden > 0 && (
-              <Text variant="small" as="span" style={{ gridColumn: "1 / 8", gridRow: lanes + 1 }} className="text-2xs">
-                +{hidden} more held this week
-              </Text>
-            )}
-          </div>
-        );
-      })}
+          );
+        })}
+      </div>
     </div>
   );
 }

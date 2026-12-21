@@ -1,7 +1,7 @@
 "use client";
 
 import { useMemo, useState, type ReactNode } from "react";
-import { Area, AreaChart, CartesianGrid, Legend, ReferenceLine, XAxis, YAxis } from "recharts";
+import { Area, AreaChart, CartesianGrid, ReferenceLine, XAxis, YAxis } from "recharts";
 import { ChartLine, SlidersHorizontal, X } from "lucide-react";
 
 import { Badge } from "@/components/ui/badge";
@@ -23,11 +23,13 @@ import {
 import { ChartContainer, ChartTooltip, ChartTooltipContent } from "@/components/ui/chart";
 import { useChartDraw } from "@/components/ui/chart-motion";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
+import { useDrawOnView } from "@/components/ui/use-draw-on-view";
 import { Eyebrow, Mono, Text } from "@/components/ui/typography";
 import { maskValue, maskedCurrency } from "@/components/ui/stat-card";
 import { DeltaChip } from "@/components/finance/delta-chip";
 import { formatCurrency, formatCurrencyCompact, formatSignedCurrency } from "@/lib/utils/format";
-import { formatMonthLong } from "@/lib/utils/date";
+import { formatMonthLong, formatProjectionMonth } from "@/lib/utils/date";
+import { yearMarkedTicks } from "@/lib/utils/year-ticks";
 import { buildMarginHistory, type MarginPoint } from "@/lib/finance/margin-history";
 import { cn } from "@/lib/utils";
 import { foldForSearch } from "@/lib/utils/text";
@@ -52,6 +54,29 @@ const CONFIG = {
 function shortMonth(month: string): string {
   const [y, mo] = month.split("-");
   return new Date(Number(y), Number(mo) - 1).toLocaleDateString("en-US", { month: "short" });
+}
+
+const CURSOR = { stroke: "var(--foreground)", strokeWidth: 1, strokeOpacity: 0.3 };
+const ACTIVE_DOT = { r: 4, strokeWidth: 2, fill: "var(--background)" };
+
+export type MarginBandPoint = MarginPoint & {
+  /** Owed to the line above it where Allocations clear it; flat on Owed elsewhere. */
+  ahead: [number, number];
+  /** Allocations up to Owed where they fall short; flat on Owed elsewhere. */
+  behind: [number, number];
+};
+
+/**
+ * The margin as two bands between the lines: what the money clears the
+ * promise by, and what it falls short by. Each is flat (zero height) where
+ * the other applies, so only one is ever drawn at a month.
+ */
+export function withMarginBands(points: MarginPoint[]): MarginBandPoint[] {
+  return points.map((p) => ({
+    ...p,
+    ahead: [p.liability, Math.max(p.deployed, p.liability)],
+    behind: [Math.min(p.deployed, p.liability), p.liability],
+  }));
 }
 
 /**
@@ -86,7 +111,8 @@ export function MarginChart({
   // rather than hiding inside the popover.
   const [range, setRange] = useState<RangeValue>("all");
   const months = range === "all" ? null : Number(range);
-  const draw = useChartDraw(2);
+  const { ref, waiting } = useDrawOnView();
+  const draw = useChartDraw(3, !waiting);
 
   const data = useMemo(() => {
     const keep = <T extends { investorId: string; methodId: string }>(rows: T[]) =>
@@ -107,8 +133,9 @@ export function MarginChart({
     // Trim AFTER building: the series has to be derived from every
     // contribution, or a window that starts mid-history would forget the units
     // bought before it and draw a position that never existed.
-    return months === null ? series : series.slice(-months);
+    return withMarginBands(months === null ? series : series.slice(-months));
   }, [input, investorIds, methodIds, months]);
+  const monthTick = yearMarkedTicks(shortMonth, (m) => formatProjectionMonth(new Date(`${m}-01T00:00:00Z`)));
 
   const filterCount = investorIds.length + methodIds.length;
   const filtered = filterCount > 0;
@@ -231,16 +258,16 @@ export function MarginChart({
       {data.length < 2 ? (
         noHistory
       ) : (
-      <ChartContainer config={CONFIG} className="h-64 w-full sm:h-80">
+      <ChartContainer ref={ref} waiting={waiting} config={CONFIG} className="h-64 w-full sm:h-80">
         <AreaChart accessibilityLayer data={data} margin={{ left: 0, right: 8, top: 8, bottom: 0 }}>
-          <CartesianGrid vertical={false} strokeOpacity={0.25} />
+          <CartesianGrid vertical={false} />
           <XAxis
             dataKey="month"
             tickLine={false}
             axisLine={false}
             tickMargin={8}
             minTickGap={24}
-            tickFormatter={shortMonth}
+            tickFormatter={monthTick}
           />
           <YAxis
             tickLine={false}
@@ -250,6 +277,7 @@ export function MarginChart({
           />
           <ReferenceLine y={0} stroke="var(--muted-foreground)" strokeOpacity={0.4} />
           <ChartTooltip
+            cursor={CURSOR}
             content={
               <ChartTooltipContent
                 formatter={(value, name, item) => (
@@ -283,32 +311,37 @@ export function MarginChart({
               />
             }
           />
-          <Legend
-            verticalAlign="top"
-            height={28}
-            iconType="plainline"
-            formatter={(v) => (
-              <span className="text-xs text-muted-foreground">
-                {CONFIG[v as keyof typeof CONFIG]?.label ?? v}
-              </span>
-            )}
-          />
+          {/* The gap itself, the only fill: green where the money clears the promise, red
+              where it falls short. Two stacked tints under the lines only muddied it. */}
+          {(["ahead", "behind"] as const).map((band) => (
+            <Area
+              key={band}
+              dataKey={band}
+              type="monotone"
+              stroke="none"
+              fill={band === "ahead" ? "var(--success)" : "var(--destructive)"}
+              fillOpacity={0.12}
+              tooltipType="none"
+              activeDot={false}
+              {...draw(2)}
+            />
+          ))}
           <Area
             dataKey="liability"
             type="monotone"
             stroke="var(--color-liability)"
-            fill="var(--color-liability)"
-            fillOpacity={0.06}
+            fill="none"
             strokeWidth={2}
+            activeDot={ACTIVE_DOT}
             {...draw(0)}
           />
           <Area
             dataKey="deployed"
             type="monotone"
             stroke="var(--color-deployed)"
-            fill="var(--color-deployed)"
-            fillOpacity={0.1}
+            fill="none"
             strokeWidth={2}
+            activeDot={ACTIVE_DOT}
             {...draw(1)}
           />
         </AreaChart>
@@ -316,10 +349,28 @@ export function MarginChart({
       )}
 
       <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
-        <Text variant="small">
-          Where Allocations sits below Owed, the promised return is being covered out
-          of pocket.
-        </Text>
+        <div className="flex flex-col gap-1">
+          {data.length >= 2 && (
+            <ul className="flex flex-wrap items-center gap-x-3 gap-y-1" aria-label="Legend">
+              {(Object.keys(CONFIG) as (keyof typeof CONFIG)[]).map((key) => (
+                <li key={key} className="flex items-center gap-1.5">
+                  <span
+                    aria-hidden
+                    className="inline-block h-0.5 w-3 rounded-full"
+                    style={{ background: CONFIG[key].color }}
+                  />
+                  <Text variant="small" as="span">
+                    {CONFIG[key].label}
+                  </Text>
+                </li>
+              ))}
+            </ul>
+          )}
+          <Text variant="small">
+            Where Allocations sits below Owed, the promised return is being covered out
+            of pocket.
+          </Text>
+        </div>
         {status}
       </div>
     </section>

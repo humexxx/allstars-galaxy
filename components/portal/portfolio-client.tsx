@@ -38,7 +38,6 @@ import { OwnerKpiGrid } from "@/components/portal/owner-kpi-grid";
 import { PageHeader } from "@/components/portal/page-header";
 
 import { StatCard, maskValue, statToneClass, maskedCurrency } from "@/components/ui/stat-card";
-import { Skeleton } from "@/components/ui/skeleton";
 import { Heading, Text } from "@/components/ui/typography";
 import {
   Tabs,
@@ -61,6 +60,7 @@ import { formatShortDay } from "@/lib/utils/date";
 import { AddTransactionDialog } from "@/components/portfolio/add-transaction-dialog";
 import { TransactionsTable } from "@/components/portfolio/transactions-table";
 import { InvestorSummaryTable } from "@/components/portfolio/investor-summary-table";
+import { MarginChartSkeleton, PerformanceChartSkeleton } from "@/components/portfolio/chart-skeletons";
 import { PriceFreshness } from "@/components/portfolio/price-freshness";
 import type { CashFlowPoint } from "@/components/portfolio/performance-series";
 import {
@@ -155,7 +155,7 @@ const MarginChart = dynamic(
     import("@/components/portal/margin-chart").then((mod) => mod.MarginChart),
   {
     ssr: false,
-    loading: () => <Skeleton className="h-80 w-full rounded-xl" />,
+    loading: () => <MarginChartSkeleton />,
   }
 );
 
@@ -179,7 +179,7 @@ const PerformanceChart = dynamic(
     ),
   {
     ssr: false,
-    loading: () => <Skeleton className="h-96 w-full rounded-xl" />,
+    loading: () => <PerformanceChartSkeleton />,
   }
 );
 

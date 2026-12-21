@@ -6,6 +6,9 @@ import {
   getAddresses,
   getDeliveryStore,
   getMenu,
+  getPastOrders,
+  getPoints,
+  getRewards,
   confirmCode,
   PapaJohnsError,
   OrderUnconfirmed,
@@ -383,5 +386,71 @@ describe("placeOrder", () => {
   it("says the order may have gone through when the post itself is lost", async () => {
     fetchMock.mockRejectedValueOnce(new Error("timeout"));
     await expect(placeOrder(API, REQUEST)).rejects.toBeInstanceOf(OrderUnconfirmed);
+  });
+});
+
+describe("getPoints", () => {
+  it("reads the total, and what is still being confirmed", async () => {
+    fetchMock.mockResolvedValueOnce(
+      answer(200, { total_points: 30, sailplay_information: { total_points: 30, unconfirmed_points: 12 } })
+    );
+    expect(await getPoints(API, SESSION)).toEqual({ total: 30, pending: 12 });
+    expect(lastUrl().pathname).toBe("/v1/users/me");
+  });
+
+  it("falls back to the loyalty record's total", async () => {
+    fetchMock.mockResolvedValueOnce(answer(200, { sailplay_information: { total_points: 7 } }));
+    expect(await getPoints(API, SESSION)).toEqual({ total: 7, pending: 0 });
+  });
+});
+
+describe("getRewards", () => {
+  it("keeps what each costs, the menu item it is and its photo, cheapest first, leaving hidden ones out", async () => {
+    fetchMock.mockResolvedValueOnce(
+      answer(200, [
+        {
+          id: 2,
+          name: "10 unidades",
+          category: "side",
+          points: 80,
+          menuable_id: 31,
+          menuable_type: "ComplementVariant",
+          pictures: [{ category: "main", url: "https://x/a.jpg", thumbnails: { small: "https://x/a-s.jpg" } }],
+        },
+        { id: 1, name: "Brownie 4 unidades", category: "dessert", points: 40, menuable_id: 9, menuable_type: "Complement", pictures: [] },
+        { id: 3, name: "Hidden", points: 10, product_hide: true },
+        { id: 4, name: "Free", points: 0 },
+      ])
+    );
+    expect(await getRewards(API, SESSION)).toEqual([
+      { id: 1, name: "Brownie 4 unidades", category: "dessert", item: { type: "Complement", id: 9 }, points: 40, image: null },
+      { id: 2, name: "10 unidades", category: "side", item: { type: "ComplementVariant", id: 31 }, points: 80, image: "https://x/a-s.jpg" },
+    ]);
+  });
+});
+
+describe("getPastOrders", () => {
+  it("reads the page of orders, newest first, with their items and totals", async () => {
+    fetchMock.mockResolvedValueOnce(
+      answer(200, {
+        page: [
+          { id: 1, created_at: "2026-11-01T20:00:00Z", total_price: 10880, state: "delivered", order_items: [{ name: "Pepperoni", quantity: 2 }] },
+          { id: 2, created_at: "2026-12-05T19:30:00Z", total: 7500, items: [{ menuable: { name: "Breadsticks" } }] },
+          { id: 3, created_at: "not a date" },
+        ],
+        total_count: 3,
+      })
+    );
+    const orders = await getPastOrders(API, SESSION);
+    expect(lastUrl().searchParams.get("page")).toBe("1");
+    expect(orders).toEqual([
+      { id: "2", createdAt: "2026-12-05T19:30:00.000Z", total: 7500, status: "", items: [{ name: "Breadsticks", quantity: 1 }] },
+      { id: "1", createdAt: "2026-11-01T20:00:00.000Z", total: 10880, status: "delivered", items: [{ name: "Pepperoni", quantity: 2 }] },
+    ]);
+  });
+
+  it("reads an empty history as none", async () => {
+    fetchMock.mockResolvedValueOnce(answer(200, { page: [], total_count: 0 }));
+    expect(await getPastOrders(API, SESSION)).toEqual([]);
   });
 });

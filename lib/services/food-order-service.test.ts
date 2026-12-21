@@ -31,6 +31,9 @@ vi.mock("@/db", () => ({
 vi.mock("@/lib/integrations/papajohns-client", async (actual) => ({
   OrderUnconfirmed: (await actual<typeof import("@/lib/integrations/papajohns-client")>()).OrderUnconfirmed,
   refreshSession: vi.fn(),
+  getPoints: vi.fn(),
+  getRewards: vi.fn(),
+  getPastOrders: vi.fn(),
   getMe: vi.fn(),
   getAddresses: vi.fn(),
   getDeliveryStore: vi.fn(),
@@ -46,7 +49,17 @@ import * as pj from "@/lib/integrations/papajohns-client";
 import { Refusal } from "@/lib/errors/refusal";
 import { openSecret, sealSecret } from "@/lib/integrations/secret-box";
 
-import { getFoodOrderSetup, placeFoodOrder, quoteFoodOrder, readSettings, saveFoodOrderSettings } from "./food-order-service";
+import {
+  getFoodOrderSetup,
+  getFoodPoints,
+  placeFoodOrder,
+  quoteFoodOrder,
+  readSettings,
+  removeFoodFavorite,
+  rewardName,
+  saveFoodFavorite,
+  saveFoodOrderSettings,
+} from "./food-order-service";
 
 const USER = "00000000-0000-4000-8000-000000000001";
 const KEY = "papa-johns-cr" as const;
@@ -108,10 +121,10 @@ afterEach(() => {
 
 describe("readSettings", () => {
   it("keeps valid lines and falls back to an empty cash order", () => {
-    expect(readSettings(null)).toEqual({ addressId: null, lines: [], payment: "cash" });
+    expect(readSettings(null)).toEqual({ addressId: null, lines: [], payment: "cash", favorites: [] });
     expect(
       readSettings({ addressId: 3, payment: "card", lines: [...LINES, { type: "Burger", id: 1, quantity: 1 }, { type: "Complement", id: 2, quantity: 0 }] })
-    ).toEqual({ addressId: 3, lines: LINES, payment: "card" });
+    ).toEqual({ addressId: 3, lines: LINES, payment: "card", favorites: [] });
   });
 });
 
@@ -121,7 +134,7 @@ describe("getFoodOrderSetup", () => {
     const setup = await getFoodOrderSetup(USER, KEY);
     expect(pj.refreshSession).toHaveBeenCalledWith("6qhatnjrkft514c5kl21mldt0s", "rt", "j@example.com");
     expect(pj.getMenu).toHaveBeenCalledWith("https://api.papajohns.cr", 14);
-    expect(setup.addresses).toEqual([{ id: 7, label: "Casa", textAddress: "Calle 1, Heredia" }]);
+    expect(setup.addresses).toEqual([{ id: 7, label: "Casa", textAddress: "Calle 1, Heredia", latitude: 9.99, longitude: -84.11 }]);
     expect(setup.store).toEqual({ name: "Heredia", open: true, waitMinutes: 30, cash: true, card: false });
   });
 
@@ -273,5 +286,87 @@ describe("placeFoodOrder", () => {
     vi.mocked(pj.getMe).mockResolvedValueOnce({ name: "Jason", email: "j@example.com", phone: "" });
     await expect(placeFoodOrder(USER, { key: KEY, expectedTotal: 10880 }, NOW)).rejects.toThrow(/phone/);
     expect(pj.placeOrder).not.toHaveBeenCalled();
+  });
+});
+
+describe("favourites", () => {
+  const FAV = { id: "f1", name: "Friday", lines: LINES };
+
+  it("keeps an order by name, newest first, and keeps the usual order as it was", async () => {
+    selects.push([row({ addressId: 7, lines: LINES, payment: "cash", favorites: [FAV] })]);
+    const favorites = await saveFoodFavorite(USER, { key: KEY, name: "Movie night", lines: LINES });
+    expect(favorites.map((f) => f.name)).toEqual(["Movie night", "Friday"]);
+    expect(updates.at(-1)).toMatchObject({ settings: { addressId: 7, lines: LINES, payment: "cash", favorites } });
+  });
+
+  it("replaces one of the same name rather than doubling it", async () => {
+    selects.push([row({ addressId: 7, lines: LINES, payment: "cash", favorites: [FAV] })]);
+    const favorites = await saveFoodFavorite(USER, { key: KEY, name: "friday", lines: LINES });
+    expect(favorites).toHaveLength(1);
+    expect(favorites[0].name).toBe("friday");
+  });
+
+  it("refuses past eight", async () => {
+    const many = Array.from({ length: 8 }, (_, i) => ({ id: `f${i}`, name: `F${i}`, lines: LINES }));
+    selects.push([row({ addressId: 7, lines: LINES, payment: "cash", favorites: many })]);
+    await expect(saveFoodFavorite(USER, { key: KEY, name: "Ninth", lines: LINES })).rejects.toBeInstanceOf(Refusal);
+  });
+
+  it("removes one, and changes nothing for one it does not have", async () => {
+    selects.push([row({ addressId: 7, lines: LINES, payment: "cash", favorites: [FAV] })]);
+    expect(await removeFoodFavorite(USER, { key: KEY, id: "f1" })).toEqual([]);
+    const written = updates.length;
+    selects.push([row({ addressId: 7, lines: LINES, payment: "cash", favorites: [FAV] })]);
+    expect(await removeFoodFavorite(USER, { key: KEY, id: "nope" })).toEqual([FAV]);
+    expect(updates.length).toBe(written);
+  });
+
+  it("survives a save of the usual order", async () => {
+    selects.push([row({ addressId: 7, lines: LINES, payment: "cash", favorites: [FAV] })]);
+    const settings = await saveFoodOrderSettings(USER, { key: KEY, addressId: 7, lines: LINES, payment: "card" });
+    expect(settings.favorites).toEqual([FAV]);
+  });
+
+  it("drops a favourite that no longer reads, when the settings are read", () => {
+    expect(readSettings({ favorites: [FAV, { id: 1 }, { id: "x", name: "y", lines: [] }] }).favorites).toEqual([FAV]);
+  });
+});
+
+describe("Papa Points", () => {
+  const reward = (id: number, points: number, over: Partial<pj.PapaJohnsReward> = {}): pj.PapaJohnsReward => ({
+    id,
+    name: `R${id}`,
+    category: "dessert",
+    item: null,
+    points,
+    image: null,
+    ...over,
+  });
+
+  it("shows the dearest reward already reached, then the next ones, three at most", async () => {
+    selects.push([row()]);
+    vi.mocked(pj.getPoints).mockResolvedValueOnce({ total: 50, pending: 5 });
+    vi.mocked(pj.getRewards).mockResolvedValueOnce([reward(1, 20), reward(2, 40), reward(3, 60), reward(4, 80), reward(5, 100)]);
+    const points = await getFoodPoints(USER, KEY);
+    expect(points.total).toBe(50);
+    expect(points.pending).toBe(5);
+    expect(points.rewards.map((r) => r.id)).toEqual([2, 3, 4]);
+  });
+
+  it("still shows the points when the rewards cannot be read", async () => {
+    selects.push([row()]);
+    vi.mocked(pj.getPoints).mockResolvedValueOnce({ total: 30, pending: 0 });
+    vi.mocked(pj.getRewards).mockRejectedValueOnce(new Error("down"));
+    expect(await getFoodPoints(USER, KEY)).toEqual({ total: 30, pending: 0, rewards: [] });
+  });
+
+  it("names a reward from the store's menu, else its own name, else its kind", () => {
+    const menu = [
+      { productId: 1, name: "Brownie", category: "dessert", options: [{ type: "ComplementVariant" as const, id: 9, label: "4 unidades", price: 1 }] },
+    ];
+    expect(rewardName(reward(1, 40, { name: "4 unidades", item: { type: "ComplementVariant", id: 9 } }), menu)).toBe("Brownie · 4 unidades");
+    expect(rewardName(reward(1, 40, { name: "Brownie 4 unidades" }), [])).toBe("Brownie 4 unidades");
+    expect(rewardName(reward(1, 40, { name: "10 unidades", category: "side" }), [])).toBe("A side · 10 unidades");
+    expect(rewardName(reward(1, 40, { name: "", category: "pizza" }), [])).toBe("A pizza");
   });
 });

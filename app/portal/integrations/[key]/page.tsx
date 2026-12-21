@@ -1,6 +1,6 @@
 import { Text } from "@/components/ui/typography";
 import { PhoneHeader } from "@/components/portal/phone-header";
-import { Suspense } from "react";
+import { cache, Suspense } from "react";
 import type { Metadata } from "next";
 import { notFound, redirect } from "next/navigation";
 
@@ -9,11 +9,15 @@ import { AddIntegrationButton } from "@/components/integrations/add-integration-
 import { BarbershopBooking } from "@/components/integrations/barbershop-booking";
 import { FoodOrder } from "@/components/integrations/food-order";
 import { BarbershopTabs } from "@/components/integrations/barbershop-tabs";
+import { IntegrationLogo } from "@/components/integrations/integration-logo";
+import { FoodPoints } from "@/components/integrations/food-points";
+import { MapCard } from "@/components/integrations/map-card";
+import { PastFoodOrders, PastFoodOrdersSkeleton } from "@/components/integrations/past-food-orders";
 import { ShopLocation } from "@/components/integrations/shop-location";
 import { ShopPicker } from "@/components/integrations/shop-picker";
 import { PastAppointments, PastAppointmentsSkeleton } from "@/components/integrations/past-appointments";
 import { UpcomingAppointments } from "@/components/integrations/upcoming-appointments";
-import { BookingCardSkeleton, FoodOrderCardSkeleton } from "@/components/integrations/integration-skeletons";
+import { BookingCardSkeleton, FoodOrderCardSkeleton, SideCardSkeleton } from "@/components/integrations/integration-skeletons";
 import { PageHeader } from "@/components/portal/page-header";
 import { PortalPageContainer } from "@/components/portal/page-container";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
@@ -32,10 +36,16 @@ import {
   getUserIntegration,
   listUserIntegrations,
 } from "@/lib/services/integrations-service";
-import { getFoodOrderSetup, ordersEnabled } from "@/lib/services/food-order-service";
+import { getFoodOrderSetup, getFoodPoints, getPastFoodOrders, ordersEnabled } from "@/lib/services/food-order-service";
 import { requireModulePage } from "@/lib/services/module-access-service";
 import { Refusal } from "@/lib/errors/refusal";
-import type { BookingServiceOption, FoodOrderSetup, PastAppointment } from "@/types/integrations";
+import type {
+  BookingServiceOption,
+  FoodOrderSetup,
+  FoodPoints as FoodPointsData,
+  PastAppointment,
+  PastFoodOrder,
+} from "@/types/integrations";
 
 type Params = { params: Promise<{ key: string }>; searchParams: Promise<{ shop?: string | string[] }> };
 
@@ -45,13 +55,30 @@ export async function generateMetadata({ params }: Params): Promise<Metadata> {
   return { title: name ? `${name} · Integrations` : "Integrations" };
 }
 
-function Header({ title, description }: { title: string; description: string }): React.ReactElement {
+function Header({
+  title,
+  description,
+  logo,
+}: {
+  title: string;
+  description: string;
+  logo?: IntegrationDefinition;
+}): React.ReactElement {
   return (
     <>
       <PhoneHeader back={{ href: "/portal/integrations", label: "Integrations" }} title={title} heading />
       <PageHeader
         className="max-md:hidden"
-        title={title}
+        title={
+          logo ? (
+            <span className="flex items-center gap-3">
+              <IntegrationLogo definition={logo} />
+              {title}
+            </span>
+          ) : (
+            title
+          )
+        }
         description={description}
         back={{ href: "/portal/integrations", label: "Integrations" }}
       />
@@ -99,7 +126,7 @@ export default async function IntegrationPage({ params, searchParams }: Params):
 
   return (
     <PortalPageContainer>
-      <Header title={group.name} description={group.description} />
+      <Header title={group.name} description={group.description} logo={def} />
       {!integration ? (
         <BarbershopTabs history={null} picker={picker} aside={location}>
           <EmptyState
@@ -150,7 +177,7 @@ async function SingleIntegration({
 }): Promise<React.ReactElement> {
   const key = def.key as IntegrationKey;
   const integration = await getUserIntegration(userId, key);
-  const header = <Header title={def.name} description={`${def.location} · ${def.description}`} />;
+  const header = <Header title={def.name} description={`${def.location} · ${def.description}`} logo={def} />;
 
   if (!integration) {
     return (
@@ -165,22 +192,105 @@ async function SingleIntegration({
     );
   }
 
+  // Read with the owner's own sign-in, so never for an admin looking at the account.
+  const live = integration.connected && !impersonating;
   return (
     <PortalPageContainer>
       {header}
-      <div className="grid grid-cols-1 gap-6 xl:grid-cols-3">
-        <div className="flex flex-col gap-6 xl:col-span-2">
-          <Suspense fallback={<FoodOrderCardSkeleton />}>
-            <FoodOrderPanel userId={userId} integrationKey={key} connected={integration.connected} impersonating={impersonating} />
-          </Suspense>
-        </div>
-        {/* Not connected yet: on a phone the sign-in comes before the form it unlocks. */}
-        <div className={integration.connected ? undefined : "max-xl:order-first"}>
-          <AccountConnection definition={def} integration={integration} />
-        </div>
-      </div>
+      <BarbershopTabs
+        main="order"
+        asideFirstOnPhone={!integration.connected}
+        aside={
+          <>
+            <AccountConnection definition={def} integration={integration} />
+            {live && (
+              <>
+                <Suspense fallback={<SideCardSkeleton />}>
+                  <FoodPointsPanel userId={userId} integrationKey={key} />
+                </Suspense>
+                <Suspense fallback={<SideCardSkeleton grow />}>
+                  <DeliveryMapPanel userId={userId} integrationKey={key} />
+                </Suspense>
+              </>
+            )}
+          </>
+        }
+        history={
+          live ? (
+            <Suspense fallback={<PastFoodOrdersSkeleton />}>
+              <PastFoodOrdersPanel userId={userId} integrationKey={key} />
+            </Suspense>
+          ) : null
+        }
+      >
+        <Suspense fallback={<FoodOrderCardSkeleton />}>
+          <FoodOrderPanel userId={userId} integrationKey={key} connected={integration.connected} impersonating={impersonating} />
+        </Suspense>
+      </BarbershopTabs>
     </PortalPageContainer>
   );
+}
+
+/**
+ * One read of the order setup per request: the order card and the delivery
+ * map both need it, and each read signs in and asks Papa John's three times.
+ */
+const foodOrderSetup = cache(getFoodOrderSetup);
+
+async function FoodPointsPanel({ userId, integrationKey }: { userId: string; integrationKey: IntegrationKey }): Promise<React.ReactElement> {
+  let points: FoodPointsData | null = null;
+  try {
+    // The store's menu names the rewards; without it they still show, by category.
+    const setup = await foodOrderSetup(userId, integrationKey).catch((): FoodOrderSetup | null => null);
+    points = await getFoodPoints(userId, integrationKey, setup?.menu);
+  } catch (err) {
+    if (!(err instanceof Refusal)) console.error("[integrations] papa points unavailable:", err);
+  }
+  return <FoodPoints points={points} />;
+}
+
+async function DeliveryMapPanel({
+  userId,
+  integrationKey,
+}: {
+  userId: string;
+  integrationKey: IntegrationKey;
+}): Promise<React.ReactElement | null> {
+  const setup = await foodOrderSetup(userId, integrationKey).catch((): FoodOrderSetup | null => null);
+  const address = setup?.addresses.find((a) => a.id === setup.settings.addressId) ?? setup?.addresses[0];
+  if (!setup || !address) return null;
+  const store = setup.store;
+  return (
+    <MapCard
+      title="Delivery"
+      description={
+        store
+          ? `From ${store.name}${store.waitMinutes ? `, about ${store.waitMinutes} min` : ""}`
+          : "No store delivers here right now"
+      }
+      query={`${address.latitude},${address.longitude}`}
+      address={address.textAddress}
+      label={`your delivery address, ${address.label}`}
+    />
+  );
+}
+
+async function PastFoodOrdersPanel({
+  userId,
+  integrationKey,
+}: {
+  userId: string;
+  integrationKey: IntegrationKey;
+}): Promise<React.ReactElement> {
+  let orders: PastFoodOrder[] | null = null;
+  let problem: string | undefined;
+  try {
+    orders = await getPastFoodOrders(userId, integrationKey);
+  } catch (err) {
+    if (err instanceof Refusal) problem = err.message;
+    else console.error("[integrations] papa john's orders unavailable:", err);
+  }
+  return <PastFoodOrders orders={orders} problem={problem} />;
 }
 
 async function FoodOrderPanel({
@@ -215,7 +325,7 @@ async function FoodOrderPanel({
   let setup: FoodOrderSetup | null = null;
   let problem = "Papa John's is unreachable right now. Try again in a few minutes.";
   try {
-    setup = await getFoodOrderSetup(userId, integrationKey);
+    setup = await foodOrderSetup(userId, integrationKey);
   } catch (err) {
     if (err instanceof Refusal) problem = err.message;
     else console.error("[integrations] papa john's unavailable:", err);

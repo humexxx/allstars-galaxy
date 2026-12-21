@@ -1,16 +1,22 @@
 "use client";
 
-import { CalendarPlus, History } from "lucide-react";
+import { CalendarPlus, History, Pizza, type LucideIcon } from "lucide-react";
 
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { cn } from "@/lib/utils";
 
+const MAIN: Record<"book" | "order", { label: string; icon: LucideIcon }> = {
+  book: { label: "Book", icon: CalendarPlus },
+  order: { label: "Order", icon: Pizza },
+};
+
 /**
- * The barbershop page: a toolbar (which shop, and Book or History), then the
- * chosen tab beside the side column (the account, the shop's location). The
- * toolbar sits above both columns, so the side column lines up with the first
- * card and not with the tabs. Without history (not connected, or an admin
- * looking) there is only booking, so no tabs.
+ * An integration's page: a toolbar (which shop, and the main tab or History),
+ * then the chosen tab beside the side column (the account, a map, points).
+ * The toolbar sits above both columns, so the side column lines up with the
+ * first card and not with the tabs; the side column stretches to the left
+ * one's height and its last card fills the rest. Without history (not
+ * connected, or an admin looking) there is only the main view, so no tabs.
  */
 export function BarbershopTabs({
   children,
@@ -18,6 +24,7 @@ export function BarbershopTabs({
   picker,
   aside,
   asideFirstOnPhone = false,
+  main = "book",
 }: {
   children: React.ReactNode;
   history: React.ReactNode | null;
@@ -25,14 +32,17 @@ export function BarbershopTabs({
   aside: React.ReactNode;
   /** Not connected yet: on a phone the sign-in comes before the form it unlocks. */
   asideFirstOnPhone?: boolean;
+  /** What the main tab does: book an appointment, or order. */
+  main?: "book" | "order";
 }): React.ReactElement {
+  const { label, icon: Icon } = MAIN[main];
   const side = <div className={cn("flex min-w-0 flex-col gap-6", asideFirstOnPhone && "max-xl:order-first")}>{aside}</div>;
   if (!history) {
     return (
       <div className="flex flex-col gap-6">
         {picker}
         <div className="grid grid-cols-1 gap-6 xl:grid-cols-3">
-          <div className="flex min-w-0 flex-col gap-6 xl:col-span-2">{children}</div>
+          <div className="flex min-w-0 flex-col gap-6 xl:col-span-2 *:last:flex-1">{children}</div>
           {side}
         </div>
       </div>
@@ -44,8 +54,8 @@ export function BarbershopTabs({
         {picker}
         <TabsList>
           <TabsTrigger value="book">
-            <CalendarPlus data-icon="inline-start" />
-            Book
+            <Icon data-icon="inline-start" />
+            {label}
           </TabsTrigger>
           <TabsTrigger value="history">
             <History data-icon="inline-start" />
@@ -54,8 +64,9 @@ export function BarbershopTabs({
         </TabsList>
       </div>
       <div className="grid grid-cols-1 gap-6 xl:grid-cols-3">
-        <div className="min-w-0 xl:col-span-2">
-          <TabsContent value="book" className="flex flex-col gap-6">
+        {/* Both columns stretch to the row; each one's last card takes the rest, so their bottoms meet. */}
+        <div className="flex min-w-0 flex-col xl:col-span-2">
+          <TabsContent value="book" className="flex flex-1 flex-col gap-6 *:last:flex-1">
             {children}
           </TabsContent>
           {/* Mounted while hidden: the shop's record streams in behind the Book tab, ready when opened. */}

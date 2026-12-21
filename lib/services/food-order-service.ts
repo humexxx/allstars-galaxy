@@ -1,5 +1,7 @@
 import "server-only";
 
+import { randomUUID } from "node:crypto";
+
 import { and, eq, isNull, lt, or } from "drizzle-orm";
 
 import { db } from "@/db";
@@ -9,12 +11,22 @@ import * as papajohns from "@/lib/integrations/papajohns-client";
 import type { IntegrationKey } from "@/lib/integrations/catalog";
 import { definition, openCredentials, readStoredSignIn } from "@/lib/services/integrations-service";
 import { sealSecret } from "@/lib/integrations/secret-box";
-import type { FoodOrderSettingsData, PlaceFoodOrderData, QuoteFoodOrderData } from "@/schemas/integrations";
+import {
+  MAX_FOOD_FAVORITES,
+  type FoodOrderSettingsData,
+  type PlaceFoodOrderData,
+  type QuoteFoodOrderData,
+  type RemoveFoodFavoriteData,
+  type SaveFoodFavoriteData,
+} from "@/schemas/integrations";
 import type {
+  FoodFavorite,
   FoodOrderConfirmation,
   FoodOrderQuote,
   FoodOrderSettings,
   FoodOrderSetup,
+  FoodPoints,
+  PastFoodOrder,
 } from "@/types/integrations";
 
 /**
@@ -32,7 +44,7 @@ export const ORDER_COOLDOWN_MS = 2 * 60_000;
 
 type PapaJohnsProvider = Extract<ReturnType<typeof definition>["provider"], { kind: "papajohns-order" }>;
 
-const EMPTY: FoodOrderSettings = { addressId: null, lines: [], payment: "cash" };
+const EMPTY: FoodOrderSettings = { addressId: null, lines: [], payment: "cash", favorites: [] };
 
 function provider(key: IntegrationKey): PapaJohnsProvider {
   const p = definition(key).provider;
@@ -62,7 +74,30 @@ export function readSettings(raw: unknown): FoodOrderSettings {
     addressId: typeof r.addressId === "number" ? r.addressId : null,
     lines,
     payment: r.payment === "card" ? "card" : "cash",
+    favorites: readFavorites((raw as { favorites?: unknown }).favorites),
   };
+}
+
+const isLine = (l: unknown): l is FoodOrderSettings["lines"][number] => {
+  const x = l as FoodOrderSettings["lines"][number] | null;
+  return (
+    !!x &&
+    ["PizzaVariant", "ComplementVariant", "Complement"].includes(x.type) &&
+    Number.isInteger(x.id) &&
+    Number.isInteger(x.quantity) &&
+    x.quantity > 0
+  );
+};
+
+function readFavorites(raw: unknown): FoodFavorite[] {
+  if (!Array.isArray(raw)) return [];
+  return raw.flatMap((f): FoodFavorite[] => {
+    if (!f || typeof f !== "object") return [];
+    const { id, name, lines } = f as Record<string, unknown>;
+    if (typeof id !== "string" || typeof name !== "string" || !Array.isArray(lines)) return [];
+    const kept = lines.filter(isLine);
+    return kept.length ? [{ id, name, lines: kept }] : [];
+  });
 }
 
 async function signIn(userId: string, key: IntegrationKey): Promise<{
@@ -105,7 +140,7 @@ export async function getFoodOrderSetup(userId: string, key: IntegrationKey): Pr
   const store = address ? await papajohns.getDeliveryStore(p.apiBase, address) : null;
   const menu = store ? await papajohns.getMenu(p.apiBase, store.id) : [];
   return {
-    addresses: addresses.map(({ id, label, textAddress }) => ({ id, label, textAddress })),
+    addresses: addresses.map(({ id, label, textAddress, latitude, longitude }) => ({ id, label, textAddress, latitude, longitude })),
     settings: { ...settings, addressId: address?.id ?? null },
     store: store
       ? {
@@ -123,7 +158,13 @@ export async function getFoodOrderSetup(userId: string, key: IntegrationKey): Pr
 export async function saveFoodOrderSettings(userId: string, data: FoodOrderSettingsData): Promise<FoodOrderSettings> {
   provider(data.key);
   const { row } = await openCredentials(userId, data.key);
-  const settings: FoodOrderSettings = { addressId: data.addressId, lines: data.lines, payment: data.payment };
+  // The favourites ride along in the same jsonb: a save of the usual order keeps them.
+  const settings: FoodOrderSettings = {
+    addressId: data.addressId,
+    lines: data.lines,
+    payment: data.payment,
+    favorites: readSettings(row.settings).favorites,
+  };
   await db.update(userIntegrations).set({ settings, updatedAt: new Date() }).where(eq(userIntegrations.id, row.id));
   return settings;
 }
@@ -140,7 +181,7 @@ type Prepared = {
 };
 
 /** Prices the saved order, or `order` in its place when it is changed for this time only. */
-async function prepare(userId: string, key: IntegrationKey, order?: FoodOrderSettings): Promise<Prepared> {
+async function prepare(userId: string, key: IntegrationKey, order?: Omit<FoodOrderSettings, "favorites">): Promise<Prepared> {
   const signedIn = await signIn(userId, key);
   const { p, rowId, lastOrderedAt, session } = signedIn;
   const settings = order ?? signedIn.settings;
@@ -245,4 +286,95 @@ export async function placeFoodOrder(
   }
 
   return { orderId: placed.orderId, total: placed.total ?? prepared.cart.total, address: prepared.address.textAddress };
+}
+
+/**
+ * Keeps an order by name, newest first. A favourite with the same name is
+ * replaced rather than doubled; past MAX_FOOD_FAVORITES the account removes
+ * one first. Read and written in one statement's worth of jsonb.
+ */
+export async function saveFoodFavorite(userId: string, data: SaveFoodFavoriteData): Promise<FoodFavorite[]> {
+  provider(data.key);
+  const { row } = await openCredentials(userId, data.key);
+  const settings = readSettings(row.settings);
+  const others = settings.favorites.filter((f) => f.name.toLocaleLowerCase() !== data.name.toLocaleLowerCase());
+  if (others.length >= MAX_FOOD_FAVORITES) {
+    throw new Refusal(`You keep ${MAX_FOOD_FAVORITES} favourites at most. Remove one first`);
+  }
+  const favorites = [{ id: randomUUID(), name: data.name, lines: data.lines }, ...others];
+  await db
+    .update(userIntegrations)
+    .set({ settings: { ...settings, favorites }, updatedAt: new Date() })
+    .where(eq(userIntegrations.id, row.id));
+  return favorites;
+}
+
+export async function removeFoodFavorite(userId: string, data: RemoveFoodFavoriteData): Promise<FoodFavorite[]> {
+  provider(data.key);
+  const { row } = await openCredentials(userId, data.key);
+  const settings = readSettings(row.settings);
+  const favorites = settings.favorites.filter((f) => f.id !== data.id);
+  if (favorites.length !== settings.favorites.length) {
+    await db
+      .update(userIntegrations)
+      .set({ settings: { ...settings, favorites }, updatedAt: new Date() })
+      .where(eq(userIntegrations.id, row.id));
+  }
+  return favorites;
+}
+
+const CATEGORY_NAME: Record<string, string> = { pizza: "A pizza", side: "A side", dessert: "A dessert", drink: "A drink" };
+
+/**
+ * What a reward is, in words: its menu item's product and option from the
+ * store's menu ("Brownie · 4 unidades"), else its own name when it is one
+ * ("Brownie 4 unidades"), else its category with whatever name it has.
+ */
+export function rewardName(reward: papajohns.PapaJohnsReward, menu: FoodOrderSetup["menu"]): string {
+  if (reward.item) {
+    for (const product of menu) {
+      const option = product.options.find((o) => o.type === reward.item?.type && o.id === reward.item.id);
+      if (option) return option.label ? `${product.name} · ${option.label}` : product.name;
+    }
+  }
+  const named = reward.name && !/^\d/.test(reward.name);
+  if (named) return reward.name;
+  const kind = CATEGORY_NAME[reward.category] ?? "A reward";
+  return reward.name ? `${kind} · ${reward.name}` : kind;
+}
+
+/** How many rewards the points card names: the ones just reached and the next ones. */
+const REWARDS_SHOWN = 3;
+
+/**
+ * The account's Papa Points and the rewards around them: the dearest ones it
+ * can already have, then the next it is saving for, at most three.
+ */
+export async function getFoodPoints(
+  userId: string,
+  key: IntegrationKey,
+  menu: FoodOrderSetup["menu"] = []
+): Promise<FoodPoints> {
+  const { p, session } = await signIn(userId, key);
+  const [points, rewards] = await Promise.all([
+    papajohns.getPoints(p.apiBase, session),
+    papajohns.getRewards(p.apiBase, session).catch((): papajohns.PapaJohnsReward[] => []),
+  ]);
+  const reached = rewards.filter((r) => r.points <= points.total);
+  const ahead = rewards.filter((r) => r.points > points.total);
+  const shown = [...reached.slice(-1), ...ahead].slice(0, REWARDS_SHOWN);
+  return {
+    total: points.total,
+    pending: points.pending,
+    rewards: shown.map((r) => ({ id: r.id, name: rewardName(r, menu), points: r.points, image: r.image })),
+  };
+}
+
+/** What the history tab lists at most: the first page of the account's orders. */
+const ORDERS_SHOWN = 20;
+
+/** The account's past orders at Papa John's, newest first, from its own record; nothing is stored. */
+export async function getPastFoodOrders(userId: string, key: IntegrationKey): Promise<PastFoodOrder[]> {
+  const { p, session } = await signIn(userId, key);
+  return (await papajohns.getPastOrders(p.apiBase, session)).slice(0, ORDERS_SHOWN);
 }

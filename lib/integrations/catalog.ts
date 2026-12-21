@@ -66,6 +66,12 @@ export type IntegrationDefinition = {
   /** The group it is listed under, when it is one shop among others of its kind. */
   group?: IntegrationGroupKey;
   place?: IntegrationPlace;
+  /**
+   * The business's own logo, from its own site. `mono` marks a black mark on a
+   * transparent background, inverted in dark mode so it does not vanish;
+   * `wide` a word mark, shown on a wider tile.
+   */
+  logo?: { src: string; mono?: boolean; wide?: boolean };
 };
 
 export const INTEGRATIONS = [
@@ -84,6 +90,11 @@ export const INTEGRATIONS = [
       timezoneOffset: 360,
     },
     group: "barbershop",
+    logo: {
+      src: "https://irp.cdn-website.com/960115d0/dms3rep/multi/962422938d18-Logo___Negro_Transparente___copia.png",
+      mono: true,
+      wide: true,
+    },
     place: {
       address: "50 m north of Supermercado Vindi, San Joaquín de Flores, Heredia",
       plusCode: "2R5X+G76 San Joaquín de Flores, Heredia, Costa Rica",
@@ -98,6 +109,7 @@ export const INTEGRATIONS = [
     category: "Food",
     website: "https://www.papajohns.cr",
     accountLabel: "Papa John's account",
+    logo: { src: "https://www.papajohns.cr/icons/apple-touch-icon.png" },
     provider: {
       kind: "papajohns-order",
       apiBase: "https://api.papajohns.cr",

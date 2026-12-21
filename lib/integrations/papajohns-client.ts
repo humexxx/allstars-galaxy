@@ -13,6 +13,9 @@ import { Refusal } from "@/lib/errors/refusal";
  *   Cognito InitiateAuth REFRESH_TOKEN_AUTH           a new IdToken, no code
  *   GET  /v1/users/me                                 name, email, phone   (Bearer IdToken)
  *   GET  /v1/addresses                                the account's saved addresses
+ *   GET  /v1/users/me                                 its Papa Points (`total_points`)
+ *   GET  /v1/loyalties                                the rewards points buy
+ *   GET  /v1/orders?page=1                            its past orders (`page` is the list)
  *   GET  /v1/stores/delivery?latitude&longitude&…     the store that delivers there
  *   GET  /v1/prices?store_id&dispatch_method          the store's menu, with prices
  *   POST /v1/shopping_carts/prices                    a cart priced: subtotal, delivery, total
@@ -270,6 +273,103 @@ function toAddress(a: Raw): PapaJohnsAddress | null {
     apartmentDetails: str(a.apartment_details) || str(nested.apartment_details),
     dispatchNote: str(a.dispatch_note) || str(nested.dispatch_note),
   };
+}
+
+/** The account's Papa Points, as the site shows them: the total, and what is still being confirmed. */
+export type PapaJohnsPoints = { total: number; pending: number };
+
+export async function getPoints(apiBase: string, session: PapaJohnsSession): Promise<PapaJohnsPoints> {
+  const raw = ok(await call(`${base(apiBase)}/v1/users/me`, { headers: authed(session) }), "account");
+  const u = obj(obj(raw)?.user) ?? obj(raw) ?? {};
+  const sailplay = obj(u.sailplay_information) ?? {};
+  return { total: num(u.total_points) || num(sailplay.total_points), pending: num(sailplay.unconfirmed_points) };
+}
+
+/**
+ * A reward bought with points: what it costs, its photo, and the menu item it
+ * is (`item`), since a variant's own name is only its size ("4 unidades") and a
+ * pizza's is empty.
+ */
+export type PapaJohnsReward = {
+  id: number;
+  name: string;
+  category: string;
+  item: { type: string; id: number } | null;
+  points: number;
+  image: string | null;
+};
+
+/** The rewards on offer, cheapest first; the site lists them under "Papa Points". */
+export async function getRewards(apiBase: string, session: PapaJohnsSession): Promise<PapaJohnsReward[]> {
+  const raw = ok(await call(`${base(apiBase)}/v1/loyalties`, { headers: authed(session) }), "rewards");
+  return list(Array.isArray(raw) ? raw : obj(raw)?.loyalties)
+    .flatMap((r): PapaJohnsReward[] => {
+      const id = num(r.id);
+      const points = num(r.points);
+      if (!id || !points || r.product_hide === true) return [];
+      const pictures = list(r.pictures);
+      const picture = pictures.find((p) => str(p.category) === "main") ?? pictures[0];
+      const thumbnails = obj(picture?.thumbnails);
+      const image = str(thumbnails?.small) || str(picture?.url) || null;
+      const itemId = num(r.menuable_id);
+      const itemType = str(r.menuable_type);
+      return [
+        {
+          id,
+          name: str(r.name).trim(),
+          category: str(r.category),
+          item: itemId && itemType ? { type: itemType, id: itemId } : null,
+          points,
+          image,
+        },
+      ];
+    })
+    .sort((a, b) => a.points - b.points);
+}
+
+/** One order the account placed, wherever it placed it: date, total, and what it held. */
+export type PapaJohnsPastOrder = {
+  id: string;
+  /** ISO instant the order was made. */
+  createdAt: string;
+  total: number | null;
+  status: string;
+  items: { name: string; quantity: number }[];
+};
+
+function itemName(i: Raw): string {
+  const nested = obj(i.menuable) ?? obj(i.product) ?? obj(i.variant) ?? {};
+  return (str(i.name) || str(i.product_name) || str(nested.name) || str(obj(nested.product)?.name)).trim();
+}
+
+/**
+ * The account's past orders, newest first, as its "Mis pedidos" pages them
+ * (`page` is the list). The site reads each order's date, total and items;
+ * those are read the same way, under the names the API has used for them.
+ */
+export async function getPastOrders(apiBase: string, session: PapaJohnsSession, page = 1): Promise<PapaJohnsPastOrder[]> {
+  const raw = ok(await call(`${base(apiBase)}/v1/orders?page=${page}`, { headers: authed(session) }), "orders");
+  const rows = Array.isArray(raw) ? list(raw) : list(obj(raw)?.page ?? obj(raw)?.orders ?? obj(raw)?.data);
+  return rows
+    .flatMap((o): PapaJohnsPastOrder[] => {
+      const createdAt = str(o.created_at) || str(o.createdAt);
+      if (!createdAt || Number.isNaN(Date.parse(createdAt))) return [];
+      const lines = list(o.order_items ?? o.items ?? obj(o.shopping_cart)?.items ?? o.shopping_cart_items);
+      const total = num(o.total_price) || num(o.total) || num(o.totalPrice);
+      return [
+        {
+          id: str(o.id) || createdAt,
+          createdAt: new Date(createdAt).toISOString(),
+          total: total || null,
+          status: str(o.state) || str(o.status),
+          items: lines.flatMap((i) => {
+            const name = itemName(i);
+            return name ? [{ name, quantity: num(i.quantity) || 1 }] : [];
+          }),
+        },
+      ];
+    })
+    .sort((a, b) => b.createdAt.localeCompare(a.createdAt));
 }
 
 export async function getAddresses(apiBase: string, session: PapaJohnsSession): Promise<PapaJohnsAddress[]> {

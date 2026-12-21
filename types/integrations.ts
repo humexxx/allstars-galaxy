@@ -85,14 +85,35 @@ export type FoodOrderLine = {
   quantity: number;
 };
 
-/** What the Papa John's integration remembers: the usual order and where it goes. */
+/** An order kept by name, to order again in one step or make the usual one. */
+export type FoodFavorite = { id: string; name: string; lines: FoodOrderLine[] };
+
+/** What the Papa John's integration remembers: the usual order, where it goes, the favourites. */
 export type FoodOrderSettings = {
   addressId: number | null;
   lines: FoodOrderLine[];
   payment: "cash" | "card";
+  favorites: FoodFavorite[];
 };
 
-export type FoodOrderAddress = { id: number; label: string; textAddress: string };
+/** A delivery address; its coordinates place it on the map. */
+export type FoodOrderAddress = { id: number; label: string; textAddress: string; latitude: number; longitude: number };
+
+/** The account's Papa Points and the rewards nearest to them, cheapest first. */
+export type FoodPoints = {
+  total: number;
+  pending: number;
+  rewards: { id: number; name: string; points: number; image: string | null }[];
+};
+
+/** A past order at Papa John's, wherever it was placed. */
+export type PastFoodOrder = {
+  id: string;
+  createdAt: string;
+  total: number | null;
+  status: string;
+  items: { name: string; quantity: number }[];
+};
 
 export type FoodMenuOption = { type: FoodOrderLine["type"]; id: number; label: string; price: number };
 

@@ -344,7 +344,15 @@ export function FoodOrder({ integrationKey, setup, ordersEnabled }: Props): Reac
                   ))}
                 </SelectContent>
               </Select>
-              <FieldDescription>Your addresses on papajohns.cr. Add one there to see it here.</FieldDescription>
+              <FieldDescription>
+                    Your addresses on papajohns.cr.{" "}
+                    <a href={PROFILE_URL} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 underline underline-offset-2">
+                      Add another there
+                      <ExternalLink className="size-3" aria-hidden="true" />
+                      <span className="sr-only">(opens in a new tab)</span>
+                    </a>
+                    , then come back: it shows here.
+                  </FieldDescription>
             </Field>
             <FieldSet>
               <FieldLegend variant="label">Pay</FieldLegend>

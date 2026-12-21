@@ -3,10 +3,11 @@
 import { useMemo, useState, useTransition } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { ArrowRight, CalendarCheck, Lightbulb, Pizza, Plus, Scissors, Search, X } from "lucide-react";
+import { ArrowRight, CalendarCheck, Lightbulb, Plus, Search, X } from "lucide-react";
 
 import { SuggestIntegrationDialog } from "@/components/integrations/suggest-integration-dialog";
 import { appointmentWhen } from "@/components/integrations/upcoming-appointments";
+import { IntegrationLogo } from "@/components/integrations/integration-logo";
 import { useReaderTimeZone } from "@/components/reader-time-zone";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -214,13 +215,7 @@ function IntegrationCard({
       <Card className="w-full">
         <CardHeader>
           <div className="flex items-center gap-3">
-            <div className="flex size-10 shrink-0 items-center justify-center rounded-lg bg-muted" aria-hidden="true">
-              {food ? (
-                <Pizza className="size-5 text-muted-foreground" />
-              ) : (
-                <Scissors className="size-5 text-muted-foreground" />
-              )}
-            </div>
+            <IntegrationLogo definition={definition} size="sm" />
             <div className="flex min-w-0 flex-col gap-0.5">
               <CardTitle className="truncate">
                 {integration ? (

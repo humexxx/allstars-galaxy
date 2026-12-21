@@ -1,11 +1,11 @@
 import Link from "next/link";
-import { ArrowRight, CalendarClock } from "lucide-react";
+import { ArrowRight } from "lucide-react";
 
 import { IntegrationLogo } from "@/components/integrations/integration-logo";
 import { Button } from "@/components/ui/button";
-import { Refusal } from "@/lib/errors/refusal";
-import { Card, CardAction, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Card, CardAction, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Text } from "@/components/ui/typography";
+import { Refusal } from "@/lib/errors/refusal";
 import { formatSlotHour, prettyBarberName, prettyServiceName } from "@/lib/integrations/format";
 import { getIntegrationDefinition, type IntegrationDefinition } from "@/lib/integrations/catalog";
 import { getActiveFoodOrder } from "@/lib/services/food-order-service";
@@ -25,111 +25,101 @@ const STEPS: { stage: FoodOrderStage; label: string }[] = [
   { stage: "on-the-way", label: "On its way" },
 ];
 
-/**
- * What the integrations have coming: the next haircut booked from here, and a
- * Papa John's order still under way. Drawn only when there is one of them;
- * the order is read live with the owner's sign-in, so not while an admin looks.
- */
-export async function DashboardIntegrationsCard({
-  userId,
-  impersonating,
+/** A dashboard card for one integration's one thing coming: its logo, what it is, and the way to it. */
+function ComingUpCard({
+  href,
+  definition,
+  title,
+  description,
+  children,
 }: {
-  userId: string;
-  impersonating: boolean;
-}): Promise<React.ReactElement | null> {
-  const added = await listUserIntegrations(userId);
-  const haircut = added
-    .filter((i) => i.connected && i.upcoming.length > 0)
-    .map((i) => ({ def: getIntegrationDefinition(i.key), next: i.upcoming[0] }))
-    .find((h): h is { def: IntegrationDefinition; next: UpcomingAppointment } => !!h.def && h.def.provider.kind === "bewe-booking");
-
-  const pizza = added.find((i) => i.connected && getIntegrationDefinition(i.key)?.provider.kind === "papajohns-order");
-  const order =
-    pizza && !impersonating
-      ? await getActiveFoodOrder(userId, pizza.key).catch((err: unknown) => {
-          // An expired sign-in is the owner's to renew on the integration's page, not a failure to log.
-          if (!(err instanceof Refusal)) console.error("[dashboard] papa john's active order unavailable:", err);
-          return null;
-        })
-      : null;
-  const pizzaDef = pizza ? getIntegrationDefinition(pizza.key) : null;
-
-  if (!haircut && !(order && pizzaDef)) return null;
-  const timeZone = await getRequestTimeZone();
-
+  href: string;
+  definition: IntegrationDefinition;
+  title: string;
+  description: string;
+  children: React.ReactNode;
+}): React.ReactElement {
   return (
-    <Card className="col-span-full">
+    <Card>
       <CardHeader>
-        <CardTitle as="h2" className="flex items-center gap-2">
-          <CalendarClock className="size-5" />
-          Coming up
-        </CardTitle>
+        <div className="flex items-center gap-3">
+          <IntegrationLogo definition={definition} size="sm" />
+          <div className="flex min-w-0 flex-col gap-0.5">
+            <CardTitle as="h2">{title}</CardTitle>
+            <CardDescription>{description}</CardDescription>
+          </div>
+        </div>
         <CardAction>
           <Button asChild variant="outline" size="sm">
-            <Link href={PAGE} aria-label="Open Integrations">
+            <Link href={href} aria-label={`Open ${definition.name}`}>
               Open
               <ArrowRight data-icon="inline-end" />
             </Link>
           </Button>
         </CardAction>
       </CardHeader>
-      <CardContent className="@container">
-        <ul className="grid gap-3 @xl:grid-cols-2">
-          {order && pizzaDef && (
-            <li>
-              <ComingUp href={`${PAGE}/${pizzaDef.key}`} definition={pizzaDef} title="Your pizza">
-                <OrderSteps order={order} />
-                <Text variant="small">
-                  Ordered at {formatTime(order.createdAt, timeZone ?? undefined)}
-                  {order.delayed ? " · the kitchen is running late" : ""}
-                </Text>
-              </ComingUp>
-            </li>
-          )}
-          {haircut && (
-            <li>
-              <ComingUp href={`${PAGE}/${haircut.def.group ?? haircut.def.key}`} definition={haircut.def} title="Your haircut">
-                <Text as="span" weight="medium">
-                  {formatWeekdayDay(haircut.next.day)} at {formatSlotHour(haircut.next.hour)}
-                </Text>
-                <Text variant="small">
-                  {prettyServiceName(haircut.next.serviceName)}
-                  {haircut.next.employeeName ? ` with ${prettyBarberName(haircut.next.employeeName)}` : ""} · {haircut.def.name}
-                </Text>
-              </ComingUp>
-            </li>
-          )}
-        </ul>
-      </CardContent>
+      <CardContent className="mt-auto flex flex-col gap-2">{children}</CardContent>
     </Card>
   );
 }
 
-function ComingUp({
-  href,
-  definition,
-  title,
-  children,
-}: {
-  href: string;
-  definition: IntegrationDefinition;
-  title: string;
-  children: React.ReactNode;
-}): React.ReactElement {
+/**
+ * The next haircut booked from here, as its own card: drawn only when there
+ * is one. Read from what the app stored at booking, so it costs no call.
+ */
+export async function DashboardHaircutCard({ userId }: { userId: string }): Promise<React.ReactElement | null> {
+  const added = await listUserIntegrations(userId);
+  const haircut = added
+    .filter((i) => i.connected && i.upcoming.length > 0)
+    .map((i) => ({ def: getIntegrationDefinition(i.key), next: i.upcoming[0] }))
+    .find((h): h is { def: IntegrationDefinition; next: UpcomingAppointment } => !!h.def && h.def.provider.kind === "bewe-booking");
+  if (!haircut) return null;
+  const { def, next } = haircut;
   return (
-    <Link
-      href={href}
-      className="group flex h-full items-center gap-3 rounded-xl p-3 ring-1 ring-border transition-colors outline-none hover:bg-muted/40 hover:ring-foreground/25 focus-visible:ring-2 focus-visible:ring-ring"
-    >
-      <IntegrationLogo definition={definition} size="sm" />
-      <div className="flex min-w-0 flex-1 flex-col gap-1">
-        <Text as="span" variant="small">
-          {title}
-        </Text>
-        {children}
-      </div>
-      <ArrowRight className="size-4 shrink-0 text-muted-foreground transition-transform group-hover:translate-x-0.5" aria-hidden="true" />
-    </Link>
+    <ComingUpCard href={`${PAGE}/${def.group ?? def.key}`} definition={def} title="Your haircut" description={def.name}>
+      <Text as="span" weight="medium">
+        {formatWeekdayDay(next.day)} at {formatSlotHour(next.hour)}
+      </Text>
+      <Text variant="small">
+        {prettyServiceName(next.serviceName)}
+        {next.employeeName ? ` with ${prettyBarberName(next.employeeName)}` : ""}
+      </Text>
+    </ComingUpCard>
+  );
+}
+
+/**
+ * A Papa John's order still under way, as its own card: drawn only while
+ * there is one. Read live with the owner's sign-in, so not while an admin
+ * looks at the account.
+ */
+export async function DashboardPizzaCard({
+  userId,
+  impersonating,
+}: {
+  userId: string;
+  impersonating: boolean;
+}): Promise<React.ReactElement | null> {
+  if (impersonating) return null;
+  const added = await listUserIntegrations(userId);
+  const pizza = added.find((i) => i.connected && getIntegrationDefinition(i.key)?.provider.kind === "papajohns-order");
+  const def = pizza ? getIntegrationDefinition(pizza.key) : null;
+  if (!pizza || !def) return null;
+  const order = await getActiveFoodOrder(userId, pizza.key).catch((err: unknown) => {
+    // An expired sign-in is the owner's to renew on the integration's page, not a failure to log.
+    if (!(err instanceof Refusal)) console.error("[dashboard] papa john's active order unavailable:", err);
+    return null;
+  });
+  if (!order) return null;
+  const timeZone = await getRequestTimeZone();
+  return (
+    <ComingUpCard href={`${PAGE}/${def.key}`} definition={def} title="Your pizza" description={def.name}>
+      <OrderSteps order={order} />
+      <Text variant="small">
+        Ordered at {formatTime(order.createdAt, timeZone ?? undefined)}
+        {order.delayed ? " · the kitchen is running late" : ""}
+      </Text>
+    </ComingUpCard>
   );
 }
 

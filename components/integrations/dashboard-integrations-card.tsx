@@ -3,6 +3,7 @@ import { ArrowRight, CalendarClock } from "lucide-react";
 
 import { IntegrationLogo } from "@/components/integrations/integration-logo";
 import { Button } from "@/components/ui/button";
+import { Refusal } from "@/lib/errors/refusal";
 import { Card, CardAction, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Text } from "@/components/ui/typography";
 import { formatSlotHour, prettyBarberName, prettyServiceName } from "@/lib/integrations/format";
@@ -46,7 +47,8 @@ export async function DashboardIntegrationsCard({
   const order =
     pizza && !impersonating
       ? await getActiveFoodOrder(userId, pizza.key).catch((err: unknown) => {
-          console.error("[dashboard] papa john's active order unavailable:", err);
+          // An expired sign-in is the owner's to renew on the integration's page, not a failure to log.
+          if (!(err instanceof Refusal)) console.error("[dashboard] papa john's active order unavailable:", err);
           return null;
         })
       : null;

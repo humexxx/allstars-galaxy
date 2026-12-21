@@ -295,8 +295,9 @@ export function AccountConnection({
           </div>
         </CardFooter>
       ) : (
-        // Connected: three equal actions in one row, the destructive one last.
-        <CardFooter className="grid grid-cols-3 gap-2">
+        // Connected: three actions sharing one row, the destructive one last. They wrap rather
+        // than squeeze: a third of a narrow card is too small for "Disconnect" and its icon.
+        <CardFooter className="flex flex-wrap gap-2 *:min-w-fit *:flex-1">
           <Button variant="outline" size="sm" onClick={() => setEditing(true)} aria-label="Change account">
             <ArrowLeftRight data-icon="inline-start" />
             Change

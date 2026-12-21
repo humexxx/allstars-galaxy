@@ -25,7 +25,7 @@ export function FoodPoints({ points }: { points: Points | null }): React.ReactEl
         ) : (
           <>
             <div className="flex items-baseline gap-2">
-              <Mono className="text-3xl font-medium tabular-nums">{N.format(points.total)}</Mono>
+              <Mono className="text-lg font-medium tabular-nums sm:text-xl lg:text-2xl">{N.format(points.total)}</Mono>
               <Text as="span" variant="muted">
                 points
               </Text>

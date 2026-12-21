@@ -36,7 +36,9 @@ export function BarbershopTabs({
   main?: "book" | "order";
 }): React.ReactElement {
   const { label, icon: Icon } = MAIN[main];
-  const side = <div className={cn("flex min-w-0 flex-col gap-6", asideFirstOnPhone && "max-xl:order-first")}>{aside}</div>;
+  const side = (
+    <div className={cn("flex min-w-0 flex-col gap-6 *:last:flex-1", asideFirstOnPhone && "max-xl:order-first")}>{aside}</div>
+  );
   if (!history) {
     return (
       <div className="flex flex-col gap-6">
@@ -70,7 +72,7 @@ export function BarbershopTabs({
             {children}
           </TabsContent>
           {/* Mounted while hidden: the shop's record streams in behind the Book tab, ready when opened. */}
-          <TabsContent value="history" forceMount className="data-[state=inactive]:hidden">
+          <TabsContent value="history" forceMount className="flex-1 flex-col *:flex-1 data-[state=active]:flex data-[state=inactive]:hidden">
             {history}
           </TabsContent>
         </div>

@@ -9,11 +9,8 @@ import { EmptyState } from "@/components/ui/empty-state";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Eyebrow, Mono, Text } from "@/components/ui/typography";
 import { formatColones } from "@/lib/integrations/format";
-import { formatDay, formatTime } from "@/lib/utils/date";
+import { formatDay, formatMonthLong, formatTime } from "@/lib/utils/date";
 import type { PastFoodOrder } from "@/types/integrations";
-
-const MONTH = (timeZone: string): Intl.DateTimeFormat =>
-  new Intl.DateTimeFormat("en-US", { month: "long", year: "numeric", timeZone });
 
 /** What an order held: "2 × Pepperoni, Breadsticks". */
 function itemsLine(order: PastFoodOrder): string {
@@ -41,9 +38,8 @@ export function PastFoodOrders({ orders, problem }: { orders: PastFoodOrder[] | 
       />
     );
   }
-  const month = MONTH(timeZone ?? "America/Costa_Rica");
   const groups = orders.reduce<{ label: string; items: PastFoodOrder[] }[]>((acc, order) => {
-    const label = month.format(new Date(order.createdAt));
+    const label = formatMonthLong(order.createdAt, timeZone);
     const last = acc.at(-1);
     if (last?.label === label) last.items.push(order);
     else acc.push({ label, items: [order] });

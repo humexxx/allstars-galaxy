@@ -2,7 +2,7 @@
 
 import { ThumbBar } from "@/components/portal/thumb-bar";
 import { PlaceMap } from "@/components/integrations/place-map";
-import { useState, useTransition } from "react";
+import { useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { ExternalLink, MapPinPlus, Minus, PackageCheck, Pencil, Pizza, Plus, RefreshCw, Shuffle, Star, Trash2 } from "lucide-react";
 
@@ -89,6 +89,7 @@ export function FoodOrder({ integrationKey, setup, ordersEnabled }: Props): Reac
   const [quote, setQuote] = useState<{ quote: FoodOrderQuote; once: FoodOrderSettings | null } | null>(null);
   const [placed, setPlaced] = useState<FoodOrderConfirmation | null>(null);
   const [favorites, setFavorites] = useState<FoodFavorite[]>(setup.settings.favorites);
+  const orderCard = useRef<HTMLDivElement>(null);
   const [saving, startSaving] = useTransition();
   const [quoting, startQuoting] = useTransition();
   const [placing, startPlacing] = useTransition();
@@ -203,7 +204,7 @@ export function FoodOrder({ integrationKey, setup, ordersEnabled }: Props): Reac
 
   return (
     <div className="flex flex-col gap-6 *:last:flex-1">
-    <Card>
+    <Card ref={orderCard}>
       <CardHeader>
         <CardTitle>
           {mode === "once" ? "Change it for this order" : mode === "edit" ? "Set up your usual order" : "Your usual order"}
@@ -534,6 +535,14 @@ export function FoodOrder({ integrationKey, setup, ordersEnabled }: Props): Reac
       onMakeUsual={(lines) => {
         setDraft({ ...saved, lines });
         setMode("edit");
+        // The editor opens in the card above; on a phone that is off screen, so take the reader there.
+        requestAnimationFrame(() => {
+          const card = orderCard.current;
+          if (!card) return;
+          const smooth = !window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+          card.scrollIntoView({ behavior: smooth ? "smooth" : "auto", block: "start" });
+          card.querySelector<HTMLElement>("button, [tabindex]:not([tabindex='-1'])")?.focus({ preventScroll: true });
+        });
       }}
       busy={quoting || saving || placing}
     />

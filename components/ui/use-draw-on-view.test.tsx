@@ -16,9 +16,22 @@ function stubObserver(): void {
       constructor(callback: Callback) {
         observed = callback;
       }
-      observe(): void {}
+      observe(): void {
+        observed_targets += 1;
+      }
       disconnect = disconnect;
     }
+  );
+}
+
+let observed_targets = 0;
+
+function Late({ show }: { show: boolean }): React.ReactElement {
+  const { ref, waiting } = useDrawOnView();
+  return (
+    <div data-testid="late" data-waiting={String(waiting)}>
+      {show && <div ref={ref} />}
+    </div>
   );
 }
 
@@ -29,6 +42,7 @@ function Probe(): React.ReactElement {
 
 afterEach(() => {
   observed = null;
+  observed_targets = 0;
   disconnect.mockClear();
   vi.unstubAllGlobals();
 });
@@ -47,6 +61,20 @@ describe("useDrawOnView", () => {
     act(() => observed!([{ isIntersecting: true }]));
     expect(screen.getByTestId("probe")).toHaveAttribute("data-waiting", "false");
     expect(disconnect).toHaveBeenCalled();
+  });
+});
+
+describe("useDrawOnView, an element that mounts later", () => {
+  it("starts watching the element when it appears, as a chart does once its data arrives", () => {
+    stubObserver();
+    const { rerender } = render(<Late show={false} />);
+    expect(observed_targets).toBe(0);
+    rerender(<Late show />);
+    expect(observed_targets).toBe(1);
+    act(() => observed!([{ isIntersecting: false }]));
+    expect(screen.getByTestId("late")).toHaveAttribute("data-waiting", "true");
+    act(() => observed!([{ isIntersecting: true }]));
+    expect(screen.getByTestId("late")).toHaveAttribute("data-waiting", "false");
   });
 });
 

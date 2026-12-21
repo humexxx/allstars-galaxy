@@ -1,6 +1,6 @@
 import "server-only";
 
-import { and, count, desc, eq, gte } from "drizzle-orm";
+import { and, count, desc, eq, gte, sql } from "drizzle-orm";
 
 import { db } from "@/db";
 import { integrationRequests, users } from "@/db/schema";
@@ -30,18 +30,23 @@ export async function createIntegrationRequest(
   now: Date = new Date()
 ): Promise<IntegrationRequest> {
   const since = new Date(now.getTime() - DAY_MS);
-  const [recent] = await db
-    .select({ total: count() })
-    .from(integrationRequests)
-    .where(and(eq(integrationRequests.userId, userId), gte(integrationRequests.createdAt, since)));
-  if ((recent?.total ?? 0) >= DAILY_SUGGESTION_LIMIT) {
-    throw new Refusal(`You already sent ${DAILY_SUGGESTION_LIMIT} suggestions today. Try again tomorrow.`);
-  }
-
-  const [row] = await db
-    .insert(integrationRequests)
-    .values({ userId, name: data.name, purpose: data.purpose, url: data.url })
-    .returning();
+  // The count and the insert under one per-account lock: parallel calls each read the same
+  // count otherwise, and all of them got in.
+  const row = await db.transaction(async (tx) => {
+    await tx.execute(sql`select pg_advisory_xact_lock(hashtext(${`integration-requests:${userId}`}))`);
+    const [recent] = await tx
+      .select({ total: count() })
+      .from(integrationRequests)
+      .where(and(eq(integrationRequests.userId, userId), gte(integrationRequests.createdAt, since)));
+    if ((recent?.total ?? 0) >= DAILY_SUGGESTION_LIMIT) {
+      throw new Refusal(`You already sent ${DAILY_SUGGESTION_LIMIT} suggestions today. Try again tomorrow.`);
+    }
+    const [inserted] = await tx
+      .insert(integrationRequests)
+      .values({ userId, name: data.name, purpose: data.purpose, url: data.url })
+      .returning();
+    return inserted;
+  });
   return toRequest(row);
 }
 

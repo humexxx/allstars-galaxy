@@ -42,6 +42,7 @@ const WEEKDAY_DAY_YEAR = new Intl.DateTimeFormat("en-US", {
 });
 const MONTH = new Intl.DateTimeFormat("en-US", { month: "short", year: "numeric" });
 const MONTH_LONG = new Intl.DateTimeFormat("en-US", { month: "long", year: "numeric" });
+const WEEKDAY = new Intl.DateTimeFormat("en-US", { weekday: "short" });
 const DATE_TIME = new Intl.DateTimeFormat("en-US", {
   month: "short",
   day: "numeric",
@@ -159,9 +160,14 @@ export function formatProjectionMonth(date: Date): string {
   return `${UTC_MONTH.format(date)} ’${String(date.getUTCFullYear()).slice(-2)}`;
 }
 
-/** "September 2026" */
-export function formatMonthLong(value: DateInput): string {
-  return MONTH_LONG.format(toDay(value));
+/** "September 2026". An instant, so a client component passes the reader's zone. */
+export function formatMonthLong(value: DateInput, timeZone?: string): string {
+  return formatIn(MONTH_LONG, value, timeZone);
+}
+
+/** "Thu" */
+export function formatWeekday(value: DateInput): string {
+  return WEEKDAY.format(toDay(value));
 }
 
 /** "Sep 3, 2026, 4:05 PM" */

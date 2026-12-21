@@ -1,6 +1,7 @@
 import "server-only";
 
 import { randomUUID } from "node:crypto";
+import { cache } from "react";
 
 import { and, eq, isNull, lt, or } from "drizzle-orm";
 
@@ -102,7 +103,14 @@ function readFavorites(raw: unknown): FoodFavorite[] {
   });
 }
 
-async function signIn(userId: string, key: IntegrationKey): Promise<{
+/**
+ * Opens the stored sign-in and renews it into a session, once per request:
+ * a page reads its order, points and history in parallel, and three renewals
+ * of one refresh token at once would race a pool that rotates its tokens.
+ */
+const signIn = cache(signInOnce);
+
+async function signInOnce(userId: string, key: IntegrationKey): Promise<{
   p: PapaJohnsProvider;
   rowId: string;
   lastOrderedAt: Date | null;
@@ -161,14 +169,36 @@ export async function saveFoodOrderSettings(userId: string, data: FoodOrderSetti
   provider(data.key);
   const { row } = await openCredentials(userId, data.key);
   // The favourites ride along in the same jsonb: a save of the usual order keeps them.
-  const settings: FoodOrderSettings = {
+  return changeSettings(row.id, (current) => ({
     addressId: data.addressId,
     lines: data.lines,
     payment: data.payment,
-    favorites: readSettings(row.settings).favorites,
-  };
-  await db.update(userIntegrations).set({ settings, updatedAt: new Date() }).where(eq(userIntegrations.id, row.id));
-  return settings;
+    favorites: current.favorites,
+  }));
+}
+
+/**
+ * Changes the row's settings under a row lock: read, change, write, in one
+ * transaction. Two saves at once (two tabs, two devices) otherwise both read
+ * the same jsonb and the second write drops the first's change. `change`
+ * returning null writes nothing.
+ */
+async function changeSettings(
+  rowId: string,
+  change: (current: FoodOrderSettings) => FoodOrderSettings | null
+): Promise<FoodOrderSettings> {
+  return db.transaction(async (tx) => {
+    const [locked] = await tx
+      .select({ settings: userIntegrations.settings })
+      .from(userIntegrations)
+      .where(eq(userIntegrations.id, rowId))
+      .for("update");
+    const current = readSettings(locked?.settings);
+    const next = change(current);
+    if (!next) return current;
+    await tx.update(userIntegrations).set({ settings: next, updatedAt: new Date() }).where(eq(userIntegrations.id, rowId));
+    return next;
+  });
 }
 
 type Prepared = {
@@ -291,38 +321,32 @@ export async function placeFoodOrder(
 }
 
 /**
+/**
  * Keeps an order by name, newest first. A favourite with the same name is
  * replaced rather than doubled; past MAX_FOOD_FAVORITES the account removes
- * one first. Read and written in one statement's worth of jsonb.
+ * one first.
  */
 export async function saveFoodFavorite(userId: string, data: SaveFoodFavoriteData): Promise<FoodFavorite[]> {
   provider(data.key);
   const { row } = await openCredentials(userId, data.key);
-  const settings = readSettings(row.settings);
-  const others = settings.favorites.filter((f) => f.name.toLocaleLowerCase() !== data.name.toLocaleLowerCase());
-  if (others.length >= MAX_FOOD_FAVORITES) {
-    throw new Refusal(`You keep ${MAX_FOOD_FAVORITES} favourites at most. Remove one first`);
-  }
-  const favorites = [{ id: randomUUID(), name: data.name, lines: data.lines }, ...others];
-  await db
-    .update(userIntegrations)
-    .set({ settings: { ...settings, favorites }, updatedAt: new Date() })
-    .where(eq(userIntegrations.id, row.id));
-  return favorites;
+  const saved = await changeSettings(row.id, (current) => {
+    const others = current.favorites.filter((f) => f.name.toLocaleLowerCase() !== data.name.toLocaleLowerCase());
+    if (others.length >= MAX_FOOD_FAVORITES) {
+      throw new Refusal(`You keep ${MAX_FOOD_FAVORITES} favourites at most. Remove one first`);
+    }
+    return { ...current, favorites: [{ id: randomUUID(), name: data.name, lines: data.lines }, ...others] };
+  });
+  return saved.favorites;
 }
 
 export async function removeFoodFavorite(userId: string, data: RemoveFoodFavoriteData): Promise<FoodFavorite[]> {
   provider(data.key);
   const { row } = await openCredentials(userId, data.key);
-  const settings = readSettings(row.settings);
-  const favorites = settings.favorites.filter((f) => f.id !== data.id);
-  if (favorites.length !== settings.favorites.length) {
-    await db
-      .update(userIntegrations)
-      .set({ settings: { ...settings, favorites }, updatedAt: new Date() })
-      .where(eq(userIntegrations.id, row.id));
-  }
-  return favorites;
+  const saved = await changeSettings(row.id, (current) => {
+    const favorites = current.favorites.filter((f) => f.id !== data.id);
+    return favorites.length === current.favorites.length ? null : { ...current, favorites };
+  });
+  return saved.favorites;
 }
 
 const CATEGORY_NAME: Record<string, string> = { pizza: "A pizza", side: "A side", dessert: "A dessert", drink: "A drink" };

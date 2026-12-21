@@ -27,6 +27,11 @@ vi.mock("@/db", () => ({
     select: vi.fn(() => chain(results.shift() ?? [])),
     insert: vi.fn(() => chain(results.shift() ?? [])),
     update: vi.fn(() => chain(results.shift() ?? [])),
+    execute: vi.fn(async () => []),
+    transaction: vi.fn(async (cb: (tx: unknown) => Promise<unknown>) => {
+      const { db } = await import("@/db");
+      return cb(db);
+    }),
   },
 }));
 
@@ -116,5 +121,14 @@ describe("setIntegrationRequestStatus", () => {
   it("returns null when no row has that id", async () => {
     results.push([]);
     expect(await setIntegrationRequestStatus({ id: "r9", status: "done" })).toBeNull();
+  });
+});
+
+describe("the daily guard under parallel calls", () => {
+  it("counts and inserts inside one transaction that first takes the account's lock", async () => {
+    results.push([{ total: 0 }], [{ id: "r1", userId: "u1", name: "Uber Eats", purpose: null, url: null, status: "new", createdAt: new Date(), updatedAt: new Date() }]);
+    await createIntegrationRequest("u1", { name: "Uber Eats" } as never);
+    expect(db.transaction).toHaveBeenCalledTimes(1);
+    expect(db.execute).toHaveBeenCalledTimes(1);
   });
 });

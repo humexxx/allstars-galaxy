@@ -11,7 +11,7 @@ import { EmptyState } from "@/components/ui/empty-state";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Eyebrow, Mono, Text } from "@/components/ui/typography";
 import { formatSlotHour, prettyBarberName, prettyServiceName } from "@/lib/integrations/format";
-import { formatMonthLong } from "@/lib/utils/date";
+import { formatMonthLong, formatWeekday, formatWeekdayDayYear } from "@/lib/utils/date";
 import { cn } from "@/lib/utils";
 import type { PastAppointment } from "@/types/integrations";
 
@@ -24,7 +24,6 @@ const CANCELLED: Record<NonNullable<PastAppointment["cancelled"]>, string> = {
   "by-shop": "Cancelled by the shop",
 };
 
-const WEEKDAY = new Intl.DateTimeFormat("en-US", { weekday: "short", timeZone: "UTC" });
 const DAY_MS = 86_400_000;
 
 const dayNumber = (day: string): number => Date.UTC(+day.slice(0, 4), +day.slice(5, 7) - 1, +day.slice(8, 10)) / DAY_MS;
@@ -145,7 +144,7 @@ export function PastAppointments({ appointments, today, problem }: Props): React
                         aria-hidden="true"
                       >
                         <Text as="span" variant="small" className="leading-none uppercase">
-                          {WEEKDAY.format(new Date(`${appointment.day}T00:00:00Z`))}
+                          {formatWeekday(appointment.day)}
                         </Text>
                         <Mono className={cn("text-lg leading-tight", appointment.cancelled && "line-through")}>
                           {Number(appointment.day.slice(8, 10))}
@@ -156,7 +155,7 @@ export function PastAppointments({ appointments, today, problem }: Props): React
                           {appointment.services.map(prettyServiceName).join(", ") || "Appointment"}
                         </Text>
                         <Text as="span" variant="muted">
-                          <span className="sr-only">{formatMonthLong(appointment.day)} {Number(appointment.day.slice(8, 10))}, </span>
+                          <span className="sr-only">{formatWeekdayDayYear(appointment.day)}, </span>
                           {formatSlotHour(appointment.hour)}
                           {barber ? ` · ${barber}` : ""}
                         </Text>

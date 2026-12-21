@@ -7,7 +7,7 @@ let claims: unknown[] = [{ id: "row-1" }];
 
 function chain(rows: unknown[]) {
   const c: Record<string, unknown> = {};
-  for (const m of ["from", "orderBy"]) c[m] = vi.fn(() => c);
+  for (const m of ["from", "orderBy", "for"]) c[m] = vi.fn(() => c);
   c.where = vi.fn((w: unknown) => {
     wheres.push(w);
     return c;
@@ -25,6 +25,10 @@ vi.mock("@/db", () => ({
   db: {
     select: vi.fn(() => chain(selects.shift() ?? [])),
     update: vi.fn(() => chain([])),
+    transaction: vi.fn(async (cb: (tx: unknown) => Promise<unknown>) => {
+      const { db } = await import("@/db");
+      return cb(db);
+    }),
   },
 }));
 
@@ -46,6 +50,7 @@ vi.mock("@/lib/integrations/papajohns-client", async (actual) => ({
 import { PgDialect } from "drizzle-orm/pg-core";
 import type { SQL } from "drizzle-orm";
 
+import { db } from "@/db";
 import * as pj from "@/lib/integrations/papajohns-client";
 import { Refusal } from "@/lib/errors/refusal";
 import { openSecret, sealSecret } from "@/lib/integrations/secret-box";
@@ -294,8 +299,18 @@ describe("placeFoodOrder", () => {
 describe("favourites", () => {
   const FAV = { id: "f1", name: "Friday", lines: LINES };
 
+  it("changes the settings from the row it locked, not from the one it read earlier", async () => {
+    // Read at sign-in: no favourites. Locked a moment later: another tab has kept one.
+    selects.push([row({ addressId: 7, lines: LINES, payment: "cash", favorites: [] })]);
+    selects.push([{ settings: { addressId: 7, lines: LINES, payment: "cash", favorites: [FAV] } }]);
+    const favorites = await saveFoodFavorite(USER, { key: KEY, name: "Movie night", lines: LINES });
+    expect(favorites.map((f) => f.name)).toEqual(["Movie night", "Friday"]);
+    expect(db.transaction).toHaveBeenCalled();
+  });
+
   it("keeps an order by name, newest first, and keeps the usual order as it was", async () => {
     selects.push([row({ addressId: 7, lines: LINES, payment: "cash", favorites: [FAV] })]);
+    selects.push([{ settings: { addressId: 7, lines: LINES, payment: "cash", favorites: [FAV] } }]);
     const favorites = await saveFoodFavorite(USER, { key: KEY, name: "Movie night", lines: LINES });
     expect(favorites.map((f) => f.name)).toEqual(["Movie night", "Friday"]);
     expect(updates.at(-1)).toMatchObject({ settings: { addressId: 7, lines: LINES, payment: "cash", favorites } });
@@ -303,6 +318,7 @@ describe("favourites", () => {
 
   it("replaces one of the same name rather than doubling it", async () => {
     selects.push([row({ addressId: 7, lines: LINES, payment: "cash", favorites: [FAV] })]);
+    selects.push([{ settings: { addressId: 7, lines: LINES, payment: "cash", favorites: [FAV] } }]);
     const favorites = await saveFoodFavorite(USER, { key: KEY, name: "friday", lines: LINES });
     expect(favorites).toHaveLength(1);
     expect(favorites[0].name).toBe("friday");
@@ -311,20 +327,24 @@ describe("favourites", () => {
   it("refuses past eight", async () => {
     const many = Array.from({ length: 8 }, (_, i) => ({ id: `f${i}`, name: `F${i}`, lines: LINES }));
     selects.push([row({ addressId: 7, lines: LINES, payment: "cash", favorites: many })]);
+    selects.push([{ settings: { addressId: 7, lines: LINES, payment: "cash", favorites: many } }]);
     await expect(saveFoodFavorite(USER, { key: KEY, name: "Ninth", lines: LINES })).rejects.toBeInstanceOf(Refusal);
   });
 
   it("removes one, and changes nothing for one it does not have", async () => {
     selects.push([row({ addressId: 7, lines: LINES, payment: "cash", favorites: [FAV] })]);
+    selects.push([{ settings: { addressId: 7, lines: LINES, payment: "cash", favorites: [FAV] } }]);
     expect(await removeFoodFavorite(USER, { key: KEY, id: "f1" })).toEqual([]);
     const written = updates.length;
     selects.push([row({ addressId: 7, lines: LINES, payment: "cash", favorites: [FAV] })]);
+    selects.push([{ settings: { addressId: 7, lines: LINES, payment: "cash", favorites: [FAV] } }]);
     expect(await removeFoodFavorite(USER, { key: KEY, id: "nope" })).toEqual([FAV]);
     expect(updates.length).toBe(written);
   });
 
   it("survives a save of the usual order", async () => {
     selects.push([row({ addressId: 7, lines: LINES, payment: "cash", favorites: [FAV] })]);
+    selects.push([{ settings: { addressId: 7, lines: LINES, payment: "cash", favorites: [FAV] } }]);
     const settings = await saveFoodOrderSettings(USER, { key: KEY, addressId: 7, lines: LINES, payment: "card" });
     expect(settings.favorites).toEqual([FAV]);
   });

@@ -149,9 +149,10 @@ export function IntegrationsCatalog({
           }
           action={
             filter !== "added" && suggestions ? (
-              <Button variant="outline" size="sm" onClick={() => setSuggesting({ name: query })}>
+              <Button variant="outline" size="sm" className="max-w-full" onClick={() => setSuggesting({ name: query })}>
                 <Lightbulb data-icon="inline-start" />
-                Suggest “{query.trim()}”
+                {/* A long search must not push the button past its card. */}
+                <span className="min-w-0 truncate">Suggest “{query.trim()}”</span>
               </Button>
             ) : undefined
           }

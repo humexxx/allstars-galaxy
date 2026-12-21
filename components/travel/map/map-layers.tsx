@@ -4,7 +4,7 @@ import type { AreaState } from "@/lib/travel/map";
 import type { MapShape } from "@/lib/travel/map-geometry";
 import { cn } from "@/lib/utils";
 
-import { areaCount, STATE_FILL, STATE_LABEL } from "./map-style";
+import { areaCount, fillTransition, STATE_FILL, STATE_LABEL } from "./map-style";
 
 export type AreaKind = "country" | "region";
 
@@ -77,7 +77,7 @@ export const CountryLayer = memo(function CountryLayer({
               },
             })}
             className={cn(
-              "cursor-pointer stroke-card outline-none transition-[fill,opacity] duration-500 focus-visible:stroke-ring motion-reduce:transition-none",
+              "cursor-pointer stroke-card outline-none transition-[fill,opacity] ease-emphasized focus-visible:stroke-ring motion-reduce:transition-none",
               area?.pending ? PENDING_FILL[area.pending] : area ? STATE_FILL[area.state] : "fill-muted-foreground/25",
               // Its regions are drawn over it; the rest of the world steps back.
               shape.id === focus && split
@@ -86,6 +86,7 @@ export const CountryLayer = memo(function CountryLayer({
                   ? "opacity-30 hover:opacity-50"
                   : "hover:opacity-80"
             )}
+            style={fillTransition(area?.state, shape.centre[0])}
             onPointerMove={(event) => onRest("country", shape.id, event)}
             onClick={() => onOpen(shape.id)}
           />
@@ -94,6 +95,9 @@ export const CountryLayer = memo(function CountryLayer({
     </>
   );
 });
+
+/** The regions land once the zoom into their country has mostly settled. */
+const REGIONS_AT = { "--chart-at": "200ms" } as React.CSSProperties;
 
 /** The opened country's states or provinces, faded in over it. */
 export const RegionLayer = memo(function RegionLayer({
@@ -106,7 +110,7 @@ export const RegionLayer = memo(function RegionLayer({
   areas: Readonly<Record<string, AreaInfo>>;
 }): React.ReactElement {
   return (
-    <>
+    <g className="chart-fade" style={REGIONS_AT}>
       {shapes.map((shape) => {
         const area = areas[shape.id];
         return (
@@ -125,13 +129,13 @@ export const RegionLayer = memo(function RegionLayer({
               onBlur: () => onFocusShape("region", null),
             })}
             className={cn(
-              "animate-in stroke-card outline-none duration-700 fade-in-0 hover:opacity-80 focus-visible:stroke-ring motion-reduce:animate-none",
+              "stroke-card outline-none hover:opacity-80 focus-visible:stroke-ring",
               area?.pending ? PENDING_FILL[area.pending] : area ? STATE_FILL[area.state] : "fill-muted-foreground/35"
             )}
             onPointerMove={(event) => onRest("region", shape.id, event)}
           />
         );
       })}
-    </>
+    </g>
   );
 });

@@ -2,7 +2,7 @@
 import { fireEvent, render, screen, within } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 
-import { TripPayments, type PaymentsTraveller } from "./trip-payments";
+import { rowBeat, TripPayments, type PaymentsTraveller } from "./trip-payments";
 import type { TripContribution } from "@/types/travel";
 
 vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh: vi.fn() }) }));
@@ -92,6 +92,40 @@ describe("who has paid what", () => {
     expect(row).toHaveAttribute("aria-pressed", "true");
     fireEvent.click(row);
     expect(onSelect).toHaveBeenCalledWith(null);
+  });
+});
+
+describe("the meters' arrival", () => {
+  it("grows each traveller's bar a beat after the total and the row above, then together past six", () => {
+    expect(rowBeat(0)).toEqual({ "--chart-at": "120ms" });
+    expect(rowBeat(1)).toEqual({ "--chart-at": "240ms" });
+    expect(rowBeat(5)).toEqual(rowBeat(9));
+  });
+
+  it("fills a settled traveller's bar in the colour of their tick", () => {
+    const { container } = render(
+      <TripPayments
+        tripId="t1"
+        currency="USD"
+        travellers={TRAVELLERS}
+        contributions={[...CONTRIBUTIONS, paid({ id: "c3", memberId: "b", amount: "2000.00" })]}
+        selected={null}
+      />
+    );
+    const fills = [...container.querySelectorAll("[data-slot=progress-indicator]")];
+    // The total first, then Jason (short), then Bruno (square).
+    expect(fills).toHaveLength(3);
+    expect(fills[1]).toHaveClass("bg-primary");
+    expect(fills[2]).toHaveClass("bg-success");
+    expect(fills[2]).not.toHaveClass("bg-primary");
+  });
+
+  it("measures the total against the high estimate, tinting the stretch above the low one", () => {
+    renderCard(null);
+    const bar = screen.getByRole("progressbar", { name: "Paid so far" });
+    // $800 of $4,600 ~ $5,000: the track runs to $5,000, the low estimate at 92%.
+    expect(bar.style.backgroundImage).toContain("transparent 92%");
+    expect(bar.querySelector<HTMLElement>("[data-slot=progress-indicator]")!.style.transform).toBe("translateX(-84%)");
   });
 });
 

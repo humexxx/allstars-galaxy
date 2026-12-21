@@ -12,7 +12,7 @@ import { TripHandOver } from "@/components/travel/assistant/trip-hand-over"
 export default function TripDetailLoading() {
   return (
     <TripHandOver>
-    <div className="flex flex-col gap-6" aria-hidden="true">
+    <div className="flex flex-col gap-6" aria-hidden="true" data-skeleton-wave>
       <Skeleton className="h-9 w-24 max-md:hidden sm:h-8" />
       <Skeleton className="-mx-4 h-56 rounded-none sm:mx-0 sm:h-60 sm:rounded-xl lg:h-64" />
       <Skeleton className="-mb-3 h-10 w-18 sm:h-8 sm:w-38" />
@@ -32,9 +32,14 @@ export default function TripDetailLoading() {
             <CardHeader>
               <Skeleton className="h-6 w-24" />
             </CardHeader>
-            <CardContent className="flex flex-col gap-3">
-              <Skeleton className="h-8 w-32" />
-              <Skeleton className="h-1.5 w-full" />
+            {/* The paid figure with what it is against, the meter, and the line under it. */}
+            <CardContent className="flex flex-col gap-1.5">
+              <div className="flex items-baseline justify-between gap-2">
+                <Skeleton className="h-7 w-28 sm:h-8" />
+                <Skeleton className="h-3 w-24" />
+              </div>
+              <Skeleton className="h-1.5 w-full rounded-full" />
+              <Skeleton className="h-4 w-40" />
             </CardContent>
           </Card>
         </div>

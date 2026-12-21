@@ -11,7 +11,7 @@ vi.mock("./map/trips-map", () => ({
 import type { Trip } from "@/types/travel";
 
 import { PendingProposalProvider, type PendingProposal } from "./assistant/pending-preview";
-import { relativeDays, TripsCalendar, TripsOverview } from "./trips-overview";
+import { barBeat, columnBeat, relativeDays, TripsCalendar, TripsOverview } from "./trips-overview";
 
 const today = "2026-09-30";
 
@@ -74,6 +74,17 @@ const bars = (container: HTMLElement, title: string) =>
 
 describe("TripsCalendar", () => {
   const draw = () => render(<TripsCalendar trips={[CHARLOTTE, ORLANDO]} today="2027-01-05" />);
+
+  it("grows the bars in from the month's top-left day to its bottom-right one", () => {
+    expect(barBeat(0, 0)).toBe(0);
+    expect(barBeat(0, 6)).toBe(120);
+    expect(barBeat(2, 3)).toBe(180);
+    const { container } = draw();
+    const [first, second, third] = bars(container, "Orlando");
+    expect(first).toHaveClass("chart-grow");
+    // Sat 16 is the third week's last day; the weeks it runs on into grow with it.
+    expect([first, second, third].map((b) => b.style.getPropertyValue("--chart-at"))).toEqual(["240ms", "240ms", "240ms"]);
+  });
 
   it("draws a trip as one bar a week, not a block a day", () => {
     const { container } = draw();
@@ -147,6 +158,12 @@ describe("TripsOverview", () => {
     expect(bar.parentElement).toHaveTextContent(/1[,.]?000.*paid.*4[,.]?000/);
     // A trip with nothing priced carries no bar.
     expect(screen.getAllByRole("progressbar")).toHaveLength(1);
+  });
+
+  it("grows a row of cards' bars left to right, at two columns and at three", () => {
+    expect(columnBeat(0)).toEqual({ "--at-2": "0ms", "--at-3": "0ms" });
+    expect(columnBeat(4)).toEqual({ "--at-2": "0ms", "--at-3": "120ms" });
+    expect(columnBeat(5)).toEqual({ "--at-2": "120ms", "--at-3": "240ms" });
   });
 
   it("puts the List / Calendar switch and the one New trip in the header", () => {

@@ -29,6 +29,7 @@ import {
 import { Mono, Text } from "@/components/ui/typography";
 import { EmptyState } from "@/components/ui/empty-state";
 import { Progress } from "@/components/ui/progress";
+import { STAGGER_MS } from "@/components/finance/dashboard-motion";
 import { Spinner } from "@/components/ui/spinner";
 import {
   Dialog,
@@ -45,7 +46,7 @@ import {
   updateTripContributionAction,
 } from "@/app/actions/travel";
 import type { TripContribution, TripWithRelations } from "@/types/travel";
-import { formatTripMoney, moneyRange } from "@/lib/travel/format";
+import { formatTripMoney } from "@/lib/travel/format";
 import { currencyOf, formatRate, isForeign, paidAmount } from "@/lib/travel/currency";
 import {
   CurrencyFields,
@@ -58,6 +59,7 @@ import { isoDay } from "@/lib/travel/calendar";
 import { formatDay } from "@/lib/utils/date";
 import { initialsOf } from "@/lib/utils/format";
 import { cn } from "@/lib/utils";
+import { PaidSoFar } from "./paid-so-far";
 import {
   PendingBadge,
   pendingDelay,
@@ -67,6 +69,11 @@ import {
   usePendingMark,
   usePendingTrip,
 } from "./assistant/pending-preview";
+
+/** A traveller's bar grows a beat after the total's, and the one above it; past six rows they land together. */
+export function rowBeat(index: number): React.CSSProperties {
+  return { "--chart-at": `${(Math.min(index, 5) + 1) * STAGGER_MS}ms` } as React.CSSProperties;
+}
 
 export type PaymentsTraveller = {
   id: string;
@@ -145,10 +152,6 @@ export function TripPayments({
     ? focus.owedHigh
     : travellers.reduce((sum, t) => sum + t.owedHigh, 0);
 
-  // Against the low estimate: it is the figure that can actually be settled,
-  // and measuring progress against the high one would leave a fully-paid trip
-  // reading as short.
-  const pct = owedLow > 0 ? Math.min(100, (paid / owedLow) * 100) : 0;
   const left = Math.max(0, owedLow - paid);
 
   const open = contributions.find((c) => c.id === openId) ?? null;
@@ -217,17 +220,7 @@ export function TripPayments({
         ) : (
           <>
             <div className="flex flex-col gap-1.5">
-              {/* Wraps: in the narrow aside at 1024px the "of $8,747 ~ $9,977"
-                  beside the paid figure ran off the card's edge and was cut. */}
-              <div className="flex flex-wrap items-baseline justify-between gap-x-2 gap-y-0.5">
-                <Mono className="text-xl font-semibold tabular-nums sm:text-2xl">
-                  {formatTripMoney(paid, currency)}
-                </Mono>
-                <Mono className="shrink-0 text-xs text-muted-foreground">
-                  of {moneyRange(owedLow, owedHigh, currency)}
-                </Mono>
-              </div>
-              <Progress value={pct} aria-label="Paid so far" />
+              <PaidSoFar paid={paid} low={owedLow} high={owedHigh} currency={currency} />
               <Text variant="small" className="text-pretty">
                 {left > 0 ? (
                   <>
@@ -245,7 +238,7 @@ export function TripPayments({
 
             {standing.length > 1 && (
               <ul className="-mx-2 flex flex-col" aria-label="Paid by traveller">
-                {standing.map((t) => {
+                {standing.map((t, i) => {
                   const settled = t.owedLow > 0 && t.paid >= t.owedLow - 0.005;
                   return (
                     <li key={t.id}>
@@ -283,6 +276,8 @@ export function TripPayments({
                           value={t.owedLow > 0 ? Math.min(100, (t.paid / t.owedLow) * 100) : 0}
                           aria-hidden
                           className="col-start-2 h-1"
+                          indicatorClassName={settled ? "bg-success" : undefined}
+                          style={rowBeat(i)}
                         />
                       </button>
                     </li>

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { cubicBezier, splitEasedStroke, sweepEasing } from "./dashboard-motion";
+import { cubicBezier, splitEasedStroke, sweepEasing, sweepReachMs } from "./dashboard-motion";
 
 describe("splitEasedStroke", () => {
   it("draws the two halves as one eased stroke", () => {
@@ -48,5 +48,23 @@ describe("cubicBezier", () => {
   it("starts soft: the sweep has barely moved at the first tenth", () => {
     expect(sweepEasing(0.1)).toBeLessThan(0.3);
     expect(sweepEasing(0.5)).toBeGreaterThan(0.8);
+  });
+});
+
+describe("sweepReachMs", () => {
+  it("lands where the eased stroke has reached that share of the width", () => {
+    const at = sweepReachMs(0.5, 1000);
+    expect(sweepEasing(at / 1000)).toBeCloseTo(0.5, 3);
+  });
+
+  it("is early for the start and the full sweep for the end", () => {
+    expect(sweepReachMs(0, 900)).toBe(0);
+    expect(sweepReachMs(1, 900)).toBe(900);
+    expect(sweepReachMs(-1, 900)).toBe(0);
+    expect(sweepReachMs(2, 900)).toBe(900);
+  });
+
+  it("decelerates: the second half of the width takes longer than the first", () => {
+    expect(sweepReachMs(0.5, 900)).toBeLessThan(450);
   });
 });

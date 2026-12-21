@@ -2,13 +2,15 @@ import { Text } from "@/components/ui/typography";
 import { PhoneHeader } from "@/components/portal/phone-header";
 import { Suspense } from "react";
 import type { Metadata } from "next";
-import { notFound } from "next/navigation";
+import { notFound, redirect } from "next/navigation";
 
 import { AccountConnection } from "@/components/integrations/account-connection";
 import { AddIntegrationButton } from "@/components/integrations/add-integration-button";
 import { BarbershopBooking } from "@/components/integrations/barbershop-booking";
 import { FoodOrder } from "@/components/integrations/food-order";
 import { BarbershopTabs } from "@/components/integrations/barbershop-tabs";
+import { ShopLocation } from "@/components/integrations/shop-location";
+import { ShopPicker } from "@/components/integrations/shop-picker";
 import { PastAppointments, PastAppointmentsSkeleton } from "@/components/integrations/past-appointments";
 import { UpcomingAppointments } from "@/components/integrations/upcoming-appointments";
 import { BookingCardSkeleton, FoodOrderCardSkeleton } from "@/components/integrations/integration-skeletons";
@@ -16,45 +18,139 @@ import { PageHeader } from "@/components/portal/page-header";
 import { PortalPageContainer } from "@/components/portal/page-container";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { EmptyState } from "@/components/ui/empty-state";
-import { getIntegrationDefinition, type IntegrationKey } from "@/lib/integrations/catalog";
+import {
+  getIntegrationDefinition,
+  getIntegrationGroup,
+  integrationsInGroup,
+  type IntegrationDefinition,
+  type IntegrationKey,
+} from "@/lib/integrations/catalog";
 import {
   bookingWindow,
   getBookingServices,
   getPastAppointments,
   getUserIntegration,
+  listUserIntegrations,
 } from "@/lib/services/integrations-service";
 import { getFoodOrderSetup, ordersEnabled } from "@/lib/services/food-order-service";
 import { requireModulePage } from "@/lib/services/module-access-service";
 import { Refusal } from "@/lib/errors/refusal";
 import type { BookingServiceOption, FoodOrderSetup, PastAppointment } from "@/types/integrations";
 
-type Params = { params: Promise<{ key: string }> };
+type Params = { params: Promise<{ key: string }>; searchParams: Promise<{ shop?: string | string[] }> };
 
 export async function generateMetadata({ params }: Params): Promise<Metadata> {
-  const def = getIntegrationDefinition((await params).key);
-  return { title: def ? `${def.name} · Integrations` : "Integrations" };
+  const { key } = await params;
+  const name = getIntegrationGroup(key)?.name ?? getIntegrationDefinition(key)?.name;
+  return { title: name ? `${name} · Integrations` : "Integrations" };
 }
 
-export default async function IntegrationPage({ params }: Params): Promise<React.ReactElement> {
-  const ctx = await requireModulePage("integrations");
-  const def = getIntegrationDefinition((await params).key);
-  if (!def) notFound();
-  const key = def.key as IntegrationKey;
-
-  const integration = await getUserIntegration(ctx.effectiveUserId, key);
-  const header = (
+function Header({ title, description }: { title: string; description: string }): React.ReactElement {
+  return (
     <>
-      <PhoneHeader back={{ href: "/portal/integrations", label: "Integrations" }} title={def.name} heading />
+      <PhoneHeader back={{ href: "/portal/integrations", label: "Integrations" }} title={title} heading />
       <PageHeader
-      className="max-md:hidden"
-      title={def.name}
-      description={`${def.location} · ${def.description}`}
-      back={{ href: "/portal/integrations", label: "Integrations" }}
+        className="max-md:hidden"
+        title={title}
+        description={description}
+        back={{ href: "/portal/integrations", label: "Integrations" }}
       />
       {/* The top bar has the name on a phone; this line it has no room for. */}
-      <Text variant="muted" className="md:hidden">{`${def.location} · ${def.description}`}</Text>
+      <Text variant="muted" className="md:hidden">
+        {description}
+      </Text>
     </>
   );
+}
+
+export default async function IntegrationPage({ params, searchParams }: Params): Promise<React.ReactElement> {
+  const ctx = await requireModulePage("integrations");
+  const { key: requested } = await params;
+  const group = getIntegrationGroup(requested);
+  if (!group) {
+    const def = getIntegrationDefinition(requested);
+    if (!def) notFound();
+    // A shop of a group lives on the group's page, with the shop picked.
+    if (def.group) redirect(`/portal/integrations/${def.group}?shop=${encodeURIComponent(def.key)}`);
+    return <SingleIntegration def={def} userId={ctx.effectiveUserId} impersonating={ctx.isImpersonating} />;
+  }
+
+  const shops = integrationsInGroup(group.key);
+  const wanted = (await searchParams).shop;
+  const added = (await listUserIntegrations(ctx.effectiveUserId)).filter((i) => shops.some((s) => s.key === i.key));
+  // The shop asked for, else the one the account uses, else the first the app books with.
+  const def =
+    shops.find((s) => s.key === wanted) ??
+    shops.find((s) => added.some((i) => i.key === s.key && i.connected)) ??
+    shops.find((s) => added.some((i) => i.key === s.key)) ??
+    shops[0];
+  if (!def) notFound();
+  const key = def.key as IntegrationKey;
+  const integration = added.find((i) => i.key === key) ?? null;
+
+  const picker = (
+    <ShopPicker
+      groupKey={group.key}
+      shops={shops.map((s) => ({ key: s.key, name: s.name, location: s.location }))}
+      selected={key}
+    />
+  );
+  const location = def.place ? <ShopLocation definition={{ ...def, place: def.place }} /> : null;
+
+  return (
+    <PortalPageContainer>
+      <Header title={group.name} description={group.description} />
+      {!integration ? (
+        <BarbershopTabs history={null} picker={picker} aside={location}>
+          <EmptyState
+            title={`Book at ${def.name}`}
+            description={`Add it to book from here. Next you connect the ${def.accountLabel} you use on the shop's “Agenda ahora” page.`}
+            action={<AddIntegrationButton integrationKey={key} />}
+          />
+        </BarbershopTabs>
+      ) : (
+        <BarbershopTabs
+          picker={picker}
+          asideFirstOnPhone={!integration.connected}
+          aside={
+            <>
+              <AccountConnection definition={def} integration={integration} />
+              {location}
+            </>
+          }
+          // Read with the owner's own sign-in, so never for an admin looking at the account.
+          history={
+            integration.connected && !ctx.isImpersonating ? (
+              <Suspense fallback={<PastAppointmentsSkeleton />}>
+                <PastAppointmentsPanel userId={ctx.effectiveUserId} integrationKey={key} />
+              </Suspense>
+            ) : null
+          }
+        >
+          <UpcomingAppointments integrationKey={key} appointments={integration.upcoming} readOnly={ctx.isImpersonating} />
+          {/* The shop answers slowly; the header and the account card do not wait for it. */}
+          <Suspense fallback={<BookingCardSkeleton />}>
+            <BookingPanel integrationKey={key} connected={integration.connected} />
+          </Suspense>
+        </BarbershopTabs>
+      )}
+    </PortalPageContainer>
+  );
+}
+
+/** An integration that is not one shop of a group: Papa John's. */
+async function SingleIntegration({
+  def,
+  userId,
+  impersonating,
+}: {
+  def: IntegrationDefinition;
+  userId: string;
+  impersonating: boolean;
+}): Promise<React.ReactElement> {
+  const key = def.key as IntegrationKey;
+  const integration = await getUserIntegration(userId, key);
+  const header = <Header title={def.name} description={`${def.location} · ${def.description}`} />;
 
   if (!integration) {
     return (
@@ -69,43 +165,14 @@ export default async function IntegrationPage({ params }: Params): Promise<React
     );
   }
 
-  const food = def.provider.kind === "papajohns-order";
   return (
     <PortalPageContainer>
       {header}
       <div className="grid grid-cols-1 gap-6 xl:grid-cols-3">
         <div className="flex flex-col gap-6 xl:col-span-2">
-          {food ? (
-            <Suspense fallback={<FoodOrderCardSkeleton />}>
-              <FoodOrderPanel
-                userId={ctx.effectiveUserId}
-                integrationKey={key}
-                connected={integration.connected}
-                impersonating={ctx.isImpersonating}
-              />
-            </Suspense>
-          ) : (
-            <BarbershopTabs
-              // Read with the owner's own sign-in, so never for an admin looking at the account.
-              history={
-                integration.connected && !ctx.isImpersonating ? (
-                  <Suspense fallback={<PastAppointmentsSkeleton />}>
-                    <PastAppointmentsPanel userId={ctx.effectiveUserId} integrationKey={key} />
-                  </Suspense>
-                ) : null
-              }
-            >
-              <UpcomingAppointments
-                integrationKey={key}
-                appointments={integration.upcoming}
-                readOnly={ctx.isImpersonating}
-              />
-              {/* The shop answers slowly; the header and the account card do not wait for it. */}
-              <Suspense fallback={<BookingCardSkeleton />}>
-                <BookingPanel integrationKey={key} connected={integration.connected} />
-              </Suspense>
-            </BarbershopTabs>
-          )}
+          <Suspense fallback={<FoodOrderCardSkeleton />}>
+            <FoodOrderPanel userId={userId} integrationKey={key} connected={integration.connected} impersonating={impersonating} />
+          </Suspense>
         </div>
         {/* Not connected yet: on a phone the sign-in comes before the form it unlocks. */}
         <div className={integration.connected ? undefined : "max-xl:order-first"}>

@@ -1,5 +1,6 @@
 "use server";
 
+import { getIntegrationDefinition } from "@/lib/integrations/catalog";
 import { revalidatePath } from "next/cache";
 
 import { safe, type ActionResult } from "@/lib/actions/safe";
@@ -67,6 +68,9 @@ const OWNER_ONLY = "Only the account owner can do this, not while impersonating"
 function revalidate(key: string): void {
   revalidatePath(PAGE);
   revalidatePath(`${PAGE}/${key}`);
+  // A shop of a group is shown on the group's page.
+  const group = getIntegrationDefinition(key)?.group;
+  if (group) revalidatePath(`${PAGE}/${group}`);
 }
 
 export async function addIntegrationAction(key: string): Promise<ActionResult<UserIntegration>> {

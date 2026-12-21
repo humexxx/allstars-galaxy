@@ -16,7 +16,7 @@ import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { Text } from "@/components/ui/typography";
 import { addIntegrationAction } from "@/app/actions/integrations";
 import { runAction } from "@/lib/actions/run";
-import { searchIntegrations, type IntegrationDefinition } from "@/lib/integrations/catalog";
+import { catalogEntries, searchIntegrations, type CatalogEntry, type IntegrationDefinition } from "@/lib/integrations/catalog";
 import { formatDay } from "@/lib/utils/date";
 import type { UserIntegration } from "@/types/integrations";
 
@@ -25,7 +25,8 @@ type Filter = "all" | "added";
 /**
  * One grid, searched from the top: every integration appears once, with
  * where it stands for this account (not added, added, connected) and the one
- * thing to do next. "Yours" narrows it to what the account added.
+ * thing to do next. Shops of one kind are one card ("Barbershop"), opened to
+ * pick the shop. "Yours" narrows it to what the account added.
  */
 export function IntegrationsCatalog({ added }: { added: UserIntegration[] }): React.ReactElement {
   const [query, setQuery] = useState("");
@@ -37,11 +38,11 @@ export function IntegrationsCatalog({ added }: { added: UserIntegration[] }): Re
     const found = searchIntegrations(query);
     const shown = filter === "added" ? found.filter((d) => byKey.has(d.key)) : found;
     // Yours first, connected before not connected; the catalog's order after.
-    const rank = (d: IntegrationDefinition): number => {
-      const mine = byKey.get(d.key);
+    const rank = (e: CatalogEntry): number => {
+      const mine = mineIn(e, byKey);
       return mine?.connected ? 0 : mine ? 1 : 2;
     };
-    return [...shown].sort((a, b) => rank(a) - rank(b));
+    return catalogEntries(shown).sort((a, b) => rank(a) - rank(b));
   }, [query, filter, byKey]);
 
   return (
@@ -82,9 +83,30 @@ export function IntegrationsCatalog({ added }: { added: UserIntegration[] }): Re
 
       {results.length > 0 ? (
         <ul className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3">
-          {results.map((def) => (
-            <IntegrationCard key={def.key} definition={def} integration={byKey.get(def.key) ?? null} />
-          ))}
+          {results.map((entry) =>
+            entry.type === "group" ? (
+              <IntegrationCard
+                key={entry.group.key}
+                href={`/portal/integrations/${entry.group.key}`}
+                name={entry.group.name}
+                subtitle={`${entry.members.length === 1 ? "1 shop" : `${entry.members.length} shops`} · ${entry.group.category}`}
+                description={entry.group.description}
+                definition={entry.members[0]}
+                integration={mineIn(entry, byKey)}
+                choose
+              />
+            ) : (
+              <IntegrationCard
+                key={entry.definition.key}
+                href={`/portal/integrations/${entry.definition.key}`}
+                name={entry.definition.name}
+                subtitle={`${entry.definition.location} · ${entry.definition.category}`}
+                description={entry.definition.description}
+                definition={entry.definition}
+                integration={byKey.get(entry.definition.key) ?? null}
+              />
+            )
+          )}
         </ul>
       ) : filter === "added" && !query ? (
         <EmptyState
@@ -108,17 +130,35 @@ export function IntegrationsCatalog({ added }: { added: UserIntegration[] }): Re
   );
 }
 
+/** The account's integration behind an entry: for a group, the shop it added (connected first). */
+function mineIn(entry: CatalogEntry, byKey: Map<string, UserIntegration>): UserIntegration | null {
+  if (entry.type === "single") return byKey.get(entry.definition.key) ?? null;
+  const mine = entry.members.flatMap((m) => byKey.get(m.key) ?? []);
+  return mine.find((m) => m.connected) ?? mine[0] ?? null;
+}
+
 function IntegrationCard({
+  href,
+  name,
+  subtitle,
+  description,
   definition,
   integration,
+  choose = false,
 }: {
+  href: string;
+  name: string;
+  subtitle: string;
+  description: string;
+  /** The integration it adds or opens (a group's first shop). */
   definition: IntegrationDefinition;
   integration: UserIntegration | null;
+  /** A group: nothing is added from the card, the shop is picked inside. */
+  choose?: boolean;
 }): React.ReactElement {
   const router = useRouter();
   const timeZone = useReaderTimeZone();
   const [pending, startTransition] = useTransition();
-  const href = `/portal/integrations/${definition.key}`;
   const food = definition.provider.kind === "papajohns-order";
 
   const add = (): void => {
@@ -147,15 +187,13 @@ function IntegrationCard({
               <CardTitle className="truncate">
                 {integration ? (
                   <Link href={href} className="hover:underline">
-                    {definition.name}
+                    {name}
                   </Link>
                 ) : (
-                  definition.name
+                  name
                 )}
               </CardTitle>
-              <CardDescription>
-                {definition.location} · {definition.category}
-              </CardDescription>
+              <CardDescription>{subtitle}</CardDescription>
             </div>
           </div>
           {integration && (
@@ -169,7 +207,7 @@ function IntegrationCard({
           )}
         </CardHeader>
         <CardContent className="flex flex-col gap-2">
-          <Text variant="muted">{definition.description}</Text>
+          <Text variant="muted">{description}</Text>
           {integration?.upcoming[0] ? (
             <Text variant="small" className="flex items-center gap-1.5 font-medium text-foreground">
               <CalendarCheck className="size-3.5 shrink-0" aria-hidden="true" />
@@ -184,6 +222,13 @@ function IntegrationCard({
             <Button asChild size="sm" variant={integration.connected ? "default" : "outline"}>
               <Link href={href}>
                 {integration.connected ? (food ? "Order" : "Book") : "Connect"}
+                <ArrowRight data-icon="inline-end" />
+              </Link>
+            </Button>
+          ) : choose ? (
+            <Button asChild size="sm" variant="outline">
+              <Link href={href}>
+                Choose a shop
                 <ArrowRight data-icon="inline-end" />
               </Link>
             </Button>

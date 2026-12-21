@@ -21,22 +21,24 @@ const CONNECTED: UserIntegration = {
 };
 
 describe("IntegrationsCatalog", () => {
-  it("opens on everything when the account has added nothing, each with Add", () => {
+  it("opens on everything: the barbershops as one card to pick a shop in, the rest with Add", () => {
     render(<IntegrationsCatalog added={[]} />);
     expect(screen.getByRole("radio", { name: "All" })).toHaveAttribute("aria-checked", "true");
-    expect(screen.getByText("Men's Barber Shop")).toBeInTheDocument();
+    expect(screen.getByText("Barbershop")).toBeInTheDocument();
+    expect(screen.getByText("1 shop · Grooming")).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: /Choose a shop/ })).toHaveAttribute("href", "/portal/integrations/barbershop");
     expect(screen.getByText("Papa John's")).toBeInTheDocument();
-    expect(screen.getAllByRole("button", { name: "Add" })).toHaveLength(2);
+    expect(screen.getAllByRole("button", { name: "Add" })).toHaveLength(1);
   });
 
   it("still opens on everything for an account that has one: its own first, then what it has not added", () => {
     render(<IntegrationsCatalog added={[CONNECTED]} />);
     expect(screen.getByRole("radio", { name: "All" })).toHaveAttribute("aria-checked", "true");
-    expect(screen.getAllByText("Men's Barber Shop")).toHaveLength(1);
+    expect(screen.getAllByText("Barbershop")).toHaveLength(1);
     expect(screen.getByText("Papa John's")).toBeInTheDocument();
     expect(screen.getAllByRole("button", { name: "Add" })).toHaveLength(1);
     expect(screen.getByText("Connected")).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: /Book/ })).toHaveAttribute("href", "/portal/integrations/mens-barbershop-san-joaquin");
+    expect(screen.getByRole("link", { name: /Book/ })).toHaveAttribute("href", "/portal/integrations/barbershop");
     expect(screen.getByText(/Last booked Dec 11, 2026/)).toBeInTheDocument();
   });
 
@@ -44,12 +46,13 @@ describe("IntegrationsCatalog", () => {
     render(<IntegrationsCatalog added={[]} />);
     const search = screen.getByRole("textbox", { name: "Search integrations" });
     fireEvent.change(search, { target: { value: "SAN JOAQUIN" } });
-    expect(screen.getByText("Men's Barber Shop")).toBeInTheDocument();
+    expect(screen.getByText("Barbershop")).toBeInTheDocument();
+    expect(screen.queryByText("Papa John's")).not.toBeInTheDocument();
     fireEvent.change(search, { target: { value: "dentist" } });
-    expect(screen.queryByText("Men's Barber Shop")).not.toBeInTheDocument();
+    expect(screen.queryByText("Barbershop")).not.toBeInTheDocument();
     expect(screen.getByText("Nothing matches “dentist”")).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Clear search" }));
-    expect(screen.getByText("Men's Barber Shop")).toBeInTheDocument();
+    expect(screen.getByText("Barbershop")).toBeInTheDocument();
   });
 
   it("says when the next appointment is, in place of the last booking", () => {

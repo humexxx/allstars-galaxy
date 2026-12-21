@@ -160,6 +160,11 @@ export async function getFoodOrderSetup(userId: string, key: IntegrationKey): Pr
           cash: store.acceptsCash,
           card: store.acceptsCardOnDelivery,
           sinpe: store.acceptsSinpe,
+          phone: store.phone,
+          address: store.address,
+          latitude: store.latitude,
+          longitude: store.longitude,
+          hours: store.deliveryHours,
         }
       : null,
     menu: menu.map(({ productId, name, category, options }) => ({ productId, name, category, options })),
@@ -397,6 +402,20 @@ export function rewardName(reward: papajohns.PapaJohnsReward, menu: FoodOrderSet
 const REWARDS_SHOWN = 3;
 
 /**
+ * The Papa Points the saved order earns, priced at the store that delivers
+ * to its address right now, or `null` when there is no saved order to price.
+ */
+export async function getUsualOrderPoints(userId: string, key: IntegrationKey): Promise<number | null> {
+  const { p, settings, session } = await signIn(userId, key);
+  if (!settings.lines.length) return null;
+  const addresses = await papajohns.getAddresses(p.apiBase, session);
+  const address = pickAddress(addresses, settings.addressId);
+  const store = address ? await papajohns.getDeliveryStore(p.apiBase, address) : null;
+  if (!store) return null;
+  return (await papajohns.priceCart(p.apiBase, store.id, settings.lines)).pointsToEarn || null;
+}
+
+/**
  * The account's Papa Points and the rewards around them: the dearest ones it
  * can already have, then the next it is saving for, at most three.
  */
@@ -423,7 +442,9 @@ export async function getFoodPoints(
 }
 
 /** What the history tab lists at most: the first page of the account's orders. */
-const ORDERS_SHOWN = 20;
+/** How many of the account's orders the history reads. */
+export const FOOD_ORDERS_SHOWN = 20;
+const ORDERS_SHOWN = FOOD_ORDERS_SHOWN;
 
 /**
  * The account's orders at Papa John's, newest first, from its own record;

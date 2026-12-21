@@ -199,6 +199,14 @@ describe("getDeliveryStore", () => {
         delivery_wait_time: 30,
         delivery_open: true,
         payment_methods: { cash: true, credit: false, web_online: true, sinpe_movil: true },
+        phone: "+506 22589999",
+        text_address: "Plaza Acacia, Heredia",
+        latitude: "9.998311",
+        longitude: "-84.144256",
+        business_hours: [
+          { day: "friday", opening_time: "2000-01-01T11:00:00.000Z", closing_time: "2000-01-01T23:59:59.999Z", dispatch_method: "pj_delivery" },
+          { day: "friday", opening_time: "2000-01-01T11:00:00.000Z", closing_time: "2000-01-01T21:00:00.000Z", dispatch_method: "in_store" },
+        ],
       })
     );
     const store = await getDeliveryStore(API, ADDRESS);
@@ -213,6 +221,12 @@ describe("getDeliveryStore", () => {
       acceptsCash: true,
       acceptsCardOnDelivery: false,
       acceptsSinpe: true,
+      phone: "+506 22589999",
+      address: "Plaza Acacia, Heredia",
+      latitude: 9.998311,
+      longitude: -84.144256,
+      // Pick-up hours are left out; a close at 23:59 is midnight.
+      deliveryHours: [{ day: "friday", opens: "11:00", closes: "24:00" }],
     });
   });
 
@@ -267,6 +281,7 @@ describe("priceCart", () => {
         delivery: 1900,
         discount: 0,
         total: 10880,
+        points_to_earn: 21,
         items: [
           { menuable_type: "PizzaVariant", menuable_id: 185, name: "Classic Pepperoni", quantity: 2, total: 8980, size: "medium", crust: "traditional" },
         ],
@@ -287,6 +302,7 @@ describe("priceCart", () => {
       discount: 0,
       total: 10880,
       currency: "CRC",
+      pointsToEarn: 21,
     });
   });
 
@@ -312,6 +328,11 @@ const REQUEST: OrderRequest = {
       acceptsCash: true,
       acceptsCardOnDelivery: false,
       acceptsSinpe: true,
+      phone: "",
+      address: "",
+      latitude: 0,
+      longitude: 0,
+      deliveryHours: [],
     },
     address: {
       id: 7,
@@ -331,6 +352,7 @@ const REQUEST: OrderRequest = {
       discount: 0,
       total: 10880,
       currency: "CRC",
+      pointsToEarn: 21,
     },
     paymentMethod: "cash",
   };

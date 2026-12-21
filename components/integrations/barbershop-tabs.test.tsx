@@ -82,4 +82,25 @@ describe("BarbershopTabs", () => {
     expect(screen.getByText("Order card")).toBeInTheDocument();
     expect(screen.getByText("Order card").closest("[role=tabpanel]")).toHaveAttribute("data-state", "inactive");
   });
+
+  it("shows the open tab's own side card in place of the shared side column", () => {
+    render(
+      <BarbershopTabs
+        account={<p>Account</p>}
+        connected
+        main="order"
+        history={<p>History</p>}
+        initialTab="history"
+        aside={<p>Favourites</p>}
+        sides={{ history: <p>At a glance</p> }}
+      >
+        <p>Order card</p>
+      </BarbershopTabs>
+    );
+    expect(screen.getByText("At a glance").parentElement).not.toHaveClass("hidden");
+    expect(screen.getByText("Favourites").parentElement).toHaveClass("hidden");
+    fireEvent.mouseDown(screen.getByRole("tab", { name: "Order" }));
+    expect(screen.getByText("At a glance").parentElement).toHaveClass("hidden");
+    expect(screen.getByText("Favourites").parentElement).not.toHaveClass("hidden");
+  });
 });

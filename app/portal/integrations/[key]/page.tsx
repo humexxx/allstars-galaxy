@@ -12,6 +12,7 @@ import { FOOD_FAVORITES_SLOT } from "@/components/integrations/slots";
 import { BarbershopTabs } from "@/components/integrations/barbershop-tabs";
 import { IntegrationLogo } from "@/components/integrations/integration-logo";
 import { CurrentFoodOrder } from "@/components/integrations/current-food-order";
+import { FoodHistorySummary, FoodNextReward, FoodStoreCard } from "@/components/integrations/food-side-cards";
 import { FoodRewards, FoodRewardsSkeleton } from "@/components/integrations/food-rewards";
 import { PastFoodOrders, PastFoodOrdersSkeleton } from "@/components/integrations/past-food-orders";
 import { ShopLocation } from "@/components/integrations/shop-location";
@@ -42,6 +43,8 @@ import {
   getFoodOrderSetup,
   getFoodPoints,
   getPastFoodOrders,
+  getUsualOrderPoints,
+  FOOD_ORDERS_SHOWN,
   ordersEnabled,
 } from "@/lib/services/food-order-service";
 import { getRequestTimeZone } from "@/lib/utils/request-today";
@@ -225,6 +228,29 @@ async function SingleIntegration({
         account={<AccountConnection definition={def} integration={integration} />}
         initialTab={tab}
         current={active ? <CurrentFoodOrder order={active} timeZone={timeZone} /> : null}
+        sides={
+          live
+            ? {
+                ...(active && {
+                  current: (
+                    <Suspense fallback={<SideCardSkeleton />}>
+                      <FoodStorePanel userId={userId} integrationKey={key} />
+                    </Suspense>
+                  ),
+                }),
+                history: (
+                  <Suspense fallback={<SideCardSkeleton />}>
+                    <FoodHistorySummaryPanel userId={userId} integrationKey={key} />
+                  </Suspense>
+                ),
+                points: (
+                  <Suspense fallback={<SideCardSkeleton />}>
+                    <FoodNextRewardPanel userId={userId} integrationKey={key} />
+                  </Suspense>
+                ),
+              }
+            : undefined
+        }
         aside={
           live ? (
             // The order card draws its favourites here, so a favourite can fill the order in.
@@ -263,12 +289,43 @@ async function SingleIntegration({
  * map both need it, and each read signs in and asks Papa John's three times.
  */
 const foodOrderSetup = cache(getFoodOrderSetup);
+/** The History tab and its summary read the same record, the Points tab and its side the same points. */
+const pastFoodOrders = cache(getPastFoodOrders);
+const allFoodPoints = cache(async (userId: string, key: IntegrationKey): Promise<FoodPointsData> => {
+  const setup = await foodOrderSetup(userId, key).catch((): FoodOrderSetup | null => null);
+  return getFoodPoints(userId, key, setup?.menu, { all: true });
+});
+
+async function FoodStorePanel({ userId, integrationKey }: { userId: string; integrationKey: IntegrationKey }): Promise<React.ReactElement | null> {
+  const setup = await foodOrderSetup(userId, integrationKey).catch((): FoodOrderSetup | null => null);
+  return setup?.store ? <FoodStoreCard store={setup.store} /> : null;
+}
+
+async function FoodHistorySummaryPanel({
+  userId,
+  integrationKey,
+}: {
+  userId: string;
+  integrationKey: IntegrationKey;
+}): Promise<React.ReactElement | null> {
+  const orders = await pastFoodOrders(userId, integrationKey).catch((): PastFoodOrder[] | null => null);
+  if (!orders) return null;
+  const timeZone = (await getRequestTimeZone()) ?? undefined;
+  return <FoodHistorySummary orders={orders} shownAtMost={FOOD_ORDERS_SHOWN} timeZone={timeZone} />;
+}
+
+async function FoodNextRewardPanel({ userId, integrationKey }: { userId: string; integrationKey: IntegrationKey }): Promise<React.ReactElement> {
+  const [points, usualPoints] = await Promise.all([
+    allFoodPoints(userId, integrationKey).catch((): FoodPointsData | null => null),
+    getUsualOrderPoints(userId, integrationKey).catch((): number | null => null),
+  ]);
+  return <FoodNextReward points={points} usualPoints={usualPoints} />;
+}
 
 async function FoodRewardsPanel({ userId, integrationKey }: { userId: string; integrationKey: IntegrationKey }): Promise<React.ReactElement> {
   let points: FoodPointsData | null = null;
   try {
-    const setup = await foodOrderSetup(userId, integrationKey).catch((): FoodOrderSetup | null => null);
-    points = await getFoodPoints(userId, integrationKey, setup?.menu, { all: true });
+    points = await allFoodPoints(userId, integrationKey);
   } catch (err) {
     if (!(err instanceof Refusal)) console.error("[integrations] papa points unavailable:", err);
   }
@@ -285,7 +342,7 @@ async function PastFoodOrdersPanel({
   let orders: PastFoodOrder[] | null = null;
   let problem: string | undefined;
   try {
-    orders = await getPastFoodOrders(userId, integrationKey);
+    orders = await pastFoodOrders(userId, integrationKey);
   } catch (err) {
     if (err instanceof Refusal) problem = err.message;
     else console.error("[integrations] papa john's orders unavailable:", err);

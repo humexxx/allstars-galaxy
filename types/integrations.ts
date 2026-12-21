@@ -1,4 +1,5 @@
 import type { userIntegrations } from "@/db/schema";
+import type { DeliveryHours } from "@/lib/integrations/store-hours";
 import type { IntegrationKey } from "@/lib/integrations/catalog";
 import type { UpcomingAppointmentData } from "@/schemas/integrations";
 
@@ -143,7 +144,19 @@ export type FoodOrderSetup = {
   addresses: FoodOrderAddress[];
   settings: FoodOrderSettings;
   /** The store that delivers to the chosen address, or null when none does. */
-  store: { name: string; open: boolean; waitMinutes: number | null; cash: boolean; card: boolean; sinpe: boolean } | null;
+  store: {
+    name: string;
+    open: boolean;
+    waitMinutes: number | null;
+    cash: boolean;
+    card: boolean;
+    sinpe: boolean;
+    phone: string;
+    address: string;
+    latitude: number;
+    longitude: number;
+    hours: DeliveryHours[];
+  } | null;
   menu: FoodMenuProduct[];
 };
 

@@ -59,6 +59,7 @@ import { openSecret, sealSecret } from "@/lib/integrations/secret-box";
 import {
   getActiveFoodOrder,
   getPastFoodOrders,
+  getUsualOrderPoints,
   getFoodOrderSetup,
   getFoodPoints,
   placeFoodOrder,
@@ -84,7 +85,7 @@ const ADDRESS = {
   apartmentDetails: "",
   dispatchNote: "",
 };
-const STORE = { id: 14, name: "Heredia", deliveryOpen: true, deliveryWaitMinutes: 30, acceptsCash: true, acceptsCardOnDelivery: false, acceptsSinpe: true };
+const STORE = { id: 14, name: "Heredia", deliveryOpen: true, deliveryWaitMinutes: 30, acceptsCash: true, acceptsCardOnDelivery: false, acceptsSinpe: true, phone: "+506 22589999", address: "Plaza Acacia, Heredia", latitude: 9.99, longitude: -84.14, deliveryHours: [] };
 const CART = {
   lines: [{ ...LINES[0], name: "Classic Pepperoni", detail: "Medium · Traditional", total: 8980 }],
   subtotal: 8980,
@@ -92,6 +93,7 @@ const CART = {
   discount: 0,
   total: 10880,
   currency: "CRC",
+  pointsToEarn: 21,
 };
 
 function row(settings: unknown = { addressId: 7, lines: LINES, payment: "cash" }, lastBookedAt: Date | null = null) {
@@ -144,7 +146,19 @@ describe("getFoodOrderSetup", () => {
     expect(pj.refreshSession).toHaveBeenCalledWith("6qhatnjrkft514c5kl21mldt0s", "rt", "j@example.com");
     expect(pj.getMenu).toHaveBeenCalledWith("https://api.papajohns.cr", 14);
     expect(setup.addresses).toEqual([{ id: 7, label: "Casa", textAddress: "Calle 1, Heredia", latitude: 9.99, longitude: -84.11 }]);
-    expect(setup.store).toEqual({ name: "Heredia", open: true, waitMinutes: 30, cash: true, card: false, sinpe: true });
+    expect(setup.store).toEqual({
+      name: "Heredia",
+      open: true,
+      waitMinutes: 30,
+      cash: true,
+      card: false,
+      sinpe: true,
+      phone: "+506 22589999",
+      address: "Plaza Acacia, Heredia",
+      latitude: 9.99,
+      longitude: -84.14,
+      hours: [],
+    });
   });
 
   it("falls back to the first address when none is saved", async () => {
@@ -531,5 +545,19 @@ describe("getPastFoodOrders", () => {
     vi.mocked(pj.getPastOrders).mockResolvedValueOnce([order("1", "2026-11-01T20:00:00.000Z")]);
     vi.mocked(pj.getActiveOrders).mockRejectedValueOnce(new Error("down"));
     expect((await getPastFoodOrders(USER, KEY)).map((o) => o.id)).toEqual(["1"]);
+  });
+});
+
+describe("getUsualOrderPoints", () => {
+  it("prices the saved order at the store that delivers it, for the points it earns", async () => {
+    selects.push([row()]);
+    expect(await getUsualOrderPoints(USER, KEY)).toBe(21);
+    expect(pj.priceCart).toHaveBeenCalledWith("https://api.papajohns.cr", 14, LINES);
+  });
+
+  it("has nothing to price without a saved order", async () => {
+    selects.push([row({ addressId: 7, lines: [], payment: "cash" })]);
+    expect(await getUsualOrderPoints(USER, KEY)).toBeNull();
+    expect(pj.priceCart).not.toHaveBeenCalled();
   });
 });

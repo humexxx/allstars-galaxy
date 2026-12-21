@@ -1,6 +1,7 @@
 import "server-only";
 
 import { Refusal } from "@/lib/errors/refusal";
+import type { DeliveryHours } from "@/lib/integrations/store-hours";
 
 /**
  * Papa John's Costa Rica (papajohns.cr). There is no published API: these
@@ -66,6 +67,12 @@ export type PapaJohnsStore = {
   acceptsCash: boolean;
   acceptsCardOnDelivery: boolean;
   acceptsSinpe: boolean;
+  phone: string;
+  address: string;
+  latitude: number;
+  longitude: number;
+  /** When it delivers, weekday by weekday, in the store's own clock. */
+  deliveryHours: DeliveryHours[];
 };
 
 export type MenuItemType = "PizzaVariant" | "ComplementVariant" | "Complement";
@@ -96,6 +103,8 @@ export type PricedCart = {
   discount: number;
   total: number;
   currency: string;
+  /** The Papa Points this cart earns once delivered. */
+  pointsToEarn: number;
 };
 
 export type PlacedOrder = { orderId: string | null; total: number | null };
@@ -416,6 +425,13 @@ export async function getAddresses(apiBase: string, session: PapaJohnsSession): 
   return rows.flatMap((a) => toAddress(a) ?? []);
 }
 
+/** "2000-01-01T11:00:00.000Z" is 11:00 on the store's own clock: the date and the zone mean nothing. */
+function clock(v: unknown): string | null {
+  const m = /T(\d{2}):(\d{2})/.exec(str(v));
+  if (!m) return null;
+  return m[1] === "23" && m[2] === "59" ? "24:00" : `${m[1]}:${m[2]}`;
+}
+
 function toStore(s: Raw): PapaJohnsStore {
   const methods = obj(s.payment_methods) ?? {};
   const wait = num(s.delivery_wait_time);
@@ -427,6 +443,16 @@ function toStore(s: Raw): PapaJohnsStore {
     acceptsCash: methods.cash === true,
     acceptsCardOnDelivery: methods.credit === true,
     acceptsSinpe: methods.sinpe_movil === true || methods.sinpeMovil === true,
+    phone: str(s.phone),
+    address: str(s.text_address),
+    latitude: num(s.latitude),
+    longitude: num(s.longitude),
+    deliveryHours: list(s.business_hours).flatMap((h) => {
+      if (str(h.dispatch_method) && str(h.dispatch_method) !== "pj_delivery") return [];
+      const opens = clock(h.opening_time);
+      const closes = clock(h.closing_time);
+      return opens && closes ? [{ day: str(h.day), opens, closes }] : [];
+    }),
   };
 }
 
@@ -537,6 +563,7 @@ export async function priceCart(apiBase: string, storeId: number, lines: CartLin
     discount: num(body.discount),
     total,
     currency: str(body.currency) || "CRC",
+    pointsToEarn: num(body.points_to_earn),
   };
 }
 

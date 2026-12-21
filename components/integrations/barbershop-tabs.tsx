@@ -26,6 +26,7 @@ export function BarbershopTabs({
   points = null,
   current = null,
   initialTab,
+  sides,
   account,
   connected = false,
   picker,
@@ -36,6 +37,8 @@ export function BarbershopTabs({
   history?: React.ReactNode | null;
   /** The order under way, while there is one. */
   current?: React.ReactNode | null;
+  /** A tab's own side column, in place of `aside` while that tab is open. */
+  sides?: Partial<Record<"current" | "history" | "points", React.ReactNode>>;
   /** The tab to open on, from the address (`?tab=current`); ignored when it is not one shown. */
   initialTab?: string;
   /** A points tab, for an integration with a loyalty programme. */
@@ -49,14 +52,25 @@ export function BarbershopTabs({
   main?: "book" | "order";
 }): React.ReactElement {
   const { label, icon: Icon } = MAIN[main];
-  const hasSide = aside !== null && aside !== undefined && aside !== false;
-  // The side column keeps its own height: a map that stretched to the left column grew with it.
-  const side = hasSide ? <div className="flex min-w-0 flex-col gap-6 self-start">{aside}</div> : null;
+  const hasSide = (aside !== null && aside !== undefined && aside !== false) || Object.keys(sides ?? {}).length > 0;
   const wide = hasSide ? "xl:col-span-2" : "xl:col-span-3";
   const shown = ["main", "account", ...(current !== null ? ["current"] : []), ...(history !== null ? ["history"] : []), ...(points !== null ? ["points"] : [])];
   // Until the account is connected only its tab opens; once it is, the page opens on the main tab.
   const [picked, setTab] = useState<string | null>(initialTab && shown.includes(initialTab) ? initialTab : null);
   const tab = !connected ? "account" : picked && shown.includes(picked) ? picked : "main";
+  const own = Object.entries(sides ?? {}).filter(([t]) => shown.includes(t));
+  // Every side stays mounted, so each streams in behind its tab; only the open tab's shows. The side
+  // column keeps its own height: a map that stretched to the left column grew with it.
+  const side = hasSide ? (
+    <div className="flex min-w-0 flex-col gap-6 self-start">
+      <div className={cn("flex flex-col gap-6", own.some(([t]) => t === tab) && "hidden")}>{aside}</div>
+      {own.map(([t, node]) => (
+        <div key={t} className={cn("flex flex-col gap-6", t !== tab && "hidden")}>
+          {node}
+        </div>
+      ))}
+    </div>
+  ) : null;
 
   if (account === undefined) {
     return (

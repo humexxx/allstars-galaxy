@@ -25,18 +25,27 @@ const ICON_MAP: Record<FormResult, typeof Check> = {
   "-": Dot,
 };
 
+/**
+ * The row as a scores site prints it: oldest on the left, the latest game on
+ * the right, ringed.
+ */
+export function formInReadingOrder(results: FormResult[]): FormResult[] {
+  return [...results].reverse();
+}
+
 export function Last5Form({ results, className }: Last5FormProps): React.ReactElement {
+  const shown = formInReadingOrder(results);
   return (
     // One image with one name: `aria-label` on role-less spans is ignored, so
     // the form was silent to screen readers.
     <div
       role="img"
-      aria-label={`Form: ${results.map(resultLabel).join(", ")}`}
+      aria-label={`Form, oldest to latest: ${shown.map(resultLabel).join(", ")}`}
       className={cn("flex items-center gap-1", className)}
     >
-      {results.map((result, index) => {
+      {shown.map((result, index) => {
         const Icon = ICON_MAP[result];
-        const isLast = index === results.length - 1;
+        const isLast = index === shown.length - 1;
         return (
           <span
             key={index}

@@ -30,6 +30,7 @@ import { Slider } from "@/components/ui/slider";
 import { Spinner } from "@/components/ui/spinner";
 import { Mono, Text } from "@/components/ui/typography";
 import { daysUntil } from "@/lib/ai/key-expiry";
+import { cn } from "@/lib/utils";
 import {
   AI_EFFORTS,
   AI_FEATURES,
@@ -52,6 +53,25 @@ const DEFAULT_CHOICE = "default";
 function nextMonth(today: string): string {
   const [y, m] = today.split("-").map(Number);
   return new Date(Date.UTC(y, m, 1)).toISOString().slice(0, 10);
+}
+
+/** How close a month's spend is to the credit: a warning from 80%, past it once it is spent. */
+export type CreditLevel = "within" | "near" | "over";
+
+export function creditLevel(spent: number, credit: number): CreditLevel {
+  if (spent >= credit) return "over";
+  return spent >= credit * 0.8 ? "near" : "within";
+}
+
+const CREDIT_FILL: Record<CreditLevel, string> = {
+  within: "bg-primary",
+  near: "bg-warning",
+  over: "bg-destructive",
+};
+
+/** A month's spend as a share of the credit, 0-100: the meter's value. */
+export function creditShare(spent: number, credit: number): number {
+  return Math.min(100, Math.max(0, (spent / credit) * 100));
 }
 
 /**
@@ -119,6 +139,7 @@ export function AiSettingsPane({
     .join(" ");
   const [month, ...earlier] = usage.months;
   const spent = month.costUsd;
+  const level = creditLevel(spent, MONTHLY_AI_CREDIT_USD);
   const daysLeft = expiresOn ? daysUntil(today, expiresOn) : null;
 
   return (
@@ -304,13 +325,17 @@ export function AiSettingsPane({
         <div className="flex flex-col gap-2">
           <div className="flex flex-wrap items-baseline justify-between gap-x-3">
             <Mono className="text-xl font-semibold sm:text-2xl">{formatCurrency(spent)}</Mono>
-            <Text variant="small" className="tabular-nums">
-              of {formatCurrency(MONTHLY_AI_CREDIT_USD)} · {formatCurrency(Math.max(0, MONTHLY_AI_CREDIT_USD - spent))} left
+            <Text variant="small" className={cn("tabular-nums", level === "over" && "text-destructive")}>
+              of {formatCurrency(MONTHLY_AI_CREDIT_USD)} ·{" "}
+              {level === "over"
+                ? `${formatCurrency(spent - MONTHLY_AI_CREDIT_USD)} over`
+                : `${formatCurrency(MONTHLY_AI_CREDIT_USD - spent)} left`}
             </Text>
           </div>
           <Progress
-            value={Math.min(100, (spent / MONTHLY_AI_CREDIT_USD) * 100)}
+            value={creditShare(spent, MONTHLY_AI_CREDIT_USD)}
             aria-label="Share of the monthly credit spent"
+            indicatorClassName={CREDIT_FILL[level]}
           />
           <Text variant="small" className="tabular-nums">
             Today {formatCurrency(usage.today.costUsd)} · {month.requests} calls this month · renews{" "}
@@ -323,11 +348,22 @@ export function AiSettingsPane({
         <SettingRow label="Earlier months">
           <ul className="flex flex-col gap-1">
             {earlier.map((m) => (
-              <li key={m.month} className="flex justify-between gap-3 text-sm">
-                <span>{formatMonthLong(`${m.month}-01`)}</span>
-                <Mono className="text-muted-foreground">
-                  {formatCurrency(m.costUsd)} · {m.requests} calls
-                </Mono>
+              <li key={m.month} className="flex flex-col gap-1">
+                <div className="flex justify-between gap-3 text-sm">
+                  <span>{formatMonthLong(`${m.month}-01`)}</span>
+                  <Mono className="text-muted-foreground">
+                    {formatCurrency(m.costUsd)} · {m.requests} calls
+                  </Mono>
+                </div>
+                {/* On this month's scale, so the months compare at a glance. */}
+                <Progress
+                  value={creditShare(m.costUsd, MONTHLY_AI_CREDIT_USD)}
+                  aria-label={`Share of the ${formatMonthLong(`${m.month}-01`)} credit spent`}
+                  className="h-1"
+                  indicatorClassName={
+                    creditLevel(m.costUsd, MONTHLY_AI_CREDIT_USD) === "over" ? "bg-destructive" : "bg-muted-foreground/40"
+                  }
+                />
               </li>
             ))}
           </ul>

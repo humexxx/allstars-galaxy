@@ -34,6 +34,14 @@ const MINUTE = /\b(\d{1,3})(?:\+\d+)?['′]/;
 const MIN_GAP = 7;
 
 /**
+ * When a play's marker lands on the timeline: once the line has grown most of
+ * the way, then one after another, start to final.
+ */
+export function momentDelay(index: number): number {
+  return 200 + index * 60;
+}
+
+/**
  * Where each play sits along the game, 0–100, in order. A headline that names
  * its minute is placed by it. Otherwise by when ESPN published the clip,
  * between the first play and the recap, which comes out as the game ends:
@@ -186,7 +194,10 @@ export function GameHighlightsButton({
                 </div>
                 {/* The game as a line, start to finish: each play where it happened. */}
                 <div className="relative mx-3 h-8">
-                  <span aria-hidden className="absolute inset-x-0 top-1/2 h-0.5 -translate-y-1/2 rounded-full bg-border" />
+                  <span
+                    aria-hidden
+                    className="chart-grow absolute inset-x-0 top-1/2 h-0.5 -translate-y-1/2 rounded-full bg-border"
+                  />
                   {moments.map((clip, i) => (
                     <button
                       key={clip.id}
@@ -195,10 +206,12 @@ export function GameHighlightsButton({
                       aria-label={`Play ${i + 1}: ${clip.headline}`}
                       aria-current={clip.id === playing.id ? "true" : undefined}
                       onClick={() => setPicked(clip.id)}
-                      style={{ left: `${positions[i]}%` }}
+                      style={{ left: `${positions[i]}%`, "--chart-at": `${momentDelay(i)}ms` } as React.CSSProperties}
                       className={cn(
-                        "absolute top-1/2 grid size-6 -translate-1/2 cursor-pointer place-items-center rounded-full border bg-background font-mono text-2xs transition-[scale,background-color,color] hover:scale-110 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-hidden",
-                        clip.id === playing.id && "scale-110 border-transparent bg-primary-fill text-primary-foreground"
+                        "chart-pop absolute top-1/2 grid size-6 -translate-1/2 cursor-pointer place-items-center rounded-full border bg-background font-mono text-2xs motion-safe:transition-[scale,background-color,border-color,color] focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-hidden",
+                        clip.id === playing.id
+                          ? "scale-110 border-transparent bg-primary-fill text-primary-foreground"
+                          : "hover:border-foreground/25 hover:bg-muted"
                       )}
                     >
                       {i + 1}

@@ -8,7 +8,7 @@ vi.mock("@/app/actions/sports", () => ({
   getGameHighlightsAction: (...args: unknown[]) => getGameHighlightsAction(...args),
 }));
 
-import { GameHighlightsButton, HighlightsSport, momentPositions } from "./game-highlights";
+import { GameHighlightsButton, HighlightsSport, momentDelay, momentPositions } from "./game-highlights";
 
 const game = { eventId: "401910068", kickoff: "2026-12-02T00:00:00Z", title: "Pacers vs Cavaliers" };
 const none = { recap: null, moments: [] };
@@ -134,5 +134,11 @@ describe("momentPositions", () => {
     for (let i = 1; i < at.length; i++) expect(at[i] - at[i - 1]).toBeGreaterThan(5);
     expect(at[0]).toBeGreaterThanOrEqual(0);
     expect(at.at(-1)).toBeLessThanOrEqual(96);
+  });
+});
+
+describe("momentDelay", () => {
+  it("lands the plays after the line has grown, one after another", () => {
+    expect([0, 1, 2].map(momentDelay)).toEqual([200, 260, 320]);
   });
 });

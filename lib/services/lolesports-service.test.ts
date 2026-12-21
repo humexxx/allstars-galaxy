@@ -61,6 +61,31 @@ describe("toTeam", () => {
   });
 });
 
+describe("deriveFormFromMatches", () => {
+  const match = (id: string, date: string, status: "ft" | "live", home: number, away: number) => ({
+    id,
+    homeTeamId: "t1",
+    awayTeamId: "gen",
+    homeScore: home,
+    awayScore: away,
+    bestOf: 5 as const,
+    date,
+    status,
+  });
+
+  it("reads finished series only, latest first: a live one has no result yet", () => {
+    const form = __testing.deriveFormFromMatches(
+      [
+        match("a", "2026-03-01T08:00:00Z", "ft", 3, 1),
+        match("b", "2026-03-08T08:00:00Z", "ft", 0, 3),
+        match("c", "2026-03-15T08:00:00Z", "live", 2, 0),
+      ],
+      "t1"
+    );
+    expect(form).toEqual(["L", "W"]);
+  });
+});
+
 describe("buildLolBracket", () => {
   // Worlds 2026's knockouts as the API sends them: ONE section, seven
   // matches, nobody drawn yet. The schedule names each match's block.

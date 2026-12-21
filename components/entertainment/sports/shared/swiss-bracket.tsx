@@ -83,10 +83,13 @@ export function SwissBracket({
 
   const edges = useMemo(
     (): BracketEdge[] =>
-      stage.rounds.flat().flatMap((pool) => [
-        { from: keyOf(pool), to: keyOf({ wins: pool.wins + 1, losses: pool.losses }) },
-        { from: keyOf(pool), to: keyOf({ wins: pool.wins, losses: pool.losses + 1 }) },
-      ]),
+      stage.rounds.flat().flatMap((pool) => {
+        const decided = pool.matches.length > 0 && pool.matches.every((m) => m.status === "ft");
+        return [
+          { from: keyOf(pool), to: keyOf({ wins: pool.wins + 1, losses: pool.losses }), decided },
+          { from: keyOf(pool), to: keyOf({ wins: pool.wins, losses: pool.losses + 1 }), decided },
+        ];
+      }),
     [stage]
   );
 

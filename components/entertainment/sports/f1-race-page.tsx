@@ -154,7 +154,7 @@ export function F1RacePage({
                       first screen and pushed the weekend's times under it. */}
                   <F1CircuitOutline
                     circuitId={race.circuitId}
-                    className="h-auto max-h-44 w-full max-w-72 text-foreground sm:max-h-none"
+                    className="chart-sweep h-auto max-h-44 w-full max-w-72 text-foreground sm:max-h-none"
                   />
                   <div className="flex flex-col items-center gap-2">
                     <Text variant="muted">{racePlace(race)}</Text>

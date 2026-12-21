@@ -258,7 +258,9 @@ function deriveFormFromMatches(
 ): FormResult[] {
   const completed = matches.filter(
     (m) =>
-      (m.status === "ft" || m.status === "live") &&
+      // A series still being played has no result yet: by its current score
+      // the chip would flip mid-series.
+      m.status === "ft" &&
       (m.homeTeamId === teamId || m.awayTeamId === teamId) &&
       m.homeScore !== null &&
       m.awayScore !== null,
@@ -1268,6 +1270,7 @@ export const getLolData = cachedFeed(
 
 /** Pure mappers, exported for their tests — nothing here touches the network. */
 export const __testing = {
+  deriveFormFromMatches,
   fetchLeagueSplit,
   buildLolBracket,
   buildStageBracket,

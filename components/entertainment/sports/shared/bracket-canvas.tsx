@@ -11,8 +11,10 @@ import {
   type Ref,
 } from "react";
 
+import { STAGGER_MS } from "@/components/finance/dashboard-motion";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Eyebrow, Mono } from "@/components/ui/typography";
+import { useDrawOnView } from "@/components/ui/use-draw-on-view";
 import { useIsMobile } from "@/hooks/use-mobile";
 import { cn } from "@/lib/utils";
 import { isCalendarDay } from "@/lib/utils/date";
@@ -41,8 +43,29 @@ export type BracketColumn = {
   items: BracketItem[];
 };
 
-/** A branch from one box to another, by their item keys. */
-export type BracketEdge = { from: string; to: string };
+/**
+ * A branch from one box to another, by their item keys. `decided` once the box
+ * it leaves is settled: the way a winner took, drawn stronger than a slot
+ * still to be played.
+ */
+export type BracketEdge = { from: string; to: string; decided?: boolean };
+
+type Branch = { key: string; d: string; decided: boolean; step: number };
+
+/**
+ * How far into the draw a column is, counted from its outer edge: a two-sided
+ * bracket's halves close in on the final from both sides, so their columns
+ * share a step with their mirror.
+ */
+export function columnStep(index: number, columns: Pick<BracketColumn, "half">[]): number {
+  const twoSided = columns.some((column) => column.half);
+  return twoSided ? Math.min(index, columns.length - 1 - index) : index;
+}
+
+/** When a branch starts drawing: round by round, on the charts' stagger. */
+export function branchDelay(step: number): number {
+  return step * STAGGER_MS;
+}
 
 /**
  * A horizontal run, a rounded turn, the vertical drop, and in again — either
@@ -110,13 +133,20 @@ export function BracketCanvas({
 }): React.ReactElement {
   const canvasRef = useRef<HTMLDivElement>(null);
   const boxes = useRef(new Map<string, HTMLElement>());
-  const [paths, setPaths] = useState<string[]>([]);
+  const [paths, setPaths] = useState<Branch[]>([]);
+  // Watched around the viewport, not on the canvas: a draw wider and taller
+  // than the screen never shows a third of itself.
+  const { ref: drawRef, waiting } = useDrawOnView<HTMLDivElement>(0.15);
 
   useLayoutEffect(() => {
     const canvas = canvasRef.current;
     if (!canvas) return;
+    const stepOf = new Map<string, number>();
+    columns.forEach((column, i) => {
+      for (const item of column.items) stepOf.set(item.key, columnStep(i, columns));
+    });
     const measure = (): void => {
-      const next: string[] = [];
+      const next: Branch[] = [];
       for (const edge of edges) {
         const fromBox = boxes.current.get(edge.from);
         const toBox = boxes.current.get(edge.to);
@@ -125,11 +155,17 @@ export function BracketCanvas({
         if (!from || !to) continue;
         // From the side of the box that faces the one it feeds.
         const rightward = from.left <= to.left;
-        next.push(
-          elbow(rightward ? from.right : from.left, from.middle, rightward ? to.left : to.right, to.middle)
-        );
+        next.push({
+          key: `${edge.from}>${edge.to}`,
+          d: elbow(rightward ? from.right : from.left, from.middle, rightward ? to.left : to.right, to.middle),
+          decided: Boolean(edge.decided),
+          step: stepOf.get(edge.from) ?? 0,
+        });
       }
-      setPaths((prev) => (prev.join() === next.join() ? prev : next));
+      const same = (a: Branch[], b: Branch[]): boolean =>
+        a.length === b.length &&
+        a.every((x, i) => x.key === b[i].key && x.d === b[i].d && x.decided === b[i].decided && x.step === b[i].step);
+      setPaths((prev) => (same(prev, next) ? prev : next));
     };
     measure();
     const observer = new ResizeObserver(measure);
@@ -144,47 +180,58 @@ export function BracketCanvas({
   };
 
   return (
-    <div ref={viewportRef} className={cn("relative -mx-1 overflow-x-auto px-1 pb-1", className)}>
-      <div
-        ref={canvasRef}
-        className="relative grid w-max min-w-full gap-x-5"
-        style={{ gridTemplateColumns: `repeat(${columns.length}, minmax(${minColumnWidth}, 1fr))` }}
-      >
-        <svg
-          aria-hidden
-          className="pointer-events-none absolute inset-0 size-full overflow-visible text-muted-foreground"
+    <div ref={drawRef} data-draw={waiting ? "wait" : undefined}>
+      <div ref={viewportRef} className={cn("relative -mx-1 overflow-x-auto px-1 pb-1", className)}>
+        <div
+          ref={canvasRef}
+          className="relative grid w-max min-w-full gap-x-5"
+          style={{ gridTemplateColumns: `repeat(${columns.length}, minmax(${minColumnWidth}, 1fr))` }}
         >
-          {paths.map((d, i) => (
-            <path key={i} d={d} fill="none" stroke="currentColor" strokeWidth={1.5} />
+          <svg aria-hidden className="pointer-events-none absolute inset-0 size-full overflow-visible">
+            {paths.map((branch) => (
+              <path
+                key={branch.key}
+                d={branch.d}
+                pathLength={1}
+                fill="none"
+                stroke="currentColor"
+                strokeWidth={1.5}
+                className={cn(
+                  "chart-draw transition-[color] duration-420 ease-(--ease-emphasized) motion-reduce:transition-none",
+                  branch.decided ? "text-foreground/60" : "text-muted-foreground/40"
+                )}
+                style={{ "--chart-at": `${branchDelay(branch.step)}ms` } as React.CSSProperties}
+              />
+            ))}
+          </svg>
+          {columns.map((column, i) => (
+            <div
+              key={column.key}
+              data-column={i}
+              role="group"
+              aria-label={[column.label, column.half && `${column.half} half`, column.current && "being played"]
+                .filter(Boolean)
+                .join(", ")}
+              className={cn("flex flex-col gap-2", column.className)}
+            >
+              <Eyebrow as="div" size="sm" aria-hidden className={cn(column.current && "text-foreground")}>
+                {column.heading ?? column.label}
+              </Eyebrow>
+              <ul role="list" className="flex flex-1 flex-col justify-around gap-4">
+                {column.items.map((item) => (
+                  <li key={item.key} className="flex flex-col gap-1">
+                    {item.caption && (
+                      <Eyebrow as="div" size="sm">
+                        {item.caption}
+                      </Eyebrow>
+                    )}
+                    <div ref={register(item.key)}>{item.node}</div>
+                  </li>
+                ))}
+              </ul>
+            </div>
           ))}
-        </svg>
-        {columns.map((column, i) => (
-          <div
-            key={column.key}
-            data-column={i}
-            role="group"
-            aria-label={[column.label, column.half && `${column.half} half`, column.current && "being played"]
-              .filter(Boolean)
-              .join(", ")}
-            className={cn("flex flex-col gap-2", column.className)}
-          >
-            <Eyebrow as="div" size="sm" aria-hidden className={cn(column.current && "text-foreground")}>
-              {column.heading ?? column.label}
-            </Eyebrow>
-            <ul role="list" className="flex flex-1 flex-col justify-around gap-4">
-              {column.items.map((item) => (
-                <li key={item.key} className="flex flex-col gap-1">
-                  {item.caption && (
-                    <Eyebrow as="div" size="sm">
-                      {item.caption}
-                    </Eyebrow>
-                  )}
-                  <div ref={register(item.key)}>{item.node}</div>
-                </li>
-              ))}
-            </ul>
-          </div>
-        ))}
+        </div>
       </div>
     </div>
   );

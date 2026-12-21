@@ -72,4 +72,14 @@ describe("BarbershopTabs", () => {
     fireEvent.click(screen.getByRole("button", { name: "Fill in" }));
     expect(screen.getByRole("tab", { name: "Order" })).toHaveAttribute("aria-selected", "true");
   });
+
+  it("keeps the main tab mounted behind the others, so what it draws in the side column stays", () => {
+    render(
+      <BarbershopTabs account={<p>Account</p>} connected main="order" history={<p>History</p>} initialTab="history">
+        <p>Order card</p>
+      </BarbershopTabs>
+    );
+    expect(screen.getByText("Order card")).toBeInTheDocument();
+    expect(screen.getByText("Order card").closest("[role=tabpanel]")).toHaveAttribute("data-state", "inactive");
+  });
 });

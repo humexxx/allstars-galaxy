@@ -106,7 +106,12 @@ export function BarbershopTabs({
       </div>
       <div className="grid grid-cols-1 gap-6 xl:grid-cols-3">
         <div className={cn("flex min-w-0 flex-col", wide)}>
-          <TabsContent value="main" className="flex flex-1 flex-col gap-6 *:last:flex-1">
+          {/* Mounted while hidden: the order card draws the side column's favourites, which stay on every tab. */}
+          <TabsContent
+            value="main"
+            forceMount
+            className="flex-1 flex-col gap-6 *:last:flex-1 data-[state=active]:flex data-[state=inactive]:hidden"
+          >
             {children}
           </TabsContent>
           {current !== null && (

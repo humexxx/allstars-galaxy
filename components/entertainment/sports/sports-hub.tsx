@@ -2,6 +2,8 @@
 
 import dynamic from "next/dynamic";
 import { useCallback, useEffect, useMemo, useRef, useState, useTransition } from "react";
+
+import { LAST_SPORT_COOKIE, encodeLastSportView } from "@/lib/sports/last-view";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Info } from "lucide-react";
 
@@ -103,6 +105,13 @@ export function SportsHub({
   useEffect(() => {
     rememberSport(viewerId, currentKey, { payload, teamFilter, today });
   }, [viewerId, currentKey, payload, teamFilter, today]);
+
+  // The page reopens here next time: the sport on screen and, for football, its league.
+  const lastLeague = payload.sport === "football" ? payload.league.league.id : league;
+  useEffect(() => {
+    const value = encodeLastSportView({ viewer: viewerId, sport: activeSport, league: lastLeague });
+    document.cookie = `${LAST_SPORT_COOKIE}=${encodeURIComponent(value)}; path=/; max-age=31536000; samesite=lax`;
+  }, [viewerId, activeSport, lastLeague]);
 
   // Every move inside the hub — another sport, another league — runs in this
   // one transition. Until the next sport's data is here, the content is the

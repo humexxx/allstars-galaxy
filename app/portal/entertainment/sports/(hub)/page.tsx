@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { cookies } from "next/headers";
 
 import { SportsHub } from "@/components/entertainment/sports/sports-hub";
 import { DEFAULT_SPORT, SPORTS_BY_ID } from "@/lib/data/sports/registry";
@@ -9,6 +10,7 @@ import { footballLeagueFrom, loadSport, withFootballClubs } from "@/lib/sports/l
 import { teamFilterList } from "@/lib/sports/team-filter";
 import { getRequestTodayIso } from "@/lib/utils/request-today";
 import { isSportId } from "@/lib/sports/payload";
+import { LAST_SPORT_COOKIE, parseLastSportView } from "@/lib/sports/last-view";
 import type { SportId } from "@/types/sports";
 
 type SearchParams = Promise<{ sport?: string; tab?: string; league?: string }>;
@@ -63,7 +65,12 @@ export default async function SportsPage({
   // The sport is in the URL, so a refresh keeps it, Back walks between sports,
   // and a link can point at one. It also means the page fetches one provider
   // instead of all six.
-  const named = fromUrl(sport, league);
+  // With none named, the sport and league last opened on this device by this account.
+  const last = sport ? null : parseLastSportView((await cookies()).get(LAST_SPORT_COOKIE)?.value);
+  const named =
+    last && last.viewer === ctx.effectiveUserId && isSportId(last.sport)
+      ? fromUrl(last.sport, last.league ?? undefined)
+      : fromUrl(sport, league);
   // A sport named in the URL does not wait for the favourites to be chosen:
   // its feed leaves beside them.
   const early = named.sport ? loadSport(named.sport, { league: named.league }) : null;

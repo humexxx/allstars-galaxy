@@ -23,6 +23,21 @@ const eslintConfig = defineConfig([
       "@typescript-eslint/no-unused-vars": ["warn", { ignoreRestSiblings: true }],
     },
   },
+  {
+    files: ["components/**/*.{ts,tsx}", "app/**/*.tsx"],
+    rules: {
+      // A hand-rolled `if (!res.success) toast.error(res.error)` has no catch:
+      // an action that throws inside an async transition blanks the page.
+      "no-restricted-syntax": [
+        "error",
+        {
+          selector:
+            "CallExpression[callee.object.name='toast'][callee.property.name='error'] > MemberExpression.arguments[object.name=/^(res|result)$/][property.name='error']",
+          message: "Use runAction from @/lib/actions/run: it catches a thrown action and toasts the failure.",
+        },
+      ],
+    },
+  },
 ]);
 
 export default eslintConfig;

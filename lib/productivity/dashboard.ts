@@ -13,25 +13,16 @@ import {
   type Habit,
   type HabitDayStatus,
 } from "./habit";
+import type { BoardColumn, BoardTask, RoadPath } from "@/types/productivity";
 
-type ColumnRow = { id: string; name: string; order: number; isDone: boolean };
-type TaskRow = {
-  id: string;
-  title: string;
-  columnId: string;
-  order: number;
-  roadPathId: string | null;
-  completedAt: Date | string | null;
-};
-type RoadPathRow = {
-  id: string;
-  title: string;
-  scheduleDays: number[] | null;
-  scheduleSince: string | null;
-  startDate: Date | string;
-  completedAt: Date | string | null;
-  checkIns: { day: string }[];
-};
+/** A row as it may arrive over JSON: every timestamp a `Date` or its string. */
+type Serialized<T> = { [K in keyof T]: Date extends T[K] ? T[K] | string : T[K] };
+
+type ColumnRow = Pick<BoardColumn, "id" | "name" | "order" | "isDone">;
+type TaskRow = Serialized<Pick<BoardTask, "id" | "title" | "columnId" | "order" | "roadPathId" | "completedAt">>;
+type RoadPathRow = Serialized<
+  Pick<RoadPath, "id" | "title" | "scheduleDays" | "scheduleSince" | "startDate" | "completedAt">
+> & { checkIns: { day: string }[] };
 
 export type DashboardOpenTask = {
   id: string;

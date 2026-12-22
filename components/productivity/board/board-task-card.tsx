@@ -72,6 +72,9 @@ export function BoardTaskCard({
   onMoveToColumn,
 }: BoardTaskCardProps): React.ReactElement {
   const [editing, setEditing] = useState(false);
+  // A board holds dozens of cards and each dialog carries a form: it mounts
+  // on the first edit and stays, so closing it still animates.
+  const [editorMounted, setEditorMounted] = useState(false);
   const [confirmingDelete, setConfirmingDelete] = useState(false);
   const {
     attributes,
@@ -180,7 +183,12 @@ export function BoardTaskCard({
               </DropdownMenuTrigger>
               <DropdownMenuContent align="end">
                 {onUpdate ? (
-                  <DropdownMenuItem onSelect={() => setEditing(true)}>
+                  <DropdownMenuItem
+                    onSelect={() => {
+                      setEditorMounted(true);
+                      setEditing(true);
+                    }}
+                  >
                     Edit task
                   </DropdownMenuItem>
                 ) : null}
@@ -240,7 +248,7 @@ export function BoardTaskCard({
         ) : null}
       </div>
 
-      {onUpdate ? (
+      {onUpdate && editorMounted ? (
         <TaskDialog
           columns={columns}
           day={day ?? task.boardDate}

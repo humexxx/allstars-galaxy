@@ -4,7 +4,6 @@ import { useState } from "react";
 import { Controller, useForm, useWatch } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { Plus } from "lucide-react";
-import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -25,6 +24,7 @@ import { Spinner } from "@/components/ui/spinner";
 import { Textarea } from "@/components/ui/textarea";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { createRoadPathAction, updateRoadPathAction } from "@/app/actions/road-path";
+import { runAction } from "@/lib/actions/run";
 import { WEEKDAYS, frequencyLabel, scheduleLabel } from "@/lib/productivity/habit";
 import { createRoadPathSchema, type CreateRoadPathInput } from "@/schemas/road-path";
 import type { RoadPath } from "@/types";
@@ -136,10 +136,9 @@ function RoadPathForm({ roadPath, onSaved }: { roadPath?: RoadPath; onSaved: () 
   const scheduleDays = useWatch({ control, name: "scheduleDays" }) ?? [];
 
   const onSubmit = async (data: CreateRoadPathInput): Promise<void> => {
-    try {
-      // The action reports failure in its return value, not by throwing.
-      const result = roadPath
-        ? await updateRoadPathAction({
+    const { ok } = await runAction(
+      roadPath
+        ? updateRoadPathAction({
             id: roadPath.id,
             ...data,
             // Only a change of state writes it: re-saving a finished path must
@@ -148,16 +147,13 @@ function RoadPathForm({ roadPath, onSaved }: { roadPath?: RoadPath; onSaved: () 
               ? { completedAt: completed ? new Date() : null }
               : {}),
           })
-        : await createRoadPathAction(data);
-      if (!result.success) {
-        toast.error(result.error || (isEdit ? "Failed to save road path" : "Failed to create road path"));
-        return;
+        : createRoadPathAction(data),
+      {
+        success: isEdit ? "Road path saved" : "Road path created",
+        failure: isEdit ? "Failed to save road path" : "Failed to create road path",
       }
-      toast.success(isEdit ? "Road path saved" : "Road path created");
-      onSaved();
-    } catch {
-      toast.error(isEdit ? "Failed to save road path" : "Failed to create road path");
-    }
+    );
+    if (ok) onSaved();
   };
 
   return (

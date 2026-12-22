@@ -48,6 +48,11 @@ type SportsHubProps = {
   teamFilter?: SavedTeamFilter | null;
   /** Whose hub this is (the effective user): the sports seen are kept per account. */
   viewerId: string;
+  /**
+   * The league the page resolved: the URL's, or the one last opened when the
+   * URL names no sport. The URL's own `?league=` still wins when present.
+   */
+  league?: string | null;
 };
 
 const SPORT_PICKER = '[role="group"][aria-label="Sports"]';
@@ -90,6 +95,7 @@ export function SportsHub({
   today,
   teamFilter = null,
   viewerId,
+  league: resolvedLeague = null,
 }: SportsHubProps): React.ReactElement {
   const favSet = useMemo(() => new Set(favoriteSportIds), [favoriteSportIds]);
   const router = useRouter();
@@ -100,7 +106,7 @@ export function SportsHub({
   const returnTo = useRef<ReturnTo | null>(null);
 
   // Each sport is remembered as it arrives, by the address that asked for it.
-  const league = useSearchParams().get("league");
+  const league = useSearchParams().get("league") ?? resolvedLeague;
   const currentKey = viewKey(activeSport, league);
   useEffect(() => {
     rememberSport(viewerId, currentKey, { payload, teamFilter, today });

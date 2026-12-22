@@ -98,6 +98,8 @@ vi.mock("@/db", () => ({
 }));
 
 import { db } from "@/db";
+import { paidAmount } from "@/lib/travel/currency";
+import { tripCost } from "@/lib/travel/pricing";
 import {
   addTripContribution,
   addTripItem,
@@ -113,6 +115,7 @@ import {
   getDashboardTravelSummary,
   getPublicTripByToken,
   getTripWithRelations,
+  listTripProgress,
   listUserTrips,
   revokeTripShare,
   updateTrip,
@@ -272,6 +275,71 @@ describe("getTripWithRelations", () => {
     // point: every relation is one query for the whole trip, so adding a
     // relation must not add a query per row.
     expect(dbMock.select).toHaveBeenCalledTimes(10);
+  });
+});
+
+// ---------- listTripProgress ----------
+
+describe("listTripProgress", () => {
+  const TRIP_A = "progress-a";
+  const TRIP_B = "progress-b";
+  const itemsA = [
+    itemRow({ id: "a-hotel", tripId: TRIP_A, price: "300", priceUnit: "total" }),
+    itemRow({ id: "a-flight", tripId: TRIP_A, price: "100", priceMax: "150", priceUnit: "per_person" }),
+  ];
+  const itemsB = [itemRow({ id: "b-idea", tripId: TRIP_B, price: null })];
+  const membersA = [
+    { id: "m-ana", name: "Ana", email: null, sharePercent: null, discountPercent: null },
+    { id: "m-bo", name: "Bo", email: null, sharePercent: "40", discountPercent: "50" },
+  ];
+  const paymentsA = [
+    { id: "c-1", tripId: TRIP_A, amount: "100", currency: null, exchangeRate: null },
+    { id: "c-2", tripId: TRIP_A, amount: "50", currency: "EUR", exchangeRate: "1.1" },
+  ];
+  const payersA = [{ itemId: "a-hotel", memberId: "m-ana" }];
+  const attendeesA = [{ itemId: "a-flight", memberId: "m-ana" }];
+  const discountsA = [{ itemId: "a-flight", memberId: "m-ana", percent: "10" }];
+
+  it("returns nothing without a query per relation when no trip is ahead", async () => {
+    queueSelect([]);
+    await expect(listTripProgress(USER_ID, "2026-01-01")).resolves.toEqual({});
+    expect(dbMock.select).toHaveBeenCalledOnce();
+  });
+
+  it("reads every trip ahead in one query per relation and prices it as its page does", async () => {
+    queueSelect([{ id: TRIP_A }, { id: TRIP_B }]);
+    queueSelect([...itemsA, ...itemsB]);
+    queueSelect(membersA.map((m) => ({ ...m, tripId: TRIP_A })));
+    queueSelect(paymentsA);
+    queueSelect(payersA);
+    queueSelect(attendeesA);
+    queueSelect(discountsA);
+
+    const progress = await listTripProgress(USER_ID, "2026-01-01");
+    // 1 for the ids + 6 relations, however many trips there are.
+    expect(dbMock.select).toHaveBeenCalledTimes(7);
+    // A trip with nothing priced has nothing to track.
+    expect(Object.keys(progress)).toEqual([TRIP_A]);
+
+    vi.clearAllMocks();
+    queueSelect([tripFixture({ id: TRIP_A })]);
+    queueSelect(itemsA);
+    queueSelect([]);
+    queueSelect([]);
+    queueSelect([]);
+    queueSelect(membersA);
+    queueSelect(paymentsA);
+    queueSelect(payersA);
+    queueSelect(attendeesA);
+    queueSelect(discountsA);
+    const page = await getTripWithRelations(TRIP_A, USER_ID);
+    expect(page).not.toBeNull();
+    const cost = tripCost(page!.items, Math.max(1, page!.members.length));
+    const paid = page!.contributions.reduce((sum, c) => sum + paidAmount(c), 0);
+
+    expect(progress[TRIP_A]).toEqual({ low: cost.low, high: cost.high, paid });
+    expect(paid).toBeCloseTo(155);
+    expect(cost.low).toBeLessThan(400);
   });
 });
 

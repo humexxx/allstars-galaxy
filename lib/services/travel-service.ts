@@ -7,7 +7,7 @@ import { cache } from "react";
 
 import { and, asc, desc, eq, gte, inArray, isNotNull, isNull, notInArray, sql, type SQL } from "drizzle-orm";
 
-import { db } from "@/db";
+import { db, type DbTx } from "@/db";
 import { paidAmount } from "@/lib/travel/currency";
 import { tripCost } from "@/lib/travel/pricing";
 import { itemCost } from "@/lib/travel/pricing";
@@ -23,8 +23,7 @@ function groupByItem(rows: { itemId: string; memberId: string }[]): Map<string, 
   return map;
 }
 
-/** The handle inside `db.transaction`, which is the same shape as `db`. */
-export type Tx = Parameters<Parameters<typeof db.transaction>[0]>[0];
+export type Tx = DbTx;
 import {
   trips,
   tripContributions,
@@ -223,9 +222,11 @@ export async function listUserTrips(userId: string): Promise<Trip[]> {
 /**
  * What each trip still ahead costs and how much of it is paid, by trip id.
  *
- * Read through the same loader the trip's own page uses, so a card can never
- * say another figure than the page it opens. Only trips not over yet: a
- * finished trip's card has nothing left to track.
+ * Priced the way `loadTripWithRelations` prices the trip's own page (same
+ * items, same order, same split), so a card can never say another figure than
+ * the page it opens — but read for every trip at once, one query per relation,
+ * and without the photos, shares and stops a figure never reads. Only trips
+ * not over yet: a finished trip's card has nothing left to track.
  */
 export async function listTripProgress(userId: string, today: string): Promise<Record<string, TripProgress>> {
   const ahead = await db
@@ -233,16 +234,91 @@ export async function listTripProgress(userId: string, today: string): Promise<R
     .from(trips)
     // A trip without an end date lasts its first day, as the cards read it.
     .where(and(eq(trips.userId, userId), gte(sql`coalesce(${trips.endDate}, ${trips.startDate})`, today)));
-  const loaded = await Promise.all(ahead.map((t) => loadTripWithRelations(db, t.id, userId)));
+  if (ahead.length === 0) return {};
+  const ids = ahead.map((t) => t.id);
+
+  const [items, members, contributions, payers, attendees, discounts] = await Promise.all([
+    db
+      .select()
+      .from(tripItems)
+      .where(inArray(tripItems.tripId, ids))
+      .orderBy(asc(tripItems.scheduledOn), asc(tripItems.sortOrder), asc(tripItems.createdAt)),
+    db
+      .select({
+        tripId: tripMembers.tripId,
+        id: tripMembers.id,
+        name: tripMembers.name,
+        sharePercent: tripMembers.sharePercent,
+        discountPercent: tripMembers.discountPercent,
+      })
+      .from(tripMembers)
+      .where(inArray(tripMembers.tripId, ids))
+      .orderBy(asc(tripMembers.sortOrder), asc(tripMembers.createdAt)),
+    db
+      .select({
+        tripId: tripContributions.tripId,
+        amount: tripContributions.amount,
+        currency: tripContributions.currency,
+        exchangeRate: tripContributions.exchangeRate,
+      })
+      .from(tripContributions)
+      .where(inArray(tripContributions.tripId, ids))
+      // The page's order, so the sum is added up the same way.
+      .orderBy(desc(tripContributions.paidOn), desc(tripContributions.createdAt)),
+    db
+      .select({ itemId: tripItemPayers.itemId, memberId: tripItemPayers.memberId })
+      .from(tripItemPayers)
+      .innerJoin(tripItems, eq(tripItemPayers.itemId, tripItems.id))
+      .where(inArray(tripItems.tripId, ids)),
+    db
+      .select({ itemId: tripItemAttendees.itemId, memberId: tripItemAttendees.memberId })
+      .from(tripItemAttendees)
+      .innerJoin(tripItems, eq(tripItemAttendees.itemId, tripItems.id))
+      .where(inArray(tripItems.tripId, ids)),
+    loadItemDiscounts(db, ids),
+  ]);
+
+  const payersByItem = groupByItem(payers);
+  const attendeesByItem = groupByItem(attendees);
+  const itemsByTrip = groupByTrip(items);
+  const membersByTrip = groupByTrip(members);
+  const paidByTrip = new Map<string, number>();
+  for (const c of contributions) {
+    paidByTrip.set(c.tripId, (paidByTrip.get(c.tripId) ?? 0) + paidAmount(c));
+  }
+
   const progress: Record<string, TripProgress> = {};
-  for (const trip of loaded) {
-    if (!trip) continue;
-    const cost = tripCost(trip.items, Math.max(1, trip.members.length));
+  for (const id of ids) {
+    const memberViews = (membersByTrip.get(id) ?? []).map((m) => ({
+      id: m.id,
+      name: m.name,
+      sharePercent: m.sharePercent === null ? null : Number(m.sharePercent),
+      discountPercent: m.discountPercent === null ? null : Number(m.discountPercent),
+    }));
+    const priced = withSavings(
+      (itemsByTrip.get(id) ?? []).map((i) => ({
+        ...i,
+        payerIds: payersByItem.get(i.id) ?? [],
+        attendeeIds: attendeesByItem.get(i.id) ?? [],
+        discounts: discounts.get(i.id) ?? {},
+      })),
+      memberViews
+    );
+    const cost = tripCost(priced, Math.max(1, memberViews.length));
     if (cost.high === 0) continue;
-    const paid = trip.contributions.reduce((sum, c) => sum + paidAmount(c), 0);
-    progress[trip.id] = { low: cost.low, high: cost.high, paid };
+    progress[id] = { low: cost.low, high: cost.high, paid: paidByTrip.get(id) ?? 0 };
   }
   return progress;
+}
+
+function groupByTrip<T extends { tripId: string }>(rows: T[]): Map<string, T[]> {
+  const map = new Map<string, T[]>();
+  for (const row of rows) {
+    const list = map.get(row.tripId) ?? [];
+    list.push(row);
+    map.set(row.tripId, list);
+  }
+  return map;
 }
 
 /**
@@ -489,7 +565,7 @@ export async function setItemMembers(
  */
 async function loadItemDiscounts(
   exec: typeof db | Tx,
-  tripId: string
+  tripIds: string | string[]
 ): Promise<Map<string, Record<string, number>>> {
   const rows = await exec
     .select({
@@ -499,7 +575,7 @@ async function loadItemDiscounts(
     })
     .from(tripItemDiscounts)
     .innerJoin(tripItems, eq(tripItemDiscounts.itemId, tripItems.id))
-    .where(eq(tripItems.tripId, tripId));
+    .where(typeof tripIds === "string" ? eq(tripItems.tripId, tripIds) : inArray(tripItems.tripId, tripIds));
   const byItem = new Map<string, Record<string, number>>();
   for (const row of rows) {
     const map = byItem.get(row.itemId) ?? {};

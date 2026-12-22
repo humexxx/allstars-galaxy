@@ -45,6 +45,7 @@ import {
   deleteTripContributionAction,
   updateTripContributionAction,
 } from "@/app/actions/travel";
+import { runAction } from "@/lib/actions/run";
 import type { TripContribution, TripWithRelations } from "@/types/travel";
 import { formatTripMoney } from "@/lib/travel/format";
 import { currencyOf, formatRate, isForeign, paidAmount } from "@/lib/travel/currency";
@@ -495,27 +496,28 @@ function PaymentDialog({
       return;
     }
     startSave(async () => {
-      const res = contribution
-        ? await updateTripContributionAction(tripId, {
-            id: contribution.id,
-            amount,
-            ...moneyPayload(money, currency),
-            note: note.trim() || null,
-            paidOn: paidOn || null,
-          })
-        : await addTripContributionAction(tripId, {
-            memberId,
-            amount,
-            ...moneyPayload(money, currency),
-            note: note.trim() || null,
-            paidOn: paidOn || null,
-          });
-      if (res.success) {
-        toast.success(contribution ? "Payment updated" : "Payment logged");
-        onClose();
-      } else {
-        toast.error(res.error);
-      }
+      const { ok } = await runAction(
+        contribution
+          ? updateTripContributionAction(tripId, {
+              id: contribution.id,
+              amount,
+              ...moneyPayload(money, currency),
+              note: note.trim() || null,
+              paidOn: paidOn || null,
+            })
+          : addTripContributionAction(tripId, {
+              memberId,
+              amount,
+              ...moneyPayload(money, currency),
+              note: note.trim() || null,
+              paidOn: paidOn || null,
+            }),
+        {
+          success: contribution ? "Payment updated" : "Payment logged",
+          failure: contribution ? "Could not update the payment" : "Could not log the payment",
+        }
+      );
+      if (ok) onClose();
     });
   };
 
@@ -616,14 +618,13 @@ function PaymentDialog({
               description="It stops counting towards what has been paid for the trip. This cannot be undone."
               onConfirm={() =>
                 startDelete(async () => {
-                  const res = await deleteTripContributionAction(tripId, contribution.id);
-                  if (res.success) {
-                    toast.success("Payment removed");
-                    removed.current = true;
-                    onClose();
-                  } else {
-                    toast.error(res.error);
-                  }
+                  const { ok } = await runAction(deleteTripContributionAction(tripId, contribution.id), {
+                    success: "Payment removed",
+                    failure: "Could not remove the payment",
+                  });
+                  if (!ok) return;
+                  removed.current = true;
+                  onClose();
                 })
               }
             >

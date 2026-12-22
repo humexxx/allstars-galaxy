@@ -2,9 +2,9 @@
 
 import { useRef, useTransition } from "react";
 import { Trash2 } from "lucide-react";
-import { toast } from "sonner";
 
 import { addTripPhotoAction, deleteTripPhotoAction } from "@/app/actions/travel";
+import { runAction } from "@/lib/actions/run";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { ConfirmAction } from "@/components/ui/confirm-action";
@@ -49,25 +49,19 @@ export function BannerPhotosDialog({
     storagePath: string | null;
     source: "upload" | "url";
   }): Promise<void> => {
-    const res = await addTripPhotoAction(trip.id, {
-      url,
-      storagePath,
-      source,
-      sortOrder: trip.photos.length,
-    });
-    if (res.success) toast.success("Photo added to the banner");
-    else toast.error(res.error);
+    await runAction(
+      addTripPhotoAction(trip.id, { url, storagePath, source, sortOrder: trip.photos.length }),
+      { success: "Photo added to the banner", failure: "Could not add the photo" }
+    );
   };
 
   const remove = (photoId: string): void => {
     startTransition(async () => {
-      const res = await deleteTripPhotoAction(trip.id, photoId);
-      if (res.success) {
-        toast.success("Photo removed");
-        titleRef.current?.focus();
-      } else {
-        toast.error(res.error);
-      }
+      const { ok } = await runAction(deleteTripPhotoAction(trip.id, photoId), {
+        success: "Photo removed",
+        failure: "Could not remove the photo",
+      });
+      if (ok) titleRef.current?.focus();
     });
   };
 

@@ -147,6 +147,30 @@ describe("TeamSheet", () => {
     expect(screen.getByRole("region", { name: "Results" })).toBeInTheDocument();
   });
 
+  it("keeps a sheet opened from what it read on screen after that read goes stale", async () => {
+    vi.mocked(getTeamDetailsAction).mockResolvedValue({ success: true, data: details });
+    const first = renderSheet({ sport: "nhl" }, { ...lakers, id: "tor" });
+    await openSheet();
+    first.unmount();
+
+    const { rerender } = renderSheet({ sport: "nhl" }, { ...lakers, id: "tor" });
+    await openSheet();
+    expect(getTeamDetailsAction).toHaveBeenCalledTimes(1);
+
+    const later = Date.now() + 10 * 60_000;
+    vi.spyOn(Date, "now").mockReturnValue(later);
+    rerender(
+      <TeamPicksProvider matches={[...listed]}>
+        <TeamSheetProvider source={{ sport: "nhl" }} label="NHL">
+          <TeamPick team={{ ...lakers, id: "tor" }}>{lakers.shortName}</TeamPick>
+          <Picks />
+        </TeamSheetProvider>
+      </TeamPicksProvider>
+    );
+    expect(screen.getByRole("region", { name: "Results" })).toBeInTheDocument();
+    vi.mocked(Date.now).mockRestore();
+  });
+
   it("says when the team could not be read, and tries again", async () => {
     vi.mocked(getTeamDetailsAction).mockResolvedValueOnce({ success: false, error: "Action failed" });
     renderSheet({ sport: "mlb" }, { ...lakers, id: "nyy" });

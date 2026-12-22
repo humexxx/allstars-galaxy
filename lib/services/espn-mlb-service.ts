@@ -1,7 +1,6 @@
 import "server-only";
 
 import { MLB_DATA } from "@/lib/data/sports/mlb";
-import { espnImage } from "@/lib/sports/espn-images";
 import { orderMatchesForDisplay } from "@/lib/sports/match-order";
 import { ordinal } from "@/lib/utils/format";
 import type {
@@ -30,6 +29,7 @@ import {
   type SeriesRound,
 } from "./espn-scoreboard";
 import {
+  espnTeamFrom,
   fetchEspnJson,
   standingStat,
   standingValue,
@@ -37,6 +37,7 @@ import {
   teamsListFrom,
   type EspnStandings,
   type EspnTeam,
+  type EspnTeamOptions,
   type EspnTeams,
 } from "./espn-site";
 import { cachedFeed, settledOrNull } from "./upstream";
@@ -110,18 +111,10 @@ function colourOf(code: string, color: string | undefined): string | undefined {
   return teamColour(code, color, LOGO_ON_WHITE);
 }
 
-/** A club from the teams list or the table. */
+const TEAM_OPTIONS: EspnTeamOptions = { colour: colourOf };
+
 function teamFrom(t: EspnTeam | undefined): Team | null {
-  const code = t?.abbreviation;
-  if (!code || code === "TBD") return null;
-  return {
-    id: code.toLowerCase(),
-    name: t.displayName ?? code,
-    shortName: t.shortDisplayName ?? t.displayName ?? code,
-    code,
-    logoUrl: espnImage(t.logos?.[0]?.href),
-    primaryColor: colourOf(code, t.color),
-  };
+  return espnTeamFrom(t, TEAM_OPTIONS);
 }
 
 function teamsFrom(json: EspnTeams): Team[] {

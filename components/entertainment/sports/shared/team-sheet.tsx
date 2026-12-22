@@ -74,8 +74,10 @@ export function TeamSheetProvider({
   const load = useCallback(
     (picked: Team): void => {
       const key = keyOf(source, picked.id);
-      if (freshRead(key)) return;
       const settle = (state: Loaded): void => setLoads((prev) => new Map(prev).set(key, state));
+      // Kept here too, so a sheet left open past the freshness window still has what it shows.
+      const fresh = freshRead(key);
+      if (fresh) return settle({ status: "ready", details: fresh });
       settle({ status: "loading" });
       getTeamDetailsAction(inputFor(source, picked))
         .then((result) => {

@@ -4,7 +4,9 @@ import { afterEach, beforeAll, beforeEach, describe, expect, it, onTestFinished,
 
 import { F1_DATA } from "@/lib/data/sports/f1";
 import { getFootballLeague } from "@/lib/data/sports/football";
+import { LOL_DATA } from "@/lib/data/sports/lol";
 import { NBA_DATA } from "@/lib/data/sports/nba";
+import { LAST_SPORT_COOKIE, parseLastSportView } from "@/lib/sports/last-view";
 import type { SportPayload } from "@/lib/sports/payload";
 import type { SportId } from "@/types/sports";
 
@@ -325,6 +327,27 @@ describe("SportsHub", () => {
       await answer();
 
       expect(elsewhere).toHaveFocus();
+    });
+  });
+
+  describe("the view it reopens on", () => {
+    const lastView = (): ReturnType<typeof parseLastSportView> => {
+      const entry = document.cookie.split("; ").find((c) => c.startsWith(`${LAST_SPORT_COOKIE}=`));
+      return parseLastSportView(entry ? decodeURIComponent(entry.slice(LAST_SPORT_COOKIE.length + 1)) : undefined);
+    };
+
+    it("keeps LoL's league when the page reopened on it from the cookie, with no league in the URL", () => {
+      render(
+        <SportsHub
+          activeSport="lol"
+          payload={{ sport: "lol", data: LOL_DATA }}
+          today="2026-10-18"
+          viewerId="viewer-1"
+          league="lck"
+        />
+      );
+
+      expect(lastView()).toEqual({ viewer: "viewer-1", sport: "lol", league: "lck" });
     });
   });
 });

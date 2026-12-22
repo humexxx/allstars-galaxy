@@ -7,7 +7,6 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { useTransition } from "react";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { Controller, useForm, useWatch } from "react-hook-form";
-import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
 import { DateField } from "@/components/ui/date-field";
@@ -17,6 +16,7 @@ import { Spinner } from "@/components/ui/spinner";
 import { Textarea } from "@/components/ui/textarea";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { createTripAction, updateTripAction } from "@/app/actions/travel";
+import { runAction } from "@/lib/actions/run";
 import {
   createTripSchema,
   type CreateTripData,
@@ -89,23 +89,19 @@ export function TripForm({
   const onSubmit = (values: CreateTripData): void => {
     startTransition(async () => {
       if (trip) {
-        const result = await updateTripAction({ id: trip.id, ...values });
-        if (!result.success) {
-          toast.error(result.error);
-          return;
-        }
-        toast.success("Trip saved");
-        onSaved?.();
+        const { ok } = await runAction(updateTripAction({ id: trip.id, ...values }), {
+          success: "Trip saved",
+          failure: "Could not save the trip",
+        });
+        if (ok) onSaved?.();
         return;
       }
 
-      const result = await createTripAction(values);
-      if (!result.success) {
-        toast.error(result.error);
-        return;
-      }
-      toast.success("Trip created");
-      router.push(`${TRIP_LIST_PATH}/${result.data.id}`);
+      const result = await runAction(createTripAction(values), {
+        success: "Trip created",
+        failure: "Could not create the trip",
+      });
+      if (result.ok && result.data) router.push(`${TRIP_LIST_PATH}/${result.data.id}`);
     });
   };
 

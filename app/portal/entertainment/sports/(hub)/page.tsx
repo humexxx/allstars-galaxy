@@ -97,6 +97,7 @@ export default async function SportsPage({
       today={today}
       teamFilter={list ? { list, teamIds } : null}
       viewerId={ctx.effectiveUserId}
+      league={named.league ?? null}
     />
   );
 }

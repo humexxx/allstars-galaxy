@@ -7,6 +7,7 @@ import { Controller, useForm, useWatch } from "react-hook-form";
 import { toast } from "sonner";
 
 import { findVisitPlacesAction, logVisitAction } from "@/app/actions/travel";
+import { runAction } from "@/lib/actions/run";
 import { Button } from "@/components/ui/button";
 import { DateField } from "@/components/ui/date-field";
 import {
@@ -129,12 +130,9 @@ export function LogVisitDialog({
 
   const onSubmit = (values: LogVisitData): void => {
     startSaving(async () => {
-      const result = await logVisitAction(values);
-      if (!result.success) {
-        toast.error(result.error);
-        return;
-      }
-      toast.success(`${result.data.map(visitPlaceLabel).join(" · ")} is on your map`);
+      const result = await runAction(logVisitAction(values), { failure: "Could not log the visit" });
+      if (!result.ok) return;
+      if (result.data) toast.success(`${result.data.map(visitPlaceLabel).join(" · ")} is on your map`);
       reset(EMPTY);
       onLogged();
     });

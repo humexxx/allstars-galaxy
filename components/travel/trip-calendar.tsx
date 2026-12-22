@@ -2,7 +2,6 @@
 
 import { useMemo, useRef, useState, useTransition, type ReactNode } from "react";
 import dynamic from "next/dynamic";
-import { toast } from "sonner";
 import { ChevronLeft, ChevronRight, MapPin } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
@@ -32,6 +31,7 @@ import type {
   TripItemWithStops,
 } from "@/types/travel";
 import { moveTripItemAction } from "@/app/actions/travel";
+import { runAction } from "@/lib/actions/run";
 /**
  * Loaded when an item is opened, never before.
  *
@@ -669,12 +669,10 @@ export function TripCalendar({
     },
     move: (itemId, dates) => {
       startMove(async () => {
-        const res = await moveTripItemAction(trip.id, { id: itemId, ...dates });
-        if (res.success) {
-          toast.success(`Moved to ${dayLabel(dates.scheduledOn)}`);
-        } else {
-          toast.error(res.error);
-        }
+        await runAction(moveTripItemAction(trip.id, { id: itemId, ...dates }), {
+          success: `Moved to ${dayLabel(dates.scheduledOn)}`,
+          failure: "Could not move the item",
+        });
       });
     },
     busy: isMoving,

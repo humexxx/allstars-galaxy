@@ -6,6 +6,7 @@ import type { BracketMatch, BracketRound, Match, MatchStatus, NbaStanding } from
 import gamesOct18 from "./__fixtures__/balldontlie-nba-games-2026-10-18.json";
 import postseason2026 from "./__fixtures__/espn-nba-postseason-2026.json";
 import preseason2026 from "./__fixtures__/espn-nba-preseason-2026.json";
+import { headerStatus } from "./espn-scoreboard";
 // The recap lookup is its own request and its own test; here the games pass through.
 vi.mock("./espn-highlights-service", () => ({ flagHighlights: async (_source: unknown, matches: unknown) => matches }));
 
@@ -521,6 +522,14 @@ describe("preseasonFrom", () => {
       ["scheduled", null, null],
       ["cancelled", null, null],
     ]);
+  });
+
+  it("reads a suspended game as postponed, as every other ESPN league does", () => {
+    const [first] = events;
+    const suspended = { ...first, fullStatus: { type: { name: "STATUS_SUSPENDED", state: "post" as const } } };
+    const [game] = preseasonFrom([suspended]).games;
+    expect(game.status).toBe("postponed");
+    expect(game.status).toBe(headerStatus(suspended.fullStatus));
   });
 });
 

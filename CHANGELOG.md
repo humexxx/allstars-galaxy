@@ -1,5 +1,36 @@
 # Changelog
 
+## [0.38.0](https://github.com/humexxx/allstars-galaxy/compare/v0.37.0...v0.38.0) (2026-12-22)
+
+
+### Features
+
+* **entertainment:** tap a team for its players and its games in every competition ([fc9656e](https://github.com/humexxx/allstars-galaxy/commit/fc9656eb763fc8213689ac99cc09b3c78d999e1c))
+* integrations on the dashboard, sports team panel, and the app-wide audit ([5146a79](https://github.com/humexxx/allstars-galaxy/commit/5146a798ff8219242b14e9266550530fbddbb4c7))
+* **integrations:** a Current tab for the pizza on its way, and favourites beside the order ([afffa0b](https://github.com/humexxx/allstars-galaxy/commit/afffa0b571f0125c6c01d1e0b58ff69a3a3471bd))
+* **integrations:** a side card for each Papa John's tab ([8967d5c](https://github.com/humexxx/allstars-galaxy/commit/8967d5ca1900fded82931956c15366c50567fcd3))
+* **integrations:** an Account tab, and cancel the haircut from the dashboard ([ee5124a](https://github.com/humexxx/allstars-galaxy/commit/ee5124a6de483334cec874023118356c3a983bcd))
+* **integrations:** cancel a barbershop appointment, and logos only on the integration's page ([6cdbd99](https://github.com/humexxx/allstars-galaxy/commit/6cdbd9970d8441c140fd0456e4366647f280a2c0))
+* **integrations:** pay a Papa John's order by SINPE Móvil ([8812509](https://github.com/humexxx/allstars-galaxy/commit/88125099b49146af6f293a958b76c267534c3e9e))
+* **integrations:** richer dashboard cards, and a Points tab for Papa John's ([5df479b](https://github.com/humexxx/allstars-galaxy/commit/5df479bb5013a8ae00a4e3cebae54c6dfcaaa1d1))
+
+
+### Bug Fixes
+
+* **entertainment:** reopen the sports page on the sport and league last opened ([09af79e](https://github.com/humexxx/allstars-galaxy/commit/09af79e7818f6a02ff8c56911f32f98e04e3b112))
+* **integrations:** a delivered pizza leaves the dashboard ([0d5480f](https://github.com/humexxx/allstars-galaxy/commit/0d5480f043e79018922c965373277fe719eda32e))
+* **integrations:** favourites stay in the side column on every tab ([d678593](https://github.com/humexxx/allstars-galaxy/commit/d678593ac58142ead063046674c053331a773298))
+* **integrations:** fixed-size location, a tidier account tab, and the missing order in history ([f95aff3](https://github.com/humexxx/allstars-galaxy/commit/f95aff3464517b370a3483a672697eac5e5ad8c8))
+* **integrations:** reuse the Papa John's session and cache the shop's catalogue ([86503fa](https://github.com/humexxx/allstars-galaxy/commit/86503fa08181bfbbedbdc656e359fb55b4e99b41))
+* **ui:** a thrown server action is toasted, not sent to the error boundary ([a883dc9](https://github.com/humexxx/allstars-galaxy/commit/a883dc9584952d9c8ade4ec0d1a33aa888eb8d0a))
+
+
+### Refactor
+
+* **entertainment:** split the sports cards out and batch the trips' progress ([379f553](https://github.com/humexxx/allstars-galaxy/commit/379f553742030e82002e5ec69c204350dc856c98))
+* **finance:** split the plan editor and the charts, one home for shared types ([d9965d9](https://github.com/humexxx/allstars-galaxy/commit/d9965d9307e32fb9b48a5baaf55c7cf354aaa466))
+* **portal:** remove the module mascots ([7b3b18c](https://github.com/humexxx/allstars-galaxy/commit/7b3b18c711f378edc7e9b051dc739c92675c6f3e))
+
 ## [0.37.0](https://github.com/humexxx/allstars-galaxy/compare/v0.36.1...v0.37.0) (2026-12-21)
 
 

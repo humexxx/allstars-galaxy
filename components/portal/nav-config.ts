@@ -136,6 +136,25 @@ export function isNavLeafActive(pathname: string, url: string): boolean {
   return pathname === url || pathname.startsWith(`${url}/`);
 }
 
+export type MenuGroup = { label?: string; items: NavLeaf[] };
+
+/**
+ * The phone menu's grid: every page an account may open in one unlabelled run,
+ * then the admin pages under their own label. One section per area was taller
+ * than the sheet, and it cut off at a row's edge, so the pages below it
+ * (Calories, Integrations) looked like they were missing.
+ */
+export function menuGroups(sections: readonly NavSection[]): MenuGroup[] {
+  const leaves = (list: readonly NavSection[]): NavLeaf[] =>
+    list.flatMap((section) => section.items.map((item) => (section.disabled ? { ...item, disabled: true } : item)));
+  const pages = leaves(sections.filter((section) => !section.adminOnly));
+  const admin = sections.filter((section) => section.adminOnly);
+  return [
+    ...(pages.length > 0 ? [{ items: pages }] : []),
+    ...admin.map((section) => ({ label: section.label, items: leaves([section]) })),
+  ];
+}
+
 /** How many pages the phone's dock shows between Home and Menu. */
 export const DOCK_SLOTS = 3;
 

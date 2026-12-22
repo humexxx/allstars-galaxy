@@ -24,6 +24,7 @@ import { OPEN_COMMAND_MENU } from "@/components/command-menu";
 import {
   dockItems,
   isNavLeafActive,
+  menuGroups,
   visibleSections,
 } from "@/components/portal/nav-config";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
@@ -75,6 +76,7 @@ export function MobileDock({
     () => dockItems(sections, pathname),
     [sections, pathname],
   );
+  const groups = useMemo(() => menuGroups(sections), [sections]);
   const inDock =
     pathname === HOME ||
     middle.some((item) => isNavLeafActive(pathname, item.url));
@@ -137,7 +139,7 @@ export function MobileDock({
             Every page, search, theme and your account.
           </SheetDescription>
 
-          <div className="flex min-h-0 flex-1 flex-col gap-5 overflow-y-auto overscroll-contain px-4 pt-4 pb-2">
+          <div className="flex min-h-0 flex-1 flex-col gap-5 overflow-y-auto overscroll-contain px-3 pt-4 pb-2">
             <div className="flex items-center gap-3">
               <Avatar className="size-10">
                 <AvatarImage src={user.avatar} alt="" />
@@ -158,21 +160,23 @@ export function MobileDock({
               </Mono>
             </div>
 
-            {sections.map((section, index) => (
+            {groups.map((group) => (
               <section
-                key={section.label ?? `section-${index}`}
+                key={group.label ?? "pages"}
+                aria-label={group.label ?? "Pages"}
                 className="flex flex-col gap-2"
               >
-                {section.label && <Eyebrow as="div">{section.label}</Eyebrow>}
-                <ul className="grid grid-cols-3 gap-2">
-                  {section.items.map((item) => {
+                {group.label && <Eyebrow as="div">{group.label}</Eyebrow>}
+                <ul className="grid grid-cols-4 gap-1.5">
+                  {group.items.map((item) => {
                     const active = isNavLeafActive(pathname, item.url);
-                    const disabled = item.disabled || section.disabled;
+                    const disabled = item.disabled;
                     const tile = (
                       <>
-                        <item.icon aria-hidden="true" className="size-5" />
-                        <span className="w-full truncate text-center text-xs">
-                          {item.short ?? item.title}
+                        <item.icon aria-hidden="true" className="size-5 shrink-0" />
+                        {/* The full name: the dock's short word ("Apps") hid Integrations here. */}
+                        <span className="line-clamp-2 w-full text-center text-xs leading-tight text-balance hyphens-auto">
+                          {item.title}
                         </span>
                       </>
                     );
@@ -191,7 +195,7 @@ export function MobileDock({
                               tileClass,
                               "outline-none transition-colors focus-visible:ring-2 focus-visible:ring-ring active:bg-muted",
                               active
-                                ? "bg-primary/10 font-semibold text-primary"
+                                ? "bg-primary/10 font-medium text-primary"
                                 : "text-foreground",
                             )}
                           >
@@ -206,7 +210,7 @@ export function MobileDock({
             ))}
           </div>
 
-          <div className="flex flex-col gap-3 border-t px-4 pt-3 pb-3">
+          <div className="flex flex-col gap-3 border-t px-3 pt-3 pb-3">
             <ToggleGroup
               type="single"
               value={theme}
@@ -306,7 +310,7 @@ const dockItemClass =
   "group/dock flex min-w-0 flex-1 cursor-pointer flex-col items-center justify-center gap-0.5 rounded-full outline-none focus-visible:ring-2 focus-visible:ring-ring";
 
 const tileClass =
-  "flex h-16 flex-col items-center justify-center gap-1.5 rounded-2xl bg-muted/60 px-2";
+  "flex h-18 flex-col items-center justify-center gap-1.5 rounded-2xl bg-muted/60 px-1";
 
 function dockLabelClass(active: boolean): string {
   return cn(

@@ -1,9 +1,9 @@
 "use client";
 
 import { useState } from "react";
-import { useRouter } from "next/navigation";
 
 import { cancelAppointmentAction } from "@/app/actions/integrations";
+import { useAppointmentGone } from "@/components/integrations/appointment-gone";
 import { Button } from "@/components/ui/button";
 import { ConfirmAction } from "@/components/ui/confirm-action";
 import { runAction } from "@/lib/actions/run";
@@ -26,8 +26,8 @@ export function CancelAppointmentButton({
   appointment: Pick<UpcomingAppointment, "day" | "hour" | "taskId">;
   disabled?: boolean;
 }): React.ReactElement {
-  const router = useRouter();
   const [cancelling, setCancelling] = useState(false);
+  const gone = useAppointmentGone();
   const when = `${formatWeekdayDayYear(appointment.day)} at ${formatSlotHour(appointment.hour)}`;
 
   const cancel = async (): Promise<void> => {
@@ -37,7 +37,7 @@ export function CancelAppointmentButton({
       { success: "Appointment cancelled at the barbershop", failure: "The appointment was not cancelled" }
     );
     setCancelling(false);
-    if (result.ok) router.refresh();
+    if (result.ok) gone();
   };
 
   return (

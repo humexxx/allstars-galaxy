@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.38.1](https://github.com/humexxx/allstars-galaxy/compare/v0.38.0...v0.38.1) (2026-12-22)
+
+
+### Bug Fixes
+
+* **integrations:** a cancelled appointment closes its question and leaves the screen at once ([8d79262](https://github.com/humexxx/allstars-galaxy/commit/8d792629ca89838856dbea7b71150cb0bccc810d))
+* the cancel question closes, and the phone menu shows every page ([b405fe5](https://github.com/humexxx/allstars-galaxy/commit/b405fe5597fdc2486956c511cbfc2c06a33419bd))
+
 ## [0.38.0](https://github.com/humexxx/allstars-galaxy/compare/v0.37.0...v0.38.0) (2026-12-22)
 
 

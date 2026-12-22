@@ -6,7 +6,8 @@ import { Card, CardAction, CardContent, CardDescription, CardHeader, CardTitle }
 import { EmptyState } from "@/components/ui/empty-state";
 import { Progress } from "@/components/ui/progress";
 import { Skeleton } from "@/components/ui/skeleton";
-import { Eyebrow, Mono, Text } from "@/components/ui/typography";
+import { StatTile } from "@/components/ui/stat-tile";
+import { Eyebrow, Text } from "@/components/ui/typography";
 import { cn } from "@/lib/utils";
 import type { FoodPoints } from "@/types/integrations";
 
@@ -51,12 +52,20 @@ export function FoodRewards({ points }: { points: FoodPoints | null }): React.Re
             </Button>
           </CardAction>
         </CardHeader>
-        <CardContent className="grid gap-4 sm:grid-cols-3">
-          <Figure label="Your points" value={N.format(points.total)} />
-          <Figure label="On the way" value={N.format(points.pending)} hint="Once Papa John's confirms them" />
-          <Figure label="Ready to redeem" value={String(ready.length)} hint={ready.length === 1 ? "reward" : "rewards"} />
+        <CardContent className="flex flex-col gap-4">
+          <dl className="grid gap-4 sm:grid-cols-3">
+            <StatTile boxed size="lg" label="Your points" value={N.format(points.total)} />
+            <StatTile boxed size="lg" label="On the way" value={N.format(points.pending)} hint="Once Papa John's confirms them" />
+            <StatTile
+              boxed
+              size="lg"
+              label="Ready to redeem"
+              value={String(ready.length)}
+              hint={ready.length === 1 ? "reward" : "rewards"}
+            />
+          </dl>
           {next && (
-            <div className="flex flex-col gap-2 sm:col-span-3">
+            <div className="flex flex-col gap-2">
               <div className="flex flex-wrap items-baseline justify-between gap-2">
                 <Text as="span" weight="medium">
                   Next: {next.name}
@@ -81,16 +90,6 @@ export function FoodRewards({ points }: { points: FoodPoints | null }): React.Re
       {points.rewards.length === 0 && (
         <EmptyState icon={Gift} title="No rewards on offer right now" description="Papa John's lists none at the moment." />
       )}
-    </div>
-  );
-}
-
-function Figure({ label, value, hint }: { label: string; value: string; hint?: string }): React.ReactElement {
-  return (
-    <div className="flex flex-col gap-1 rounded-lg bg-muted/50 p-3">
-      <Eyebrow>{label}</Eyebrow>
-      <Mono className="text-lg font-medium tabular-nums sm:text-xl lg:text-2xl">{value}</Mono>
-      {hint && <Text variant="small">{hint}</Text>}
     </div>
   );
 }

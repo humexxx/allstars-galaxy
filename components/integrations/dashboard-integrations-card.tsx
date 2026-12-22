@@ -11,7 +11,7 @@ import { Refusal } from "@/lib/errors/refusal";
 import { formatColones, formatSlotHour, prettyBarberName, prettyServiceName } from "@/lib/integrations/format";
 import { getIntegrationDefinition, type IntegrationDefinition, type IntegrationKey } from "@/lib/integrations/catalog";
 import { getActiveFoodOrder } from "@/lib/services/food-order-service";
-import { bookingWindow, listUserIntegrations } from "@/lib/services/integrations-service";
+import { bookingWindow, listUserIntegrationsCached } from "@/lib/services/integrations-service";
 import { formatMonthShort, formatTime, formatWeekday } from "@/lib/utils/date";
 import { getRequestTimeZone } from "@/lib/utils/request-today";
 import { cn } from "@/lib/utils";
@@ -93,7 +93,7 @@ export async function DashboardHaircutCard({
   userId: string;
   impersonating: boolean;
 }): Promise<React.ReactElement | null> {
-  const added = await listUserIntegrations(userId);
+  const added = await listUserIntegrationsCached(userId);
   const haircut = added
     .filter((i) => i.connected && i.upcoming.length > 0)
     .map((i) => ({ def: getIntegrationDefinition(i.key), next: i.upcoming[0] }))
@@ -135,7 +135,7 @@ export async function DashboardHaircutCard({
           className="flex w-16 shrink-0 flex-col items-center overflow-hidden rounded-xl bg-muted ring-1 ring-border"
           aria-hidden="true"
         >
-          <span className="w-full bg-primary py-0.5 text-center text-2xs font-medium uppercase text-primary-foreground">
+          <span className="w-full bg-primary-fill py-0.5 text-center text-2xs font-medium uppercase text-primary-foreground">
             {month}
           </span>
           <Mono className="pt-1 text-2xl leading-none font-medium tabular-nums">{dayNumber}</Mono>
@@ -173,7 +173,7 @@ export async function DashboardPizzaCard({
   impersonating: boolean;
 }): Promise<React.ReactElement | null> {
   if (impersonating) return null;
-  const added = await listUserIntegrations(userId);
+  const added = await listUserIntegrationsCached(userId);
   const pizza = added.find((i) => i.connected && getIntegrationDefinition(i.key)?.provider.kind === "papajohns-order");
   const def = pizza ? getIntegrationDefinition(pizza.key) : null;
   if (!pizza || !def) return null;

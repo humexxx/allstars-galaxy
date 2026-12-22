@@ -90,7 +90,7 @@ const PAYMENTS = ["cash", "card", "sinpe"] as const;
 
 function StepNumber({ n }: { n: number }): React.ReactElement {
   return (
-    <span className="flex size-6 shrink-0 items-center justify-center rounded-full bg-primary text-xs font-medium text-primary-foreground" aria-hidden="true">
+    <span className="flex size-6 shrink-0 items-center justify-center rounded-full bg-primary-fill text-xs font-medium text-primary-foreground" aria-hidden="true">
       {n}
     </span>
   );

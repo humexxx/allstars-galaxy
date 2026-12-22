@@ -31,6 +31,7 @@ const POINTS: FoodPoints = {
 describe("summarizeFoodOrders", () => {
   it("counts this year's orders, the item ordered most and the days since the last", () => {
     expect(summarizeFoodOrders(ORDERS, NOW)).toEqual({
+      year: 2026,
       thisYear: 2,
       favourite: { name: "Hawaiana", times: 3 },
       daysSinceLast: 2,
@@ -38,7 +39,22 @@ describe("summarizeFoodOrders", () => {
   });
 
   it("has nothing to say without orders", () => {
-    expect(summarizeFoodOrders([], NOW)).toEqual({ thisYear: 0, favourite: null, daysSinceLast: null });
+    expect(summarizeFoodOrders([], NOW)).toEqual({ year: 2026, thisYear: 0, favourite: null, daysSinceLast: null });
+  });
+
+  it("counts calendar days on the reader's clock, not 24-hour blocks", () => {
+    // 18 Dec 6:26 PM in Costa Rica to 21 Dec noon: three days, though under 72 hours.
+    expect(summarizeFoodOrders(ORDERS, NOW, "America/Costa_Rica").daysSinceLast).toBe(3);
+    // 11 PM to 1 AM the next morning is yesterday, not today.
+    const late = [order("4", "2026-12-21T05:00:00Z", [{ name: "Pepperoni", quantity: 1 }])];
+    expect(summarizeFoodOrders(late, new Date("2026-12-21T07:00:00Z"), "America/Costa_Rica").daysSinceLast).toBe(1);
+  });
+
+  it("takes the year from the reader's day", () => {
+    // 1 Jan 2027 at 1 AM UTC is still New Year's Eve in Costa Rica.
+    const eve = new Date("2027-01-01T01:00:00Z");
+    expect(summarizeFoodOrders(ORDERS, eve, "America/Costa_Rica")).toMatchObject({ year: 2026, thisYear: 2 });
+    expect(summarizeFoodOrders(ORDERS, eve)).toMatchObject({ year: 2027, thisYear: 0 });
   });
 });
 
@@ -85,6 +101,12 @@ describe("side cards", () => {
     expect(screen.getByText("Orders in 2026")).toBeInTheDocument();
     expect(screen.getByText("Hawaiana")).toBeInTheDocument();
     expect(screen.getByText("2 days ago")).toBeInTheDocument();
+  });
+
+  it("dates the last order on the same day it prints beside it", () => {
+    render(<FoodHistorySummary orders={ORDERS} now={NOW} shownAtMost={20} timeZone="America/Costa_Rica" />);
+    expect(screen.getByText("3 days ago")).toBeInTheDocument();
+    expect(screen.getByText("Dec 18, 2026")).toBeInTheDocument();
   });
 
   it("asks for the usual order before counting orders to the next reward", () => {

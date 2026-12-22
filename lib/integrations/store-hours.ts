@@ -9,6 +9,11 @@ function weekday(now: Date): number {
   return DAYS.indexOf(name);
 }
 
+/** The store's wall clock at `now`, "HH:MM" on a 24-hour clock. */
+function clock(now: Date): string {
+  return new Intl.DateTimeFormat("en-GB", { hour: "2-digit", minute: "2-digit", hourCycle: "h23", timeZone: CR }).format(now);
+}
+
 function hourLabel(hhmm: string): string {
   const [h, m] = hhmm.split(":").map(Number);
   const hour = h % 24;
@@ -37,4 +42,19 @@ export function deliveryHoursToday(hours: DeliveryHours[], now: Date = new Date(
     if (after) closes = after.closes;
   }
   return `${hourLabel(opens)} – ${hourLabel(closes)}`;
+}
+
+/**
+ * What the store card says about delivery right now. After midnight, while
+ * the night that began the evening before is still running, that night is the
+ * one that matters ("Delivers until 2 AM"), not the day that has just begun.
+ */
+export function deliveryHoursLabel(hours: DeliveryHours[], now: Date = new Date()): string {
+  const today = DAYS[weekday(now)];
+  const yesterday = DAYS[(weekday(now) + 6) % 7];
+  const night = hours.find((h) => h.day === today && h.opens === "00:00" && h.closes !== "24:00");
+  const carriedOver = hours.some((h) => h.day === yesterday && h.closes === "24:00");
+  if (night && carriedOver && clock(now) < night.closes) return `Delivers until ${hourLabel(night.closes)}`;
+  const range = deliveryHoursToday(hours, now);
+  return range ? `Delivers today ${range}` : "Not delivering today";
 }

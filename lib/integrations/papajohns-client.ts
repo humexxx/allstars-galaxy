@@ -34,6 +34,9 @@ const POLL_TIMEOUT_MS = 60_000;
 
 export class PapaJohnsError extends Error {}
 
+/** Papa John's refused the session token: renewing it may fix the call. */
+export class PapaJohnsAuthError extends PapaJohnsError {}
+
 /**
  * The order was sent and Papa John's never said whether it took it. The owner
  * has to read this: ordering again could send it twice.
@@ -149,7 +152,8 @@ async function call(input: string, init: RequestInit = {}): Promise<{ status: nu
 function ok(r: { status: number; body: unknown }, what: string): unknown {
   if (r.status < 200 || r.status >= 300 || r.body === null) {
     const message = str(obj(r.body)?.message);
-    throw new PapaJohnsError(`Papa John's ${what} answered ${r.status}${message ? `: ${message}` : ""}`);
+    const Failure = r.status === 401 || r.status === 403 ? PapaJohnsAuthError : PapaJohnsError;
+    throw new Failure(`Papa John's ${what} answered ${r.status}${message ? `: ${message}` : ""}`);
   }
   return r.body;
 }

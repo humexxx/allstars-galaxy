@@ -36,7 +36,7 @@ export function formatSinpeId(kind: SinpeIdKind, raw: string): string | null {
     return `0${nine[0]}-${nine.slice(1, 5)}-${nine.slice(5)}`;
   }
   if (kind === "juridica") {
-    if (!/^3\d{8,9}$/.test(digits)) return null;
+    if (!/^3\d{9}$/.test(digits)) return null;
     return `3-${digits.slice(1, 4)}-${digits.slice(4)}`;
   }
   return /^\d{11,12}$/.test(digits) ? digits : null;

@@ -10,7 +10,7 @@ import { userIntegrations } from "@/db/schema";
 import { Refusal } from "@/lib/errors/refusal";
 import * as papajohns from "@/lib/integrations/papajohns-client";
 import type { IntegrationKey } from "@/lib/integrations/catalog";
-import { definition, openCredentials, readStoredSignIn } from "@/lib/services/integrations-service";
+import { definition, openCredentials, readStoredSignIn, storedSignIn } from "@/lib/services/integrations-service";
 import { sealSecret } from "@/lib/integrations/secret-box";
 import {
   MAX_FOOD_FAVORITES,
@@ -110,31 +110,59 @@ function readFavorites(raw: unknown): FoodFavorite[] {
  */
 const signIn = cache(signInOnce);
 
-async function signInOnce(userId: string, key: IntegrationKey): Promise<{
+/** A stored session token is used only while it has this long left, so it outlasts the request. */
+const SESSION_MARGIN_MS = 5 * 60_000;
+
+type SignedIn = {
   p: PapaJohnsProvider;
   rowId: string;
   lastOrderedAt: Date | null;
   settings: FoodOrderSettings;
   session: papajohns.PapaJohnsSession;
-}> {
+  /** The session is a stored token, not one renewed by this request. */
+  reused: boolean;
+};
+
+async function signInOnce(userId: string, key: IntegrationKey, renew = false): Promise<SignedIn> {
   const p = provider(key);
   const { row, email, password } = await openCredentials(userId, key);
   const stored = readStoredSignIn(password);
   if (!stored) throw new Refusal("Papa John's now signs in with a code sent to your email. Connect your account again");
+  const base = { p, rowId: row.id, lastOrderedAt: row.lastBookedAt, settings: readSettings(row.settings) };
+  if (!renew && stored.idToken && stored.idTokenExpiresAt && stored.idTokenExpiresAt - SESSION_MARGIN_MS > Date.now()) {
+    return { ...base, reused: true, session: { idToken: stored.idToken, email: email.trim().toLowerCase() } };
+  }
   const { session, refreshToken } = await papajohns.refreshSession(p.cognitoClientId, stored.refreshToken, email);
-  if (refreshToken) {
-    // Best-effort: losing this write costs a new code next time, never this order.
+  const next = storedSignIn(refreshToken ?? stored.refreshToken, stored.username, session.idToken);
+  if (refreshToken || next.idToken) {
+    // Best-effort: losing this write costs a renewal (or, rotated, a new code) next time, never this order.
+    // Two requests renewing at once each have a working session; the first write wins the compare below.
     try {
       await db
         .update(userIntegrations)
-        .set({ credentialsSealed: sealSecret(JSON.stringify({ ...stored, refreshToken })), updatedAt: new Date() })
+        .set({ credentialsSealed: sealSecret(JSON.stringify(next)), updatedAt: new Date() })
         // Only over the sign-in just read: a disconnect or reconnect meanwhile wins.
         .where(and(eq(userIntegrations.id, row.id), eq(userIntegrations.credentialsSealed, row.credentialsSealed ?? "")));
     } catch (err) {
-      console.error("[integrations] could not keep the rotated sign-in:", err);
+      console.error("[integrations] could not keep the renewed sign-in:", err);
     }
   }
-  return { p, rowId: row.id, lastOrderedAt: row.lastBookedAt, settings: readSettings(row.settings), session };
+  return { ...base, reused: false, session };
+}
+
+/**
+ * Runs `read` with the owner's session. A stored token Papa John's revoked
+ * before it expired is renewed once and the read tried again, rather than
+ * failing every request until the token would have run out.
+ */
+async function withSignIn<T>(userId: string, key: IntegrationKey, read: (signedIn: SignedIn) => Promise<T>): Promise<T> {
+  const signedIn = await signIn(userId, key);
+  try {
+    return await read(signedIn);
+  } catch (err) {
+    if (!signedIn.reused || !(err instanceof papajohns.PapaJohnsAuthError)) throw err;
+    return read(await signIn(userId, key, true));
+  }
 }
 
 /** The saved address, falling back to the account's first one. */
@@ -144,31 +172,32 @@ function pickAddress(addresses: papajohns.PapaJohnsAddress[], id: number | null)
 
 /** Addresses, the saved order, the store that delivers and its menu, read with the owner's account. */
 export async function getFoodOrderSetup(userId: string, key: IntegrationKey): Promise<FoodOrderSetup> {
-  const { p, settings, session } = await signIn(userId, key);
-  const addresses = await papajohns.getAddresses(p.apiBase, session);
-  const address = pickAddress(addresses, settings.addressId);
-  const store = address ? await papajohns.getDeliveryStore(p.apiBase, address) : null;
-  const menu = store ? await papajohns.getMenu(p.apiBase, store.id) : [];
-  return {
-    addresses: addresses.map(({ id, label, textAddress, latitude, longitude }) => ({ id, label, textAddress, latitude, longitude })),
-    settings: { ...settings, addressId: address?.id ?? null },
-    store: store
-      ? {
-          name: store.name,
-          open: store.deliveryOpen,
-          waitMinutes: store.deliveryWaitMinutes,
-          cash: store.acceptsCash,
-          card: store.acceptsCardOnDelivery,
-          sinpe: store.acceptsSinpe,
-          phone: store.phone,
-          address: store.address,
-          latitude: store.latitude,
-          longitude: store.longitude,
-          hours: store.deliveryHours,
-        }
-      : null,
-    menu: menu.map(({ productId, name, category, options }) => ({ productId, name, category, options })),
-  };
+  return withSignIn(userId, key, async ({ p, settings, session }) => {
+    const addresses = await papajohns.getAddresses(p.apiBase, session);
+    const address = pickAddress(addresses, settings.addressId);
+    const store = address ? await papajohns.getDeliveryStore(p.apiBase, address) : null;
+    const menu = store ? await papajohns.getMenu(p.apiBase, store.id) : [];
+    return {
+      addresses: addresses.map(({ id, label, textAddress, latitude, longitude }) => ({ id, label, textAddress, latitude, longitude })),
+      settings: { ...settings, addressId: address?.id ?? null },
+      store: store
+        ? {
+            name: store.name,
+            open: store.deliveryOpen,
+            waitMinutes: store.deliveryWaitMinutes,
+            cash: store.acceptsCash,
+            card: store.acceptsCardOnDelivery,
+            sinpe: store.acceptsSinpe,
+            phone: store.phone,
+            address: store.address,
+            latitude: store.latitude,
+            longitude: store.longitude,
+            hours: store.deliveryHours,
+          }
+        : null,
+      menu: menu.map(({ productId, name, category, options }) => ({ productId, name, category, options })),
+    };
+  });
 }
 
 export async function saveFoodOrderSettings(userId: string, data: FoodOrderSettingsData): Promise<FoodOrderSettings> {
@@ -220,42 +249,43 @@ type Prepared = {
 
 /** Prices the saved order, or `order` in its place when it is changed for this time only. */
 async function prepare(userId: string, key: IntegrationKey, order?: Omit<FoodOrderSettings, "favorites">): Promise<Prepared> {
-  const signedIn = await signIn(userId, key);
-  const { p, rowId, lastOrderedAt, session } = signedIn;
-  const settings = order ?? signedIn.settings;
-  if (!settings.lines.length) throw new Refusal("Set up your usual order first");
-  const addresses = await papajohns.getAddresses(p.apiBase, session);
-  const address = addresses.find((a) => a.id === settings.addressId);
-  if (!address) throw new Refusal("Your saved address is no longer on your Papa John's account. Pick one again");
-  const store = await papajohns.getDeliveryStore(p.apiBase, address);
-  if (!store) throw new Refusal("No Papa John's delivers to that address right now");
-  if (!store.deliveryOpen) throw new Refusal(`${store.name} is not delivering right now`);
-  if (settings.payment === "cash" && !store.acceptsCash) throw new Refusal(`${store.name} does not take cash at the door`);
-  if (settings.payment === "card" && !store.acceptsCardOnDelivery) {
-    throw new Refusal(`${store.name} does not bring a card machine. Pick cash`);
-  }
-  if (settings.payment === "sinpe" && !store.acceptsSinpe) throw new Refusal(`${store.name} does not take SINPE Móvil`);
-  const cart = await papajohns.priceCart(p.apiBase, store.id, settings.lines);
-  return {
-    rowId,
-    lastOrderedAt,
-    p,
-    session,
-    store,
-    address,
-    cart,
-    quote: {
-      lines: cart.lines.map(({ type, id, quantity, name, detail, total }) => ({ type, id, quantity, name, detail, total })),
-      subtotal: cart.subtotal,
-      delivery: cart.delivery,
-      discount: cart.discount,
-      total: cart.total,
-      storeName: store.name,
-      address: address.textAddress,
-      payment: settings.payment,
-      waitMinutes: store.deliveryWaitMinutes,
-    },
-  };
+  return withSignIn(userId, key, async (signedIn) => {
+    const { p, rowId, lastOrderedAt, session } = signedIn;
+    const settings = order ?? signedIn.settings;
+    if (!settings.lines.length) throw new Refusal("Set up your usual order first");
+    const addresses = await papajohns.getAddresses(p.apiBase, session);
+    const address = addresses.find((a) => a.id === settings.addressId);
+    if (!address) throw new Refusal("Your saved address is no longer on your Papa John's account. Pick one again");
+    const store = await papajohns.getDeliveryStore(p.apiBase, address);
+    if (!store) throw new Refusal("No Papa John's delivers to that address right now");
+    if (!store.deliveryOpen) throw new Refusal(`${store.name} is not delivering right now`);
+    if (settings.payment === "cash" && !store.acceptsCash) throw new Refusal(`${store.name} does not take cash at the door`);
+    if (settings.payment === "card" && !store.acceptsCardOnDelivery) {
+      throw new Refusal(`${store.name} does not bring a card machine. Pick cash`);
+    }
+    if (settings.payment === "sinpe" && !store.acceptsSinpe) throw new Refusal(`${store.name} does not take SINPE Móvil`);
+    const cart = await papajohns.priceCart(p.apiBase, store.id, settings.lines);
+    return {
+      rowId,
+      lastOrderedAt,
+      p,
+      session,
+      store,
+      address,
+      cart,
+      quote: {
+        lines: cart.lines.map(({ type, id, quantity, name, detail, total }) => ({ type, id, quantity, name, detail, total })),
+        subtotal: cart.subtotal,
+        delivery: cart.delivery,
+        discount: cart.discount,
+        total: cart.total,
+        storeName: store.name,
+        address: address.textAddress,
+        payment: settings.payment,
+        waitMinutes: store.deliveryWaitMinutes,
+      },
+    };
+  });
 }
 
 /** The order priced right now, for the owner to confirm. Sends nothing. */
@@ -406,13 +436,14 @@ const REWARDS_SHOWN = 3;
  * to its address right now, or `null` when there is no saved order to price.
  */
 export async function getUsualOrderPoints(userId: string, key: IntegrationKey): Promise<number | null> {
-  const { p, settings, session } = await signIn(userId, key);
-  if (!settings.lines.length) return null;
-  const addresses = await papajohns.getAddresses(p.apiBase, session);
-  const address = pickAddress(addresses, settings.addressId);
-  const store = address ? await papajohns.getDeliveryStore(p.apiBase, address) : null;
-  if (!store) return null;
-  return (await papajohns.priceCart(p.apiBase, store.id, settings.lines)).pointsToEarn || null;
+  return withSignIn(userId, key, async ({ p, settings, session }) => {
+    if (!settings.lines.length) return null;
+    const addresses = await papajohns.getAddresses(p.apiBase, session);
+    const address = pickAddress(addresses, settings.addressId);
+    const store = address ? await papajohns.getDeliveryStore(p.apiBase, address) : null;
+    if (!store) return null;
+    return (await papajohns.priceCart(p.apiBase, store.id, settings.lines)).pointsToEarn || null;
+  });
 }
 
 /**
@@ -425,20 +456,21 @@ export async function getFoodPoints(
   menu: FoodOrderSetup["menu"] = [],
   { all = false }: { all?: boolean } = {}
 ): Promise<FoodPoints> {
-  const { p, session } = await signIn(userId, key);
-  const [points, rewards] = await Promise.all([
-    papajohns.getPoints(p.apiBase, session),
-    papajohns.getRewards(p.apiBase, session).catch((): papajohns.PapaJohnsReward[] => []),
-  ]);
-  const reached = rewards.filter((r) => r.points <= points.total);
-  const ahead = rewards.filter((r) => r.points > points.total);
-  // The points tab lists them all, cheapest first; the side card the few around the balance.
-  const shown = all ? rewards : [...reached.slice(-1), ...ahead].slice(0, REWARDS_SHOWN);
-  return {
-    total: points.total,
-    pending: points.pending,
-    rewards: shown.map((r) => ({ id: r.id, name: rewardName(r, menu), points: r.points, image: r.image })),
-  };
+  return withSignIn(userId, key, async ({ p, session }) => {
+    const [points, rewards] = await Promise.all([
+      papajohns.getPoints(p.apiBase, session),
+      papajohns.getRewards(p.apiBase, session).catch((): papajohns.PapaJohnsReward[] => []),
+    ]);
+    const reached = rewards.filter((r) => r.points <= points.total);
+    const ahead = rewards.filter((r) => r.points > points.total);
+    // The points tab lists them all, cheapest first; the side card the few around the balance.
+    const shown = all ? rewards : [...reached.slice(-1), ...ahead].slice(0, REWARDS_SHOWN);
+    return {
+      total: points.total,
+      pending: points.pending,
+      rewards: shown.map((r) => ({ id: r.id, name: rewardName(r, menu), points: r.points, image: r.image })),
+    };
+  });
 }
 
 /** What the history tab lists at most: the first page of the account's orders. */
@@ -453,16 +485,17 @@ const ORDERS_SHOWN = FOOD_ORDERS_SHOWN;
  * listed as under way are read too and merged in, each once.
  */
 export async function getPastFoodOrders(userId: string, key: IntegrationKey): Promise<PastFoodOrder[]> {
-  const { p, session } = await signIn(userId, key);
-  const [past, open] = await Promise.all([
-    papajohns.getPastOrders(p.apiBase, session),
-    papajohns.getActiveOrders(p.apiBase, session).catch((): papajohns.PapaJohnsPastOrder[] => []),
-  ]);
-  const seen = new Set(past.map((o) => o.id));
-  return [...past, ...open.filter((o) => !seen.has(o.id))]
-    .sort((a, b) => b.createdAt.localeCompare(a.createdAt))
-    .slice(0, ORDERS_SHOWN)
-    .map(({ id, createdAt, total, status, items }) => ({ id, createdAt, total, status, items }));
+  return withSignIn(userId, key, async ({ p, session }) => {
+    const [past, open] = await Promise.all([
+      papajohns.getPastOrders(p.apiBase, session),
+      papajohns.getActiveOrders(p.apiBase, session).catch((): papajohns.PapaJohnsPastOrder[] => []),
+    ]);
+    const seen = new Set(past.map((o) => o.id));
+    return [...past, ...open.filter((o) => !seen.has(o.id))]
+      .sort((a, b) => b.createdAt.localeCompare(a.createdAt))
+      .slice(0, ORDERS_SHOWN)
+      .map(({ id, createdAt, total, status, items }) => ({ id, createdAt, total, status, items }));
+  });
 }
 
 /**
@@ -505,24 +538,25 @@ export async function getActiveFoodOrder(
   key: IntegrationKey,
   now: Date = new Date()
 ): Promise<ActiveFoodOrder | null> {
-  const { p, session } = await signIn(userId, key);
-  const orders = await papajohns.getActiveOrders(p.apiBase, session);
-  for (const order of orders) {
-    if (DELIVERY_OVER.has(order.deliveryState)) continue;
-    const promised = (order.promiseMinutes ?? DEFAULT_PROMISE_MINUTES) * 60_000;
-    if (now.getTime() - Date.parse(order.createdAt) > promised + STALE_AFTER_PROMISE_MS) continue;
-    const stage = DELIVERY_ON_ROAD.has(order.deliveryState) ? "on-the-way" : STAGES[order.status];
-    if (!stage) continue;
-    return {
-      id: order.id,
-      createdAt: order.createdAt,
-      stage,
-      delayed: order.status === "kitchen_delay",
-      items: order.items,
-      total: order.total,
-      expectedAt: order.promiseMinutes ? new Date(Date.parse(order.createdAt) + order.promiseMinutes * 60_000).toISOString() : null,
-      trackingUrl: order.trackingUrl,
-    };
-  }
-  return null;
+  return withSignIn(userId, key, async ({ p, session }) => {
+    const orders = await papajohns.getActiveOrders(p.apiBase, session);
+    for (const order of orders) {
+      if (DELIVERY_OVER.has(order.deliveryState)) continue;
+      const promised = (order.promiseMinutes ?? DEFAULT_PROMISE_MINUTES) * 60_000;
+      if (now.getTime() - Date.parse(order.createdAt) > promised + STALE_AFTER_PROMISE_MS) continue;
+      const stage = DELIVERY_ON_ROAD.has(order.deliveryState) ? "on-the-way" : STAGES[order.status];
+      if (!stage) continue;
+      return {
+        id: order.id,
+        createdAt: order.createdAt,
+        stage,
+        delayed: order.status === "kitchen_delay",
+        items: order.items,
+        total: order.total,
+        expectedAt: order.promiseMinutes ? new Date(Date.parse(order.createdAt) + order.promiseMinutes * 60_000).toISOString() : null,
+        trackingUrl: order.trackingUrl,
+      };
+    }
+    return null;
+  });
 }

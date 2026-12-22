@@ -13,6 +13,10 @@ describe("formatSinpeId", () => {
     expect(formatSinpeId("juridica", "3101123456")).toBe("3-101-123456");
   });
 
+  it("refuses a cédula jurídica one digit short", () => {
+    expect(formatSinpeId("juridica", "3-101-12345")).toBeNull();
+  });
+
   it("keeps a DIMEX as its digits", () => {
     expect(formatSinpeId("dimex", "1234 5678 9012")).toBe("123456789012");
   });

@@ -255,9 +255,15 @@ async function SingleIntegration({
           live ? (
             // The order card draws its favourites here, so a favourite can fill the order in.
             <div id={FOOD_FAVORITES_SLOT} className="flex flex-col gap-6">
-              <div className="not-only:hidden">
-                <SideCardSkeleton />
-              </div>
+              <Suspense
+                fallback={
+                  <div className="not-only:hidden">
+                    <SideCardSkeleton />
+                  </div>
+                }
+              >
+                <FoodFavoritesPlaceholder userId={userId} integrationKey={key} />
+              </Suspense>
             </div>
           ) : null
         }
@@ -295,6 +301,25 @@ const allFoodPoints = cache(async (userId: string, key: IntegrationKey): Promise
   const setup = await foodOrderSetup(userId, key).catch((): FoodOrderSetup | null => null);
   return getFoodPoints(userId, key, setup?.menu, { all: true });
 });
+
+/**
+ * Holds the favourites' place until the order card draws them, and only when
+ * the setup they come from loaded: when it failed nothing will ever replace it.
+ */
+async function FoodFavoritesPlaceholder({
+  userId,
+  integrationKey,
+}: {
+  userId: string;
+  integrationKey: IntegrationKey;
+}): Promise<React.ReactElement | null> {
+  const setup = await foodOrderSetup(userId, integrationKey).catch((): FoodOrderSetup | null => null);
+  return setup ? (
+    <div className="not-only:hidden">
+      <SideCardSkeleton />
+    </div>
+  ) : null;
+}
 
 async function FoodStorePanel({ userId, integrationKey }: { userId: string; integrationKey: IntegrationKey }): Promise<React.ReactElement | null> {
   const setup = await foodOrderSetup(userId, integrationKey).catch((): FoodOrderSetup | null => null);

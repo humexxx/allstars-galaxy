@@ -35,7 +35,16 @@ vi.mock("@/db", () => ({
   },
 }));
 
+const cachedReads = vi.hoisted(() => [] as { keyParts: string[]; revalidate: number }[]);
+vi.mock("next/cache", () => ({
+  unstable_cache: (fn: unknown, keyParts: string[], options: { revalidate: number }) => {
+    cachedReads.push({ keyParts, revalidate: options.revalidate });
+    return fn;
+  },
+}));
+
 vi.mock("@/lib/integrations/bewe-client", () => ({
+  BeweError: class BeweError extends Error {},
   getServices: vi.fn(),
   getEmployees: vi.fn(),
   getHours: vi.fn(),
@@ -72,6 +81,7 @@ import {
   connectIntegration,
   forgetAppointment,
   getBookingDay,
+  getBookingServices,
   getPastAppointments,
   listUserIntegrations,
   readAppointments,
@@ -120,7 +130,10 @@ afterEach(() => {
 
 describe("listUserIntegrations", () => {
   it("never hands out the sealed credential, and drops keys the catalog no longer has", async () => {
-    selects.push([row({ accountEmail: "j@example.com", credentialsSealed: "v1.x.y.z" }), row({ id: "old", integrationKey: "gone" })]);
+    selects.push([
+      { ...row({ accountEmail: "j@example.com" }), connected: true },
+      { ...row({ id: "old", integrationKey: "gone" }), connected: false },
+    ]);
     const list = await listUserIntegrations(USER);
     expect(list).toEqual([
       {
@@ -133,7 +146,9 @@ describe("listUserIntegrations", () => {
         createdAt: "2026-12-01T00:00:00.000Z",
       },
     ]);
-    expect(JSON.stringify(list)).not.toContain("v1.x.y.z");
+    const columns = vi.mocked(db.select).mock.calls[0]?.[0] as Record<string, unknown> | undefined;
+    expect(columns).toBeDefined();
+    expect(Object.keys(columns ?? {})).not.toContain("credentialsSealed");
   });
 });
 
@@ -192,6 +207,27 @@ describe("booking window", () => {
       "already passed"
     );
     expect(bewe.getHours).not.toHaveBeenCalled();
+  });
+});
+
+describe("the shop's catalogue", () => {
+  it("is cached for an hour for what is only shown", () => {
+    expect(cachedReads).toEqual([
+      { keyParts: ["bewe-services"], revalidate: 3600 },
+      { keyParts: ["bewe-employees"], revalidate: 3600 },
+    ]);
+  });
+
+  it("lists the services, and passes on the shop's own error when it does not answer", async () => {
+    vi.mocked(bewe.getServices).mockResolvedValueOnce([
+      { id: SERVICE, name: "CORTE DE CABELLO", category: "X", minutes: 30, price: 7700, description: "long" },
+    ]);
+    expect(await getBookingServices(KEY)).toEqual([
+      { id: SERVICE, name: "CORTE DE CABELLO", category: "X", minutes: 30, price: 7700 },
+    ]);
+
+    vi.mocked(bewe.getServices).mockRejectedValueOnce(new Error("down"));
+    await expect(getBookingServices(KEY)).rejects.toThrow("down");
   });
 });
 
@@ -597,6 +633,13 @@ describe("connecting with an emailed code", () => {
     expect(readStoredSignIn("hunter2")).toBeNull();
     expect(readStoredSignIn('{"refreshToken":"","username":"u"}')).toBeNull();
     expect(readStoredSignIn('{"refreshToken":"rt","username":"u"}')).toEqual({ refreshToken: "rt", username: "u" });
+    expect(readStoredSignIn('{"refreshToken":"rt","username":"u","idToken":"a.b.c","idTokenExpiresAt":5}')).toEqual({
+      refreshToken: "rt",
+      username: "u",
+      idToken: "a.b.c",
+      idTokenExpiresAt: 5,
+    });
+    expect(readStoredSignIn('{"refreshToken":"rt","username":"u","idToken":"a.b.c"}')).toEqual({ refreshToken: "rt", username: "u" });
   });
 });
 

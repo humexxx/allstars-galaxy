@@ -34,6 +34,7 @@ vi.mock("@/db", () => ({
 
 vi.mock("@/lib/integrations/papajohns-client", async (actual) => ({
   OrderUnconfirmed: (await actual<typeof import("@/lib/integrations/papajohns-client")>()).OrderUnconfirmed,
+  PapaJohnsAuthError: (await actual<typeof import("@/lib/integrations/papajohns-client")>()).PapaJohnsAuthError,
   refreshSession: vi.fn(),
   getPoints: vi.fn(),
   getRewards: vi.fn(),
@@ -228,6 +229,58 @@ describe("a rotated sign-in", () => {
     expect(update).toBeGreaterThanOrEqual(0);
     expect(sql).toContain('"credentials_sealed" = $2');
     expect(params).toEqual(["row-1", read.credentialsSealed]);
+  });
+});
+
+describe("the session token", () => {
+  const jwt = (expiresAt: number): string =>
+    ["h", Buffer.from(JSON.stringify({ exp: Math.floor(expiresAt / 1000) })).toString("base64url"), "s"].join(".");
+  const withSession = (idToken: string, idTokenExpiresAt: number): ReturnType<typeof row> => ({
+    ...row(),
+    credentialsSealed: sealSecret(JSON.stringify({ refreshToken: "rt", username: "user-123", idToken, idTokenExpiresAt })),
+  });
+
+  it("is reused until it is about to expire, with no renewal and no write", async () => {
+    const expiresAt = Date.now() + 30 * 60_000;
+    selects.push([withSession(jwt(expiresAt), expiresAt)]);
+    await getFoodOrderSetup(USER, KEY);
+    expect(pj.refreshSession).not.toHaveBeenCalled();
+    expect(pj.getAddresses).toHaveBeenCalledWith(expect.any(String), { idToken: jwt(expiresAt), email: "j@example.com" });
+    expect(updates.some((u) => "credentialsSealed" in (u as object))).toBe(false);
+  });
+
+  it("is renewed close to its expiry, and the new one kept with the same refresh token", async () => {
+    const soon = Date.now() + 60_000;
+    selects.push([withSession(jwt(soon), soon)]);
+    const fresh = Date.now() + 60 * 60_000;
+    vi.mocked(pj.refreshSession).mockResolvedValueOnce({ session: { idToken: jwt(fresh), email: "j@example.com" }, refreshToken: null });
+    await getFoodOrderSetup(USER, KEY);
+    expect(pj.refreshSession).toHaveBeenCalledTimes(1);
+    const sealed = (updates.find((u) => "credentialsSealed" in (u as object)) as { credentialsSealed: string }).credentialsSealed;
+    expect(JSON.parse(openSecret(sealed))).toEqual({
+      refreshToken: "rt",
+      username: "user-123",
+      idToken: jwt(fresh),
+      idTokenExpiresAt: Math.floor(fresh / 1000) * 1000,
+    });
+  });
+
+  it("is renewed once and the read tried again when Papa John's refuses it early", async () => {
+    const expiresAt = Date.now() + 30 * 60_000;
+    selects.push([withSession(jwt(expiresAt), expiresAt)], [withSession(jwt(expiresAt), expiresAt)]);
+    vi.mocked(pj.getAddresses).mockRejectedValueOnce(new pj.PapaJohnsAuthError("Papa John's addresses answered 401"));
+    vi.mocked(pj.refreshSession).mockResolvedValueOnce({ session: { idToken: "renewed", email: "j@example.com" }, refreshToken: null });
+    await getFoodOrderSetup(USER, KEY);
+    expect(pj.refreshSession).toHaveBeenCalledTimes(1);
+    expect(pj.getAddresses).toHaveBeenLastCalledWith(expect.any(String), { idToken: "renewed", email: "j@example.com" });
+  });
+
+  it("does not retry a refusal that is not about the token", async () => {
+    const expiresAt = Date.now() + 30 * 60_000;
+    selects.push([withSession(jwt(expiresAt), expiresAt)]);
+    vi.mocked(pj.getAddresses).mockRejectedValueOnce(new Error("Papa John's did not answer"));
+    await expect(getFoodOrderSetup(USER, KEY)).rejects.toThrow(/did not answer/);
+    expect(pj.refreshSession).not.toHaveBeenCalled();
   });
 });
 

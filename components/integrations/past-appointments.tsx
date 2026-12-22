@@ -9,6 +9,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { EmptyState } from "@/components/ui/empty-state";
 import { Skeleton } from "@/components/ui/skeleton";
+import { StatTile } from "@/components/ui/stat-tile";
 import { Eyebrow, Mono, Text } from "@/components/ui/typography";
 import { formatSlotHour, prettyBarberName, prettyServiceName } from "@/lib/integrations/format";
 import { formatMonthLong, formatWeekday, formatWeekdayDayYear } from "@/lib/utils/date";
@@ -112,9 +113,9 @@ export function PastAppointments({ appointments, today, problem }: Props): React
       </CardHeader>
       <CardContent className="flex flex-col gap-6">
         <dl className="grid grid-cols-3 gap-3">
-          <Stat label="Visits" value={String(visits.length)} />
-          <Stat label="Last visit" value={last ? ago(dayNumber(today) - dayNumber(last.day)) : "—"} />
-          <Stat label="You go" value={usual ?? "—"} />
+          <StatTile boxed words label="Visits" value={String(visits.length)} />
+          <StatTile boxed words label="Last visit" value={last ? ago(dayNumber(today) - dayNumber(last.day)) : "—"} />
+          <StatTile boxed words label="You go" value={usual ?? "—"} />
         </dl>
 
         <div className="flex flex-col gap-5">
@@ -183,22 +184,6 @@ export function PastAppointments({ appointments, today, problem }: Props): React
   );
 }
 
-function Stat({ label, value }: { label: string; value: string }): React.ReactElement {
-  return (
-    <div className="flex min-w-0 flex-col gap-1 rounded-lg bg-muted/50 p-3">
-      <dt>
-        <Text as="span" variant="small">
-          {label}
-        </Text>
-      </dt>
-      <dd>
-        <Text as="span" weight="medium" className="wrap-anywhere">
-          {value}
-        </Text>
-      </dd>
-    </div>
-  );
-}
 
 /** The tab while the shop answers: the three figures, a month, then its visits. */
 export function PastAppointmentsSkeleton(): React.ReactElement {

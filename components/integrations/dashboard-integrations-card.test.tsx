@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 
 vi.mock("@/lib/services/integrations-service", () => ({
-  listUserIntegrations: vi.fn(),
+  listUserIntegrationsCached: vi.fn(),
   bookingWindow: () => ({ first: "2026-12-20", last: "2027-02-18" }),
 }));
 vi.mock("@/app/actions/integrations", () => ({ cancelAppointmentAction: vi.fn() }));
@@ -10,7 +10,7 @@ vi.mock("@/lib/utils/request-today", () => ({ getRequestTimeZone: vi.fn(async ()
 
 import { Refusal } from "@/lib/errors/refusal";
 import { getActiveFoodOrder } from "@/lib/services/food-order-service";
-import { listUserIntegrations } from "@/lib/services/integrations-service";
+import { listUserIntegrationsCached } from "@/lib/services/integrations-service";
 import type { UserIntegration } from "@/types/integrations";
 
 import { DashboardHaircutCard, DashboardPizzaCard, daysAway } from "./dashboard-integrations-card";
@@ -30,16 +30,16 @@ const APPOINTMENT = { bookingId: "b", serviceName: "CORTE Y BARBA", employeeName
 
 describe("DashboardHaircutCard", () => {
   it("is drawn only when a haircut is booked", async () => {
-    vi.mocked(listUserIntegrations).mockResolvedValueOnce([integration("mens-barbershop-san-joaquin")]);
+    vi.mocked(listUserIntegrationsCached).mockResolvedValueOnce([integration("mens-barbershop-san-joaquin")]);
     expect(await DashboardHaircutCard({ userId: "u", impersonating: false })).toBeNull();
-    vi.mocked(listUserIntegrations).mockResolvedValueOnce([integration("mens-barbershop-san-joaquin", { upcoming: [APPOINTMENT] })]);
+    vi.mocked(listUserIntegrationsCached).mockResolvedValueOnce([integration("mens-barbershop-san-joaquin", { upcoming: [APPOINTMENT] })]);
     expect(await DashboardHaircutCard({ userId: "u", impersonating: false })).not.toBeNull();
   });
 });
 
 describe("DashboardPizzaCard", () => {
   it("is drawn only while an order is under way, and never asks while an admin looks", async () => {
-    vi.mocked(listUserIntegrations).mockResolvedValue([integration("papa-johns-cr")]);
+    vi.mocked(listUserIntegrationsCached).mockResolvedValue([integration("papa-johns-cr")]);
     vi.mocked(getActiveFoodOrder).mockResolvedValueOnce(null);
     expect(await DashboardPizzaCard({ userId: "u", impersonating: false })).toBeNull();
 
@@ -56,7 +56,7 @@ describe("DashboardPizzaCard", () => {
 
   it("stays away quietly when the sign-in has expired", async () => {
     const error = vi.spyOn(console, "error").mockImplementation(() => {});
-    vi.mocked(listUserIntegrations).mockResolvedValue([integration("papa-johns-cr")]);
+    vi.mocked(listUserIntegrationsCached).mockResolvedValue([integration("papa-johns-cr")]);
     vi.mocked(getActiveFoodOrder).mockRejectedValueOnce(new Refusal("Your Papa John's sign-in has expired"));
     expect(await DashboardPizzaCard({ userId: "u", impersonating: false })).toBeNull();
     expect(error).not.toHaveBeenCalled();

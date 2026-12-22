@@ -210,9 +210,10 @@ to another offset.
 ## Surfaces & radius (the flat tonal look)
 
 - **One radius token, and pills.** `--radius` is 12px, so `rounded-md`
-  (fields, menu items) is 10px, `rounded-lg` (menus) 12px, `rounded-xl` (cards)
-  16px and `rounded-2xl` (dialogs, bottom sheets) 20px. Buttons, tabs, toggle
-  groups, chips and the sidebar's items are pills (`rounded-full`) whatever the
+  (fields, filter chips) is 10px, `rounded-lg` (menus, snackbars) 12px,
+  `rounded-xl` (cards, the floating action) 16px and `rounded-3xl` (dialogs,
+  bottom sheets) 28px. Buttons, tabs, toggle groups and the sidebar's items are
+  pills (`rounded-full`) whatever the
   token. Never write a pixel radius; pick the step that names the surface.
 - **Tone, not edges.** The look follows Google's AI surfaces: the page is the
   plain `--background` (white by day, slate at night), and a card or panel is a
@@ -226,8 +227,24 @@ to another offset.
   the content column only: the current area's pages as plain words on the left
   (`AreaTabs`), search, theme and the account on the right. The page is plain:
   no backdrop.
-- **Press feedback.** `Button` dims and shrinks a touch on `:active`; do not add
-  a second hover-only affordance on top of it.
+- **Selected is tonal blue.** Whatever is chosen — the nav item you are on, a
+  segment, a tab, a chip, the phone bar's mark — is
+  `bg-primary-container text-primary-container-foreground`, and so are a second
+  button (`secondary`) and the phone's floating action. Solid `--primary-fill`
+  is kept for a page's one main action and for what is switched on (`Switch`,
+  `Checkbox`). An option card that
+  holds secondary text is the exception: `border-primary bg-primary/5` around
+  its radio, since muted ink does not read on the container at night.
+- **Press feedback is the state layer.** A control carries `state-layer`
+  (`globals.css`): 8% of its own ink over its fill under the pointer, 12% while
+  held, and a ripple from where it was pressed (`RippleHost`, mounted once in
+  the root layout; none under reduced motion). `Button`, `Toggle`, tabs and nav
+  items have it. A new pressable takes the class; it does not take a
+  `hover:bg-*` of its own as well.
+- **A field is outlined.** `border-outline` (3:1 on every surface) with nothing
+  inside, and 2px of `--primary` when focused, not a glow. A picker's trigger
+  that stands among fields is `Button variant="field"`, never `outline`, which
+  is a pill. `--border` only divides.
 - **Control height is 40px** (`h-10`) for `Button`, `Input`, `SelectTrigger`
   and `InputGroup` alike, so a field and the button beside it line up. `sm`
   (32px) is for toolbars and table rows. Skeletons for a form row are `h-10`.
@@ -277,7 +294,7 @@ to another offset.
   the same instead of `bottom-4`.
 - **One hand on a phone.** Below `md` the portal is driven from the bottom
   edge: `MobileDock` (`components/portal/mobile-dock.tsx`) is the navigation
-  (Home, the pages of the current area, Menu; the menu is a bottom sheet with
+  as a full-width bar (Home, the pages of the current area, Menu; the menu is a bottom sheet with
   every page, theme, search, settings and log out). The menu's pages are one
   four-column grid under their full names (`menuGroups`, admin pages in a row
   of their own), sized to fit without scrolling: a grid that scrolls and stops
@@ -309,12 +326,14 @@ to another offset.
   way in its list. A month calendar is taller than a phone held sideways.
 - **Segmented controls are one component.** A switch between views of the
   same thing (range, unit, list/calendar) is `ToggleGroup` — its default
-  variant is the same grey track and white chip as `TabsList`, `h-10`
+  variant is the same grey track and tonal segment as `TabsList`, `h-10`
   (`size="sm"` → `h-8` from `sm`). `Tabs` only when each option owns a `TabsContent`
   panel; a `TabsList` with no panels points `aria-controls` at nothing. Chip
-  filters are `ToggleGroup type="multiple" variant="outline"`.
+  filters are `ToggleGroup type="multiple" variant="outline"`: 10px corners,
+  and a chosen one is tonal and ticked.
 - **Empty and status surfaces.** "Nothing here yet" inside a card or list is
-  `EmptyState` (dashed); a whole-page empty or not-found state is
+  `EmptyState` (a quiet tonal panel, its icon in a tonal circle; dashes are for
+  a drop target or a draft); a whole-page empty or not-found state is
   `EmptyState variant="card"`. An inline message — form error, sample-data
   notice, success confirmation — is `Alert` with the matching variant, not a
   hand-tinted `div`.
@@ -322,6 +341,9 @@ to another offset.
   `DropdownMenuItem`, `Badge` and `TabsTrigger` size their icons and gap them
   from the label; `mr-2 h-4 w-4` on the icon only fights that. Icon-only row
   actions are `size="icon-sm"`.
+- **A toast is a snackbar.** The other theme's surface (`--inverse`), bottom
+  left on a desktop; at the top on a phone, whose bottom edge holds the
+  navigation, the floating action and every sheet's buttons.
 - **Dialogs are sheets on a phone.** Below `sm`, `DialogContent` pins to the
   bottom edge with a grabber and slides up; from `sm` it is the centred card.
   Nothing to opt into — but do not fight it with `top-*` overrides, and do not
@@ -329,7 +351,7 @@ to another offset.
   and scrolls.
 - **System colours.** `--primary` is system blue (a step deeper, so white
   labels on it reach 4.5:1), `--destructive` system red,
-  `--success` system green (the on-state of `Switch`), `--warning` system
+  `--success` system green, `--warning` system
   orange. Status text and tints use these tokens (`text-success`,
   `bg-destructive/10`, `border-warning/30`), never raw `emerald-*` / `rose-*` /
   `amber-*` steps — the tokens already carry their dark-mode value. The light

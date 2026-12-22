@@ -170,7 +170,7 @@ export function CurrencyFields({
                   onChange({ currency: value.currency, rate: e.target.value.trim().replace(",", ".") });
                 }}
                 placeholder={looking ? "" : "1.00"}
-                className="font-mono tabular-nums"
+                className="tabular-nums"
                 aria-invalid={!!error}
               />
               {looking && <Spinner className="absolute right-3 top-1/2 -translate-y-1/2" />}

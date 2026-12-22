@@ -248,10 +248,10 @@ export function BoardColumn({
         {tasks.length === 0 ? (
           <div
             className={cn(
-              "m-1 flex flex-1 items-center justify-center rounded-lg border border-dashed text-xs transition-colors",
+              "m-1 flex flex-1 items-center justify-center rounded-lg border text-xs transition-colors",
               isOver
                 ? "border-primary/60 bg-primary/5 text-primary"
-                : "border-border text-muted-foreground"
+                : "border-transparent text-muted-foreground"
             )}
           >
             {isOver ? "Drop here" : column.isDone ? "Finished tasks land here" : "No tasks yet"}

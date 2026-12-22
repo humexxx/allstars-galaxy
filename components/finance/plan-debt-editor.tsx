@@ -195,13 +195,13 @@ function DebtRow({
           {schedule}
         </span>
       </TableCell>
-      <TableCell className="text-right font-mono tabular-nums">
+      <TableCell className="text-right tabular-nums">
         {formatCurrency(debt.initialBalance)}
       </TableCell>
-      <TableCell className="hidden font-mono tabular-nums sm:table-cell">
+      <TableCell className="hidden tabular-nums sm:table-cell">
         {percent(debt.monthlyInterestRate)}
       </TableCell>
-      <TableCell className="hidden font-mono tabular-nums md:table-cell">{payment}</TableCell>
+      <TableCell className="hidden tabular-nums md:table-cell">{payment}</TableCell>
       <TableCell className="hidden text-xs text-muted-foreground lg:table-cell">
         {schedule}
       </TableCell>

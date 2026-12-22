@@ -159,7 +159,7 @@ function SheetQuestions({
                     size="sm"
                     role="radio"
                     aria-checked={given[i] === option}
-                    variant={given[i] === option ? "default" : "outline"}
+                    variant={given[i] === option ? "secondary" : "outline"}
                     className="h-auto min-h-8 py-1.5 whitespace-normal"
                     onClick={() => setGiven((g) => ({ ...g, [i]: g[i] === option ? "" : option }))}
                   >

@@ -174,7 +174,7 @@ export function FinancialHealthDonut({
           )}
           style={status.color ? { color: status.color } : undefined}
         >
-          <span className={cn("font-mono font-bold leading-none tabular-nums", percentClass)}>
+          <span className={cn("font-bold leading-none tabular-nums", percentClass)}>
             {displayedPercent}
           </span>
           <span className="text-2xs font-medium">{status.label}</span>

@@ -169,8 +169,7 @@ export function SportShell({
     <Heading level="title" as="h1" className={cn("min-w-0", titleMenu && "-mx-2", parent && !titleMenu && "max-md:sr-only")}>
       {titleMenu ? (
         <DropdownMenu>
-          {/* The sidebar's hover step: `muted` hardly shows on the page's grey. */}
-          <DropdownMenuTrigger className="group/title -my-0.5 flex max-w-full cursor-pointer items-center gap-1.5 rounded-md px-2 py-0.5 text-left transition-colors focus-visible:outline-hidden hover:bg-sidebar-accent focus-visible:ring-2 focus-visible:ring-ring data-[state=open]:bg-sidebar-accent dark:hover:bg-muted dark:data-[state=open]:bg-muted">
+          <DropdownMenuTrigger className="group/title -my-0.5 flex max-w-full cursor-pointer items-center gap-1.5 rounded-md px-2 py-0.5 text-left transition-colors state-layer focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring data-[state=open]:bg-foreground/8">
             <span className="truncate">{title}</span>
             <ChevronDown
               aria-hidden

@@ -27,7 +27,7 @@ export function DeltaChip({
   return (
     <Badge
       variant={sign === 0 ? "secondary" : good ? "success" : "destructive"}
-      className="font-mono tabular-nums"
+      className="tabular-nums"
       title={`Against ${since.label}`}
     >
       {sign > 0 ? <TrendingUp /> : sign < 0 ? <TrendingDown /> : null}

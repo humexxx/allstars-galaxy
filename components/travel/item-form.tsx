@@ -151,11 +151,11 @@ function TravellerChips({
             controls, which in a wrapping row of chips never wraps — every
             chip shrank to a share of one line and the names printed over
             each other. A chip is as wide as its name. */}
-        <ToggleGroupItem value={EVERYONE} className="flex-none rounded-full px-3">
+        <ToggleGroupItem value={EVERYONE} className="flex-none px-3">
           {allLabel}
         </ToggleGroupItem>
         {travellers.map((t) => (
-          <ToggleGroupItem key={t.id} value={t.id} className="flex-none rounded-full px-3">
+          <ToggleGroupItem key={t.id} value={t.id} className="flex-none px-3">
             {t.name}
           </ToggleGroupItem>
         ))}
@@ -170,7 +170,7 @@ type FormTab = "details" | "people" | "extras";
 /** How many things a tab holds, beside its name. */
 function TabCount({ children }: { children: number }): React.ReactElement {
   return (
-    <span className="grid h-4 min-w-4 place-items-center rounded-full bg-primary/15 px-1 text-2xs font-medium text-primary tabular-nums">
+    <span className="grid h-4 min-w-4 place-items-center rounded-full bg-current/10 px-1 text-2xs font-medium tabular-nums">
       {children}
     </span>
   );

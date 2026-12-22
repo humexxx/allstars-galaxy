@@ -208,7 +208,7 @@ export function GameHighlightsButton({
                       onClick={() => setPicked(clip.id)}
                       style={{ left: `${positions[i]}%`, "--chart-at": `${momentDelay(i)}ms` } as React.CSSProperties}
                       className={cn(
-                        "chart-pop absolute top-1/2 grid size-6 -translate-1/2 cursor-pointer place-items-center rounded-full border bg-background font-mono text-2xs motion-safe:transition-[scale,background-color,border-color,color] focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-hidden",
+                        "chart-pop absolute top-1/2 grid size-6 -translate-1/2 cursor-pointer place-items-center rounded-full border bg-background tabular-nums text-2xs motion-safe:transition-[scale,background-color,border-color,color] focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-hidden",
                         clip.id === playing.id
                           ? "scale-110 border-transparent bg-primary-fill text-primary-foreground"
                           : "hover:border-foreground/25 hover:bg-muted"

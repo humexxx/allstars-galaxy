@@ -96,7 +96,7 @@ import { Heading, Mono, Text } from "@/components/ui/typography";
   </CardContent>
 
   <CardFooter className="flex items-center justify-between gap-2 pt-2 text-xs text-muted-foreground">
-    <span className="font-mono tabular-nums">{footerMeta}</span>
+    <span className="tabular-nums">{footerMeta}</span>
     <div className="flex items-center gap-1 opacity-0 transition-opacity group-hover/card:opacity-100">
       {/* secondary actions */}
     </div>
@@ -136,7 +136,7 @@ import { Button } from "@/components/ui/button";
     onClick={onPickYes}
   >
     <span className="font-semibold">Yes</span>
-    <span className="font-mono tabular-nums text-sm opacity-80">{yesValue}</span>
+    <span className="tabular-nums text-sm opacity-80">{yesValue}</span>
   </Button>
 
   <Button
@@ -145,7 +145,7 @@ import { Button } from "@/components/ui/button";
     onClick={onPickNo}
   >
     <span className="font-semibold">No</span>
-    <span className="font-mono tabular-nums text-sm opacity-80">{noValue}</span>
+    <span className="tabular-nums text-sm opacity-80">{noValue}</span>
   </Button>
 </div>
 ```
@@ -573,7 +573,7 @@ const RANGES = ["1D", "1W", "1M", "3M", "1Y", "ALL"] as const;
       variant="ghost"
       size="sm"
       data-active={range === r}
-      className="h-7 rounded-full px-2.5 text-xs font-mono tabular-nums text-muted-foreground data-[active=true]:bg-foreground/5 data-[active=true]:text-foreground"
+      className="h-7 rounded-full px-2.5 text-xs tabular-nums text-muted-foreground data-[active=true]:bg-foreground/5 data-[active=true]:text-foreground"
       onClick={() => setRange(r)}
     >
       {r}
@@ -593,7 +593,7 @@ const RANGES = ["1D", "1W", "1M", "3M", "1Y", "ALL"] as const;
 
 ```tsx
 <div className="flex flex-wrap items-center justify-between gap-2 pt-2 text-xs text-muted-foreground">
-  <div className="flex items-center gap-3 font-mono tabular-nums">
+  <div className="flex items-center gap-3 tabular-nums">
     <span className="inline-flex items-center gap-1">
       <Wallet className="size-3" /> ${volume.toLocaleString()} Vol.
     </span>
@@ -657,7 +657,7 @@ gridlines, and tooltip. Just the line:
 
 ### Numerics
 
-- Every number in a data context is `font-mono tabular-nums`. Use `<Mono>`.
+- Every number in a data context is `tabular-nums`. Use `<Mono>`.
 - Currency: `$1,234.56` (en-US, two decimals for amounts, integer for
   counts). The Intl formatter is in `lib/utils/format.ts`.
 - Percentages and deltas: include the sign for negatives (`−2.4%`) and the

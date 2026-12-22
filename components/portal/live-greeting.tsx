@@ -78,7 +78,7 @@ export function LiveGreeting({ initial, name }: { initial: string; name: string 
   useRegisterDevTool(playTool);
 
   return (
-    <p className="relative min-w-0 truncate text-lg font-semibold tracking-tight sm:text-xl">
+    <p className="relative min-w-0 truncate text-xl font-normal tracking-tight sm:text-2xl">
       {shown.previous !== null && (
         <span
           key={`was-${shown.previous}`}

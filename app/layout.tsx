@@ -5,6 +5,7 @@ import { ThemeProvider } from "@/components/theme-provider";
 import { DynamicFavicon } from "@/components/dynamic-favicon";
 import { ThemeColor } from "@/components/theme-color";
 import { THEME_COLORS } from "@/components/theme-colors";
+import { RippleHost } from "@/components/ui/ripple-host";
 import { Toaster } from "@/components/ui/sonner";
 import { GeistSans } from "geist/font/sans";
 import { GeistMono } from "geist/font/mono";
@@ -68,6 +69,7 @@ export default function RootLayout({
           <ThemeColor />
           {children}
           <Toaster />
+          <RippleHost />
         </ThemeProvider>
       </body>
     </html>

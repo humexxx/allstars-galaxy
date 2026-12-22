@@ -58,11 +58,14 @@ export function ThumbBar({
           data-thumb-bar
           className={cn(
             "pointer-events-none fixed right-4 bottom-safe-4 left-4 z-30 flex items-center justify-end gap-2 md:hidden print:hidden",
-            "in-[body:has([data-slot=assistant-button]:not(.hidden))]:right-18",
+            "in-[body:has([data-slot=assistant-button]:not(.hidden))]:right-20",
             // Above the travel assistant's review bar, which takes the same edge.
             "max-md:in-[body:has([data-pending-review])]:bottom-safe-32",
             // By element, not `data-slot=button`: a dialog's trigger overwrites it.
-            "*:pointer-events-auto [&>a]:h-12 [&>a]:px-5 [&>a]:shadow-lg [&>button]:h-12 [&>button]:px-5 [&>button]:shadow-lg",
+            "*:pointer-events-auto [&>a]:h-14 [&>a]:rounded-xl [&>a]:px-5 [&>a]:shadow-lg [&>button]:h-14 [&>button]:rounded-xl [&>button]:px-5 [&>button]:shadow-lg",
+            // The tonal blue, not the solid: it floats over the page all day.
+            // By element here too: a page's tab list can sit in this bar.
+            "[&>:is(a,button)[data-variant=default]]:bg-primary-container [&>:is(a,button)[data-variant=default]]:text-primary-container-foreground",
             // Floating over the page, an outline button's dark wash is see-through.
             "[&>[data-variant=outline]]:bg-background dark:[&>[data-variant=outline]]:bg-background",
             className,

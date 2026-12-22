@@ -82,11 +82,11 @@ export function SlotTimeField({
         <Button
           id={id}
           type="button"
-          variant="outline"
+          variant="field"
           disabled={groups.length === 0}
           aria-busy={slots === null ? true : undefined}
           className={cn(
-            "w-full min-w-0 justify-start rounded-md border-input/80 text-left font-normal shadow-none",
+            "w-full min-w-0 justify-start text-left",
             !value && "text-muted-foreground"
           )}
         >
@@ -140,7 +140,7 @@ export function SlotTimeField({
                     aria-selected={g.hour === active?.hour}
                     variant={g.hour === active?.hour ? "secondary" : "ghost"}
                     size="sm"
-                    className="justify-between font-mono tabular-nums"
+                    className="justify-between tabular-nums"
                     onClick={() => setBrowsed(g.hour)}
                   >
                     {hourLabel(g.hour)}
@@ -161,7 +161,7 @@ export function SlotTimeField({
                   aria-checked={s.hour === value}
                   variant={s.hour === value ? "default" : "ghost"}
                   size="sm"
-                  className="justify-between gap-2 font-mono tabular-nums"
+                  className="justify-between gap-2 tabular-nums"
                   onClick={() => {
                     onChange(s.hour);
                     setOpen(false);

@@ -1411,8 +1411,8 @@ const CalendarCell = memo(function CalendarCell({
 
 function dayNumberClass(isCurrent: boolean): string {
   return isCurrent
-    ? "inline-flex h-5 min-w-5 items-center justify-center rounded-full bg-primary-fill px-1 font-mono text-2xs font-semibold text-primary-foreground"
-    : "px-1 py-0.5 font-mono text-2xs";
+    ? "inline-flex h-5 min-w-5 items-center justify-center rounded-full bg-primary-fill px-1 tabular-nums text-2xs font-semibold text-primary-foreground"
+    : "px-1 py-0.5 tabular-nums text-2xs";
 }
 
 function AddEntryMenuContent({
@@ -1487,7 +1487,7 @@ function EntryChip({
           <span className="truncate text-2xs font-medium leading-tight">
             {entry.name}
           </span>
-          <span className="truncate font-mono text-2xs tabular-nums leading-tight opacity-90">
+          <span className="truncate text-2xs tabular-nums leading-tight opacity-90">
             {formatCurrency(entry.amount)}
           </span>
         </button>
@@ -1499,7 +1499,7 @@ function EntryChip({
               variant="ghost"
               size="icon-xs"
               aria-label={`More actions for ${entry.name}`}
-              className="absolute top-1/2 right-0.5 -translate-y-1/2 bg-card text-current opacity-0 shadow-xs hover:bg-card hover:text-current focus-visible:opacity-100 group-hover/entry:opacity-100 data-[state=open]:opacity-100 pointer-coarse:opacity-100"
+              className="absolute top-1/2 right-0.5 -translate-y-1/2 bg-card text-current opacity-0 shadow-xs aria-expanded:bg-card focus-visible:opacity-100 group-hover/entry:opacity-100 data-[state=open]:opacity-100 pointer-coarse:opacity-100"
             >
               <MoreHorizontal />
             </Button>

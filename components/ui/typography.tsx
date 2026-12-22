@@ -18,18 +18,18 @@ import { cn } from "@/lib/utils";
 const headingVariants = cva("text-foreground text-balance", {
   variants: {
     level: {
-      // Weights match the shadcn docs scale: lighter than a typical bold ramp —
-      // hero is bold, the page title semibold, every sub-level medium. Keep in
-      // sync with the weight column in docs/TYPOGRAPHY.md.
-      display: "text-4xl font-bold tracking-tight sm:text-5xl lg:text-6xl",
+      // Rank comes from size, not weight: the page title is large and regular,
+      // everything else medium, nothing bold. Keep in sync with the weight
+      // column in docs/TYPOGRAPHY.md.
+      display: "text-4xl font-medium tracking-tight sm:text-5xl lg:text-6xl",
       // Long names that open a page (a trip, an article): one step smaller
       // than h1 on phones so a two-line name still fits the hero.
-      hero: "text-2xl font-bold tracking-tight sm:text-4xl",
+      hero: "text-2xl font-medium tracking-tight sm:text-4xl",
       // The portal's page title, one style on every page: a default header,
-      // a compact one, a sport's name, the dashboard's greeting. Semibold, so
-      // it outranks every title below it, which are medium.
-      title: "text-xl font-semibold tracking-tight sm:text-2xl",
-      h1: "text-3xl font-bold tracking-tight sm:text-4xl",
+      // a compact one, a sport's name, the dashboard's greeting. Two steps
+      // over a card's title, which is how it outranks it.
+      title: "text-xl font-normal tracking-tight sm:text-3xl",
+      h1: "text-3xl font-medium tracking-tight sm:text-4xl",
       h2: "text-2xl font-medium tracking-tight sm:text-3xl",
       h3: "text-xl font-medium tracking-tight sm:text-2xl",
       h4: "text-lg font-medium tracking-tight sm:text-xl",
@@ -204,12 +204,13 @@ type MonoProps = React.HTMLAttributes<HTMLElement> & {
   asChild?: boolean;
 };
 
+/** Figures: the UI face with every digit one width, so columns line up. */
 function Mono({ className, as = "span", asChild = false, ...props }: MonoProps) {
   const Comp = asChild ? Slot.Root : as;
   return (
     <Comp
       data-slot="mono"
-      className={cn("font-mono tabular-nums", className)}
+      className={cn("tabular-nums", className)}
       {...props}
     />
   );

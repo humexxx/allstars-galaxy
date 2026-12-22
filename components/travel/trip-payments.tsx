@@ -290,7 +290,7 @@ export function TripPayments({
             {rates.length > 0 && (
               <div className="flex flex-wrap gap-1.5">
                 {rates.map(([code, rate]) => (
-                  <Badge key={code} variant="outline" className="font-mono text-2xs font-normal tabular-nums">
+                  <Badge key={code} variant="outline" className="text-2xs font-normal tabular-nums">
                     1 {code} = {formatRate(rate)} {currency}
                   </Badge>
                 ))}

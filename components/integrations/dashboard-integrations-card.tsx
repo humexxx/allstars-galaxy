@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { ArrowRight, Bike, Check, ChefHat, ExternalLink, MapPin, Package, ReceiptText, type LucideIcon } from "lucide-react";
 
+import { AppointmentGone } from "@/components/integrations/appointment-gone";
 import { CancelAppointmentButton } from "@/components/integrations/cancel-appointment-button";
 import { IntegrationLogo } from "@/components/integrations/integration-logo";
 import { Badge } from "@/components/ui/badge";
@@ -105,57 +106,59 @@ export async function DashboardHaircutCard({
   const dayNumber = Number(next.day.slice(8, 10));
 
   return (
-    <ComingUpCard
-      href={`${PAGE}/${def.group ?? def.key}`}
-      definition={def}
-      title="Your haircut"
-      badge={<Badge variant="secondary">{daysAway(next.day, bookingWindow(key).first)}</Badge>}
-      footer={
-        <>
-          {def.place && (
-            <Button asChild variant="outline" size="sm">
-              <a
-                href={`https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(def.place.plusCode)}`}
-                target="_blank"
-                rel="noreferrer"
-              >
-                <MapPin data-icon="inline-start" />
-                Directions
-                <span className="sr-only">(opens in a new tab)</span>
-              </a>
-            </Button>
-          )}
-          {/* Cancelling is the owner's own; an admin looking at the account only reads. */}
-          {!impersonating && <CancelAppointmentButton integrationKey={key} appointment={next} />}
-        </>
-      }
-    >
-      <div className="flex items-center gap-4">
-        <div
-          className="flex w-16 shrink-0 flex-col items-center overflow-hidden rounded-xl bg-muted ring-1 ring-border"
-          aria-hidden="true"
-        >
-          <span className="w-full bg-primary-fill py-0.5 text-center text-2xs font-medium uppercase text-primary-foreground">
-            {month}
-          </span>
-          <Mono className="pt-1 text-2xl leading-none font-medium tabular-nums">{dayNumber}</Mono>
-          <Text as="span" variant="small" className="pb-1.5 uppercase">
-            {formatWeekday(next.day)}
-          </Text>
+    <AppointmentGone key={`${def.key} ${next.day} ${next.hour}`}>
+      <ComingUpCard
+        href={`${PAGE}/${def.group ?? def.key}`}
+        definition={def}
+        title="Your haircut"
+        badge={<Badge variant="secondary">{daysAway(next.day, bookingWindow(key).first)}</Badge>}
+        footer={
+          <>
+            {def.place && (
+              <Button asChild variant="outline" size="sm">
+                <a
+                  href={`https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(def.place.plusCode)}`}
+                  target="_blank"
+                  rel="noreferrer"
+                >
+                  <MapPin data-icon="inline-start" />
+                  Directions
+                  <span className="sr-only">(opens in a new tab)</span>
+                </a>
+              </Button>
+            )}
+            {/* Cancelling is the owner's own; an admin looking at the account only reads. */}
+            {!impersonating && <CancelAppointmentButton integrationKey={key} appointment={next} />}
+          </>
+        }
+      >
+        <div className="flex items-center gap-4">
+          <div
+            className="flex w-16 shrink-0 flex-col items-center overflow-hidden rounded-xl bg-muted ring-1 ring-border"
+            aria-hidden="true"
+          >
+            <span className="w-full bg-primary-fill py-0.5 text-center text-2xs font-medium uppercase text-primary-foreground">
+              {month}
+            </span>
+            <Mono className="pt-1 text-2xl leading-none font-medium tabular-nums">{dayNumber}</Mono>
+            <Text as="span" variant="small" className="pb-1.5 uppercase">
+              {formatWeekday(next.day)}
+            </Text>
+          </div>
+          <div className="flex min-w-0 flex-col gap-1">
+            <span className="sr-only">
+              {formatWeekday(next.day)}, {month} {dayNumber},
+            </span>
+            <Mono className="text-lg font-medium tabular-nums">{formatSlotHour(next.hour)}</Mono>
+            <Text as="span" weight="medium" className="wrap-anywhere">
+              {prettyServiceName(next.serviceName)}
+              {next.employeeName ? ` with ${prettyBarberName(next.employeeName)}` : ""}
+            </Text>
+            <Text variant="small">{formatColones(next.price)}</Text>
+          </div>
         </div>
-        <div className="flex min-w-0 flex-col gap-1">
-          <span className="sr-only">
-            {formatWeekday(next.day)}, {month} {dayNumber},
-          </span>
-          <Mono className="text-lg font-medium tabular-nums">{formatSlotHour(next.hour)}</Mono>
-          <Text as="span" weight="medium" className="wrap-anywhere">
-            {prettyServiceName(next.serviceName)}
-            {next.employeeName ? ` with ${prettyBarberName(next.employeeName)}` : ""}
-          </Text>
-          <Text variant="small">{formatColones(next.price)}</Text>
-        </div>
-      </div>
-    </ComingUpCard>
+      </ComingUpCard>
+    </AppointmentGone>
   );
 }
 

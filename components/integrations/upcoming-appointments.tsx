@@ -5,6 +5,7 @@ import { ArrowRight, CalendarCheck } from "lucide-react";
 
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
+import { AppointmentGone } from "@/components/integrations/appointment-gone";
 import { CancelAppointmentButton } from "@/components/integrations/cancel-appointment-button";
 import { formatColones, formatSlotHour, prettyBarberName, prettyServiceName } from "@/lib/integrations/format";
 import type { IntegrationKey } from "@/lib/integrations/catalog";
@@ -32,32 +33,34 @@ export function UpcomingAppointments({ integrationKey, appointments, readOnly = 
       {appointments.map((appointment, index) => {
         return (
           <li key={`${appointment.day} ${appointment.hour} ${index}`}>
-            <Alert role="status">
-              <CalendarCheck />
-              <AlertTitle>Your appointment</AlertTitle>
-              <AlertDescription>
-                <p className="font-medium text-foreground">{appointmentWhen(appointment)}</p>
-                <p>
-                  {prettyServiceName(appointment.serviceName)}
-                  {appointment.employeeName ? ` with ${prettyBarberName(appointment.employeeName)}` : ""} ·{" "}
-                  {formatColones(appointment.price)}
-                </p>
-                <div className="mt-2 flex flex-wrap items-center gap-2">
-                  {appointment.taskId && (
-                    <Button asChild size="sm" variant="outline">
-                      <Link href={`/portal/productivity/board?day=${appointment.day}`}>
-                        Open that day&apos;s board
-                        <ArrowRight data-icon="inline-end" />
-                      </Link>
-                    </Button>
-                  )}
-                  {!readOnly && (
-                    <CancelAppointmentButton integrationKey={integrationKey} appointment={appointment} />
-                  )}
+            <AppointmentGone>
+              <Alert role="status">
+                <CalendarCheck />
+                <AlertTitle>Your appointment</AlertTitle>
+                <AlertDescription>
+                  <p className="font-medium text-foreground">{appointmentWhen(appointment)}</p>
+                  <p>
+                    {prettyServiceName(appointment.serviceName)}
+                    {appointment.employeeName ? ` with ${prettyBarberName(appointment.employeeName)}` : ""} ·{" "}
+                    {formatColones(appointment.price)}
+                  </p>
+                  <div className="mt-2 flex flex-wrap items-center gap-2">
+                    {appointment.taskId && (
+                      <Button asChild size="sm" variant="outline">
+                        <Link href={`/portal/productivity/board?day=${appointment.day}`}>
+                          Open that day&apos;s board
+                          <ArrowRight data-icon="inline-end" />
+                        </Link>
+                      </Button>
+                    )}
+                    {!readOnly && (
+                      <CancelAppointmentButton integrationKey={integrationKey} appointment={appointment} />
+                    )}
 
-                </div>
-              </AlertDescription>
-            </Alert>
+                  </div>
+                </AlertDescription>
+              </Alert>
+            </AppointmentGone>
           </li>
         );
       })}

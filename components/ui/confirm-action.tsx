@@ -1,6 +1,6 @@
 "use client";
 
-import type { ComponentProps, ReactElement, ReactNode } from "react";
+import { useState, type ComponentProps, type ReactElement, type ReactNode } from "react";
 
 import {
   AlertDialog,
@@ -30,9 +30,10 @@ type ConfirmActionProps = {
   cancelLabel?: string;
   /**
    * Given at all (even `false`), the question stays open after the click so
-   * the pending label shows and a failure has somewhere to land; the caller
-   * closes it. Left out, it closes on the click, which suits an optimistic
-   * action.
+   * the pending label shows, and closes when `onConfirm` settles (the caller
+   * closes it when it passes `open`). Waiting for the page to redraw without
+   * the row instead left it up whenever the redraw was slow. Left out, it
+   * closes on the click, which suits an optimistic action.
    */
   pending?: boolean;
   pendingLabel?: string;
@@ -61,8 +62,21 @@ export function ConfirmAction({
   onCloseAutoFocus,
 }: ConfirmActionProps): ReactElement {
   const held = pending !== undefined;
+  const controlled = open !== undefined;
+  const [ownOpen, setOwnOpen] = useState(false);
+  const setOpen = (next: boolean): void => {
+    if (!controlled) setOwnOpen(next);
+    onOpenChange?.(next);
+  };
+  const confirm = async (): Promise<void> => {
+    try {
+      await onConfirm();
+    } finally {
+      if (held && !controlled) setOwnOpen(false);
+    }
+  };
   return (
-    <AlertDialog open={open} onOpenChange={onOpenChange}>
+    <AlertDialog open={controlled ? open : ownOpen} onOpenChange={setOpen}>
       {children ? <AlertDialogTrigger asChild>{children}</AlertDialogTrigger> : null}
       <AlertDialogContent onCloseAutoFocus={onCloseAutoFocus}>
         <AlertDialogHeader>
@@ -76,7 +90,7 @@ export function ConfirmAction({
             disabled={pending}
             onClick={(event) => {
               if (held) event.preventDefault();
-              void onConfirm();
+              void confirm();
             }}
           >
             {pending ? <Spinner /> : null}

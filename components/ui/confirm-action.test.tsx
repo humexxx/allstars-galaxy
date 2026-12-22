@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { ConfirmAction } from "./confirm-action";
@@ -58,4 +58,51 @@ describe("ConfirmAction", () => {
     expect((action as HTMLButtonElement).disabled).toBe(true);
     expect(onConfirm).not.toHaveBeenCalled();
   });
+
+  it("holds the question while a held action runs, and closes it once the action settles", async () => {
+    let settle!: () => void;
+    const onConfirm = vi.fn(() => new Promise<void>((resolve) => (settle = resolve)));
+    render(
+      <ConfirmAction title="Cancel this appointment?" confirmLabel="Cancel appointment" pending={false} onConfirm={onConfirm}>
+        <button type="button">Ask</button>
+      </ConfirmAction>
+    );
+
+    fireEvent.click(screen.getByRole("button", { name: "Ask" }));
+    fireEvent.click(screen.getByRole("button", { name: "Cancel appointment" }));
+    expect(onConfirm).toHaveBeenCalledTimes(1);
+    expect(screen.getByRole("alertdialog")).toBeTruthy();
+
+    await act(async () => settle());
+    await waitFor(() => expect(screen.queryByRole("alertdialog")).toBeNull());
+  });
+
+  it("closes a held question even when the action throws", async () => {
+    const onConfirm = vi.fn(() => Promise.reject(new Error("down")));
+    const swallow = (event: PromiseRejectionEvent): void => event.preventDefault();
+    window.addEventListener("unhandledrejection", swallow);
+    process.on("unhandledRejection", noop);
+    render(
+      <ConfirmAction title="Remove it?" confirmLabel="Remove" pending={false} onConfirm={onConfirm}>
+        <button type="button">Ask</button>
+      </ConfirmAction>
+    );
+
+    fireEvent.click(screen.getByRole("button", { name: "Ask" }));
+    fireEvent.click(screen.getByRole("button", { name: "Remove" }));
+    await waitFor(() => expect(screen.queryByRole("alertdialog")).toBeNull());
+    window.removeEventListener("unhandledrejection", swallow);
+    process.off("unhandledRejection", noop);
+  });
+
+  it("leaves a controlled question to its caller", async () => {
+    const onConfirm = vi.fn(async () => {});
+    render(<ConfirmAction title="Delete the trip?" open pending={false} onConfirm={onConfirm} />);
+
+    fireEvent.click(screen.getByRole("button", { name: "Delete" }));
+    await act(async () => {});
+    expect(screen.getByRole("alertdialog")).toBeTruthy();
+  });
 });
+
+function noop(): void {}

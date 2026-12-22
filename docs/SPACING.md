@@ -278,7 +278,10 @@ to another offset.
 - **One hand on a phone.** Below `md` the portal is driven from the bottom
   edge: `MobileDock` (`components/portal/mobile-dock.tsx`) is the navigation
   (Home, the pages of the current area, Menu; the menu is a bottom sheet with
-  every page, theme, search, settings and log out), and the header keeps only
+  every page, theme, search, settings and log out). The menu's pages are one
+  four-column grid under their full names (`menuGroups`, admin pages in a row
+  of their own), sized to fit without scrolling: a grid that scrolls and stops
+  at a row's edge hides the pages below it. The header keeps only
   the title and scrolls away with the page (it is pinned from `md` only, so
   nothing sticky on a phone offsets itself by the header's height). `bottom-safe-N` already adds the dock's height
   (`--dock-clearance`, 0 where there is no dock), so anything pinned with it

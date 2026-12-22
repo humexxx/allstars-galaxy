@@ -2,7 +2,7 @@
 import { act, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { buildDayMap, PlanCalendar } from "./plan-calendar";
+import { buildDayMap, dayEntriesLabel, PlanCalendar } from "./plan-calendar";
 import { projectedDebtPayments } from "@/lib/finance/debt-payments";
 import type {
   FinancePlanExpense,
@@ -159,5 +159,18 @@ describe("PlanCalendar: 'Just this month' across months", () => {
     expect(onUpsertOverride).toHaveBeenCalledWith(
       expect.objectContaining({ monthYear: "2026-03-01", date: "2026-04-03" })
     );
+  });
+});
+
+describe("dayEntriesLabel", () => {
+  it("says when a day has nothing on it", () => {
+    expect(dayEntriesLabel([])).toBe("nothing planned");
+  });
+
+  it("names each kind once, in the dots' order", () => {
+    expect(
+      dayEntriesLabel([{ side: "debt" }, { side: "income" }, { side: "debt" }])
+    ).toBe("3 entries: income, debt");
+    expect(dayEntriesLabel([{ side: "expense" }])).toBe("1 entry: expense");
   });
 });

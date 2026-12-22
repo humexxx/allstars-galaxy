@@ -11,7 +11,8 @@ vi.mock("./map/trips-map", () => ({
 import type { Trip } from "@/types/travel";
 
 import { PendingProposalProvider, type PendingProposal } from "./assistant/pending-preview";
-import { barBeat, columnBeat, relativeDays, TripsCalendar, TripsOverview } from "./trips-overview";
+import { barBeat, TripsCalendar } from "./trips-calendar";
+import { columnBeat, relativeDays, TripsOverview } from "./trips-overview";
 
 const today = "2026-09-30";
 

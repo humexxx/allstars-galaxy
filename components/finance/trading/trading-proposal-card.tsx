@@ -13,6 +13,7 @@ import {
   X,
 } from "lucide-react";
 
+import type { ProposalState } from "@/components/assistant/proposal";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Spinner } from "@/components/ui/spinner";
@@ -20,8 +21,6 @@ import { Mono, Text } from "@/components/ui/typography";
 import { cn } from "@/lib/utils";
 import { formatCurrency, formatSignedCurrency, moneySign } from "@/lib/utils/format";
 import type { TradingChangeLine, TradingOutlook, TradingProposal } from "@/types/trading-assistant";
-
-export type TradingProposalState = "open" | "applying" | "applied" | "cancelled";
 
 const ACTION = {
   open: { icon: TrendingUp, label: "Open", tone: "bg-primary-fill text-primary-foreground" },
@@ -50,7 +49,7 @@ export function TradingProposalCard({
   onCancel,
 }: {
   proposal: TradingProposal;
-  state: TradingProposalState;
+  state: ProposalState;
   error?: string;
   onApply: () => void;
   onCancel: () => void;

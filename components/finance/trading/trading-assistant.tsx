@@ -14,19 +14,14 @@ import {
   Suggestions,
   UserBubble,
 } from "@/components/assistant/messages";
+import type { ProposalEntry as Entry } from "@/components/assistant/proposal";
 import { useAssistantChat } from "@/components/assistant/use-assistant-chat";
 import { useIsMobile } from "@/hooks/use-mobile";
 import type { TradingAssistantEvent, TradingProposal } from "@/types/trading-assistant";
 
-import { TradingProposalCard, type TradingProposalState } from "./trading-proposal-card";
+import { TradingProposalCard } from "./trading-proposal-card";
 
-type ProposalEntry = {
-  kind: "proposal";
-  id: string;
-  proposal: TradingProposal;
-  state: TradingProposalState;
-  error?: string;
-};
+type ProposalEntry = Entry<TradingProposal>;
 
 const SUGGESTIONS = [
   "I bought 20 NVDA at 138.50 this morning",

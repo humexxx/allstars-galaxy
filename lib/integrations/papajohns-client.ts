@@ -1,6 +1,7 @@
 import "server-only";
 
 import { Refusal } from "@/lib/errors/refusal";
+import type { DeliveryHours } from "@/lib/integrations/store-hours";
 
 /**
  * Papa John's Costa Rica (papajohns.cr). There is no published API: these
@@ -32,6 +33,9 @@ const POLL_INTERVAL_MS = 1_000;
 const POLL_TIMEOUT_MS = 60_000;
 
 export class PapaJohnsError extends Error {}
+
+/** Papa John's refused the session token: renewing it may fix the call. */
+export class PapaJohnsAuthError extends PapaJohnsError {}
 
 /**
  * The order was sent and Papa John's never said whether it took it. The owner
@@ -65,6 +69,13 @@ export type PapaJohnsStore = {
   /** Whether the store takes cash at the door (`cash`) and a card machine at the door (`credit`). */
   acceptsCash: boolean;
   acceptsCardOnDelivery: boolean;
+  acceptsSinpe: boolean;
+  phone: string;
+  address: string;
+  latitude: number;
+  longitude: number;
+  /** When it delivers, weekday by weekday, in the store's own clock. */
+  deliveryHours: DeliveryHours[];
 };
 
 export type MenuItemType = "PizzaVariant" | "ComplementVariant" | "Complement";
@@ -95,6 +106,8 @@ export type PricedCart = {
   discount: number;
   total: number;
   currency: string;
+  /** The Papa Points this cart earns once delivered. */
+  pointsToEarn: number;
 };
 
 export type PlacedOrder = { orderId: string | null; total: number | null };
@@ -139,7 +152,8 @@ async function call(input: string, init: RequestInit = {}): Promise<{ status: nu
 function ok(r: { status: number; body: unknown }, what: string): unknown {
   if (r.status < 200 || r.status >= 300 || r.body === null) {
     const message = str(obj(r.body)?.message);
-    throw new PapaJohnsError(`Papa John's ${what} answered ${r.status}${message ? `: ${message}` : ""}`);
+    const Failure = r.status === 401 || r.status === 403 ? PapaJohnsAuthError : PapaJohnsError;
+    throw new Failure(`Papa John's ${what} answered ${r.status}${message ? `: ${message}` : ""}`);
   }
   return r.body;
 }
@@ -336,11 +350,29 @@ export type PapaJohnsPastOrder = {
   total: number | null;
   status: string;
   items: { name: string; quantity: number }[];
+  /**
+   * The delivery service's own word for the trip (`external_delivery_order`):
+   * "delivered" while the store's `status` can stay at "prepared" for good.
+   */
+  deliveryState: string;
+  /** Minutes the store promised the order in (`promise_time`), when it says. */
+  promiseMinutes: number | null;
+  /** The delivery service's page following the courier, when there is one. */
+  trackingUrl: string | null;
 };
 
 function itemName(i: Raw): string {
   const nested = obj(i.menuable) ?? obj(i.product) ?? obj(i.variant) ?? {};
   return (str(i.name) || str(i.product_name) || str(nested.name) || str(obj(nested.product)?.name)).trim();
+}
+
+/** A link only when it is an https page: it is put in front of the owner as a button. */
+function safeUrl(value: string): string | null {
+  try {
+    return new URL(value).protocol === "https:" ? value : null;
+  } catch {
+    return null;
+  }
 }
 
 function toPastOrder(o: Raw): PapaJohnsPastOrder | null {
@@ -353,6 +385,9 @@ function toPastOrder(o: Raw): PapaJohnsPastOrder | null {
     createdAt: new Date(createdAt).toISOString(),
     total: total || null,
     status: str(o.status) || str(o.state),
+    deliveryState: str(obj(o.external_delivery_order)?.state),
+    promiseMinutes: num(o.promise_time) || null,
+    trackingUrl: safeUrl(str(obj(o.external_delivery_order)?.external_tracking_link)),
     items: lines.flatMap((i) => {
       const name = itemName(i);
       return name ? [{ name, quantity: num(i.quantity) || 1 }] : [];
@@ -369,6 +404,8 @@ export async function getActiveOrders(apiBase: string, session: PapaJohnsSession
   const r = await call(`${base(apiBase)}/v1/orders/active`, { headers: authed(session) });
   if (r.status === 204 || r.status === 404) return [];
   const raw = ok(r, "active orders");
+
+
   const rows = Array.isArray(raw) ? list(raw) : obj(raw)?.id ? [obj(raw) as Raw] : list(obj(raw)?.orders ?? obj(raw)?.page ?? obj(raw)?.data);
   return rows.flatMap((o) => toPastOrder(o) ?? []).sort((a, b) => b.createdAt.localeCompare(a.createdAt));
 }
@@ -392,6 +429,13 @@ export async function getAddresses(apiBase: string, session: PapaJohnsSession): 
   return rows.flatMap((a) => toAddress(a) ?? []);
 }
 
+/** "2000-01-01T11:00:00.000Z" is 11:00 on the store's own clock: the date and the zone mean nothing. */
+function clock(v: unknown): string | null {
+  const m = /T(\d{2}):(\d{2})/.exec(str(v));
+  if (!m) return null;
+  return m[1] === "23" && m[2] === "59" ? "24:00" : `${m[1]}:${m[2]}`;
+}
+
 function toStore(s: Raw): PapaJohnsStore {
   const methods = obj(s.payment_methods) ?? {};
   const wait = num(s.delivery_wait_time);
@@ -402,6 +446,17 @@ function toStore(s: Raw): PapaJohnsStore {
     deliveryWaitMinutes: wait || null,
     acceptsCash: methods.cash === true,
     acceptsCardOnDelivery: methods.credit === true,
+    acceptsSinpe: methods.sinpe_movil === true || methods.sinpeMovil === true,
+    phone: str(s.phone),
+    address: str(s.text_address),
+    latitude: num(s.latitude),
+    longitude: num(s.longitude),
+    deliveryHours: list(s.business_hours).flatMap((h) => {
+      if (str(h.dispatch_method) && str(h.dispatch_method) !== "pj_delivery") return [];
+      const opens = clock(h.opening_time);
+      const closes = clock(h.closing_time);
+      return opens && closes ? [{ day: str(h.day), opens, closes }] : [];
+    }),
   };
 }
 
@@ -512,6 +567,7 @@ export async function priceCart(apiBase: string, storeId: number, lines: CartLin
     discount: num(body.discount),
     total,
     currency: str(body.currency) || "CRC",
+    pointsToEarn: num(body.points_to_earn),
   };
 }
 
@@ -521,14 +577,18 @@ export type OrderRequest = {
   store: PapaJohnsStore;
   address: PapaJohnsAddress;
   cart: PricedCart;
-  paymentMethod: "cash" | "card";
+  paymentMethod: "cash" | "card" | "sinpe";
   notes?: string;
 };
 
+/** What papajohns.cr sends for each way of paying; SINPE Móvil is its one online payment used here. */
+const PAYMENT_METHOD: Record<OrderRequest["paymentMethod"], string> = { cash: "cash", card: "card", sinpe: "sinpeMovil" };
+
 /**
- * Places the order, paid at the door, and waits for Papa John's to accept
- * it: the post answers a job token, and the job answers 204 until the order
- * exists. Nothing here pays online.
+ * Places the order and waits for Papa John's to accept it: the post answers
+ * a job token, and the job answers 204 until the order exists. No money
+ * passes through here: it is paid at the door, or by a SINPE transfer the
+ * owner makes from their own bank app.
  *
  * Once the post has left, only a plain refusal from Papa John's means the
  * order does not exist. Everything else is `OrderUnconfirmed`.
@@ -559,7 +619,7 @@ async function sendOrder(apiBase: string, req: OrderRequest): Promise<PlacedOrde
         dispatch_note: req.address.dispatchNote,
         delivery_latitude: req.address.latitude,
         delivery_longitude: req.address.longitude,
-        payment_method: req.paymentMethod,
+        payment_method: PAYMENT_METHOD[req.paymentMethod],
         notes: req.notes ?? "",
         accept_poll: false,
         privacy_policies: true,
@@ -572,7 +632,7 @@ async function sendOrder(apiBase: string, req: OrderRequest): Promise<PlacedOrde
           with_loyalty: false,
         })),
       },
-      online_payment: false,
+      online_payment: req.paymentMethod === "sinpe",
     }),
   });
   if (r.status === 400 || r.status === 409 || r.status === 422) {
@@ -581,6 +641,25 @@ async function sendOrder(apiBase: string, req: OrderRequest): Promise<PlacedOrde
   const token = str(obj(ok(r, "order"))?.token);
   if (!token) throw new PapaJohnsError("Papa John's took the order without a job token, so it cannot be followed");
   return pollOrder(apiBase, req.session, token);
+}
+
+/**
+ * Gives Papa John's the ID a SINPE transfer was made with, so it matches the
+ * transfer to the order, the way papajohns.cr does. It goes in the query
+ * string because that is where Papa John's reads it; it is never logged.
+ */
+export async function notifySinpePayment(
+  apiBase: string,
+  session: PapaJohnsSession,
+  orderId: string,
+  clientId: string
+): Promise<void> {
+  const query = new URLSearchParams({ client_id: clientId, source_news: "webhooks", reference_id: "-1" });
+  const r = await call(`${base(apiBase)}/v1/orders/${encodeURIComponent(orderId)}/payments/sinpe_movil/notification?${query}`, {
+    method: "POST",
+    headers: authed(session),
+  });
+  if (r.status < 200 || r.status >= 300) throw new PapaJohnsError(`Papa John's SINPE notification answered ${r.status}`);
 }
 
 async function pollOrder(apiBase: string, session: PapaJohnsSession, token: string): Promise<PlacedOrder> {

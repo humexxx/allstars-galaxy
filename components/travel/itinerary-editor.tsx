@@ -2,7 +2,6 @@
 
 import { useState, useTransition } from "react";
 import { Plus, Trash2 } from "lucide-react";
-import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -11,6 +10,7 @@ import { FieldDescription, FieldLegend, FieldSet } from "@/components/ui/field";
 import { Spinner } from "@/components/ui/spinner";
 import { Mono } from "@/components/ui/typography";
 import { setTripItemStopsAction } from "@/app/actions/travel";
+import { runAction } from "@/lib/actions/run";
 import type { TripItemStop } from "@/types/travel";
 
 type Draft = {
@@ -68,23 +68,24 @@ export function ItineraryEditor({
   const save = () => {
     const filled = rows.filter((r) => r.place.trim());
     startTransition(async () => {
-      const res = await setTripItemStopsAction(tripId, {
-        itemId,
-        stops: filled.map((r, i) => ({
-          // Renumber on save: deleting day 3 of eight should not leave a gap
-          // the reader has to explain to themselves.
-          dayNumber: i + 1,
-          stopOn: r.stopOn || null,
-          place: r.place.trim(),
-          note: r.note.trim() || null,
-        })),
-      });
-      if (res.success) {
-        toast.success(filled.length ? "Itinerary saved" : "Itinerary cleared");
-        onDone();
-      } else {
-        toast.error(res.error);
-      }
+      const { ok } = await runAction(
+        setTripItemStopsAction(tripId, {
+          itemId,
+          stops: filled.map((r, i) => ({
+            // Renumber on save: deleting day 3 of eight should not leave a gap
+            // the reader has to explain to themselves.
+            dayNumber: i + 1,
+            stopOn: r.stopOn || null,
+            place: r.place.trim(),
+            note: r.note.trim() || null,
+          })),
+        }),
+        {
+          success: filled.length ? "Itinerary saved" : "Itinerary cleared",
+          failure: "Could not save the itinerary",
+        }
+      );
+      if (ok) onDone();
     });
   };
 

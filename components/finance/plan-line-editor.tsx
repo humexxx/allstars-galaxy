@@ -27,7 +27,8 @@ import {
 } from "@/lib/finance/line-groups";
 import { describeRecurrence } from "@/lib/finance/recurrence-label";
 import { isoDay } from "@/lib/finance/schedule";
-import type { RecurrenceType } from "@/types/finance";
+import { localDayToUtc } from "@/lib/utils/date";
+import type { LineKind, RecurrenceType } from "@/types/finance";
 import {
   LineFormDialog,
   type LineFormValues,
@@ -38,7 +39,7 @@ export type EditorLine = {
   id: string;
   name: string;
   monthlyAmount: string;
-  kind: "recurring" | "one_time";
+  kind: LineKind;
   dayOfMonth: number | null;
   date: string | null;
   // Income-only — undefined on expenses.
@@ -77,8 +78,7 @@ type PlanLineEditorProps = {
 const subscribeNever = (): (() => void) => () => {};
 
 function browserTodayIso(): string {
-  const d = new Date();
-  return isoDay(new Date(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate())));
+  return isoDay(localDayToUtc(new Date()));
 }
 
 // The server has no reader's day to offer, so it renders without one and the

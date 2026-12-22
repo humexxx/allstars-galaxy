@@ -2,7 +2,11 @@
 import { fireEvent, render, screen, within } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 
-vi.mock("@/app/actions/sports", () => ({ setSportTeamFilterAction: vi.fn() }));
+vi.mock("@/app/actions/sports", () => ({
+  setSportTeamFilterAction: vi.fn(),
+  // A team's sheet stays on its skeleton: these tests are about the list it narrows.
+  getTeamDetailsAction: vi.fn(() => new Promise(() => {})),
+}));
 
 import { NHL_DATA } from "@/lib/data/sports/nhl";
 import type { NewsStory, NhlData } from "@/types/sports";
@@ -133,19 +137,21 @@ describe("NhlView", () => {
     expect(screen.getByText("OT")).toBeInTheDocument();
   });
 
-  it("narrows the games to a team tapped in the table, and back on a second tap", () => {
+  it("narrows the games to a team from its sheet, opened from the table, and back from it again", () => {
     Element.prototype.scrollIntoView = vi.fn();
     const { container } = renderOn(REGULAR_SEASON);
     const table = screen.getByRole("table", { name: "Eastern Conference standings" });
     const lightning = within(table).getByRole("button", { name: "Lightning" });
 
     fireEvent.click(lightning);
+    fireEvent.click(screen.getByRole("button", { name: "Show only this team's games" }));
     // Its last three results, the Vegas win, Colorado and the overtime in Utah.
     expect(shownDays(container)).toEqual(["2026-10-21", "2026-10-24", "2026-10-25"]);
     expect(screen.getByRole("button", { name: "Filter by team: Lightning" })).toBeInTheDocument();
-    expect(lightning).toHaveAttribute("aria-pressed", "true");
+    expect(lightning).toHaveAttribute("data-picked", "true");
 
     fireEvent.click(lightning);
+    fireEvent.click(screen.getByRole("button", { name: "Show every team" }));
     expect(shownDays(container)).toEqual(["2026-10-25", "2026-10-28", "2026-10-30"]);
   });
 });

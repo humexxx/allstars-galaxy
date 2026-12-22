@@ -2,7 +2,6 @@ import "server-only";
 
 import { NFL_DATA } from "@/lib/data/sports/nfl";
 import { siteBroadcasts } from "@/lib/sports/espn-broadcasts";
-import { espnImage } from "@/lib/sports/espn-images";
 import { orderMatchesForDisplay } from "@/lib/sports/match-order";
 import type {
   BracketMatch,
@@ -17,11 +16,13 @@ import type {
 } from "@/types/sports";
 import { headerStatus, sidesOf } from "./espn-scoreboard";
 import {
+  espnTeamFrom,
   fetchEspnJson,
   standingStat,
   standingValue,
   type EspnStandings,
   type EspnTeam,
+  type EspnTeamOptions,
 } from "./espn-site";
 import { cachedFeed } from "./upstream";
 
@@ -129,20 +130,15 @@ const DIVISIONS = new Set<NflDivision>([
   "nfc-east", "nfc-north", "nfc-south", "nfc-west",
 ]);
 
+const TEAM_OPTIONS: EspnTeamOptions = {
+  // The scoreboard's own logo is a 4096px original, half a megabyte for a
+  // 24px badge, which espnTeamFrom resizes.
+  logo: (t) => t.logo ?? t.logos?.[0]?.href,
+  colour: (code, color) => TEAM_COLORS[code] ?? (color ? `#${color}` : undefined),
+};
+
 function teamFrom(t: EspnTeam | undefined): Team | null {
-  const code = t?.abbreviation;
-  // An undecided playoff slot comes back as a "TBD" team.
-  if (!code || code === "TBD") return null;
-  return {
-    id: code.toLowerCase(),
-    name: t.displayName ?? code,
-    shortName: t.shortDisplayName ?? t.displayName ?? code,
-    code,
-    // The scoreboard's own logo is a 4096px original, half a megabyte for a
-    // 24px badge — hence the resize.
-    logoUrl: espnImage(t.logo ?? t.logos?.[0]?.href),
-    primaryColor: TEAM_COLORS[code] ?? (t.color ? `#${t.color}` : undefined),
-  };
+  return espnTeamFrom(t, TEAM_OPTIONS);
 }
 
 function scoreOf(c: EspnCompetitor | undefined): number | null {

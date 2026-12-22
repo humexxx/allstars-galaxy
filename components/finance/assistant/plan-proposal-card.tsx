@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { ArrowRight, Check, Minus, Pencil, Plus } from "lucide-react";
 
+import type { ProposalState } from "@/components/assistant/proposal";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Spinner } from "@/components/ui/spinner";
@@ -10,8 +11,6 @@ import { Eyebrow, Mono, Text } from "@/components/ui/typography";
 import { cn } from "@/lib/utils";
 import { formatCurrency } from "@/lib/utils/format";
 import type { PlanChangeLine, PlanEffect, PlanOutlook, PlanProposal } from "@/types/plans-assistant";
-
-export type PlanProposalState = "open" | "applying" | "applied" | "cancelled";
 
 const ACTION_ICON = { create: Plus, add: Plus, update: Pencil, remove: Minus } as const;
 const ACTION_LABEL = { create: "Create", add: "Add", update: "Change", remove: "Remove" } as const;
@@ -31,7 +30,7 @@ export function PlanProposalCard({
   onCancel,
 }: {
   proposal: PlanProposal;
-  state: PlanProposalState;
+  state: ProposalState;
   error?: string;
   /** Plans Apply created, by name, to link the receipt to. */
   createdPlans?: { id: string; name: string }[];

@@ -52,7 +52,7 @@ export function PendingReviewBar({
             {proposal.summary}
           </Text>
           <Text variant="small" className="flex items-center gap-1.5">
-            <span className="grid h-4 min-w-4 shrink-0 place-items-center rounded-full bg-primary px-1 text-2xs font-semibold text-primary-foreground tabular-nums">
+            <span className="grid h-4 min-w-4 shrink-0 place-items-center rounded-full bg-primary-fill px-1 text-2xs font-semibold text-primary-foreground tabular-nums">
               {proposal.count}
             </span>
             <span className="truncate">

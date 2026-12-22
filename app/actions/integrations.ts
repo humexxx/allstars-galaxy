@@ -9,6 +9,7 @@ import { requireModuleContext } from "@/lib/services/module-access-service";
 import {
   addIntegration,
   bookAppointment,
+  cancelAppointment,
   forgetAppointment,
   confirmIntegrationCode,
   connectIntegration,
@@ -47,7 +48,7 @@ import {
   type FoodOrderSettingsData,
   type RemoveFoodFavoriteData,
   type SaveFoodFavoriteData,
-  type PlaceFoodOrderData,
+  type PlaceFoodOrderInput,
   type QuoteFoodOrderData,
 } from "@/schemas/integrations";
 import type {
@@ -75,6 +76,8 @@ const OWNER_ONLY = "Only the account owner can do this, not while impersonating"
 function revalidate(key: string): void {
   revalidatePath(PAGE);
   revalidatePath(`${PAGE}/${key}`);
+  // The dashboard's cards show the next haircut and a pizza under way.
+  revalidatePath("/portal");
   // A shop of a group is shown on the group's page.
   const group = getIntegrationDefinition(key)?.group;
   if (group) revalidatePath(`${PAGE}/${group}`);
@@ -182,6 +185,18 @@ export async function bookAppointmentAction(input: BookAppointmentData): Promise
 }
 
 /** Forgets a remembered booking here and on the board. Cancels nothing at the shop. */
+export async function cancelAppointmentAction(input: ForgetAppointmentData): Promise<ActionResult> {
+  return safe(LABEL, async () => {
+    const ctx = await requireModuleContext("integrations");
+    if (ctx.isImpersonating) return { success: false, error: OWNER_ONLY };
+    const parsed = forgetAppointmentSchema.safeParse(input);
+    if (!parsed.success) return { success: false, error: parsed.error.issues[0].message };
+    await cancelAppointment(ctx.effectiveUserId, parsed.data);
+    revalidate(parsed.data.key);
+    return { success: true };
+  });
+}
+
 export async function forgetAppointmentAction(input: ForgetAppointmentData): Promise<ActionResult> {
   return safe(LABEL, async () => {
     const ctx = await requireModuleContext("integrations");
@@ -258,7 +273,7 @@ export async function quoteFoodOrderAction(input: QuoteFoodOrderData): Promise<A
   });
 }
 
-export async function placeFoodOrderAction(input: PlaceFoodOrderData): Promise<ActionResult<FoodOrderConfirmation>> {
+export async function placeFoodOrderAction(input: PlaceFoodOrderInput): Promise<ActionResult<FoodOrderConfirmation>> {
   return safe(LABEL, async () => {
     const ctx = await requireModuleContext("integrations");
     if (ctx.isImpersonating) return { success: false, error: OWNER_ONLY };

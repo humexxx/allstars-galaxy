@@ -1,4 +1,5 @@
 import type { transactions } from "@/db/schema";
+import type { UserOption } from "@/types/user";
 
 export type Transaction = typeof transactions.$inferSelect;
 export type TransactionStatus = Transaction["status"];
@@ -13,11 +14,7 @@ export type TransactionInput = {
   notes?: string;
 };
 
-type AdminTransactionPerson = {
-  id: string;
-  email: string | null;
-  fullName: string | null;
-};
+type AdminTransactionPerson = UserOption;
 
 export type AdminTransactionRow = {
   id: string;

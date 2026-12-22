@@ -1,6 +1,13 @@
 import { z } from "zod";
 
-import { FOOTBALL_COMPETITION_IDS, HIGHLIGHT_FOOTBALL_LEAGUES, HIGHLIGHT_SPORTS, SPORT_COMPETITIONS, SPORT_IDS } from "@/types/sports";
+import {
+  FOOTBALL_COMPETITION_IDS,
+  HIGHLIGHT_FOOTBALL_LEAGUES,
+  HIGHLIGHT_SPORTS,
+  SPORT_COMPETITIONS,
+  SPORT_IDS,
+  TEAM_SHEET_FOOTBALL_LEAGUES,
+} from "@/types/sports";
 
 // Rejects unknown sport keys before they reach the service / DB.
 export const sportIdSchema = z.enum(SPORT_IDS);
@@ -80,3 +87,27 @@ export const gameHighlightsSchema = z.union([
 ]);
 
 export type GameHighlightsData = z.infer<typeof gameHighlightsSchema>;
+
+// A team to open the sheet of, by the id its league knows it by: a US
+// league's abbreviation, or a football club's id in the league on screen. A
+// club's names come along, for finding it at ESPN when the league is
+// football-data's; they only ever pick between ESPN's own clubs.
+const sheetTeamIdSchema = z.string().trim().regex(/^[A-Za-z0-9][A-Za-z0-9-]{0,63}$/);
+const clubNameSchema = z.string().trim().min(1).max(100).optional();
+
+export const teamDetailsSchema = z.discriminatedUnion("sport", [
+  z.object({ sport: z.literal("nba"), teamId: sheetTeamIdSchema }),
+  z.object({ sport: z.literal("nfl"), teamId: sheetTeamIdSchema }),
+  z.object({ sport: z.literal("mlb"), teamId: sheetTeamIdSchema }),
+  z.object({ sport: z.literal("nhl"), teamId: sheetTeamIdSchema }),
+  z.object({
+    sport: z.literal("football"),
+    league: z.enum(TEAM_SHEET_FOOTBALL_LEAGUES),
+    teamId: sheetTeamIdSchema,
+    name: clubNameSchema,
+    shortName: clubNameSchema,
+    code: z.string().trim().min(1).max(10).optional(),
+  }),
+]);
+
+export type TeamDetailsData = z.infer<typeof teamDetailsSchema>;

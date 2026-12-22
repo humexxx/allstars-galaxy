@@ -4,7 +4,7 @@ import { describe, expect, it, vi } from "vitest";
 
 import type { TravelProposal } from "@/types/travel-assistant";
 
-import { ProposalCard, type ProposalState } from "./proposal-card";
+import { ProposalCard, type TravelProposalState } from "./proposal-card";
 
 const PROPOSAL: TravelProposal = {
   id: "p1",
@@ -18,7 +18,7 @@ const PROPOSAL: TravelProposal = {
   ],
 };
 
-function card(state: ProposalState, canUndo = false): HTMLElement {
+function card(state: TravelProposalState, canUndo = false): HTMLElement {
   render(
     <ProposalCard
       proposal={PROPOSAL}

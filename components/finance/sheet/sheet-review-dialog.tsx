@@ -7,6 +7,7 @@ import { Check } from "lucide-react";
 import { toast } from "sonner";
 
 import { resolvePlanSheetAction } from "@/app/actions/plan-sheet";
+import { runAction } from "@/lib/actions/run";
 import { ChangeRow } from "@/components/finance/assistant/plan-proposal-card";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -54,12 +55,13 @@ export function SheetReviewDialog({
 
   const settle = (accept: number[]): void => {
     startTransition(async () => {
-      const result = await resolvePlanSheetAction({ planId: review.planId, accept });
+      const result = await runAction(resolvePlanSheetAction({ planId: review.planId, accept }), {
+        failure: "Could not update the plan",
+      });
       // The plan may have changed either way: a refused review can still have
       // written its first changes.
       router.refresh();
-      if (!result.success) {
-        toast.error(result.error);
+      if (!result.ok || !result.data) {
         onClose();
         return;
       }

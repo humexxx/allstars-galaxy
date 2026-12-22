@@ -1,10 +1,8 @@
 import "server-only";
 
-import { db } from "@/db";
+import { db, type DbTx } from "@/db";
 import { appState, investmentMethods, transactions } from "@/db/schema";
 import { eq, and, gt, lte, sql } from "drizzle-orm";
-
-type Tx = Parameters<Parameters<typeof db.transaction>[0]>[0];
 
 /**
  * `app_state` key holding the latest month interest was compounded for: an
@@ -57,7 +55,7 @@ export async function applyMonthlyInterest(
  * condition against the committed value and gets nothing back. With no row
  * yet, the second insert waits on the first the same way.
  */
-async function claimInterestMonth(tx: Tx, forMonth: Date): Promise<boolean> {
+async function claimInterestMonth(tx: DbTx, forMonth: Date): Promise<boolean> {
   const month = interestMonthOf(forMonth);
   const value = forMonth.toISOString();
   const now = new Date();
@@ -88,7 +86,7 @@ async function claimInterestMonth(tx: Tx, forMonth: Date): Promise<boolean> {
  * could land a cent off.
  */
 async function compoundActiveBuys(
-  tx: Tx,
+  tx: DbTx,
   beforeDate?: Date
 ): Promise<{ processed: number; closed: number }> {
   const conditions = [

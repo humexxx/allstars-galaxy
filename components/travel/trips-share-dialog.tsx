@@ -2,9 +2,9 @@
 
 import { useEffect, useState } from "react";
 import dynamic from "next/dynamic";
-import { toast } from "sonner";
 
 import { getTripsToShareAction, type TripsToShare } from "@/app/actions/trip-share-bundle";
+import { runAction } from "@/lib/actions/run";
 import {
   Dialog,
   DialogContent,
@@ -69,13 +69,10 @@ export function TripsShareDialog({
   useEffect(() => {
     if (!open) return;
     let live = true;
-    getTripsToShareAction(ids.split(",")).then(
+    void runAction(getTripsToShareAction(ids.split(",")), { failure: "Could not load the trips" }).then(
       (res) => {
-        if (!live) return;
-        if (!res.success) toast.error(res.error);
-        setLoaded({ ids, data: res.success ? res.data : null });
-      },
-      () => live && setLoaded({ ids, data: null })
+        if (live) setLoaded({ ids, data: res.ok ? (res.data ?? null) : null });
+      }
     );
     return () => {
       live = false;

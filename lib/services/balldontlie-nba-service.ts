@@ -22,6 +22,8 @@ import type {
 import {
   fetchHeader,
   headerNote,
+  headerScore,
+  headerStatus,
   isoDay,
   shiftDay,
   weekChunks,
@@ -29,7 +31,7 @@ import {
   type HeaderEvent,
   type HeaderLeague,
 } from "./espn-scoreboard";
-import { fetchEspnJson } from "./espn-site";
+import { fetchEspnJson, standingStatOrType, type EspnStandingEntry, type EspnStandings } from "./espn-site";
 import { flagHighlights } from "./espn-highlights-service";
 import { cachedFeed, upstreamSignal } from "./upstream";
 
@@ -346,21 +348,12 @@ function championFrom(page: BdlGame[], season: number): { champion: NbaChampion;
   };
 }
 
-type EspnStandingEntry = {
-  team?: { abbreviation?: string; displayName?: string; shortDisplayName?: string };
-  stats?: Array<{ name?: string; type?: string; displayValue?: string; value?: number }>;
-};
-
-type EspnStandings = {
-  children?: Array<{ abbreviation?: string; standings?: { entries?: EspnStandingEntry[] } }>;
-};
-
 /** Where ESPN's abbreviation is not the one balldontlie uses. */
-const ESPN_TO_BDL: Record<string, string> = {
+export const ESPN_TO_BDL: Record<string, string> = {
   GS: "GSW", NO: "NOP", NY: "NYK", SA: "SAS", UTAH: "UTA", WSH: "WAS",
 };
 
-const BDL_TO_ESPN = Object.fromEntries(
+export const BDL_TO_ESPN: Record<string, string> = Object.fromEntries(
   Object.entries(ESPN_TO_BDL).map(([espn, bdl]) => [bdl, espn])
 );
 
@@ -380,11 +373,10 @@ function logoFor(code: string): string | undefined {
   return espnImage(`https://a.espncdn.com/i/teamlogos/nba/500/${slug}.png`);
 }
 
+const NO_STAT = { value: 0, display: "" };
+
 function espnStat(entry: EspnStandingEntry, key: string): { value: number; display: string } {
-  const found = entry.stats?.find((s) => s.name === key || s.type === key);
-  const display = found?.displayValue ?? "";
-  const value = typeof found?.value === "number" ? found.value : Number(display);
-  return { value: Number.isFinite(value) ? value : 0, display };
+  return standingStatOrType(entry, key) ?? NO_STAT;
 }
 
 /**
@@ -565,19 +557,6 @@ async function fetchPreseason(season: number, through: Date): Promise<EspnHeader
   return fetchNbaHeader(`${season}-10-01`, iso(through));
 }
 
-function preseasonStatus(type: { name?: string; state?: string } | undefined): MatchStatus {
-  if (type?.name === "STATUS_CANCELED") return "cancelled";
-  if (type?.name === "STATUS_POSTPONED") return "postponed";
-  if (type?.state === "post") return "ft";
-  if (type?.state === "in") return "live";
-  return "scheduled";
-}
-
-function headerScore(c: EspnHeaderCompetitor | undefined): number | null {
-  const score = Number(c?.score);
-  return c?.score !== undefined && Number.isFinite(score) ? score : null;
-}
-
 /**
  * ESPN's preseason games as matches. The rest of the range — the opener when
  * "tomorrow" reaches it — is dropped by season type. A side that is not an
@@ -595,7 +574,7 @@ function preseasonFrom(events: EspnHeaderEvent[]): NbaPreseason {
     if (!homeId || !awayId) continue;
     if (!teams.has(homeId)) teams.set(homeId, headerTeam(home, homeId));
     if (!teams.has(awayId)) teams.set(awayId, headerTeam(away, awayId));
-    const status = preseasonStatus(event.fullStatus?.type);
+    const status = headerStatus(event.fullStatus);
     const played = status === "ft" || status === "live";
     const broadcasts = headerBroadcasts(event);
     games.push({

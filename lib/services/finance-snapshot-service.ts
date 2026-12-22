@@ -14,7 +14,6 @@ import type { FinanceSnapshotSource } from "@/schemas/finance-snapshot";
 import {
   getAutoInvestRates,
   getPlanWithLines,
-  listUserPlansWithLines,
   projectionOptionsFor,
   type PlanRestatement,
 } from "./finance-plan-service";
@@ -44,7 +43,6 @@ import {
   periodStartFor,
 } from "@/lib/finance/period";
 import {
-  deriveFinanceMood,
   planStartDate,
   projectPlan,
   projectStateAt,
@@ -62,7 +60,6 @@ import {
 } from "@/lib/finance/chart-series";
 import type {
   ConfirmationWithDebts,
-  FinanceMood,
   FinancePlanWithLines,
   PlanSummary,
   Projection,
@@ -227,8 +224,8 @@ export function calibratePlan(
  * any) as the opening balances, on the day they were read — see
  * `calibratePlan`. Every plan calibrates from the same one, so they all start
  * from the user's real position.
- * The plan page, the plans list, the compare page, the dashboard and the
- * mascot all project THIS, so they agree on every figure.
+ * The plan page, the plans list, the compare page and the dashboard all
+ * project THIS, so they agree on every figure.
  */
 export async function buildCalibratedPlan(
   plan: FinancePlanWithLines,
@@ -1001,24 +998,6 @@ export async function getProjectedStateOnDay(
     day
   );
 }
-
-/**
- * Mood of the user's main plan, from the same calibrated projection every
- * other surface shows (it used to read the raw plan, so a user whose
- * confirmed reality was underwater still got a "thriving" mascot). Cached per
- * request; `getPlanWithLines` is cached too.
- */
-export const getFinanceMood = cache(async function getFinanceMood(
-  userId: string
-): Promise<FinanceMood> {
-  // Every page that shows the mascot lists the user's plans too: one read.
-  const full = (await listUserPlansWithLines(userId)).find((p) => p.isMain);
-  if (!full) return "idle";
-  const { baseline: calibrated, projectOptions: options } = await calibratedWithOptions(full, userId);
-  return deriveFinanceMood(
-    projectPlan(calibrated, calibrated.incomes, calibrated.expenses, calibrated.debts, options)
-  );
-});
 
 /** One plan as the list / compare surfaces show it. */
 export type PlanOverview = {

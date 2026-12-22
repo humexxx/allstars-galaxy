@@ -14,6 +14,10 @@ vi.mock("@/lib/services/espn-highlights-service", () => ({
   getGameHighlights: vi.fn(),
 }));
 
+vi.mock("@/lib/services/espn-team-service", () => ({
+  getTeamDetails: vi.fn(),
+}));
+
 vi.mock("@/lib/services/sports-service", () => ({
   setSportFavorite: vi.fn(),
   setSportCompetition: vi.fn(),
@@ -26,6 +30,7 @@ import {
   requireEffectiveContext,
 } from "@/lib/services/impersonation";
 import { getGameHighlights } from "@/lib/services/espn-highlights-service";
+import { getTeamDetails } from "@/lib/services/espn-team-service";
 import {
   setSportCompetition,
   setSportFavorite,
@@ -34,6 +39,7 @@ import {
 
 import {
   getGameHighlightsAction,
+  getTeamDetailsAction,
   setSportCompetitionAction,
   setSportFavoriteAction,
   setSportTeamFilterAction,
@@ -362,5 +368,54 @@ describe("getGameHighlightsAction", () => {
       expect(result).toEqual({ success: false, error: "Invalid input" });
     }
     expect(getGameHighlights).not.toHaveBeenCalled();
+  });
+});
+
+describe("getTeamDetailsAction", () => {
+  const details = {
+    team: { id: "LAL", name: "Los Angeles Lakers", shortName: "Lakers", code: "LAL" },
+    groups: [],
+    matches: [],
+    teams: [],
+  };
+
+  it("reads a US team by its league's own id", async () => {
+    vi.mocked(getTeamDetails).mockResolvedValue(details);
+    expect(await getTeamDetailsAction({ sport: "nba", teamId: "LAL" })).toEqual({ success: true, data: details });
+    expect(getTeamDetails).toHaveBeenCalledWith({ sport: "nba", teamId: "LAL" });
+  });
+
+  it("reads a football club by its league, with the names it is found by", async () => {
+    vi.mocked(getTeamDetails).mockResolvedValue(details);
+    const club = {
+      sport: "football",
+      league: "la-liga",
+      teamId: "real-madrid",
+      name: "Real Madrid CF",
+      shortName: "Real Madrid",
+      code: "RMA",
+    } as const;
+    expect(await getTeamDetailsAction(club)).toEqual({ success: true, data: details });
+    expect(getTeamDetails).toHaveBeenCalledWith(club);
+  });
+
+  it("refuses a sport without sheets, football without a league, the World Cup and an id that is a path", async () => {
+    for (const bad of [
+      { sport: "lol", teamId: "t1" },
+      { sport: "football", teamId: "real-madrid" },
+      { sport: "football", league: "world-cup", teamId: "brazil" },
+      { sport: "nba", teamId: "../summary" },
+      { sport: "nfl", teamId: "" },
+    ]) {
+      expect(await getTeamDetailsAction(bad as never)).toEqual({ success: false, error: "Invalid input" });
+    }
+    expect(getTeamDetails).not.toHaveBeenCalled();
+  });
+
+  it("answers a failed read with the generic error", async () => {
+    vi.mocked(getTeamDetails).mockRejectedValue(new Error("espn 500"));
+    const spy = vi.spyOn(console, "error").mockImplementation(() => {});
+    expect(await getTeamDetailsAction({ sport: "nhl", teamId: "tor" })).toEqual({ success: false, error: "Action failed" });
+    spy.mockRestore();
   });
 });

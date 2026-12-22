@@ -15,6 +15,7 @@ import type {
   FinancePlanExpense,
   FinancePlanIncome,
   FinancePlanLineOverride,
+  LineKind,
   OverrideSide,
   RecurrenceType,
 } from "@/types/finance";
@@ -120,7 +121,7 @@ export type Occurrence = {
   side: OverrideSide;
   lineId: string;
   name: string;
-  kind: "recurring" | "one_time";
+  kind: LineKind;
   /** The day the money actually moves (after any reschedule). */
   date: Date;
   /** The day the cadence put it on (before any reschedule). */

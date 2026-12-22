@@ -3,6 +3,7 @@ import "server-only";
 import { espnImage } from "@/lib/sports/espn-images";
 import type { F1DashboardStandings, F1DriverPortrait } from "@/types/sports";
 
+import type { EspnStandings as EspnSiteStandings } from "./espn-site";
 import { cachedFeed, upstreamSignal } from "./upstream";
 
 const URL = "https://site.api.espn.com/apis/v2/sports/racing/f1/standings";
@@ -74,9 +75,7 @@ type EspnEntry = {
   stats?: EspnStat[];
 };
 
-type EspnStandings = {
-  children?: Array<{ name?: string; standings?: { entries?: EspnEntry[] } }>;
-};
+type EspnStandings = EspnSiteStandings<EspnEntry>;
 
 /** Three letters off the team's name, since ESPN has no usable team code. */
 function teamCode(name: string | undefined): string | undefined {

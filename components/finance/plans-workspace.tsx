@@ -64,7 +64,7 @@ const END_LABEL = UTC_MONTH_YEAR;
 // Same rationale as plan-editor / compare-view: defer recharts to a lazy chunk
 // so the list page's first paint stays light.
 const ComparePlansChart = dynamic(
-  () => import("./projection-chart").then((mod) => mod.ComparePlansChart),
+  () => import("./compare-plans-chart").then((mod) => mod.ComparePlansChart),
   {
     ssr: false,
     // The chart's own curve, on the wave, as the route's skeleton draws it.

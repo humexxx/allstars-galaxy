@@ -2,7 +2,11 @@
 import { fireEvent, render, screen, within } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 
-vi.mock("@/app/actions/sports", () => ({ setSportTeamFilterAction: vi.fn() }));
+vi.mock("@/app/actions/sports", () => ({
+  setSportTeamFilterAction: vi.fn(),
+  // A team's sheet stays on its skeleton: these tests are about the list it narrows.
+  getTeamDetailsAction: vi.fn(() => new Promise(() => {})),
+}));
 
 import { MLB_DATA } from "@/lib/data/sports/mlb";
 import type { MlbData, NewsStory } from "@/types/sports";
@@ -169,23 +173,26 @@ describe("MlbView", () => {
     expect(screen.getByText(/World Series · Game 5, if necessary/)).toBeInTheDocument();
   });
 
-  it("narrows the games to a team tapped in the table, and back on a second tap", () => {
+  it("narrows the games to a team from its sheet, opened from the table, and back from it again", () => {
     Element.prototype.scrollIntoView = vi.fn();
     const { container } = renderOn(REGULAR_SEASON);
     const table = screen.getByRole("table", { name: "American League standings" });
     const guardians = within(table).getByRole("button", { name: /Guardians/ });
 
     fireEvent.click(guardians);
+    expect(screen.getByRole("dialog")).toHaveTextContent("Guardians");
+    fireEvent.click(screen.getByRole("button", { name: "Show only this team's games" }));
     // Its last three results, the rainout's day before them behind the clock.
     expect(shownDays(container)).toEqual(["2026-10-18", "2026-10-20"]);
     expect(screen.getByRole("button", { name: "Filter by team: Guardians" })).toBeInTheDocument();
-    expect(guardians).toHaveAttribute("aria-pressed", "true");
+    expect(guardians).toHaveAttribute("data-picked", "true");
 
     fireEvent.click(guardians);
+    fireEvent.click(screen.getByRole("button", { name: "Show every team" }));
     expect(shownDays(container)).toEqual(["2026-10-25", "2026-10-27", "2026-10-28", "2026-10-29"]);
   });
 
-  it("leaves a club with no game in the list as plain text, not a toggle that would filter nothing", () => {
+  it("opens a club with no game in the list too, without offering to narrow the games to it", () => {
     renderOn(REGULAR_SEASON);
     const playing = new Set(REGULAR_SEASON.games.flatMap((g) => [g.homeTeamId, g.awayTeamId]));
     const idle = REGULAR_SEASON.standings.find((s) => s.league === "al" && !playing.has(s.teamId));
@@ -199,7 +206,12 @@ describe("MlbView", () => {
         .getAllByRole("rowheader")
         .find((th) => th.querySelector(".truncate")?.textContent === nameOf(teamId))!;
 
-    expect(within(header(idle!.teamId)).queryByRole("button")).toBeNull();
-    expect(within(header(active!.teamId)).getByRole("button")).toHaveAttribute("aria-pressed", "false");
+    fireEvent.click(within(header(idle!.teamId)).getByRole("button"));
+    expect(screen.getByRole("dialog")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Show only this team's games" })).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Close" }));
+
+    fireEvent.click(within(header(active!.teamId)).getByRole("button"));
+    expect(screen.getByRole("button", { name: "Show only this team's games" })).toBeInTheDocument();
   });
 });

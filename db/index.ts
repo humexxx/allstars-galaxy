@@ -56,3 +56,6 @@ export const client = postgres(url, {
   connect_timeout: 10, // fail fast on connect instead of hanging
 });
 export const db = drizzle(client, { schema });
+
+/** The handle inside `db.transaction`, which is the same shape as `db`. */
+export type DbTx = Parameters<Parameters<typeof db.transaction>[0]>[0];

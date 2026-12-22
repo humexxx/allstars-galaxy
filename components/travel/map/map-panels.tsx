@@ -3,9 +3,9 @@
 import { useTransition } from "react";
 import Link from "next/link";
 import { MapPin, MapPinOff, Trash2 } from "lucide-react";
-import { toast } from "sonner";
 
 import { deleteVisitAction } from "@/app/actions/travel";
+import { runAction } from "@/lib/actions/run";
 
 import { Button } from "@/components/ui/button";
 import { ConfirmAction } from "@/components/ui/confirm-action";
@@ -178,13 +178,11 @@ function VisitCard({ visit, onRemoved }: { visit: TravelMapVisit; onRemoved: () 
   const [removing, startRemoving] = useTransition();
   const remove = (): void => {
     startRemoving(async () => {
-      const result = await deleteVisitAction(visit.id);
-      if (!result.success) {
-        toast.error(result.error);
-        return;
-      }
-      toast.success(`${visit.place} removed from your map`);
-      onRemoved();
+      const { ok } = await runAction(deleteVisitAction(visit.id), {
+        success: `${visit.place} removed from your map`,
+        failure: `Could not remove ${visit.place}`,
+      });
+      if (ok) onRemoved();
     });
   };
   return (

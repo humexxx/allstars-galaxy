@@ -5,7 +5,7 @@ import { Controller, useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { Button } from "@/components/ui/button";
 import { DateField } from "@/components/ui/date-field";
-import { isCalendarDay } from "@/lib/utils/date";
+import { dateFromDay, localDayOf } from "@/lib/utils/date";
 import {
   Dialog,
   DialogContent,
@@ -33,20 +33,10 @@ import { toast } from "sonner";
 import type { BoardColumn, BoardTask, TaskPriority } from "@/types";
 
 /** `Date` in, `YYYY-MM-DD` out — what DateField speaks. */
-function toDay(value: Date | string | null | undefined): string {
+function dayOfValue(value: Date | string | null | undefined): string {
   if (!value) return "";
   const d = value instanceof Date ? value : new Date(value);
-  if (Number.isNaN(d.getTime())) return "";
-  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(
-    d.getDate()
-  ).padStart(2, "0")}`;
-}
-
-/** The other way, at local noon so a timezone cannot walk it back a day. */
-function fromDay(day: string): Date | null {
-  if (!isCalendarDay(day)) return null;
-  const [y, m, d] = day.split("-").map(Number);
-  return new Date(y, m - 1, d, 12);
+  return Number.isNaN(d.getTime()) ? "" : localDayOf(d);
 }
 
 type TaskDialogProps = {
@@ -234,8 +224,9 @@ export function TaskDialog({
               render={({ field }) => (
                 <DateField
                   id="dueDate"
-                  value={toDay(field.value)}
-                  onChange={(day) => field.onChange(fromDay(day))}
+                  value={dayOfValue(field.value)}
+                  // Local noon, so a timezone cannot walk the day back.
+                  onChange={(day) => field.onChange(dateFromDay(day, { at: "noon" }))}
                   placeholder="No due date"
                   clearable
                   aria-invalid={!!errors.dueDate}

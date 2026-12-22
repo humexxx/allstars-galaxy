@@ -3,6 +3,8 @@ import "./globals.css";
 import type { Metadata, Viewport } from "next";
 import { ThemeProvider } from "@/components/theme-provider";
 import { DynamicFavicon } from "@/components/dynamic-favicon";
+import { ThemeColor } from "@/components/theme-color";
+import { THEME_COLORS } from "@/components/theme-colors";
 import { Toaster } from "@/components/ui/sonner";
 import { GeistSans } from "geist/font/sans";
 import { GeistMono } from "geist/font/mono";
@@ -39,8 +41,8 @@ export const viewport: Viewport = {
   // Lets the app paint under the notch / home indicator on phones.
   viewportFit: "cover",
   themeColor: [
-    { media: "(prefers-color-scheme: light)", color: "#ffffff" },
-    { media: "(prefers-color-scheme: dark)", color: "#22242a" },
+    { media: "(prefers-color-scheme: light)", color: THEME_COLORS.light },
+    { media: "(prefers-color-scheme: dark)", color: THEME_COLORS.dark },
   ],
 };
 
@@ -63,6 +65,7 @@ export default function RootLayout({
           disableTransitionOnChange
         >
           <DynamicFavicon />
+          <ThemeColor />
           {children}
           <Toaster />
         </ThemeProvider>

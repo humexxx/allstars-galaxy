@@ -40,6 +40,7 @@ import {
   deleteTripPhotoAction,
   updateTripItemAction,
 } from "@/app/actions/travel";
+import { runAction } from "@/lib/actions/run";
 import type {
   TripItemCategory,
   TripItemWithStops,
@@ -272,21 +273,20 @@ export function ItemForm({
       return;
     }
     startTransition(async () => {
-      const res = await deleteTripPhotoAction(tripId, photoId);
-      if (!res.success) toast.error(res.error);
+      await runAction(deleteTripPhotoAction(tripId, photoId), {
+        failure: "Could not remove the photo",
+      });
     });
   };
 
   const handleDelete = () => {
     if (!item) return;
     startDelete(async () => {
-      const res = await deleteTripItemAction(tripId, item.id);
-      if (res.success) {
-        toast.success("Item removed");
-        onDone();
-      } else {
-        toast.error(res.error);
-      }
+      const { ok } = await runAction(deleteTripItemAction(tripId, item.id), {
+        success: "Item removed",
+        failure: "Could not remove the item",
+      });
+      if (ok) onDone();
     });
   };
 
@@ -365,24 +365,23 @@ export function ItemForm({
           return percent === null ? [] : [{ memberId: t.id, percent }];
         }),
       };
-      const res = item
-        ? await updateTripItemAction(tripId, { id: item.id, ...payload })
-        : await addTripItemAction(tripId, payload);
-      if (!res.success) {
-        toast.error(res.error);
-        return;
-      }
+      const res = await runAction(
+        item ? updateTripItemAction(tripId, { id: item.id, ...payload }) : addTripItemAction(tripId, payload),
+        { failure: item ? "Could not update the item" : "Could not add the item" }
+      );
+      if (!res.ok) return;
+      const savedId = res.data?.id;
       let failedPhotos = 0;
-      if (!item && pending.length > 0) {
+      if (!item && savedId && pending.length > 0) {
         // Sequential on purpose: sortOrder is the order they were picked in,
         // and firing them together would race for it.
         for (let i = 0; i < pending.length; i++) {
           const photo = await addTripPhotoAction(tripId, {
             ...pending[i],
-            itemId: res.data.id,
+            itemId: savedId,
             sortOrder: i,
-          });
-          if (!photo.success) failedPhotos++;
+          }).catch(() => null);
+          if (!photo?.success) failedPhotos++;
         }
       }
       toast.success(item ? "Item updated" : "Item added");
@@ -874,14 +873,16 @@ export function ItemForm({
               setPending((p) => [...p, { url, storagePath, source }]);
               return;
             }
-            const res = await addTripPhotoAction(tripId, {
-              url,
-              storagePath,
-              source,
-              itemId: item.id,
-              sortOrder: item.photos.length,
-            });
-            if (!res.success) toast.error(res.error);
+            await runAction(
+              addTripPhotoAction(tripId, {
+                url,
+                storagePath,
+                source,
+                itemId: item.id,
+                sortOrder: item.photos.length,
+              }),
+              { failure: "Could not attach the photo" }
+            );
           }}
         />
         )}

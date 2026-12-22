@@ -15,8 +15,7 @@ import type { FootballLeagueId, Standing, StandingBand, Team } from "@/types/spo
 import { ShowMoreRows, useShownRows } from "./show-more";
 import { SportsTh, TableCellNum } from "./table-primitives";
 import { TeamBadge } from "./team-badge";
-import { usePickTeam } from "./team-filter-context";
-import { TeamPick } from "./team-pick";
+import { TeamPick, useTeamTappable } from "./team-pick";
 
 type Zone = NonNullable<StandingBand>;
 
@@ -88,7 +87,7 @@ export function StandingsTable({
 }: StandingsTableProps): React.ReactElement {
   const rows = useShownRows(standings);
   // A team's name is what a tap picks, with its own hover: the row keeps still.
-  const pickable = usePickTeam() !== null;
+  const pickable = useTeamTappable();
   const zoneLabels = ZONE_LABELS[competition];
   const zones = [...new Set(rows.shown.map((row) => row.band))].filter(
     (band): band is Zone => !!band && !!zoneLabels[band]

@@ -27,9 +27,9 @@ import {
   ArrowDown,
   ArrowUp,
 } from "lucide-react";
-import { toast } from "sonner";
 
 import { reorderTripItemsAction } from "@/app/actions/travel";
+import { runAction } from "@/lib/actions/run";
 
 import { Button } from "@/components/ui/button";
 import {
@@ -64,7 +64,6 @@ import { reorderDay, withDayOrder } from "@/lib/travel/reorder";
 import { formatShortDay } from "@/lib/utils/date";
 import { CategoryIcon, categoryMeta } from "@/components/travel/category";
 import { currencyOf, isForeign } from "@/lib/travel/currency";
-import { ItemForm } from "@/components/travel/item-form";
 import { TripPhoto } from "@/components/travel/trip-photo";
 import { readerCost, viewerItems, type ItineraryViewer } from "@/lib/travel/viewer";
 import { cn } from "@/lib/utils";
@@ -88,8 +87,14 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { ThumbBar } from "@/components/portal/thumb-bar";
+import { deferred, useWarm } from "@/components/ui/deferred";
 
 const NO_DATE_KEY = "__no_date__";
+
+// Long, and only ever inside a dialog: fetched once the page is idle.
+const loadItemForm = (): Promise<typeof import("@/components/travel/item-form")> =>
+  import("@/components/travel/item-form");
+const ItemForm = deferred(() => loadItemForm().then((mod) => mod.ItemForm));
 
 function groupByDay(
   items: TripItemWithStops[],
@@ -177,6 +182,7 @@ export function AddItemButton({
   trip: Pick<TripWithRelations, "id" | "startDate" | "currency" | "members">;
 }): React.ReactElement {
   const [adding, setAdding] = useState(false);
+  useWarm(loadItemForm);
   return (
     <>
       <ThumbBar>
@@ -214,6 +220,7 @@ export function TripItinerary({
   // comes back: a row that snapped back for a round trip read as a refusal.
   const [ordered, setOrdered] = useOptimistic(trip.items);
   const [, startReorder] = useTransition();
+  useWarm(loadItemForm);
   const sensors = useSensors(
     // A few pixels of travel first, or every press on the handle is a drag.
     useSensor(PointerSensor, { activationConstraint: { distance: 4 } }),
@@ -247,8 +254,9 @@ export function TripItinerary({
     if (!order) return;
     startReorder(async () => {
       setOrdered(withDayOrder(ordered, order));
-      const res = await reorderTripItemsAction(trip.id, { itemIds: order });
-      if (!res.success) toast.error(res.error);
+      await runAction(reorderTripItemsAction(trip.id, { itemIds: order }), {
+        failure: "Could not reorder the items",
+      });
     });
   };
 

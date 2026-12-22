@@ -147,12 +147,14 @@ describe("price column alignment", () => {
     expect(row.className).toContain("cursor-pointer");
   });
 
-  it("opens the item when its row is clicked", () => {
+  it("opens the item when its row is clicked", async () => {
     render(<TripItinerary trip={trip(FRIDAY)} partySize={2} />);
 
     fireEvent.click(screen.getByText("Hotel in Orlando"));
+    expect(screen.getByRole("dialog")).toBeInTheDocument();
     // The editor is open: its own controls are on screen, delete among them.
-    expect(screen.getByRole("button", { name: /delete/i })).toBeInTheDocument();
+    // The form is fetched on first use, so it arrives a beat after the dialog.
+    expect(await screen.findByRole("button", { name: /delete/i }, { timeout: 5000 })).toBeInTheDocument();
   });
 
   it("does not open the item when a link inside it is clicked", () => {
@@ -163,7 +165,7 @@ describe("price column alignment", () => {
     render(<TripItinerary trip={trip(withLink)} partySize={2} />);
 
     fireEvent.click(screen.getByRole("link", { name: /link/i }));
-    expect(screen.queryByRole("button", { name: /delete/i })).not.toBeInTheDocument();
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
   });
 
   it("never breaks a price across two lines", () => {

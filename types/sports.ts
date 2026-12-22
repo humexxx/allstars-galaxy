@@ -464,6 +464,64 @@ export type FootballClubMatches = {
   matches: Match[];
 };
 
+// ---------- A team's own page (the team sheet) ----------
+
+/** The sports whose teams open a sheet of their players and games: football's clubs and the US leagues. */
+export const TEAM_SHEET_SPORTS = ["football", "nba", "nfl", "mlb", "nhl"] as const satisfies readonly SportId[];
+
+export type TeamSheetSport = (typeof TEAM_SHEET_SPORTS)[number];
+
+/** Football's competitions whose clubs open a sheet: every league, not the World Cup's national sides. */
+export const TEAM_SHEET_FOOTBALL_LEAGUES = [
+  "uefa-champions-league",
+  "la-liga",
+  "premier-league",
+  "serie-a",
+  "ligue-1",
+  "bundesliga",
+  "mls",
+  "costa-rica",
+  "concacaf-champions-cup",
+  "concacaf-central-american-cup",
+] as const satisfies readonly FootballLeagueId[];
+
+export type TeamSheetFootballLeague = (typeof TEAM_SHEET_FOOTBALL_LEAGUES)[number];
+
+/** Where a sheet's team plays: a US league, or one of football's, whose own ids the team is known by. */
+export type TeamSheetSource =
+  | { sport: Exclude<TeamSheetSport, "football"> }
+  | { sport: "football"; league: TeamSheetFootballLeague };
+
+export type TeamPlayer = {
+  id: string;
+  name: string;
+  jersey: string | null;
+  /** "G", "WR", "Forward": the short form where the sport has one. */
+  position: string | null;
+  age: number | null;
+  /** Nationality where the feed gives one, else the country of birth. */
+  country: string | null;
+  photo: string | null;
+};
+
+/** One section of a roster: "Offense", "Goalkeepers", "Pitchers". */
+export type TeamRosterGroup = { label: string; players: TeamPlayer[] };
+
+/**
+ * A team's players and its games in every competition it plays in, each
+ * game's `stageLabel` led by its competition ("UEFA Champions League",
+ * "NBA Postseason"). `teams` names the opponents, by the ids the games use.
+ * `unresolved`: the club could not be found at the provider, so there is
+ * nothing to show rather than somebody else's squad.
+ */
+export type TeamDetails = {
+  team: Team;
+  groups: TeamRosterGroup[];
+  matches: Match[];
+  teams: Team[];
+  unresolved?: boolean;
+};
+
 // ---------- F1 ----------
 
 export type F1Driver = {

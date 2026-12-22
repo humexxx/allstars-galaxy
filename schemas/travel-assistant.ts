@@ -1,7 +1,7 @@
 import { z } from "zod";
 
 import { idSchema, isoDateSchema, moneySchema, httpUrlSchema } from "@/schemas/common";
-import { tripItemCategorySchema, tripPriceUnitSchema, uploadedPathSchema } from "@/schemas/travel";
+import { currencyCodeSchema, tripItemCategorySchema, tripPriceUnitSchema, uploadedPathSchema } from "@/schemas/travel";
 
 /**
  * What the travel assistant may propose, and what Apply re-checks.
@@ -31,9 +31,7 @@ const tripFields = z.object({
     .nullable()
     .optional()
     .describe("Last day, YYYY-MM-DD. Null for an open-ended trip"),
-  currency: z
-    .string()
-    .regex(/^[A-Z]{3}$/)
+  currency: currencyCodeSchema
     .optional()
     .describe("ISO 4217 code the trip's prices are in. USD when the user does not say"),
   coverPhotoUrl: httpUrlSchema

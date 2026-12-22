@@ -3,9 +3,7 @@ import { act, fireEvent, render, screen } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("@/app/actions/ai-settings", () => ({ updateAiSettingsAction: vi.fn() }));
-vi.mock("@/app/actions/user-preferences", () => ({ setShowContextAvatarAction: vi.fn() }));
 vi.mock("@/components/settings/milestones-form", () => ({ FinanceSettings: () => null }));
-vi.mock("@/components/portal/mascot/finance-scene", () => ({ FinanceScene: () => null }));
 vi.mock("sonner", () => ({ toast: { error: vi.fn() } }));
 
 import { updateAiSettingsAction } from "@/app/actions/ai-settings";
@@ -27,7 +25,7 @@ const AI: AiPaneData = {
   today: "2026-10-19",
 };
 
-const PREFS = { showContextAvatar: true, mascotCharacter: "explorer", financeMilestones: null } as unknown as UserPreferences;
+const PREFS: UserPreferences = { financeMilestones: [] };
 
 beforeEach(() => vi.clearAllMocks());
 

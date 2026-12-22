@@ -89,6 +89,34 @@ describe("a previewed proposal on the itinerary", () => {
     expect(screen.queryByText("3 pending")).not.toBeInTheDocument();
   });
 
+  it("only fades what goes, without closing its room, under reduced motion", () => {
+    Element.prototype.scrollIntoView = vi.fn();
+    const animate = vi.fn(() => ({ cancel: vi.fn() }) as unknown as Animation);
+    const original = HTMLElement.prototype.animate;
+    HTMLElement.prototype.animate = animate;
+    vi.spyOn(window, "matchMedia").mockImplementation(
+      (query: string) =>
+        ({ matches: query.includes("reduce"), media: query, addEventListener: vi.fn(), removeEventListener: vi.fn() }) as unknown as MediaQueryList
+    );
+    try {
+      const proposal = { id: "p1", previews: [preview], settling: true } as unknown as PendingProposal;
+      render(
+        <PendingProposalProvider value={proposal}>
+          <PendingMarks preview={preview}>
+            <TripItinerary trip={trip([PARK, DINNER])} />
+          </PendingMarks>
+        </PendingProposalProvider>
+      );
+      expect(animate).toHaveBeenCalled();
+      for (const [frames] of animate.mock.calls as unknown as [Keyframe[]][]) {
+        for (const frame of frames) expect(Object.keys(frame)).toEqual(["opacity"]);
+      }
+    } finally {
+      HTMLElement.prototype.animate = original;
+      vi.restoreAllMocks();
+    }
+  });
+
   it("brings the first pending row into view when a proposal lands", () => {
     const scroll = vi.fn();
     Element.prototype.scrollIntoView = scroll;

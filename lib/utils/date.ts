@@ -31,6 +31,36 @@ export function toDay(value: DateInput): Date {
   return new Date(value);
 }
 
+const pad2 = (n: number): string => String(n).padStart(2, "0");
+
+/** The LOCAL calendar day `date` falls on, as `YYYY-MM-DD`. */
+export function localDayOf(date: Date): string {
+  return `${date.getFullYear()}-${pad2(date.getMonth() + 1)}-${pad2(date.getDate())}`;
+}
+
+/**
+ * A `YYYY-MM-DD` calendar day as a local `Date`, or null when `day` is not one.
+ * `noon` keeps a value that is later read through a zone shift on the same day.
+ */
+export function dateFromDay(
+  day: string | null | undefined,
+  { at = "midnight" }: { at?: "midnight" | "noon" } = {}
+): Date | null {
+  if (!day || !isCalendarDay(day)) return null;
+  const [y, m, d] = day.split("-").map(Number);
+  return new Date(y, m - 1, d, at === "noon" ? 12 : 0);
+}
+
+/** A UTC-midnight day (the finance schedule's encoding) as local midnight of the same calendar day. */
+export function utcDayToLocal(date: Date): Date {
+  return new Date(date.getUTCFullYear(), date.getUTCMonth(), date.getUTCDate());
+}
+
+/** A local calendar day as UTC midnight of the same calendar day. */
+export function localDayToUtc(date: Date): Date {
+  return new Date(Date.UTC(date.getFullYear(), date.getMonth(), date.getDate()));
+}
+
 const DAY = new Intl.DateTimeFormat("en-US", { month: "short", day: "numeric", year: "numeric" });
 const SHORT_DAY = new Intl.DateTimeFormat("en-US", { month: "short", day: "numeric" });
 const WEEKDAY_DAY = new Intl.DateTimeFormat("en-US", { weekday: "short", month: "short", day: "numeric" });
@@ -43,6 +73,7 @@ const WEEKDAY_DAY_YEAR = new Intl.DateTimeFormat("en-US", {
 const MONTH = new Intl.DateTimeFormat("en-US", { month: "short", year: "numeric" });
 const MONTH_LONG = new Intl.DateTimeFormat("en-US", { month: "long", year: "numeric" });
 const WEEKDAY = new Intl.DateTimeFormat("en-US", { weekday: "short" });
+const MONTH_SHORT = new Intl.DateTimeFormat("en-US", { month: "short" });
 const DATE_TIME = new Intl.DateTimeFormat("en-US", {
   month: "short",
   day: "numeric",
@@ -168,6 +199,11 @@ export function formatMonthLong(value: DateInput, timeZone?: string): string {
 /** "Thu" */
 export function formatWeekday(value: DateInput): string {
   return WEEKDAY.format(toDay(value));
+}
+
+/** "Sep" */
+export function formatMonthShort(value: DateInput): string {
+  return MONTH_SHORT.format(toDay(value));
 }
 
 /** "Sep 3, 2026, 4:05 PM" */

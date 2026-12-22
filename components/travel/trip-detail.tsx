@@ -17,7 +17,6 @@ import {
   Share2,
   Trash2,
 } from "lucide-react";
-import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
 import {
@@ -33,6 +32,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 
 import { deleteTripAction } from "@/app/actions/travel";
+import { runAction } from "@/lib/actions/run";
 import {
   formatDateRange,
 } from "@/lib/travel/format";
@@ -300,14 +300,13 @@ export function TripDetail({
 
   const handleDelete = () => {
     startDelete(async () => {
-      const res = await deleteTripAction(trip.id);
-      if (res.success) {
-        toast.success("Trip deleted");
-        setConfirmDelete(false);
-        router.push("/portal/entertainment/travel-planner");
-      } else {
-        toast.error(res.error);
-      }
+      const { ok } = await runAction(deleteTripAction(trip.id), {
+        success: "Trip deleted",
+        failure: "Could not delete the trip",
+      });
+      if (!ok) return;
+      setConfirmDelete(false);
+      router.push("/portal/entertainment/travel-planner");
     });
   };
 

@@ -10,6 +10,7 @@ import { Card, CardAction, CardContent, CardDescription, CardHeader, CardTitle }
 import { Field, FieldError, FieldLabel, FieldLegend, FieldSet } from "@/components/ui/field";
 import { InputGroup, InputGroupAddon, InputGroupInput, InputGroupText } from "@/components/ui/input-group";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
+import { StatTile } from "@/components/ui/stat-tile";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { CountUp } from "@/components/ui/count-up";
 import { Eyebrow, Mono, Text } from "@/components/ui/typography";
@@ -457,9 +458,11 @@ function ResultCard({
             </Alert>
           )}
           <dl className="grid grid-cols-3 gap-2">
-            <Figure label="Resting" value={kcal(result.bmr)} />
-            <Figure label="Maintenance" value={kcal(result.maintenance)} />
-            <Figure
+            <StatTile boxed size="sm" label="Resting" value={kcal(result.bmr)} />
+            <StatTile boxed size="sm" label="Maintenance" value={kcal(result.maintenance)} />
+            <StatTile
+              boxed
+              size="sm"
               label={input.goal === "gain" ? "Surplus" : "Deficit"}
               value={input.goal === "maintain" ? "0" : kcal(Math.abs(result.target - result.maintenance))}
             />
@@ -470,9 +473,9 @@ function ResultCard({
             </Eyebrow>
             <MacroBar macros={result.macros} />
             <dl className="grid grid-cols-3 gap-2">
-              <Figure label="Protein" value={`${proteinG} g`} swatch={MACRO_SLOT.protein} />
-              <Figure label="Fat" value={`${fatG} g`} swatch={MACRO_SLOT.fat} />
-              <Figure label="Carbs" value={`${carbsG} g`} swatch={MACRO_SLOT.carbs} />
+              <StatTile boxed size="sm" label="Protein" value={`${proteinG} g`} swatch={MACRO_SLOT.protein} />
+              <StatTile boxed size="sm" label="Fat" value={`${fatG} g`} swatch={MACRO_SLOT.fat} />
+              <StatTile boxed size="sm" label="Carbs" value={`${carbsG} g`} swatch={MACRO_SLOT.carbs} />
             </dl>
           </div>
         </CardContent>
@@ -553,19 +556,6 @@ function MacroBar({ macros }: { macros: CalorieResult["macros"] }): React.ReactE
 
 const pct = (share: number): string => `${Math.round(share * 100)}%`;
 
-function Figure({ label, value, swatch }: { label: string; value: string; swatch?: string }): React.ReactElement {
-  return (
-    <div className="flex min-w-0 flex-col gap-1 rounded-lg bg-muted/50 p-3">
-      <dt className="flex items-center gap-1.5">
-        {swatch ? <span className={cn("size-2 shrink-0 rounded-full", swatch)} aria-hidden="true" /> : null}
-        <Eyebrow size="sm">{label}</Eyebrow>
-      </dt>
-      <dd>
-        <Mono className="text-base font-semibold sm:text-lg">{value}</Mono>
-      </dd>
-    </div>
-  );
-}
 
 function Step({ title, children }: { title: string; children: React.ReactNode }): React.ReactElement {
   return (

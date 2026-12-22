@@ -5,12 +5,13 @@ import { toast } from "sonner";
 import { useRouter } from "next/navigation";
 import { ArrowLeftRight, KeyRound, LockKeyhole, MailCheck, Trash2, Unplug } from "lucide-react";
 
+import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from "@/components/ui/card";
 import { ConfirmAction } from "@/components/ui/confirm-action";
 import { Field, FieldDescription, FieldError, FieldGroup, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
-import { Mono } from "@/components/ui/typography";
+import { Mono, Text } from "@/components/ui/typography";
 import {
   confirmIntegrationCodeAction,
   connectIntegrationAction,
@@ -179,7 +180,7 @@ export function AccountConnection({
       </CardHeader>
       <CardContent>
         {editing ? (
-          <form id="connect-account" onSubmit={connect}>
+          <form id="connect-account" onSubmit={connect} className="max-w-md">
             <FieldGroup>
               <Field>
                 <FieldLabel htmlFor="integration-email">Email</FieldLabel>
@@ -253,9 +254,33 @@ export function AccountConnection({
             </FieldGroup>
           </form>
         ) : (
-          <div className="flex items-center gap-2">
-            <KeyRound className="size-4 text-muted-foreground" aria-hidden="true" />
-            <Mono className="truncate text-sm">{integration.accountEmail}</Mono>
+          // Connected: who is signed in on the left, what can be done about it on the right, in
+          // one row that wraps on a phone. The buttons keep their own width.
+          <div className="flex flex-wrap items-center gap-x-4 gap-y-3 rounded-xl bg-muted/40 p-3">
+            <div className="flex min-w-0 flex-1 items-center gap-2">
+              <KeyRound className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
+              <Mono className="truncate text-sm">{integration.accountEmail}</Mono>
+              <Badge variant="success" className="shrink-0">
+                Connected
+              </Badge>
+            </div>
+            <div className="flex flex-wrap items-center gap-2">
+              <Button variant="outline" size="sm" onClick={() => setEditing(true)}>
+                <ArrowLeftRight data-icon="inline-start" />
+                Change account
+              </Button>
+              <ConfirmAction
+                title="Disconnect this account?"
+                description="The saved sign-in is deleted. You can connect again any time."
+                confirmLabel="Disconnect"
+                onConfirm={disconnect}
+              >
+                <Button variant="ghost" size="sm">
+                  <Unplug data-icon="inline-start" />
+                  Disconnect
+                </Button>
+              </ConfirmAction>
+            </div>
           </div>
         )}
       </CardContent>
@@ -295,33 +320,18 @@ export function AccountConnection({
           </div>
         </CardFooter>
       ) : (
-        // Connected: three actions sharing one row, the destructive one last. They wrap rather
-        // than squeeze: a third of a narrow card is too small for "Disconnect" and its icon.
-        <CardFooter className="flex flex-wrap gap-2 *:min-w-fit *:flex-1">
-          <Button variant="outline" size="sm" onClick={() => setEditing(true)} aria-label="Change account">
-            <ArrowLeftRight data-icon="inline-start" />
-            Change
-          </Button>
-          <ConfirmAction
-            title="Disconnect this account?"
-            description="The saved sign-in is deleted. You can connect again any time."
-            confirmLabel="Disconnect"
-            onConfirm={disconnect}
-          >
-            <Button variant="outline" size="sm">
-              <Unplug data-icon="inline-start" />
-              Disconnect
-            </Button>
-          </ConfirmAction>
+        // Removing the integration is its own, quieter line: it is not about the account.
+        <CardFooter className="justify-between gap-2 border-t">
+          <Text variant="small">Removing it also deletes the saved sign-in.</Text>
           <ConfirmAction
             title={`Remove ${definition.name}?`}
             description={`The integration and its saved sign-in are deleted. ${food ? "Orders already placed are not cancelled." : "Appointments already booked stay booked."}`}
             confirmLabel="Remove"
             onConfirm={remove}
           >
-            <Button variant="outline" size="sm" className="text-destructive hover:text-destructive">
+            <Button variant="ghost" size="sm" className="text-destructive hover:text-destructive">
               <Trash2 data-icon="inline-start" />
-              Remove
+              Remove {definition.name}
             </Button>
           </ConfirmAction>
         </CardFooter>

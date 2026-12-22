@@ -22,7 +22,6 @@ import {
 import { BoardColumn } from "./board-column";
 import { BoardTaskCard } from "./board-task-card";
 import { BoardDayNav } from "./board-day-nav";
-import { CarryOverDialog } from "./carry-over-dialog";
 import { CreateColumnDialog } from "./create-column-dialog";
 import { TaskDialog } from "./task-dialog";
 import { Check, Columns3, Maximize2, Minimize2 } from "lucide-react";
@@ -53,6 +52,12 @@ import type { CreateBoardColumnData, CreateBoardTaskData } from "@/schemas/board
 import { runAction } from "@/lib/actions/run";
 import { toast } from "sonner";
 import { ThumbBar } from "@/components/portal/thumb-bar";
+import { deferred } from "@/components/ui/deferred";
+
+// Asked only on the first look at a day with leftovers; it opens itself.
+const CarryOverDialog = deferred(() =>
+  import("./carry-over-dialog").then((mod) => mod.CarryOverDialog)
+);
 
 type BoardViewProps = {
   initialColumns: BoardColumnType[];
@@ -280,25 +285,14 @@ export function BoardView({
     reorderQueue.current = reorderQueue.current
       .catch(() => undefined)
       .then(async () => {
-        try {
-          const result = await reorderBoardTaskAction({
-            taskId,
-            destinationColumnId,
-            order: newOrder,
-          });
-          if (!result.success) {
-            rollback();
-            toast.error(result.error || "Failed to move task");
-          } else if (result.message) {
-            // A habit just checked in: its streak.
-            toast.success(result.message);
-          }
-        } catch {
-          rollback();
-          toast.error("Failed to move task");
-        } finally {
-          setPendingMutations((n) => n - 1);
-        }
+        const result = await runAction(
+          reorderBoardTaskAction({ taskId, destinationColumnId, order: newOrder }),
+          { failure: "Failed to move task" }
+        );
+        if (!result.ok) rollback();
+        // A habit just checked in: its streak.
+        else if (result.message) toast.success(result.message);
+        setPendingMutations((n) => n - 1);
       });
   };
 
@@ -325,18 +319,13 @@ export function BoardView({
 
     try {
       setPendingMutations((n) => n + 1);
-      const result = await createBoardTaskAction(data);
-      if (result.success) {
-        setTasks((prev) => prev.map((t) => (t.id === tempId ? result.data : t)));
-      } else {
-        // The action reports failure in its return value, so throw and let the
-        // one catch below roll back and report. Doing it here as well stacked
-        // two toasts, the second of which discarded the server's message.
-        throw new Error(result.error || "Failed to create task");
-      }
+      const { data: created } = await runAction(createBoardTaskAction(data), {
+        failure: "Failed to create task",
+        throwOnFailure: true,
+      });
+      if (created) setTasks((prev) => prev.map((t) => (t.id === tempId ? created : t)));
     } catch (error) {
       setTasks((prev) => prev.filter((t) => t.id !== tempId));
-      toast.error(error instanceof Error ? error.message : "Failed to create task");
       throw error;
     } finally {
       setPendingMutations((n) => n - 1);
@@ -351,15 +340,13 @@ export function BoardView({
 
     try {
       setPendingMutations((n) => n + 1);
-      const result = await createBoardColumnAction(data);
-      if (result.success) {
-        setColumns((prev) => prev.map((c) => (c.id === tempId ? result.data : c)));
-      } else {
-        throw new Error(result.error || "Failed to create column");
-      }
+      const { data: created } = await runAction(createBoardColumnAction(data), {
+        failure: "Failed to create column",
+        throwOnFailure: true,
+      });
+      if (created) setColumns((prev) => prev.map((c) => (c.id === tempId ? created : c)));
     } catch (error) {
       setColumns((prev) => prev.filter((c) => c.id !== tempId));
-      toast.error(error instanceof Error ? error.message : "Failed to create column");
       throw error;
     } finally {
       setPendingMutations((n) => n - 1);
@@ -396,18 +383,17 @@ export function BoardView({
 
     try {
       setPendingMutations((n) => n + 1);
-      const result = await updateBoardTaskAction({
-        id: taskId,
-        columnId: data.columnId,
-        title: data.title,
-        description: data.description,
-        priority: data.priority,
-        dueDate: data.dueDate,
-      });
-      if (!result.success) {
-        toast.error(result.error || "Failed to update task");
-        throw new Error(result.error || "Failed to update task");
-      }
+      const result = await runAction(
+        updateBoardTaskAction({
+          id: taskId,
+          columnId: data.columnId,
+          title: data.title,
+          description: data.description,
+          priority: data.priority,
+          dueDate: data.dueDate,
+        }),
+        { failure: "Failed to update task", throwOnFailure: true }
+      );
       return result.message;
     } catch (error) {
       restore();
@@ -449,11 +435,10 @@ export function BoardView({
 
     try {
       setPendingMutations((n) => n + 1);
-      const result = await updateBoardColumnAction({ id: columnId, name });
-      if (!result.success) {
-        toast.error(result.error || "Failed to rename column");
-        throw new Error(result.error || "Failed to rename column");
-      }
+      await runAction(updateBoardColumnAction({ id: columnId, name }), {
+        failure: "Failed to rename column",
+        throwOnFailure: true,
+      });
     } catch (error) {
       setColumns((prev) =>
         prev.map((c) => (c.id === columnId ? { ...c, name: previousName } : c))
@@ -527,13 +512,16 @@ export function BoardView({
 
   return (
     <div
-      // The viewport-escape trick: width:100vw + negative margin centers a wider
-      // element than its parent's max-width allows. Combined with closing the
-      // sidebar, the board really fills the screen. 100vw assumes no notch
-      // inset on <html>, which holds where it is offered: from `lg`, no phone.
+      // The escape trick: a full-width box pulled back by half the difference
+      // centers wider than its parent's max-width allows; with the sidebar
+      // closed, the board fills the screen. Sized in `cqw` of the board
+      // layout's `@container/board` (the scroll pane's content box), not `vw`:
+      // 100vw also counts a classic scrollbar, so the board stuck out of the
+      // pane by half of one and scrolled sideways. Without that container,
+      // `cqw` falls back to the viewport, the old behaviour. From `lg` only.
       className={cn(
         "flex min-h-0 flex-1 flex-col gap-6",
-        isExpanded && "w-screen -ml-[calc(50vw-50%)]"
+        isExpanded && "w-[100cqw] -ml-[calc(50cqw-50%)]"
       )}
     >
       <PageHeader
@@ -588,7 +576,7 @@ export function BoardView({
         {tasks.length > 0 ? <DayProgress done={doneCount} total={tasks.length} /> : null}
       </div>
 
-      {day === today ? (
+      {day === today && carryOver.length > 0 ? (
         // Keyed on what is offered: the list can arrive after the first
         // render (the refresh that brings the reader's zone), and a dialog
         // mounted with nothing to ask would stay closed.
@@ -639,7 +627,7 @@ export function BoardView({
               // stretch the document to the rail's full scroll width — the whole
               // page scrolls sideways on phones. `min-w-0` does not fix it.
               "relative -mx-1 flex min-h-0 flex-1 gap-3 overflow-x-auto px-1 pb-2 max-sm:snap-x max-sm:snap-mandatory max-sm:scroll-px-1",
-              isExpanded && "px-4 sm:px-8 lg:px-12"
+              isExpanded && "mx-0 px-4 sm:px-8 lg:px-12"
             )}
           >
             <SortableContext items={columns.map((c) => c.id)} strategy={horizontalListSortingStrategy}>

@@ -10,9 +10,9 @@ import { F1_DATA } from "@/lib/data/sports/f1";
 import { getF1Data, getF1SeasonWinners } from "@/lib/services/jolpica-f1-service";
 import type { F1Constructor, F1Data, F1Driver, F1PastWinner, F1Race } from "@/types/sports";
 
-import { __testing, getF1DashboardHighlight } from "./sports-service";
+import { f1Highlight } from "@/lib/sports/dashboard-cards/f1";
 
-const { f1Highlight } = __testing;
+import { getF1DashboardHighlight } from "./sports-service";
 
 // Austin 2026: Mexico City is the round after it.
 const austin: F1Race = {

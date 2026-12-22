@@ -1,5 +1,4 @@
 import type { Metadata } from "next";
-import { Suspense } from "react";
 import { isActingAdmin } from "@/lib/access/acting-admin";
 import {
   getUserPortfolio,
@@ -25,9 +24,8 @@ import type { PortfolioStats, PortfolioTransaction } from "@/types/portfolio";
 import { getRequestTodayIso } from "@/lib/utils/request-today";
 import { holdingsOf } from "@/components/portfolio/holdings";
 import { nextInterest } from "@/components/portfolio/next-interest";
-import PortfolioClientPage from "@/components/portal/portfolio-client";
+import PortfolioClientPage from "@/components/portfolio/portfolio-client";
 import { performanceSeries, recentGain } from "@/components/portfolio/performance-series";
-import { ModuleMascot } from "@/components/portal/module-mascot";
 import { PortalPageContainer } from "@/components/portal/page-container";
 
 export const metadata: Metadata = {
@@ -253,9 +251,6 @@ export default async function PortfolioPage() {
   return (
     <PortalPageContainer>
       <PortfolioClientPage data={data} />
-      <Suspense fallback={null}>
-        <ModuleMascot variant="portfolio" />
-      </Suspense>
     </PortalPageContainer>
   );
 }

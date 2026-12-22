@@ -1,4 +1,4 @@
-import type { FinancePlanLineOverride, RecurrenceType } from "@/types/finance";
+import type { FinancePlanLineOverride, LineKind, RecurrenceType } from "@/types/finance";
 
 import { owedAfter, owedRepayments } from "./receivables";
 import { parseIsoDay } from "./schedule";
@@ -15,7 +15,7 @@ export type GroupableLine = {
   id: string;
   name: string;
   monthlyAmount: string;
-  kind: "recurring" | "one_time";
+  kind: LineKind;
   date: string | null;
   startDate?: string | null;
   endDate?: string | null;

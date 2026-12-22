@@ -1,7 +1,7 @@
 # Portfolio
 
 > **Status:** Active (page redesigned to mirror plan-editor layout)
-> **Last reviewed:** 2026-12-18
+> **Last reviewed:** 2026-12-21
 
 ## Overview
 Tracks the user's real portfolio: transactions (buys/withdrawals), historical
@@ -48,7 +48,7 @@ Every action returns `ActionResult<X>` (see `app/actions/AGENTS.md`).
 Removed as dead in the 2026-09-29 pass: `types/api.ts`, `types/snapshot.ts`, `lib/finance/managed-capital.ts`, `allocation-chart.tsx`, `portfolio-assets-table.tsx`, and the unused service functions `getTransactionCurrentValue`, `getManagedContributions`, `getManagedPerformanceSeries`, `getMarginOverview`, `getMarginHistory`, `getInvestorBreakdown`, `getMethodAllocations`, `backfillHistoricalQuotes`.
 
 ## Components
-- `components/portal/portfolio-client.tsx` — page shell: `PageHeader size="compact"` (Default badge, three actions), 4-card KPI grid (an investor: Balance, Last 30 days, Earned in total, Next interest; an owner: `OwnerKpiGrid`), Overview / Holdings (an investor) / Transactions / Methods (an owner) tabs. Registers `Show charts`, `Hide values`, and admin `Manual snapshot` / `Clear manual snapshots` into the global dev drawer via `useRegisterDevTool` from `components/dev-tools/`.
+- `components/portfolio/portfolio-client.tsx` — page shell: `PageHeader size="compact"` (Default badge, three actions), 4-card KPI grid (an investor: Balance, Last 30 days, Earned in total, Next interest; an owner: `OwnerKpiGrid`), Overview / Holdings (an investor) / Transactions / Methods (an owner) tabs. Registers `Show charts`, `Hide values`, and admin `Manual snapshot` / `Clear manual snapshots` (a `ConfirmAction` that stays up while it runs) into the global dev drawer via `useRegisterDevTool` from `components/dev-tools/`.
 - `components/portfolio/investment-methods-view.tsx` — `/portal/investment-methods` view: plan-style header, 4-card KPI grid (Methods, Authors, Avg monthly ROI, Best monthly ROI), inline Risk-profile breakdown bar, grouped-by-author method cards with risk-tinted badges. Registers a `Show disabled methods` toggle in the dev drawer that hot-reveals methods normally filtered out.
 - `components/portfolio/` — supporting pieces: transactions table, performance chart (lazy-loaded), add-transaction dialog, manual-snapshot dialog, asset/allocation views.
 - `components/portfolio/price-freshness.tsx` — "Prices updated 2 h ago · next in 21 h" + Refresh, in the margin chart's bottom-right corner (`MarginChart status`); exact times per asset in a tooltip that a tap also opens. Its maths is `lib/finance/price-freshness.ts` (pure: cron parsing, next/last run, staleness, overdue, cooldown).
@@ -72,7 +72,6 @@ Removed as dead in the 2026-09-29 pass: `types/api.ts`, `types/snapshot.ts`, `li
 - **The investor table draws coverage as a bar** (2026-12-18) under each
   Owed figure: positions over owed, capped at full. The same quantity as the
   Margin column, as a length.
-- **Module mascot**: `app/portal/finance/portfolio/page.tsx` appends `<ModuleMascot variant="portfolio" />` after the page ([`mascot/portfolio-scene.tsx`](../../components/portal/mascot/portfolio-scene.tsx): the hero waters a money tree and shakes its coins into a basket), in its own `Suspense` and gated by the `showContextAvatar` preference — see [settings.md](./settings.md).
 - **Empty is the same page at zero.** With no portfolio, or nothing approved yet, the page keeps its compact header, its three tabs and its figures at $0.00 (an owner's figures too), with a flat chart from the month's start to today (built by the page) and the transactions table's headers over one empty line. A pending first transaction adds a note above the figures. A zero is neutral, never green. The separate `EmptyPortfolio` page is gone.
 - The admin-only "add for a user" picker and the snapshot tools are off while an admin impersonates, as the transaction actions already decided.
 - **Logic audit (2026-09-11).** Monthly interest is idempotent per calendar month: the cron consults `last_interest_run` on every day (the 1st included), a failure writes `last_interest_error` instead, and the admin's manual "apply interest" goes through the same month claim (see 2026-10-16). Approve/reject only move a `pending` row (re-approval used to reset accrued value). `PortfolioStats.totalWithdrawn` and `getPortfolioAssets` add approved withdrawals back into profit. `getDerivedHoldings` keeps `closed` buys' units; `backfillTransactionAllocations` and `setMethodAllocations` require a policy that totals 100%. The performance chart no longer fabricates a $0 origin. Daily snapshots skip a portfolio already snapshotted today; `COUNT(*)` is cast to int. The investor summary joins on `investorId`; the admin filter ignores a non-UUID user id; the CSV signs withdrawals.

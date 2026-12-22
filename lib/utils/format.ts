@@ -66,6 +66,29 @@ export function formatSignedCurrency(value: number | string | null | undefined):
   return `${sign}${CURRENCY_FORMATTER.format(Math.abs(rounded))}`;
 }
 
+/**
+ * Whole dollars for a projected figure ("$184,302"): cents ten years out are
+ * a precision the forecast does not have, and they widened the readout on a
+ * phone. A recorded figure keeps its cents (`formatCurrency`).
+ */
+const WHOLE_DOLLARS = new Intl.NumberFormat("en-US", {
+  style: "currency",
+  currency: "USD",
+  maximumFractionDigits: 0,
+});
+
+export function formatWholeCurrency(value: number): string {
+  const whole = Math.round(value);
+  return WHOLE_DOLLARS.format(whole === 0 ? 0 : whole);
+}
+
+/** "+$1,204", "-$310", a bare "$0": `formatSignedCurrency` in whole dollars. */
+export function formatSignedWholeCurrency(value: number): string {
+  const whole = Math.round(value);
+  const sign = whole > 0 ? "+" : whole < 0 ? "-" : "";
+  return `${sign}${WHOLE_DOLLARS.format(Math.abs(whole))}`;
+}
+
 export function formatPercent(value: number | null | undefined, fractionDigits: number = 2): string {
   if (value === null || value === undefined || Number.isNaN(value)) return "0.00%";
   return `${value.toFixed(fractionDigits)}%`;

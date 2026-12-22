@@ -105,7 +105,7 @@ export const INTEGRATIONS = [
     key: "papa-johns-cr",
     name: "Papa John's",
     location: "Costa Rica",
-    description: "Order your usual pizzas in one click, delivered to your saved address, paid in cash at the door.",
+    description: "Order your usual pizzas in one click, delivered to your saved address, paid at the door or by SINPE Móvil.",
     category: "Food",
     website: "https://www.papajohns.cr",
     accountLabel: "Papa John's account",

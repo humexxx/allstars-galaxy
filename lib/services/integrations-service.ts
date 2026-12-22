@@ -1,6 +1,8 @@
 import "server-only";
 
-import { and, eq } from "drizzle-orm";
+import { and, eq, isNotNull } from "drizzle-orm";
+import { unstable_cache } from "next/cache";
+import { cache } from "react";
 
 import { db } from "@/db";
 import { userIntegrations } from "@/db/schema";
@@ -13,6 +15,7 @@ import {
   type IntegrationKey,
 } from "@/lib/integrations/catalog";
 import { isEncryptionConfigured, openSecret, sealSecret } from "@/lib/integrations/secret-box";
+import { tokenExpiresAt } from "@/lib/integrations/token-expiry";
 import { formatSlotHour, prettyBarberName, prettyServiceName } from "@/lib/integrations/format";
 import { putAppointmentOnBoard, takeAppointmentOffBoard } from "@/lib/services/appointment-board-service";
 import { todayInTimeZone } from "@/lib/utils/date";
@@ -91,29 +94,53 @@ export function readAppointments(settings: unknown, today: string): UpcomingAppo
     .sort((a, b) => `${a.day} ${a.hour}`.localeCompare(`${b.day} ${b.hour}`));
 }
 
-export function toUserIntegration(row: UserIntegrationRow, now: Date = new Date()): UserIntegration {
+/** What a listing reads of a row: whether a sign-in is sealed in it, never the sealed sign-in. */
+type IntegrationSummaryRow = Pick<
+  UserIntegrationRow,
+  "id" | "integrationKey" | "accountEmail" | "lastBookedAt" | "settings" | "createdAt"
+> & { connected: boolean };
+
+function summaryToUserIntegration(row: IntegrationSummaryRow, now: Date): UserIntegration {
   const key = row.integrationKey as IntegrationKey;
   const books = getIntegrationDefinition(key)?.provider.kind === "bewe-booking";
   return {
     id: row.id,
     key,
     accountEmail: row.accountEmail,
-    connected: Boolean(row.credentialsSealed),
+    connected: row.connected,
     lastBookedAt: row.lastBookedAt?.toISOString() ?? null,
     upcoming: books ? readAppointments(row.settings, bookingWindow(key, now).first) : [],
     createdAt: row.createdAt.toISOString(),
   };
 }
 
+export function toUserIntegration(row: UserIntegrationRow, now: Date = new Date()): UserIntegration {
+  return summaryToUserIntegration({ ...row, connected: Boolean(row.credentialsSealed) }, now);
+}
+
 /** The account's integrations that the catalog still offers, oldest first. */
 export async function listUserIntegrations(userId: string): Promise<UserIntegration[]> {
   const rows = await db
-    .select()
+    .select({
+      id: userIntegrations.id,
+      integrationKey: userIntegrations.integrationKey,
+      accountEmail: userIntegrations.accountEmail,
+      lastBookedAt: userIntegrations.lastBookedAt,
+      settings: userIntegrations.settings,
+      createdAt: userIntegrations.createdAt,
+      connected: isNotNull(userIntegrations.credentialsSealed),
+    })
     .from(userIntegrations)
     .where(eq(userIntegrations.userId, userId))
     .orderBy(userIntegrations.createdAt);
-  return rows.filter((r) => getIntegrationDefinition(r.integrationKey)).map((r) => toUserIntegration(r));
+  const now = new Date();
+  return rows
+    .filter((r) => getIntegrationDefinition(r.integrationKey))
+    .map((r) => summaryToUserIntegration({ ...r, connected: Boolean(r.connected) }, now));
 }
+
+/** `listUserIntegrations` read once per request, for the server components that each need it. */
+export const listUserIntegrationsCached = cache(listUserIntegrations);
 
 export async function getUserIntegration(userId: string, key: IntegrationKey): Promise<UserIntegration | null> {
   const [row] = await db
@@ -179,19 +206,32 @@ function codeProvider(key: IntegrationKey): PapaJohnsProvider {
 /** How long a requested code may still be confirmed; the provider's own limit is shorter. */
 const CODE_WINDOW_MS = 15 * 60_000;
 
-/** What is kept, sealed, of a Papa John's sign-in: there is no password to keep. */
-export type StoredSignIn = { refreshToken: string; username: string };
+/**
+ * What is kept, sealed, of a Papa John's sign-in: there is no password to
+ * keep. The last session token rides along until it expires, so a page view
+ * does not renew the sign-in every time.
+ */
+export type StoredSignIn = { refreshToken: string; username: string; idToken?: string; idTokenExpiresAt?: number };
 
 /** The stored sign-in out of what `openCredentials` opened, or null when it is not one. */
 export function readStoredSignIn(opened: string): StoredSignIn | null {
   try {
     const v: unknown = JSON.parse(opened);
     if (!v || typeof v !== "object") return null;
-    const { refreshToken, username } = v as Record<string, unknown>;
-    return typeof refreshToken === "string" && refreshToken && typeof username === "string" ? { refreshToken, username } : null;
+    const { refreshToken, username, idToken, idTokenExpiresAt } = v as Record<string, unknown>;
+    if (typeof refreshToken !== "string" || !refreshToken || typeof username !== "string") return null;
+    return typeof idToken === "string" && idToken && typeof idTokenExpiresAt === "number"
+      ? { refreshToken, username, idToken, idTokenExpiresAt }
+      : { refreshToken, username };
   } catch {
     return null;
   }
+}
+
+/** The sign-in to seal: the refresh token, and the session token while its expiry can be read. */
+export function storedSignIn(refreshToken: string, username: string, idToken: string): StoredSignIn {
+  const idTokenExpiresAt = tokenExpiresAt(idToken);
+  return idTokenExpiresAt ? { refreshToken, username, idToken, idTokenExpiresAt } : { refreshToken, username };
 }
 
 /**
@@ -248,7 +288,7 @@ export async function confirmIntegrationCode(
     // Same request, same clock: a retry never stretches the window.
     return { status: "wrong-code", challenge: sealSecret(JSON.stringify({ ...asked, session: signIn.retry.session })) };
   }
-  const stored: StoredSignIn = { refreshToken: signIn.refreshToken, username };
+  const stored = storedSignIn(signIn.refreshToken, username, signIn.session.idToken);
   const sealed = sealSecret(JSON.stringify(stored));
   const [connected] = await db
     .insert(userIntegrations)
@@ -270,8 +310,20 @@ export async function disconnectIntegration(userId: string, key: IntegrationKey)
     .where(and(eq(userIntegrations.userId, userId), eq(userIntegrations.integrationKey, key)));
 }
 
+/** The shop's public catalogue changes a few times a year and answers slowly. */
+const CATALOGUE_REVALIDATE_S = 60 * 60;
+
+/**
+ * The shop's services and the barbers for each, cached for what is only
+ * shown. Booking reads both live, so a price or a barber changed within the
+ * hour is caught before anything is booked. A failed read is not cached and
+ * reaches the caller as BEWE's own error.
+ */
+const catalogueServices = unstable_cache(bewe.getServices, ["bewe-services"], { revalidate: CATALOGUE_REVALIDATE_S });
+const catalogueEmployees = unstable_cache(bewe.getEmployees, ["bewe-employees"], { revalidate: CATALOGUE_REVALIDATE_S });
+
 export async function getBookingServices(key: IntegrationKey): Promise<BookingServiceOption[]> {
-  const services = await bewe.getServices(beweProvider(key).centerId);
+  const services = await catalogueServices(beweProvider(key).centerId);
   return services.map(({ id, name, category, minutes, price }) => ({ id, name, category, minutes, price }));
 }
 
@@ -302,7 +354,7 @@ export async function getBookingDay(data: BookingDayData, now: Date = new Date()
       .getHours({ serviceId: data.serviceId, employeeId, day: data.day, timezoneOffset: provider.timezoneOffset })
       .then((hours) => hours.slots.map(({ hour, price }) => ({ hour, price })));
 
-  const [slots, listed] = await Promise.all([ask(null), bewe.getEmployees(data.serviceId)]);
+  const [slots, listed] = await Promise.all([ask(null), catalogueEmployees(data.serviceId)]);
   const employees = listed.map(({ id, name }) => ({ id, name }));
   if (slots.length === 0) return { slots, barbers: employees.map((e) => ({ ...e, slots: [] })) };
   const barbers = await Promise.all(
@@ -365,7 +417,7 @@ export async function getPastAppointments(
  */
 async function barberNames(bookings: bewe.BeweBooking[]): Promise<Map<string, string>> {
   const services = [...new Set(bookings.flatMap((b) => b.serviceIds))];
-  const lists = await Promise.all(services.map((id) => bewe.getEmployees(id).catch((): bewe.BeweEmployee[] => [])));
+  const lists = await Promise.all(services.map((id) => catalogueEmployees(id).catch((): bewe.BeweEmployee[] => [])));
   return new Map(lists.flat().flatMap((e) => (e.employeeId && e.name ? [[e.employeeId, e.name] as const] : [])));
 }
 
@@ -479,4 +531,52 @@ export async function forgetAppointment(userId: string, data: ForgetAppointmentD
       console.error("[integrations] appointment's task not removed:", err);
     });
   }
+}
+
+/** BEWE states of a booking that no longer stands: cancelled by anyone, or deleted. */
+const GONE = new Set(["deleted", "res_client_rejected", "res_rejected", "res_late_cancel"]);
+
+/**
+ * Cancels an appointment booked from here, at the shop, with the owner's own
+ * account. It is refused when the shop does not let clients cancel online, or
+ * when it is closer to the start than the shop allows (its `minimumCancelTime`,
+ * on the shop's clock); then the owner calls the shop. A booking the shop no
+ * longer has is only forgotten here. Once the shop has cancelled it, the
+ * appointment leaves the list and its task leaves the board.
+ */
+export async function cancelAppointment(userId: string, data: ForgetAppointmentData, now: Date = new Date()): Promise<void> {
+  const provider = beweProvider(data.key);
+  const { row, email, password } = await openCredentials(userId, data.key);
+  const appointment = readAppointments(row.settings, bookingWindow(data.key, now).first).find(
+    (a) => a.day === data.day && a.hour === data.hour
+  );
+  if (!appointment) throw new Refusal("That appointment is no longer here");
+
+  const rules = await bewe.getCancelRules(provider.centerId);
+  if (!rules.allowed) throw new Refusal("The barbershop does not take cancellations online. Call it to cancel");
+  // The day and hour are the shop's; its offset is minutes behind UTC (Costa Rica, no DST).
+  const [y, m, d] = data.day.split("-").map(Number);
+  const [h, min] = data.hour.split(":").map(Number);
+  const startsAt = Date.UTC(y, m - 1, d, h, min) + provider.timezoneOffset * 60_000;
+  if (now.getTime() > startsAt - rules.minimumMinutes * 60_000) {
+    throw new Refusal(`It is less than ${rules.minimumMinutes} minutes to the appointment. Call the barbershop to cancel`);
+  }
+
+  const session = await bewe.login(provider.centerId, email, password);
+  let bookingId = appointment.bookingId;
+  if (!bookingId) {
+    const match = (await bewe.getBookings(provider.centerId, session)).find(
+      (b) => b.day === data.day && b.hour === data.hour && !GONE.has(b.state)
+    );
+    if (!match?.id) {
+      await forgetAppointment(userId, data, now);
+      throw new Refusal("The barbershop no longer has this appointment, so it is no longer shown here");
+    }
+    bookingId = match.id;
+  }
+  await bewe.cancelBooking(session, bookingId);
+  // Cancelled at the shop: nothing after this may read as a failure.
+  await forgetAppointment(userId, data, now).catch((err: unknown) => {
+    console.error("[integrations] cancelled appointment still listed:", err);
+  });
 }

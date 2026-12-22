@@ -13,6 +13,7 @@ import {
   confirmCode,
   PapaJohnsError,
   OrderUnconfirmed,
+  notifySinpePayment,
   placeOrder,
   priceCart,
   refreshSession,
@@ -198,6 +199,14 @@ describe("getDeliveryStore", () => {
         delivery_wait_time: 30,
         delivery_open: true,
         payment_methods: { cash: true, credit: false, web_online: true, sinpe_movil: true },
+        phone: "+506 22589999",
+        text_address: "Plaza Acacia, Heredia",
+        latitude: "9.998311",
+        longitude: "-84.144256",
+        business_hours: [
+          { day: "friday", opening_time: "2000-01-01T11:00:00.000Z", closing_time: "2000-01-01T23:59:59.999Z", dispatch_method: "pj_delivery" },
+          { day: "friday", opening_time: "2000-01-01T11:00:00.000Z", closing_time: "2000-01-01T21:00:00.000Z", dispatch_method: "in_store" },
+        ],
       })
     );
     const store = await getDeliveryStore(API, ADDRESS);
@@ -211,6 +220,13 @@ describe("getDeliveryStore", () => {
       deliveryWaitMinutes: 30,
       acceptsCash: true,
       acceptsCardOnDelivery: false,
+      acceptsSinpe: true,
+      phone: "+506 22589999",
+      address: "Plaza Acacia, Heredia",
+      latitude: 9.998311,
+      longitude: -84.144256,
+      // Pick-up hours are left out; a close at 23:59 is midnight.
+      deliveryHours: [{ day: "friday", opens: "11:00", closes: "24:00" }],
     });
   });
 
@@ -265,6 +281,7 @@ describe("priceCart", () => {
         delivery: 1900,
         discount: 0,
         total: 10880,
+        points_to_earn: 21,
         items: [
           { menuable_type: "PizzaVariant", menuable_id: 185, name: "Classic Pepperoni", quantity: 2, total: 8980, size: "medium", crust: "traditional" },
         ],
@@ -285,6 +302,7 @@ describe("priceCart", () => {
       discount: 0,
       total: 10880,
       currency: "CRC",
+      pointsToEarn: 21,
     });
   });
 
@@ -299,11 +317,23 @@ describe("priceCart", () => {
   });
 });
 
-describe("placeOrder", () => {
-  const REQUEST: OrderRequest = {
+const REQUEST: OrderRequest = {
     session: SESSION,
     user: { name: "Jason", email: "j@example.com", phone: "88888888" },
-    store: { id: 14, name: "Heredia", deliveryOpen: true, deliveryWaitMinutes: 30, acceptsCash: true, acceptsCardOnDelivery: false },
+    store: {
+      id: 14,
+      name: "Heredia",
+      deliveryOpen: true,
+      deliveryWaitMinutes: 30,
+      acceptsCash: true,
+      acceptsCardOnDelivery: false,
+      acceptsSinpe: true,
+      phone: "",
+      address: "",
+      latitude: 0,
+      longitude: 0,
+      deliveryHours: [],
+    },
     address: {
       id: 7,
       label: "Casa",
@@ -322,9 +352,13 @@ describe("placeOrder", () => {
       discount: 0,
       total: 10880,
       currency: "CRC",
+      pointsToEarn: 21,
     },
     paymentMethod: "cash",
   };
+const SINPE_REQUEST: OrderRequest = { ...REQUEST, paymentMethod: "sinpe" };
+
+describe("placeOrder", () => {
 
   it("posts a cash-at-the-door order and follows its job until the order exists", async () => {
     vi.useFakeTimers();
@@ -445,8 +479,26 @@ describe("getPastOrders", () => {
     const orders = await getPastOrders(API, SESSION);
     expect(lastUrl().searchParams.get("page")).toBe("1");
     expect(orders).toEqual([
-      { id: "2", createdAt: "2026-12-05T19:30:00.000Z", total: 7500, status: "", items: [{ name: "Breadsticks", quantity: 1 }] },
-      { id: "1", createdAt: "2026-11-01T20:00:00.000Z", total: 10880, status: "delivered", items: [{ name: "Pepperoni", quantity: 2 }] },
+      {
+        id: "2",
+        createdAt: "2026-12-05T19:30:00.000Z",
+        total: 7500,
+        status: "",
+        items: [{ name: "Breadsticks", quantity: 1 }],
+        deliveryState: "",
+        promiseMinutes: null,
+        trackingUrl: null,
+      },
+      {
+        id: "1",
+        createdAt: "2026-11-01T20:00:00.000Z",
+        total: 10880,
+        status: "delivered",
+        items: [{ name: "Pepperoni", quantity: 2 }],
+        deliveryState: "",
+        promiseMinutes: null,
+        trackingUrl: null,
+      },
     ]);
   });
 
@@ -460,7 +512,14 @@ describe("getActiveOrders", () => {
   it("reads the orders under way, newest first, whether they come as a list or as one", async () => {
     fetchMock.mockResolvedValueOnce(
       answer(200, [
-        { id: 7, created_at: "2026-12-20T23:10:00Z", status: "cooking", order_items: [{ name: "Pepperoni", quantity: 1 }] },
+        {
+          id: 7,
+          created_at: "2026-12-20T23:10:00Z",
+          status: "cooking",
+          promise_time: 30,
+          external_delivery_order: { state: "assigned" },
+          order_items: [{ name: "Pepperoni", quantity: 1 }],
+        },
         { id: 8, created_at: "2026-12-20T23:40:00Z", status: "created" },
       ])
     );
@@ -478,5 +537,39 @@ describe("getActiveOrders", () => {
     expect(await getActiveOrders(API, SESSION)).toEqual([]);
     fetchMock.mockResolvedValueOnce(answer(200, []));
     expect(await getActiveOrders(API, SESSION)).toEqual([]);
+  });
+});
+
+describe("SINPE Móvil", () => {
+  it("sends a SINPE order as papajohns.cr does: an online payment named sinpeMovil", async () => {
+    vi.useFakeTimers();
+    fetchMock
+      .mockResolvedValueOnce(answer(200, { token: "job-1" }))
+      .mockResolvedValueOnce(answer(200, { id: 992, total: 10880 }));
+    const pending = placeOrder(API, { ...SINPE_REQUEST });
+    await vi.runAllTimersAsync();
+    await pending;
+    const body = JSON.parse((fetchMock.mock.calls[0] as [string, RequestInit])[1].body as string);
+    expect(body.online_payment).toBe(true);
+    expect(body.order.payment_method).toBe("sinpeMovil");
+    vi.useRealTimers();
+  });
+
+  it("gives Papa John's the ID the transfer was made with, for that order", async () => {
+    fetchMock.mockResolvedValueOnce(answer(200, {}));
+    await notifySinpePayment(API, SESSION, "992", "01-2345-6789");
+    const [url, init] = fetchMock.mock.calls[0] as [string, RequestInit];
+    const u = new URL(url);
+    expect(u.pathname).toBe("/v1/orders/992/payments/sinpe_movil/notification");
+    expect(u.searchParams.get("client_id")).toBe("01-2345-6789");
+    expect(u.searchParams.get("reference_id")).toBe("-1");
+    expect(init.method).toBe("POST");
+  });
+
+  it("fails without echoing the ID when Papa John's refuses", async () => {
+    fetchMock.mockResolvedValueOnce(answer(422, { message: "bad" }));
+    const failure = notifySinpePayment(API, SESSION, "992", "01-2345-6789");
+    await expect(failure).rejects.toThrow("Papa John's SINPE notification answered 422");
+    await expect(notifySinpePayment(API, SESSION, "992", "01-2345-6789").catch((e: Error) => e.message)).resolves.not.toContain("2345");
   });
 });

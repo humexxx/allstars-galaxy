@@ -3,7 +3,6 @@
 import { sheetFooter } from "@/components/ui/dialog";
 import { useState, useTransition } from "react";
 import { Percent, Plus, Trash2 } from "lucide-react";
-import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -22,6 +21,7 @@ import { moneyRange } from "@/lib/travel/format";
 import { cn } from "@/lib/utils";
 import { formatPercent } from "@/lib/utils/format";
 import { setTripMembersAction } from "@/app/actions/travel";
+import { runAction } from "@/lib/actions/run";
 
 export type MemberDraft = {
   id?: string;
@@ -85,21 +85,19 @@ export function MembersForm({
   const save = () => {
     const filled = rows.filter((r) => r.name.trim());
     startTransition(async () => {
-      const res = await setTripMembersAction(tripId, {
-        members: filled.map((r) => ({
-          id: r.id,
-          name: r.name.trim(),
-          email: r.email.trim() || null,
-          sharePercent: r.sharePercent.trim() === "" ? null : Number(r.sharePercent),
-          discountPercent: parsePercent(r.discountPercent) || null,
-        })),
-      });
-      if (res.success) {
-        toast.success("Travellers saved");
-        onClose();
-      } else {
-        toast.error(res.error);
-      }
+      const { ok } = await runAction(
+        setTripMembersAction(tripId, {
+          members: filled.map((r) => ({
+            id: r.id,
+            name: r.name.trim(),
+            email: r.email.trim() || null,
+            sharePercent: r.sharePercent.trim() === "" ? null : Number(r.sharePercent),
+            discountPercent: parsePercent(r.discountPercent) || null,
+          })),
+        }),
+        { success: "Travellers saved", failure: "Could not save the travellers" }
+      );
+      if (ok) onClose();
     });
   };
 

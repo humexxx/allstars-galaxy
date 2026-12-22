@@ -4,8 +4,8 @@ import { embeddedVideo } from "@/lib/travel/video";
 import { TRIP_ITEM_CATEGORIES, TRIP_PHOTO_SOURCES, TRIP_PRICE_UNITS } from "@/types/travel";
 import { colorSchema, idSchema, isoDateSchema, moneySchema, httpUrlSchema } from "@/schemas/common";
 
-// ISO 4217 currency code, 3 uppercase letters.
-const currency = z
+/** ISO 4217 currency code, 3 uppercase letters. */
+export const currencyCodeSchema = z
   .string()
   .regex(/^[A-Z]{3}$/, "Must be a 3-letter currency code (e.g. USD)");
 
@@ -21,7 +21,7 @@ const exchangeRateSchema = z
   .regex(/^\d{1,9}(\.\d{1,8})?$/, "Enter a rate like 1.17")
   .refine((v) => parseFloat(v) > 0, "A rate has to be more than zero");
 const foreignMoney = {
-  currency: currency.nullable().optional(),
+  currency: currencyCodeSchema.nullable().optional(),
   exchangeRate: exchangeRateSchema.nullable().optional(),
 };
 
@@ -42,7 +42,7 @@ const tripFields = {
   startDate: isoDateSchema,
   endDate: isoDateSchema.nullable().optional(),
   coverPhotoUrl: httpUrlSchema.nullable().optional(),
-  currency: currency.default("USD"),
+  currency: currencyCodeSchema.default("USD"),
   color: colorSchema.default("var(--chart-1)"),
 };
 

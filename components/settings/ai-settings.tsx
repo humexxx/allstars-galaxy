@@ -2,9 +2,9 @@
 
 import { useRef, useState } from "react";
 import { Check, ChevronDown, ChevronRight } from "lucide-react";
-import { toast } from "sonner";
 
 import { updateAiSettingsAction } from "@/app/actions/ai-settings";
+import { runAction } from "@/lib/actions/run";
 import { SettingRow } from "@/components/settings/settings-shell";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -118,15 +118,11 @@ export function AiSettingsPane({
     undo: () => void
   ): Promise<void> {
     setSaving(field);
-    const result = await updateAiSettingsAction(patch).catch(() => ({
-      success: false as const,
-      error: "Failed to save the setting",
-    }));
+    const { ok } = await runAction(updateAiSettingsAction(patch), {
+      failure: "Failed to save the setting",
+    });
     setSaving(null);
-    if (!result.success) {
-      undo();
-      toast.error(result.error);
-    }
+    if (!ok) undo();
   }
 
   const own = AI_FEATURES.filter((f) => featureModels[f.id] || featureEfforts[f.id]);

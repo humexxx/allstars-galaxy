@@ -1,6 +1,14 @@
 import { describe, expect, it } from "vitest";
 
-import { formatCurrency, formatCurrencyCompact, moneySign, ordinal, roundCents } from "./format";
+import {
+  formatCurrency,
+  formatCurrencyCompact,
+  formatSignedWholeCurrency,
+  formatWholeCurrency,
+  moneySign,
+  ordinal,
+  roundCents,
+} from "./format";
 
 describe("formatCurrencyCompact", () => {
   it("chooses the unit after rounding (999,960 → $1M, 999.6 → $1k)", () => {
@@ -52,5 +60,22 @@ describe("ordinal", () => {
       "101st",
       "111th",
     ]);
+  });
+});
+
+describe("whole-dollar currency", () => {
+  it("reads a forecast in whole dollars", () => {
+    expect(formatWholeCurrency(184_302.17)).toBe("$184,302");
+    expect(formatWholeCurrency(-52_102.5)).toBe("-$52,102");
+  });
+
+  it("prints a sliver of zero as zero, never as -$0", () => {
+    expect(formatWholeCurrency(-0.4)).toBe("$0");
+    expect(formatSignedWholeCurrency(-0.4)).toBe("$0");
+  });
+
+  it("signs a difference in whole dollars", () => {
+    expect(formatSignedWholeCurrency(1_204.6)).toBe("+$1,205");
+    expect(formatSignedWholeCurrency(-310.2)).toBe("-$310");
   });
 });

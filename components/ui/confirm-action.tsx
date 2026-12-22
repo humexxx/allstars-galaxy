@@ -36,12 +36,14 @@ type ConfirmActionProps = {
    */
   pending?: boolean;
   pendingLabel?: string;
+  /** `default` for a question that loses nothing (send, apply, publish). */
+  tone?: "destructive" | "default";
   onConfirm: () => void | Promise<void>;
   onCloseAutoFocus?: ComponentProps<typeof AlertDialogContent>["onCloseAutoFocus"];
 };
 
 /**
- * Asks before a one-click destructive action runs. Wrap the control that
+ * Asks before a one-click action runs, destructive unless `tone` says otherwise. Wrap the control that
  * used to act at once; its own onClick goes to `onConfirm`.
  */
 export function ConfirmAction({
@@ -54,6 +56,7 @@ export function ConfirmAction({
   cancelLabel = "Keep it",
   pending,
   pendingLabel = "Deleting…",
+  tone = "destructive",
   onConfirm,
   onCloseAutoFocus,
 }: ConfirmActionProps): ReactElement {
@@ -69,7 +72,7 @@ export function ConfirmAction({
         <AlertDialogFooter>
           <AlertDialogCancel disabled={pending}>{cancelLabel}</AlertDialogCancel>
           <AlertDialogAction
-            variant="destructive"
+            variant={tone}
             disabled={pending}
             onClick={(event) => {
               if (held) event.preventDefault();

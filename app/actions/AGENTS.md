@@ -95,6 +95,14 @@ const result = await runAction(createThingAction(values), {
 if (result.ok) onCreated(result.data);
 ```
 
+The success result also carries the action's own `message`. A caller that
+must reject on failure — a dialog that stays open, a hook that rolls back —
+passes `throwOnFailure: true`: the error is toasted once, then an
+`ActionFailedError` is thrown. A thrown action (a dropped connection) is
+handled the same as a returned failure, so it never reaches an error boundary.
+ESLint refuses a hand-written `toast.error(res.error)` / `toast.error(result.error)`
+in `components/` and `app/`.
+
 Toast copy: terse past tense on success ("Plan deleted"), "Failed to …" on
 error, no "successfully".
 

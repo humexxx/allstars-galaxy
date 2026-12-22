@@ -193,7 +193,8 @@ export function headerNote(event: Pick<HeaderEvent, "note" | "notes">): string |
   return event.notes?.[0]?.headline ?? event.note ?? undefined;
 }
 
-function headerScore(c: HeaderCompetitor | undefined): number | null {
+/** A side's score; null before it has one (""). */
+export function headerScore(c: HeaderCompetitor | undefined): number | null {
   if (!c?.score) return null;
   const n = Number(c.score);
   return Number.isFinite(n) ? n : null;

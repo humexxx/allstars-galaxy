@@ -28,7 +28,7 @@ import type { FinancePlan, PlanSummary, Projection } from "@/types/finance";
 
 // Same rationale as plan-editor: defer recharts to a lazy chunk.
 const ComparePlansChart = dynamic(
-  () => import("./projection-chart").then((mod) => mod.ComparePlansChart),
+  () => import("./compare-plans-chart").then((mod) => mod.ComparePlansChart),
   {
     ssr: false,
     loading: () => (

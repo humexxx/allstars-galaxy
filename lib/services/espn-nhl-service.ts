@@ -1,7 +1,6 @@
 import "server-only";
 
 import { NHL_DATA } from "@/lib/data/sports/nhl";
-import { espnImage } from "@/lib/sports/espn-images";
 import { orderMatchesForDisplay } from "@/lib/sports/match-order";
 import { ordinal } from "@/lib/utils/format";
 import type {
@@ -33,6 +32,7 @@ import {
   type SeriesRound,
 } from "./espn-scoreboard";
 import {
+  espnTeamFrom,
   fetchEspnJson,
   standingStat,
   standingValue,
@@ -40,6 +40,7 @@ import {
   teamsListFrom,
   type EspnStandings,
   type EspnTeam,
+  type EspnTeamOptions,
   type EspnTeams,
 } from "./espn-site";
 import { cachedFeed, settledOrNull } from "./upstream";
@@ -82,7 +83,7 @@ const POSTSEASON = "3";
 const EVERY_GAME_CHANNELS = ["ESPN+"];
 
 /** Utah's code in `/teams`; everything else ESPN sends calls it UTA. */
-const CODE_ALIASES: Record<string, string> = { UTAH: "UTA" };
+export const CODE_ALIASES: Record<string, string> = { UTAH: "UTA" };
 
 /** The Lightning's bolt is drawn in their own blue: on a disc of it only the outline showed. */
 const LOGO_ON_WHITE = new Set(["TB"]);
@@ -168,19 +169,10 @@ function logoOf(t: EspnTeam): string | undefined {
   return (light.find((l) => l.rel?.includes("scoreboard")) ?? light[0] ?? logos[0])?.href;
 }
 
-/** A club from the teams list or the table. */
+const TEAM_OPTIONS: EspnTeamOptions = { logo: logoOf, colour: colourOf, alias: CODE_ALIASES };
+
 function teamFrom(t: EspnTeam | undefined): Team | null {
-  const raw = t?.abbreviation;
-  if (!raw || raw === "TBD") return null;
-  const code = CODE_ALIASES[raw] ?? raw;
-  return {
-    id: code.toLowerCase(),
-    name: t.displayName ?? code,
-    shortName: t.shortDisplayName ?? t.displayName ?? code,
-    code,
-    logoUrl: espnImage(logoOf(t)),
-    primaryColor: colourOf(code, t.color),
-  };
+  return espnTeamFrom(t, TEAM_OPTIONS);
 }
 
 function teamsFrom(json: EspnTeams): Team[] {

@@ -2,7 +2,7 @@ import "server-only";
 
 import { cache } from "react";
 
-import { db } from "@/db";
+import { db, type DbTx } from "@/db";
 import {
   financePlans,
   financePlanConfirmations,
@@ -170,10 +170,9 @@ export const listUserPlansWithLines = cache(async function listUserPlansWithLine
 });
 
 /**
- * One plan out of the user's whole set. A page that also draws the module
- * mascot or a scenario's base plan has the set loaded already (the mascot's
- * mood reads every plan), so asking for this plan and its base by id was the
- * same five queries two and three times over.
+ * One plan out of the user's whole set. The set is request-cached, so a page
+ * that also needs a scenario's base plan reads it once: asking for this plan
+ * and its base by id was the same five queries twice over.
  */
 export async function findUserPlanWithLines(
   planId: string,
@@ -237,15 +236,13 @@ export async function createPlan(
  */
 export type PlanRestatement = OpeningRestatement & { syncConfirmationId: string | null };
 
-type Tx = Parameters<Parameters<typeof db.transaction>[0]>[0];
-
 /**
  * Writes a restatement's debt balances, re-dates the plan and syncs a
  * same-day confirmation. `extraDebts` are debts created in the same
  * transaction (not yet in `debtBalances`).
  */
 async function writeRestatement(
-  tx: Tx,
+  tx: DbTx,
   planId: string,
   r: PlanRestatement,
   extraDebts: { id: string; balance: string }[] = []
@@ -324,7 +321,7 @@ export async function updatePlan(
     // The base plan must exist and belong to the same user.
     await ensureOwnership(data.basedOnPlanId, userId);
   }
-  const run = async (exec: typeof db | Tx): Promise<FinancePlan | undefined> => {
+  const run = async (exec: typeof db | DbTx): Promise<FinancePlan | undefined> => {
     const [plan] = await exec
       .update(financePlans)
       .set({
@@ -881,7 +878,7 @@ export async function addDebt(
 }
 
 function insertDebt(
-  exec: typeof db | Tx,
+  exec: typeof db | DbTx,
   planId: string,
   data: PlanDebtData
 ): Promise<FinancePlanDebt[]> {
@@ -914,7 +911,7 @@ export async function updateDebt(
   restatement?: PlanRestatement | null
 ): Promise<FinancePlanDebt> {
   await ensureOwnership(planId, userId);
-  const run = async (exec: typeof db | Tx): Promise<FinancePlanDebt | undefined> => {
+  const run = async (exec: typeof db | DbTx): Promise<FinancePlanDebt | undefined> => {
     const [row] = await exec
       .update(financePlanDebts)
       .set({
@@ -981,7 +978,7 @@ export async function deleteDebt(
  * one at another plan's line.
  */
 async function isLineOfPlan(
-  exec: typeof db | Tx,
+  exec: typeof db | DbTx,
   side: LineOverrideData["parentSide"],
   lineId: string,
   planId: string
@@ -1076,7 +1073,6 @@ export async function deleteLineOverride(
 // can run it too). Re-exported here for the existing server callers.
 export {
   compareDebtStrategies,
-  deriveFinanceMood,
   projectPlan,
   projectStateAt,
 } from "@/lib/finance/projection";

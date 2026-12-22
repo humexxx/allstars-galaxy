@@ -33,6 +33,7 @@ import {
   deleteTripShareAction,
   revokeTripShareAction,
 } from "@/app/actions/travel";
+import { runAction } from "@/lib/actions/run";
 import { useReaderTimeZone } from "@/components/reader-time-zone";
 import { defaultShareExpiry, type ShareExpiryDraft } from "@/lib/travel/share-expiry";
 import { formatShortDay } from "@/lib/utils/date";
@@ -119,16 +120,16 @@ export function TripSharePanel({
       return;
     }
     startCreate(async () => {
-      const res = await createTripShareAction(trip.id, {
-        inviteeEmail: trimmed || null,
-        memberId: scopeId === EVERYONE ? null : scopeId,
-        ...(scopeId === EVERYONE ? {} : { showPrices: prices }),
-        expiresAt: target.expiresAt,
-      });
-      if (!res.success) {
-        toast.error(res.error);
-        return;
-      }
+      const res = await runAction(
+        createTripShareAction(trip.id, {
+          inviteeEmail: trimmed || null,
+          memberId: scopeId === EVERYONE ? null : scopeId,
+          ...(scopeId === EVERYONE ? {} : { showPrices: prices }),
+          expiresAt: target.expiresAt,
+        }),
+        { failure: "Could not create the link" }
+      );
+      if (!res.ok || !res.data) return;
       const url = shareUrl(baseUrl, res.data.token);
       try {
         await navigator.clipboard.writeText(url);
@@ -365,13 +366,11 @@ function ShareRow({
 
   const handleRevoke = () => {
     startTransition(async () => {
-      const res = await revokeTripShareAction(tripId, share.id);
-      if (res.success) {
-        toast.success("Link revoked");
-        onRemoved();
-      } else {
-        toast.error(res.error);
-      }
+      const { ok } = await runAction(revokeTripShareAction(tripId, share.id), {
+        success: "Link revoked",
+        failure: "Could not revoke the link",
+      });
+      if (ok) onRemoved();
     });
   };
 
@@ -507,9 +506,10 @@ function DeleteRevokedButton({
       description={`The record of ${label} leaves this list. The link itself already stopped working.`}
       onConfirm={() =>
         startTransition(async () => {
-          const res = await deleteTripShareAction(tripId, shareId);
-          if (res.success) onRemoved();
-          else toast.error(res.error);
+          const { ok } = await runAction(deleteTripShareAction(tripId, shareId), {
+            failure: "Could not delete the record",
+          });
+          if (ok) onRemoved();
         })
       }
     >

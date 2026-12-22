@@ -29,6 +29,7 @@ import { toDay } from "@/lib/utils/date";
 import { createTransactionSchema } from "@/schemas/transaction";
 import type { InvestmentMethod } from "@/types/portfolio";
 import type { TransactionType } from "@/types/transaction";
+import type { UserOption } from "@/types/user";
 
 const transactionFormSchema = createTransactionSchema.omit({
   investmentMethodId: true,
@@ -36,12 +37,6 @@ const transactionFormSchema = createTransactionSchema.omit({
 
 type TransactionFormInput = z.input<typeof transactionFormSchema>;
 type TransactionFormData = z.output<typeof transactionFormSchema>;
-
-type User = {
-  id: string;
-  fullName: string | null;
-  email: string | null;
-};
 
 type TransactionFormProps = {
   selectedMethod: InvestmentMethod;
@@ -54,7 +49,7 @@ type TransactionFormProps = {
   }) => void;
   onCancel: () => void;
   isAdmin: boolean;
-  users?: User[];
+  users?: UserOption[];
   adminUserId?: string;
   /** Disables the submit and cancel buttons while the parent action is pending. */
   isSubmitting?: boolean;

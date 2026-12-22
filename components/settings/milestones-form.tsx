@@ -2,7 +2,6 @@
 
 import { useRef, useState, useTransition } from "react";
 import { Plus, RotateCcw, X } from "lucide-react";
-import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
 import { ConfirmAction } from "@/components/ui/confirm-action";
@@ -16,6 +15,7 @@ import { SettingRow } from "@/components/settings/settings-shell";
 import { DEFAULT_FINANCE_MILESTONES } from "@/lib/finance/milestones";
 import { MAX_MILESTONES } from "@/schemas/user-preferences";
 import { setFinanceMilestonesAction } from "@/app/actions/user-preferences";
+import { runAction } from "@/lib/actions/run";
 
 /**
  * Accepts what people actually type for money: "250k", "1.5M", "100,000",
@@ -44,13 +44,10 @@ export function FinanceSettings({ milestones }: { milestones: number[] }) {
     setValues(next);
     startSave(async () => {
       // No refresh on success: the action revalidates the pages that read it.
-      const result = await setFinanceMilestonesAction({ milestones: next }).catch(
-        () => ({ success: false as const, error: "Failed to save milestones" })
-      );
-      if (!result.success) {
-        setValues(previous);
-        toast.error(result.error);
-      }
+      const { ok } = await runAction(setFinanceMilestonesAction({ milestones: next }), {
+        failure: "Failed to save milestones",
+      });
+      if (!ok) setValues(previous);
     });
   };
 

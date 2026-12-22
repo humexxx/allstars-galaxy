@@ -10,6 +10,7 @@ import {
   revokeTripShareBundleAction,
   type TripsToShare,
 } from "@/app/actions/trip-share-bundle";
+import { runAction } from "@/lib/actions/run";
 import { useReaderTimeZone } from "@/components/reader-time-zone";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -170,16 +171,16 @@ function BundleLinks({
       return;
     }
     startCreate(async () => {
-      const res = await createTripShareBundleAction({
-        trips: trips.map((trip) => ({ tripId: trip.id, memberId: person?.memberIds[trip.id] ?? null })),
-        inviteeEmail: label || null,
-        ...(person ? { showPrices: prices } : {}),
-        expiresAt: target.expiresAt,
-      });
-      if (!res.success) {
-        toast.error(res.error);
-        return;
-      }
+      const res = await runAction(
+        createTripShareBundleAction({
+          trips: trips.map((trip) => ({ tripId: trip.id, memberId: person?.memberIds[trip.id] ?? null })),
+          inviteeEmail: label || null,
+          ...(person ? { showPrices: prices } : {}),
+          expiresAt: target.expiresAt,
+        }),
+        { failure: "Could not create the link" }
+      );
+      if (!res.ok || !res.data) return;
       onBundles(res.data.bundles);
       setEmail("");
       try {
@@ -313,13 +314,11 @@ function BundleRow({
 
   const revoke = (): void => {
     startRevoke(async () => {
-      const res = await revokeTripShareBundleAction(bundle.token);
-      if (!res.success) {
-        toast.error(res.error);
-        return;
-      }
-      toast.success("Link revoked");
-      onBundles(res.data);
+      const res = await runAction(revokeTripShareBundleAction(bundle.token), {
+        success: "Link revoked",
+        failure: "Could not revoke the link",
+      });
+      if (res.ok && res.data) onBundles(res.data);
     });
   };
 

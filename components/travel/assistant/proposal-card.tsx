@@ -7,6 +7,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Spinner } from "@/components/ui/spinner";
 import { Text } from "@/components/ui/typography";
+import type { ProposalState } from "@/components/assistant/proposal";
 import { stagger } from "@/components/assistant/spark";
 import { cn } from "@/lib/utils";
 import type { TravelChangeLine, TravelProposal } from "@/types/travel-assistant";
@@ -15,7 +16,7 @@ import { CategoryIcon } from "../category";
 import { TripPhoto } from "../trip-photo";
 import { ChangeTimeline } from "./change-timeline";
 
-export type ProposalState = "open" | "applying" | "applied" | "cancelled" | "undoing" | "undone";
+export type TravelProposalState = ProposalState | "undoing" | "undone";
 
 const ACTION_ICON = { add: Plus, change: Pencil, remove: Minus } as const;
 const ACTION_LABEL = { add: "Add", change: "Change", remove: "Remove" } as const;
@@ -45,7 +46,7 @@ export function ProposalCard({
   onUndo,
 }: {
   proposal: TravelProposal;
-  state: ProposalState;
+  state: TravelProposalState;
   /** The rows as written, once applied (they carry the new trips' ids). */
   applied?: TravelChangeLine[];
   error?: string;
@@ -219,7 +220,7 @@ function OrderLine({ line, index, linked }: { line: TravelChangeLine; index: num
   );
 }
 
-function StateBadge({ state }: { state: ProposalState }) {
+function StateBadge({ state }: { state: TravelProposalState }) {
   if (state === "applied" || state === "undoing")
     return (
       <Badge variant="success" className="assistant-pop gap-1">

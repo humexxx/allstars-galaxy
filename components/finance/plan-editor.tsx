@@ -1,30 +1,14 @@
 "use client";
 
 import dynamic from "next/dynamic";
-import Link from "next/link";
-import { useRouter } from "next/navigation";
-import { toast } from "sonner";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
-import {
-  ArrowRight,
-  CalendarDays,
-  Camera,
-  ClipboardCheck,
-  GitBranch,
-  Info,
-  LineChart,
-  type LucideIcon,
-  MoreHorizontal,
-  RotateCcw,
-  Star,
-  Table2,
-  Unlink,
-  Zap,
-  Plus,
-} from "lucide-react";
+import { GitBranch, Info, MoreHorizontal, Plus, RotateCcw, Star, Unlink, Zap } from "lucide-react";
 
 import { PageHeader } from "@/components/portal/page-header";
 import { PhoneHeader } from "@/components/portal/phone-header";
+import { ThumbBar } from "@/components/portal/thumb-bar";
+import { ChartStandIn } from "@/components/portal/dashboard-card-skeleton";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
@@ -47,7 +31,6 @@ import {
 import { EmptyState } from "@/components/ui/empty-state";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { Skeleton } from "@/components/ui/skeleton";
-import { ChartStandIn } from "@/components/portal/dashboard-card-skeleton";
 import { Spinner } from "@/components/ui/spinner";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Toggle } from "@/components/ui/toggle";
@@ -55,26 +38,59 @@ import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { statToneClass } from "@/components/ui/stat-card";
 import { Eyebrow, Mono, Text } from "@/components/ui/typography";
+import { usePrefersReducedMotion } from "@/hooks/use-prefers-reduced-motion";
 
-import { useRegisterDevTool } from "@/components/dev-tools/dev-tools-context";
-import { runDailySnapshotsAction } from "@/app/actions/dev-tools";
+import { cn } from "@/lib/utils";
+import { formatCurrency, moneySign } from "@/lib/utils/format";
+import { periodIndexForDate } from "@/lib/finance/period";
+import { rowStepFor } from "@/lib/finance/table-rows";
+import { UTC_MONTH_YEAR, UTC_SHORT_DAY } from "@/lib/utils/date";
+import { DEFAULT_PLAN_VIEW, hrefWithPlanView, type PlanView } from "@/lib/finance/plan-view";
+import {
+  alignTodayPoint,
+  buildChartSeries,
+  describeDebtFree,
+  forecastKpiPoints,
+  formatDebtFree,
+  mapGhostValues,
+  portfolioSeries,
+  type PlanHistoryPoint,
+} from "@/lib/finance/chart-series";
+import { changeBaseline, checkpointLabels } from "@/lib/finance/dashboard";
+import {
+  confirmationPrefill,
+  currentPeriodFigures,
+  horizonLabel,
+  monthAtHorizon,
+  pointPeriodFigures,
+  type BreakdownItem,
+  type PeriodFigures,
+} from "@/lib/finance/plan-period-figures";
+import type {
+  DebtStrategy,
+  FinancePlanWithLines,
+  InvestmentMethodOption,
+  Projection,
+  StrategyComparison,
+  TodayState,
+} from "@/types/finance";
+import type { PlanSheetSetup } from "@/types/plan-sheet";
+import type { TradingSummary } from "@/types/trading";
 
 import { PlanSheetCard } from "./sheet/plan-sheet-card";
 import { ConfirmationWarningButton, useDailyConfirmation } from "./confirmation-due";
+import { CountUpCurrency } from "./count-up";
+import { DeltaChip } from "./delta-chip";
+import { dashboardSeries, type DashboardSeries } from "./dashboard-finance-series";
 import { FinancialHealthDonut } from "./financial-health-donut";
-import { PlanLineEditor } from "./plan-line-editor";
 import { PlanDebtEditor } from "./plan-debt-editor";
 import { PlanForm } from "./plan-form";
-import { planUpdatePayload, type PlanUpdatePayload } from "./plan-update-payload";
-import { usePrefersReducedMotion } from "@/hooks/use-prefers-reduced-motion";
-import {
-  useCallback,
-  useEffect,
-  useMemo,
-  useRef,
-  useState,
-  useTransition,
-} from "react";
+import { PlanLineEditor } from "./plan-line-editor";
+import { PortfolioCard, ScenarioDeltaCard, TradingCard } from "./plan-side-cards";
+import { ViewSwitcher, useSwitcherSwipe } from "./plan-view-switcher";
+import { SeriesSwatch } from "./series-swatch";
+import { settle, usePlanMutations } from "./use-plan-mutations";
+import { usePlanDevTools } from "./use-plan-dev-tools";
 
 // Recharts is one of the heaviest deps in the app — lazy-load the chart so the
 // projection editor's initial bundle stays small. The skeleton matches the
@@ -110,80 +126,6 @@ const ProjectionChart = dynamic(
   }
 );
 
-import {
-  addPlanDebtAction,
-  addPlanExpenseAction,
-  addPlanIncomeAction,
-  createScenarioAction,
-  deleteLineOverrideAction,
-  deletePlanDebtAction,
-  deletePlanExpenseAction,
-  deletePlanIncomeAction,
-  setMainPlanAction,
-  updatePlanAction,
-  updatePlanDebtAction,
-  updatePlanExpenseAction,
-  updatePlanIncomeAction,
-  upsertLineOverrideAction,
-} from "@/app/actions/finance-plans";
-import type { ActionResult } from "@/lib/actions/safe";
-import { cn } from "@/lib/utils";
-import { formatCurrency, formatSignedCurrency, moneySign } from "@/lib/utils/format";
-import { periodIndexForDate, periodRangeFor } from "@/lib/finance/period";
-import { rowStepFor } from "@/lib/finance/table-rows";
-import type { TradingSummary } from "@/types/trading";
-import { UTC_MONTH_YEAR, UTC_MONTH_YEAR_LONG, UTC_SHORT_DAY, formatDay, formatProjectionMonth } from "@/lib/utils/date";
-import {
-  DEFAULT_PLAN_VIEW,
-  PLAN_VIEWS,
-  hrefWithPlanView,
-  type PlanView,
-} from "@/lib/finance/plan-view";
-import {
-  alignTodayPoint,
-  buildChartSeries,
-  describeDebtFree,
-  forecastKpiPoints,
-  formatDebtFree,
-  mapGhostValues,
-  portfolioSeries,
-  type PlanHistoryPoint,
-} from "@/lib/finance/chart-series";
-import { planOccurrences } from "@/lib/finance/schedule";
-import { planStartDate } from "@/lib/finance/projection";
-import { owedAfter, owedRepayments } from "@/lib/finance/receivables";
-import { compareScenario } from "@/lib/finance/scenario";
-import type {
-  DebtStrategy,
-  FinancePlanWithLines,
-  InvestmentMethodOption,
-  Projection,
-  StrategyComparison,
-  TodayState,
-} from "@/types/finance";
-import type { PlanSheetSetup } from "@/types/plan-sheet";
-import { changeBaseline, checkpointLabels } from "@/lib/finance/dashboard";
-import { CountUpCurrency } from "./count-up";
-import { DeltaChip } from "./delta-chip";
-import { dashboardSeries, type DashboardSeries } from "./dashboard-finance-series";
-import { SeriesSwatch } from "./series-swatch";
-import { ThumbBar } from "@/components/portal/thumb-bar";
-
-/** Figures for one accounting period, previewed in the sidebar while hovering
- *  a chart point. Health/surplus derive from these, so they're not stored. */
-type PeriodFigures = {
-  /** Chip label, e.g. "Apr 2026". */
-  label: string;
-  income: number;
-  livingExpenses: number;
-  minDebtPayments: number;
-  totalDebt: number;
-};
-
-// Chip label for the hovered period — UTC for the same reason as the chart's
-// axis formatter (projection dates are UTC midnights).
-const HOVER_PERIOD_LABEL = UTC_MONTH_YEAR;
-
 /**
  * Animates toward `target` whenever it changes (easeOutQuint, like the health
  * donut), so the sidebar figures count up/down on hover instead of snapping.
@@ -215,14 +157,6 @@ function useAnimatedNumber(target: number, duration = 350): number {
     };
   }, [target, duration, reducedMotion]);
   return reducedMotion ? target : display;
-}
-
-/** What a mutation hands to `wrap`: any server action's result. */
-type Wrap = <T>(fn: () => Promise<ActionResult<T>>) => Promise<void>;
-
-/** For fire-and-forget calls to `wrap`, which has already toasted a failure. */
-function settle(promise: Promise<void>): void {
-  promise.catch(() => undefined);
 }
 
 /** Base plan overlay data for scenario plans (plans with basedOnPlanId). */
@@ -318,71 +252,32 @@ export function PlanEditor({
   googleSignIn,
   initialTab = "overview",
 }: PlanEditorProps) {
-  const router = useRouter();
-  const [isPending, startTransition] = useTransition();
+  const mutations = usePlanMutations(plan);
+  const { isPending } = mutations;
 
-  // The one place a mutation's failure is announced. It rejects so the caller
-  // can keep its dialog open, and callers must not toast again. It settles
-  // even when the action itself throws (a dropped connection), or a form's
-  // "Saving…" would never clear.
-  const wrap: Wrap = (fn) =>
-    new Promise<void>((resolve, reject) => {
-      startTransition(async () => {
-        try {
-          const result = await fn();
-          if (result.success) {
-            resolve();
-          } else {
-            toast.error(result.error);
-            reject(new Error(result.error));
-          }
-        } catch (err) {
-          toast.error("Failed to save changes");
-          reject(err);
-        }
-      });
-    });
-
-  // The accounting period that contains today — the one the sidebar's cycle
-  // figures describe. `today.periodIndex` is resolved by the engine (clamped
-  // into the horizon: the first period for a plan that hasn't started, the
-  // last for one that ended).
-  const currentPeriodIdx = Math.min(
-    Math.max(
-      0,
-      todayState?.periodIndex ??
-        periodIndexForDate(baseline.startMonth, baseline.confirmationDayOfMonth, now)
-    ),
-    Math.max(0, projection.months.length - 1)
-  );
-  const current = projection.months[currentPeriodIdx];
+  const {
+    index: currentPeriodIdx,
+    anchorDay: effectiveAnchorDay,
+    isPeriodMode,
+    periodLabel,
+    confirmDialogLabel,
+    incomeLabel,
+    income,
+    livingExpenses,
+    minDebtPayments,
+    fixedOutflow,
+    totalDebt,
+    incomeItems,
+    expenseItems,
+    debtPaymentItems,
+    debtBalanceItems,
+    owedToYou,
+    owedItems,
+    debtFreeLabel,
+  } = currentPeriodFigures({ plan, baseline, projection, today: todayState, now });
   // Pre-fill for the confirmation dialog — and for the Settings form's
-  // balance fields: the projected position ON today. A confirmation records
-  // the balances on the day it's made, so saving the pre-fill unchanged
-  // leaves the forecast exactly where it was.
-  const confirmationPrefill = {
-    savings: todayState?.savings ?? parseFloat(baseline.initialSavings),
-    investments: todayState?.investments ?? parseFloat(baseline.initialInvestments),
-    debts:
-      todayState?.debts ??
-      baseline.debts.map((d) => ({
-        debtId: d.id,
-        name: d.name,
-        balance: parseFloat(d.initialBalance),
-      })),
-  };
-  // Cycle figures: the WHOLE current period's flows (occurrences dated before
-  // the as-of day are included here even though the confirmed balance
-  // already holds them — this is the period's budget, not what's left of it).
-  const income = current?.income ?? 0;
-  const livingExpenses = current?.expenses ?? 0;
-  const minDebtPayments = current?.scheduledDebtPayments ?? 0;
-  // Fixed outflow: living + debt minimums — the gauge numerator.
-  const fixedOutflow = livingExpenses + minDebtPayments;
-
-  // Debt NOW (day-aware, the same figure as the chart's today dot), not the
-  // projected close of the period.
-  const totalDebt = todayState?.totalDebt ?? current?.totalDebt ?? 0;
+  // balance fields.
+  const prefill = confirmationPrefill(baseline, todayState);
 
   // A period picked on the chart: the sidebar shows THAT period's figures until
   // the reader goes back to today. Hovering only shows the chart's tooltip —
@@ -398,19 +293,6 @@ export function PlanEditor({
   const dFixedOutflow = dLivingExpenses + dMinDebtPayments;
   const dTotalDebt = hoverFigures?.totalDebt ?? totalDebt;
 
-  // Current accounting PERIOD (anchor→anchor, e.g. day 5 ⇒ Apr 5 – May 4).
-  const anchorDay = plan.confirmationDayOfMonth;
-  const effectiveAnchorDay = anchorDay > 0 ? anchorDay : 1;
-  const isPeriodMode = anchorDay > 1;
-  const currentMonthDate = current?.date ?? new Date(plan.startMonth);
-  const currentPeriod = periodRangeFor(currentMonthDate, effectiveAnchorDay);
-
-  const fmtPeriodDay = (d: Date): string =>
-    UTC_SHORT_DAY.format(d);
-  const periodLabel = isPeriodMode
-    ? `${fmtPeriodDay(currentPeriod.start)} – ${fmtPeriodDay(currentPeriod.end)}`
-    : null;
-  const incomeLabel = isPeriodMode ? "Period income" : "Monthly income";
   // The row is living expenses PLUS debt minimums (the gauge numerator), so it
   // must not be called "Living expenses": the Surplus breakdown uses that name
   // for the expenses alone, and the two showed different figures.
@@ -418,65 +300,6 @@ export function PlanEditor({
   // this rail has at 1280 and broke onto two lines beside its figure. The
   // eyebrow over the rows already says which span they cover.
   const expensesLabel = "Expenses & debt";
-
-  // Breakdown lines: the SAME occurrences the engine counted for this period
-  // (overrides applied — skipped lines are gone, amounts swapped, moved dates
-  // honoured, a line hitting twice listed twice), so each list adds up to the
-  // figure above it.
-  const periodOccurrences = planOccurrences(
-    baseline,
-    currentPeriod.start,
-    currentPeriod.end
-  );
-  const occurrenceItems = (side: "income" | "expense") =>
-    periodOccurrences
-      .filter((o) => o.side === side)
-      .map((o) => ({
-        name: o.name,
-        amount: o.amount ?? 0,
-        hint: o.moved ? `${fmtPeriodDay(o.date)} · moved` : fmtPeriodDay(o.date),
-      }));
-  const incomeItems = occurrenceItems("income");
-  const expenseItems = occurrenceItems("expense");
-  // Debt minimums: each payment the engine made this period, on its day, at
-  // the amount actually paid (capped at the balance).
-  const debtPaymentItems = (current?.debts ?? [])
-    .flatMap((d) => d.payments.map((p) => ({ name: d.name, amount: p.amount, date: p.date })))
-    .sort((a, b) => a.date.getTime() - b.date.getTime())
-    .map((p) => ({ name: p.name, amount: p.amount, hint: fmtPeriodDay(p.date) }));
-  const debtBalanceLines = (todayState?.debts ?? current?.debts ?? []).map((d) => ({
-    name: d.name,
-    balance: d.balance,
-  }));
-  // What is still owed to the user today, by line.
-  const owedToYou = todayState?.receivables ?? 0;
-  const owedItems = baseline.incomes
-    .filter((l) => l.owedToMe)
-    .map((l) => ({
-      name: l.name,
-      amount: owedAfter(
-        owedRepayments({ startMonth: new Date(baseline.startMonth), incomes: [l], overrides: baseline.overrides }, planStartDate(baseline)),
-        now
-      ),
-      hint:
-        l.kind === "one_time"
-          ? l.date
-            ? formatDay(l.date)
-            : undefined
-          : l.endDate
-            ? `until ${formatDay(l.endDate)}`
-            : undefined,
-    }))
-    .filter((i) => i.amount > 0);
-  const debtFreeLabel = formatDebtFree(
-    describeDebtFree(projection, effectiveAnchorDay, now)
-  );
-
-  // Label for the confirmation dialog header. Period mode shows the window
-  // (e.g. "Apr 5 – May 4"); calendar mode shows month + year.
-  const confirmDialogLabel =
-    periodLabel ??
-    UTC_MONTH_YEAR_LONG.format(currentMonthDate);
 
   // Controlled tab value. Overview is the primary surface (it hosts the
   // Graph / Table / Calendar view-switcher); Setup / Settings are reached via
@@ -489,73 +312,24 @@ export function PlanEditor({
   const addDebt = useRef<() => void>(null);
 
   // The payoff comparison is drawn inside the Settings form's Debt
-  // acceleration card and saves on its own, so its handler is owned here.
-  // Only meaningful when the plan has debts.
+  // acceleration card and saves on its own. Only meaningful when the plan has
+  // debts.
   const currentStrategy: DebtStrategy = plan.debtStrategy;
   // A plan with no lines projects a flat balance: three zeros say nothing,
   // the next step does.
   const isBlank =
     plan.incomes.length === 0 && plan.expenses.length === 0 && plan.debts.length === 0;
   const debtComparison = plan.debts.length > 0 ? comparison : null;
-  const fullPlanPayload = (): PlanUpdatePayload => planUpdatePayload(plan);
-  const handleChangeStrategy = (next: DebtStrategy) =>
-    wrap(() => updatePlanAction({ ...fullPlanPayload(), debtStrategy: next }));
 
-  // Spin off a linked what-if copy of this plan and jump straight into it.
-  const handleCreateScenario = () =>
-    wrap(async () => {
-      const result = await createScenarioAction(plan.id, `${plan.name} (scenario)`);
-      if (result.success) {
-        toast.success("Scenario created");
-        router.push(`/portal/finance/plans/${result.data.id}`);
-      }
-      return result;
-    });
-
-  // Dev-tools: force-open the monthly confirmation dialog from this plan,
-  // bypassing the date + dismiss gates so the whole confirm-and-update flow
-  // can be exercised on demand. The helper is built once via useState so it
-  // keeps a stable identity (useRegisterDevTool re-registers on identity
-  // change, which would loop with an inline object).
   // Opens by itself once a day while the main plan's period is unconfirmed,
   // as on the dashboard: a skip there or here holds for both until tomorrow.
   const confirmation = useDailyConfirmation(plan.id, plan.isMain && confirmationDue);
   const confirmOpen = confirmation.open;
   useWarm(loadConfirmation);
   const openConfirmation = confirmation.show;
-  const [forceConfirmationTool] = useState(() => ({
-    id: "finance:force-confirmation",
-    kind: "action" as const,
-    label: "Force confirmation dialog",
-    description:
-      "Open the monthly confirmation + balance-update dialog now, ignoring the confirmation day and the per-day dismiss.",
-    section: "Finance",
-    icon: ClipboardCheck,
-    onRun: openConfirmation,
-  }));
-  useRegisterDevTool(forceConfirmationTool);
+  usePlanDevTools(openConfirmation);
 
-  // Dev-tools: run the daily snapshot job (finance + portfolio) on demand so
-  // snapshot creation can be verified without waiting for the midnight cron.
-  // Admin-gated server-side. Built once for a stable identity.
-  const [runSnapshotsTool] = useState(() => ({
-    id: "finance:run-daily-snapshots",
-    kind: "action" as const,
-    label: "Run daily snapshot now",
-    description:
-      "Trigger the daily finance + portfolio snapshot job (the midnight cron) on demand. Admin only.",
-    section: "Finance",
-    icon: Camera,
-    onRun: async () => {
-      const res = await runDailySnapshotsAction();
-      if (res.success) {
-        toast.success(`Snapshots run — ${res.message ?? "done"}`);
-      } else {
-        toast.error(res.error);
-      }
-    },
-  }));
-  useRegisterDevTool(runSnapshotsTool);
+  const horizonMonth = monthAtHorizon(projection, currentPeriodIdx, horizonMonths);
   // The description sits behind an icon: under the title it was a line of
   // help pushing the chart down on every visit.
   const about = (
@@ -580,7 +354,7 @@ export function PlanEditor({
         </Button>
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end">
-        <DropdownMenuItem disabled={isPending} onSelect={() => settle(handleCreateScenario())}>
+        <DropdownMenuItem disabled={isPending} onSelect={() => settle(mutations.createScenario())}>
           <GitBranch />
           Create scenario
         </DropdownMenuItem>
@@ -708,27 +482,13 @@ export function PlanEditor({
               today={now}
               header={header}
               projections={[projection, pastProjection]}
-              onAddIncome={(input) =>
-                wrap(() => addPlanIncomeAction(plan.id, input))
-              }
-              onAddExpense={(input) =>
-                wrap(() => addPlanExpenseAction(plan.id, input))
-              }
-              onUpdateIncome={(id, input) =>
-                wrap(() => updatePlanIncomeAction(plan.id, { id, ...input }))
-              }
-              onUpdateExpense={(id, input) =>
-                wrap(() => updatePlanExpenseAction(plan.id, { id, ...input }))
-              }
-              onUpdateDebt={(id, input) =>
-                wrap(() => updatePlanDebtAction(plan.id, { id, ...input }))
-              }
-              onUpsertOverride={(input) =>
-                wrap(() => upsertLineOverrideAction(plan.id, input))
-              }
-              onDeleteOverride={(input) =>
-                wrap(() => deleteLineOverrideAction(plan.id, input))
-              }
+              onAddIncome={mutations.addIncome}
+              onAddExpense={mutations.addExpense}
+              onUpdateIncome={mutations.updateIncome}
+              onUpdateExpense={mutations.updateExpense}
+              onUpdateDebt={mutations.updateDebt}
+              onUpsertOverride={mutations.upsertOverride}
+              onDeleteOverride={mutations.deleteOverride}
             />
           )}
           sidebar={
@@ -836,10 +596,7 @@ export function PlanEditor({
                     hint={plan.debts.length === 0 ? undefined : debtFreeLabel}
                     breakdown={
                       <BreakdownList
-                        items={debtBalanceLines.map((d) => ({
-                          name: d.name,
-                          amount: d.balance,
-                        }))}
+                        items={debtBalanceItems}
                         emptyLabel="No active debts"
                         total={totalDebt}
                       />
@@ -880,31 +637,18 @@ export function PlanEditor({
                   (todayState?.portfolioClaims ?? 0),
                 own: todayState?.investments ?? projection.months[currentPeriodIdx]?.investments ?? 0,
               }}
-              horizonLabel={(() => {
-                const last = projection.months.length - 1;
-                if (currentPeriodIdx + horizonMonths > last && last >= 0) {
-                  return `By ${formatProjectionMonth(projection.months[last].date)}`;
-                }
-                return horizonMonths % 12 === 0 && horizonMonths > 12
-                  ? `In ${horizonMonths / 12} years`
-                  : `In ${horizonMonths} months`;
-              })()}
-              atHorizon={(() => {
-                const m =
-                  projection.months[Math.min(projection.months.length - 1, currentPeriodIdx + horizonMonths)];
-                return m
-                  ? { managed: m.portfolioValue - (m.portfolioClaims ?? 0), own: m.investments }
-                  : null;
-              })()}
+              horizonLabel={horizonLabel(projection, currentPeriodIdx, horizonMonths)}
+              atHorizon={
+                horizonMonth
+                  ? { managed: horizonMonth.portfolioValue - (horizonMonth.portfolioClaims ?? 0), own: horizonMonth.investments }
+                  : null
+              }
             />
             )}
             {trading && (
               <TradingCard
                 today={todayState?.tradingValue ?? trading.balance}
-                atHorizon={
-                  projection.months[Math.min(projection.months.length - 1, currentPeriodIdx + horizonMonths)]
-                    ?.tradingValue ?? null
-                }
+                atHorizon={horizonMonth?.tradingValue ?? null}
                 horizonMonths={horizonMonths}
               />
             )}
@@ -926,13 +670,9 @@ export function PlanEditor({
               today={now}
               schedule={{ startMonth: plan.startMonth, overrides: plan.overrides }}
               addLabel="Add income"
-              onAdd={(input) =>
-                wrap(() => addPlanIncomeAction(plan.id, input))
-              }
-              onUpdate={(id, input) =>
-                wrap(() => updatePlanIncomeAction(plan.id, { id, ...input }))
-              }
-              onDelete={(id) => wrap(() => deletePlanIncomeAction(plan.id, id))}
+              onAdd={mutations.addIncome}
+              onUpdate={mutations.updateIncome}
+              onDelete={mutations.deleteIncome}
             />
           </CardContent>
         </Card>
@@ -948,13 +688,9 @@ export function PlanEditor({
               lines={plan.expenses}
               today={now}
               addLabel="Add expense"
-              onAdd={(input) =>
-                wrap(() => addPlanExpenseAction(plan.id, input))
-              }
-              onUpdate={(id, input) =>
-                wrap(() => updatePlanExpenseAction(plan.id, { id, ...input }))
-              }
-              onDelete={(id) => wrap(() => deletePlanExpenseAction(plan.id, id))}
+              onAdd={mutations.addExpense}
+              onUpdate={mutations.updateExpense}
+              onDelete={mutations.deleteExpense}
             />
           </CardContent>
         </Card>
@@ -964,13 +700,9 @@ export function PlanEditor({
             <PlanDebtEditor
               adder={addDebt}
               debts={plan.debts}
-              onAdd={(input) =>
-                wrap(() => addPlanDebtAction(plan.id, input))
-              }
-              onUpdate={(id, input) =>
-                wrap(() => updatePlanDebtAction(plan.id, { id, ...input }))
-              }
-              onDelete={(id) => wrap(() => deletePlanDebtAction(plan.id, id))}
+              onAdd={mutations.addDebt}
+              onUpdate={mutations.updateDebt}
+              onDelete={mutations.deleteDebt}
             />
           </CardContent>
         </Card>
@@ -983,7 +715,7 @@ export function PlanEditor({
         // left at full width beside it looked like a different page.
         className="flex w-full max-w-3xl flex-col gap-6 data-[state=inactive]:hidden"
       >
-        <MainPlanToggle plan={plan} wrap={wrap} pending={isPending} />
+        <MainPlanToggle plan={plan} onMakeMain={mutations.makeMain} pending={isPending} />
         {plan.basedOnPlanId && (
           <Card>
             <CardContent className="flex flex-wrap items-center justify-between gap-3">
@@ -1007,18 +739,7 @@ export function PlanEditor({
                 }
                 confirmLabel="Detach"
                 cancelLabel="Keep it linked"
-                onConfirm={() =>
-                  settle(
-                    wrap(async () => {
-                      const result = await updatePlanAction({
-                        ...fullPlanPayload(),
-                        basedOnPlanId: null,
-                      });
-                      if (result.success) toast.success("Detached from base plan");
-                      return result;
-                    })
-                  )
-                }
+                onConfirm={() => settle(mutations.detachFromBase())}
               >
                 <Button type="button" variant="outline" size="sm" disabled={isPending}>
                   {isPending ? <Spinner /> : <Unlink />}
@@ -1036,7 +757,7 @@ export function PlanEditor({
         <PlanForm
           key={planFormSeed(plan)}
           plan={plan}
-          current={confirmationPrefill}
+          current={prefill}
           investmentMethods={investmentMethods}
           hasDebts={plan.debts.length > 0}
           debtStrategy={
@@ -1044,7 +765,7 @@ export function PlanEditor({
               <StrategyPicker
                 comparison={debtComparison}
                 currentStrategy={currentStrategy}
-                onChange={handleChangeStrategy}
+                onChange={mutations.changeStrategy}
                 pending={isPending}
                 hadDebt={projection.hadDebt}
                 anchorDay={effectiveAnchorDay}
@@ -1074,7 +795,7 @@ export function PlanEditor({
           planId={plan.id}
           planName={plan.name}
           monthLabel={confirmDialogLabel}
-          projected={confirmationPrefill}
+          projected={prefill}
           debts={plan.debts}
         />
       )}
@@ -1084,19 +805,19 @@ export function PlanEditor({
 
 /**
  * Banner card in the Settings tab that surfaces whether THIS plan is the
- * user's main plan, and offers a one-click promotion when it isn't. The
- * `wrap` helper threads through PlanEditor's startTransition so its failure
- * toast stays consistent with every other server-action button.
+ * user's main plan, and offers a one-click promotion when it isn't.
+ * `onMakeMain` runs through the editor's `wrap`, so its failure toast stays
+ * consistent with every other server-action button.
  */
 function MainPlanToggle({
   plan,
-  wrap,
+  onMakeMain,
   pending,
 }: {
   plan: FinancePlanWithLines;
-  wrap: Wrap;
+  onMakeMain: () => Promise<void>;
   pending: boolean;
-}) {
+}): React.ReactElement {
   return (
     <Card>
       <CardContent className="flex flex-wrap items-center justify-between gap-3">
@@ -1125,269 +846,11 @@ function MainPlanToggle({
             variant="outline"
             size="sm"
             disabled={pending}
-            onClick={() =>
-              settle(
-                wrap(async () => {
-                  const result = await setMainPlanAction(plan.id);
-                  if (result.success) toast.success(`${plan.name} is now your main plan`);
-                  return result;
-                })
-              )
-            }
+            onClick={() => settle(onMakeMain())}
           >
             {pending && <Spinner />}
             Make main
           </Button>
-        )}
-      </CardContent>
-    </Card>
-  );
-}
-
-/** The portfolio's two parts, as each counts in net worth. */
-type PortfolioAmounts = { managed: number; own: number };
-
-const total = (a: PortfolioAmounts, managedCounts: boolean): number =>
-  a.own + (managedCounts ? a.managed : 0);
-
-/**
- * A card figure that explains itself on hover or focus: a dotted underline
- * says there is more, the tooltip holds it. Keeps the small print off the
- * card.
- */
-function FigureWithTip({
-  className,
-  tip,
-  children,
-}: {
-  className?: string;
-  tip: React.ReactNode;
-  children: React.ReactNode;
-}): React.ReactElement {
-  return (
-    <Tooltip>
-      <TooltipTrigger asChild>
-        <span
-          tabIndex={0}
-          className={cn(
-            "cursor-help rounded-sm font-mono tabular-nums underline decoration-muted-foreground/40 decoration-dotted underline-offset-4 outline-none focus-visible:ring-2 focus-visible:ring-ring/50",
-            className
-          )}
-        >
-          {children}
-        </span>
-      </TooltipTrigger>
-      <TooltipContent className="max-w-xs">{tip}</TooltipContent>
-    </Tooltip>
-  );
-}
-
-// A horizon estimate that does not fit beside its label ("In 12 months" and a
-// six-figure sum in a 148px rail) drops under it whole, instead of the label
-// breaking in two and "≈" parting from its figure.
-const HORIZON_ROW_CLASS = "flex flex-wrap items-baseline justify-between gap-x-3";
-const HORIZON_FIGURE_CLASS = "ml-auto whitespace-nowrap text-sm text-muted-foreground";
-
-/**
- * The portfolio: the plan's own investments (what the surplus invests) plus
- * the margin on the money managed for others — the positions their money
- * bought less what is owed to them. Both always count, as the chart's
- * portfolio line does; the two sides of the margin stay off the card, for
- * room (the dashboard's note and the Portfolio page carry them).
- */
-function PortfolioCard({
-  enabled,
-  managesMoney,
-  today,
-  horizonLabel,
-  atHorizon,
-}: {
-  /** The plan counts the managed money (`includePortfolio`). */
-  enabled: boolean;
-  /** The account runs methods. A client's "positions" are its own holdings,
-   *  so it gets no managed breakdown at all. */
-  managesMoney: boolean;
-  today: PortfolioAmounts;
-  /** Where the chart's horizon ends ("In 12 months", or "By May ’36" when the
-   *  plan ends first), and what each part is there. */
-  horizonLabel: string;
-  atHorizon: PortfolioAmounts | null;
-}): React.ReactElement {
-  const row = (label: string, value: number): React.ReactElement => (
-    <div className="flex items-center justify-between gap-4">
-      <span>{label}</span>
-      <Mono>{formatCurrency(value)}</Mono>
-    </div>
-  );
-  return (
-    <Card className="gap-3">
-      <CardHeader className="flex items-center justify-between gap-2">
-        <Eyebrow asChild>
-          <h2 className="flex items-center gap-1.5">
-            <SeriesSwatch series={dashboardSeries("investments")} />
-            Portfolio
-          </h2>
-        </Eyebrow>
-        <Button variant="ghost" size="xs" asChild>
-          <Link href="/portal/finance/portfolio">
-            Open
-            <ArrowRight />
-          </Link>
-        </Button>
-      </CardHeader>
-      <CardContent className="flex flex-col gap-1">
-        <div className="flex items-baseline justify-between gap-3">
-          <Text variant="small" as="span">
-            Today
-          </Text>
-          {/* What it is made of rides in a tooltip, off the card. */}
-          {managesMoney ? (
-            <FigureWithTip
-              className="text-sm font-semibold"
-              tip={
-                <div className="flex flex-col gap-1">
-                  {row("Our own", today.own)}
-                  {enabled && row("Managed margin", today.managed)}
-                </div>
-              }
-            >
-              {formatCurrency(total(today, enabled))}
-            </FigureWithTip>
-          ) : (
-            <Mono className="text-sm font-semibold">{formatCurrency(total(today, enabled))}</Mono>
-          )}
-        </div>
-        {atHorizon !== null && (
-          <div className={HORIZON_ROW_CLASS}>
-            <Text variant="small" as="span">
-              {horizonLabel}
-            </Text>
-            {/* An estimate, at the expected rate: "≈" says so before the figure. */}
-            <Mono className={HORIZON_FIGURE_CLASS}>
-              ≈ {formatCurrency(total(atHorizon, enabled))}
-            </Mono>
-          </div>
-        )}
-      </CardContent>
-    </Card>
-  );
-}
-
-/**
- * The trading journal in the plan: its balance today and where it is heading,
- * grown at the average return of its last complete months (none yet: held
- * flat), with a way into the journal.
- */
-function TradingCard({
-  today,
-  atHorizon,
-  horizonMonths,
-}: {
-  today: number;
-  atHorizon: number | null;
-  horizonMonths: number;
-}): React.ReactElement {
-  return (
-    <Card className="gap-3">
-      <CardHeader className="flex items-center justify-between gap-2">
-        <Eyebrow asChild>
-          <h2 className="flex items-center gap-1.5">
-            <SeriesSwatch series={dashboardSeries("trading")} />
-            Trading
-          </h2>
-        </Eyebrow>
-        <Button variant="ghost" size="xs" asChild>
-          <Link href="/portal/finance/trading">
-            Journal
-            <ArrowRight />
-          </Link>
-        </Button>
-      </CardHeader>
-      <CardContent className="flex flex-col gap-1">
-        <div className="flex items-baseline justify-between gap-3">
-          <Text variant="small" as="span">
-            Today
-          </Text>
-          <Mono className="text-sm font-semibold">{formatCurrency(today)}</Mono>
-        </div>
-        {atHorizon !== null && (
-          <div className={HORIZON_ROW_CLASS}>
-            <Text variant="small" as="span">
-              {horizonMonths % 12 === 0 && horizonMonths > 12 ? `In ${horizonMonths / 12} years` : `In ${horizonMonths} months`}
-            </Text>
-            <Mono className={HORIZON_FIGURE_CLASS}>≈ {formatCurrency(atHorizon)}</Mono>
-          </div>
-        )}
-      </CardContent>
-    </Card>
-  );
-}
-
-/**
- * Sidebar card for scenario plans: scenario vs base on ONE footing — both
- * calibrated from the user's confirmations, compared at the same period (the
- * earlier end date), debt-free compared as dates. Green when the scenario wins.
- */
-function ScenarioDeltaCard({
-  ghost,
-  scenario,
-  anchorDay,
-  today,
-}: {
-  ghost: GhostPlan;
-  scenario: Projection;
-  anchorDay: number;
-  today: Date;
-}) {
-  const cmp = compareScenario(scenario, ghost.projection, anchorDay);
-  const netWorthDelta = cmp.netWorthDelta;
-  const debtFreeDelta = cmp.debtFreeDeltaMonths;
-  const atLabel = cmp.at ? FORMATTER.format(cmp.at) : null;
-  const scenarioDebtFree = formatDebtFree(describeDebtFree(scenario, anchorDay, today));
-  return (
-    <Card>
-      <CardHeader>
-        <Eyebrow asChild>
-          <h2>Scenario vs base</h2>
-        </Eyebrow>
-      </CardHeader>
-      <CardContent className="flex flex-col gap-1">
-        <Text variant="small" as="p" className="flex items-center gap-1.5 pb-1">
-          <GitBranch className="size-3.5 shrink-0" aria-hidden="true" />
-          <span className="truncate">{ghost.name}</span>
-        </Text>
-        {netWorthDelta !== null && (
-          <div className="flex items-center justify-between gap-3 border-t py-2">
-            <Text variant="small" as="span">
-              Net worth{atLabel ? ` · ${atLabel}` : ""}
-            </Text>
-            <Mono
-              className={cn(
-                "text-sm font-semibold",
-                moneySign(netWorthDelta) >= 0 ? "text-success" : "text-destructive"
-              )}
-            >
-              {moneySign(netWorthDelta) === 0 ? "same" : formatSignedCurrency(netWorthDelta)}
-            </Mono>
-          </div>
-        )}
-        {debtFreeDelta !== null && (
-          <div className="flex items-center justify-between gap-3 border-t py-2">
-            <Text variant="small" as="span">
-              Debt-free
-            </Text>
-            <Mono
-              className={cn(
-                "text-sm font-semibold",
-                debtFreeDelta <= 0 ? "text-success" : "text-destructive"
-              )}
-            >
-              {debtFreeDelta === 0
-                ? "same month"
-                : `${Math.abs(debtFreeDelta)} mo ${debtFreeDelta < 0 ? "sooner" : "later"}`}
-              <span className="sr-only">, {scenarioDebtFree}</span>
-            </Mono>
-          </div>
         )}
       </CardContent>
     </Card>
@@ -1465,109 +928,6 @@ const HORIZON_PRESETS: ReadonlyArray<{ months: number; label: string }> = [
   { months: 60, label: "5 yr" },
   { months: 120, label: "10 yr" },
 ];
-
-const PLAN_VIEW_LABEL: Record<PlanView, string> = {
-  chart: "Graph",
-  table: "Table",
-  calendar: "Calendar",
-};
-const PLAN_VIEW_ICON: Record<PlanView, LucideIcon> = {
-  chart: LineChart,
-  table: Table2,
-  calendar: CalendarDays,
-};
-
-// Segmented control for the view switcher — clear on every device. On touch a
-// horizontal swipe offers the carousel-style alternative.
-function ViewSwitcher({
-  value,
-  onChange,
-}: {
-  value: PlanView;
-  onChange: (next: PlanView) => void;
-}) {
-  return (
-    <ToggleGroup
-      type="single"
-      size="sm"
-      value={value}
-      onValueChange={(v) => v && onChange(v as PlanView)}
-      aria-label="Plan view"
-    >
-      {PLAN_VIEWS.map((v) => {
-        const Icon = PLAN_VIEW_ICON[v];
-        return (
-          <ToggleGroupItem key={v} value={v} aria-label={PLAN_VIEW_LABEL[v]} className="max-sm:px-2.5">
-            <Icon />
-            {/* Icon-only on phones: this shares a row with the Portfolio
-                switch and four horizon presets, and the labels pushed that
-                cluster onto three lines. The icons are distinct and the
-                aria-label carries the name. */}
-            <span className="hidden sm:inline">{PLAN_VIEW_LABEL[v]}</span>
-          </ToggleGroupItem>
-        );
-      })}
-    </ToggleGroup>
-  );
-}
-
-// True when `target` sits inside a horizontally-scrollable element (up to
-// `boundary`). Used so a swipe that begins on the projection table — which
-// scrolls sideways on mobile — pans the table instead of changing the view.
-function isInHorizontalScroller(
-  target: HTMLElement | null,
-  boundary: HTMLElement
-): boolean {
-  let node: HTMLElement | null = target;
-  while (node && node !== boundary) {
-    const overflowX = getComputedStyle(node).overflowX;
-    if (
-      (overflowX === "auto" || overflowX === "scroll") &&
-      node.scrollWidth > node.clientWidth + 1
-    ) {
-      return true;
-    }
-    node = node.parentElement;
-  }
-  return false;
-}
-
-// Touch swipe → previous/next view. Requires a deliberate horizontal gesture
-// (≥60px, clearly more horizontal than vertical) and ignores swipes that begin
-// inside a sideways-scrolling region. No wrap-around at the ends.
-function useSwitcherSwipe(view: PlanView, goView: (next: PlanView) => void) {
-  const startX = useRef<number | null>(null);
-  const startY = useRef<number | null>(null);
-  const ignore = useRef(false);
-
-  const onTouchStart = (e: React.TouchEvent) => {
-    const t = e.touches[0];
-    startX.current = t.clientX;
-    startY.current = t.clientY;
-    const target = e.target as HTMLElement;
-    // A finger dragged across the chart is reading its values, not changing view.
-    ignore.current =
-      isInHorizontalScroller(target, e.currentTarget as HTMLElement) || target.closest('[data-slot="chart"]') !== null;
-  };
-
-  const onTouchEnd = (e: React.TouchEvent) => {
-    const sx = startX.current;
-    const sy = startY.current;
-    startX.current = null;
-    startY.current = null;
-    if (sx === null || sy === null || ignore.current) return;
-    const t = e.changedTouches[0];
-    const dx = t.clientX - sx;
-    const dy = t.clientY - sy;
-    if (Math.abs(dx) < 60 || Math.abs(dx) < Math.abs(dy) * 1.5) return;
-    const idx = PLAN_VIEWS.indexOf(view);
-    const nextIdx = dx < 0 ? idx + 1 : idx - 1;
-    if (nextIdx < 0 || nextIdx >= PLAN_VIEWS.length) return;
-    goView(PLAN_VIEWS[nextIdx]);
-  };
-
-  return { onTouchStart, onTouchEnd };
-}
 
 const TODAY_LABEL = UTC_SHORT_DAY;
 
@@ -1663,29 +1023,11 @@ function ProjectionPanel({
     () => portfolioSeries(chartSeries, portfolioHistory, projection, anchorDay, portfolioEnabled),
     [portfolioEnabled, chartSeries, portfolioHistory, projection, anchorDay]
   );
-  // Per-point period figures for the sidebar hover preview. Flows (income /
-  // expenses / debt minimums) come from the projection month sharing the
-  // point's period — the calibrated one first, falling back to the raw past
-  // projection for periods before the calibration start. Debt prefers the
-  // point's own value (the REAL snapshot balance for past points).
-  const pointFigures = useMemo<(PeriodFigures | null)[]>(() => {
-    const effAnchor = anchorDay > 0 ? anchorDay : 1;
-    return chartSeries.points.map((p) => {
-      const inSamePeriod = (m: { date: Date }) =>
-        periodIndexForDate(m.date, effAnchor, p.date) === 0;
-      const m =
-        projection.months.find(inSamePeriod) ??
-        pastProjection.months.find(inSamePeriod);
-      if (!m) return null;
-      return {
-        label: HOVER_PERIOD_LABEL.format(p.date),
-        income: m.income,
-        livingExpenses: m.expenses,
-        minDebtPayments: m.scheduledDebtPayments,
-        totalDebt: p.totalDebt ?? m.totalDebt,
-      };
-    });
-  }, [chartSeries.points, projection, pastProjection, anchorDay]);
+  // Per-point period figures for the sidebar preview (see `pointPeriodFigures`).
+  const pointFigures = useMemo<(PeriodFigures | null)[]>(
+    () => pointPeriodFigures(chartSeries.points, projection, pastProjection, anchorDay),
+    [chartSeries.points, projection, pastProjection, anchorDay]
+  );
 
   // Only an in-range today has a "today" point. Before the plan starts the
   // first point is its first CLOSE (a future period like any other), and the
@@ -2141,7 +1483,6 @@ function StatRow({
   );
 }
 
-type BreakdownItem = { name: string; amount: number; hint?: string };
 type BreakdownGroup = { heading?: string; items: BreakdownItem[] };
 
 function BreakdownList({

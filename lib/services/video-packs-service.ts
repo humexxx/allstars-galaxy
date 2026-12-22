@@ -1,5 +1,6 @@
 import "server-only";
 
+import { cache } from "react";
 import { and, asc, desc, eq, inArray, ne, notInArray, or, sql } from "drizzle-orm";
 
 import { db } from "@/db";
@@ -111,13 +112,14 @@ async function shape(rows: PackRow[], userId: string, subscribed: ReadonlySet<st
   });
 }
 
-async function subscribedPackIds(userId: string): Promise<string[]> {
+/** Once per request: the overview reads the reader's packs and the shared ones together. */
+const subscribedPackIds = cache(async (userId: string): Promise<string[]> => {
   const rows = await db
     .select({ packId: videoPackSubscriptions.packId })
     .from(videoPackSubscriptions)
     .where(eq(videoPackSubscriptions.userId, userId));
   return rows.map((row) => row.packId);
-}
+});
 
 /**
  * The reader's packs: the ones they own, then the shared ones they subscribed

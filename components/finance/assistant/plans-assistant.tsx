@@ -14,20 +14,14 @@ import {
   Suggestions,
   UserBubble,
 } from "@/components/assistant/messages";
+import type { ProposalEntry as Entry, ProposalState } from "@/components/assistant/proposal";
 import { useAssistantChat } from "@/components/assistant/use-assistant-chat";
 import { useIsMobile } from "@/hooks/use-mobile";
 import type { PlanProposal, PlansAssistantEvent } from "@/types/plans-assistant";
 
-import { PlanProposalCard, type PlanProposalState } from "./plan-proposal-card";
+import { PlanProposalCard } from "./plan-proposal-card";
 
-type ProposalEntry = {
-  kind: "proposal";
-  id: string;
-  proposal: PlanProposal;
-  state: PlanProposalState;
-  createdPlans?: { id: string; name: string }[];
-  error?: string;
-};
+type ProposalEntry = Entry<PlanProposal, ProposalState, { createdPlans?: { id: string; name: string }[] }>;
 
 const SUGGESTIONS = [
   "Add a $1,200 rent on the 2nd of each month",

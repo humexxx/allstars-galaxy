@@ -1,4 +1,5 @@
 import type { userIntegrations } from "@/db/schema";
+import type { DeliveryHours } from "@/lib/integrations/store-hours";
 import type { IntegrationKey } from "@/lib/integrations/catalog";
 import type { UpcomingAppointmentData } from "@/schemas/integrations";
 
@@ -92,7 +93,8 @@ export type FoodFavorite = { id: string; name: string; lines: FoodOrderLine[] };
 export type FoodOrderSettings = {
   addressId: number | null;
   lines: FoodOrderLine[];
-  payment: "cash" | "card";
+  /** At the door in cash or by card, or by SINPE Móvil from the owner's bank app. */
+  payment: "cash" | "card" | "sinpe";
   favorites: FoodFavorite[];
 };
 
@@ -117,6 +119,11 @@ export type ActiveFoodOrder = {
   /** The kitchen said it is running late. */
   delayed: boolean;
   items: { name: string; quantity: number }[];
+  total: number | null;
+  /** When the store promised it by: the order time plus its promise. */
+  expectedAt: string | null;
+  /** The delivery service's page following the courier. */
+  trackingUrl: string | null;
 };
 
 /** A past order at Papa John's, wherever it was placed. */
@@ -137,7 +144,19 @@ export type FoodOrderSetup = {
   addresses: FoodOrderAddress[];
   settings: FoodOrderSettings;
   /** The store that delivers to the chosen address, or null when none does. */
-  store: { name: string; open: boolean; waitMinutes: number | null; cash: boolean; card: boolean } | null;
+  store: {
+    name: string;
+    open: boolean;
+    waitMinutes: number | null;
+    cash: boolean;
+    card: boolean;
+    sinpe: boolean;
+    phone: string;
+    address: string;
+    latitude: number;
+    longitude: number;
+    hours: DeliveryHours[];
+  } | null;
   menu: FoodMenuProduct[];
 };
 
@@ -154,4 +173,11 @@ export type FoodOrderQuote = {
   waitMinutes: number | null;
 };
 
-export type FoodOrderConfirmation = { orderId: string | null; total: number; address: string };
+export type FoodOrderConfirmation = {
+  orderId: string | null;
+  total: number;
+  address: string;
+  payment: FoodOrderSettings["payment"];
+  /** SINPE only: whether Papa John's took the ID to match the transfer; null when paid at the door. */
+  paymentLinked: boolean | null;
+};

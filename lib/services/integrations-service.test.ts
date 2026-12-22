@@ -35,13 +35,24 @@ vi.mock("@/db", () => ({
   },
 }));
 
+const cachedReads = vi.hoisted(() => [] as { keyParts: string[]; revalidate: number }[]);
+vi.mock("next/cache", () => ({
+  unstable_cache: (fn: unknown, keyParts: string[], options: { revalidate: number }) => {
+    cachedReads.push({ keyParts, revalidate: options.revalidate });
+    return fn;
+  },
+}));
+
 vi.mock("@/lib/integrations/bewe-client", () => ({
+  BeweError: class BeweError extends Error {},
   getServices: vi.fn(),
   getEmployees: vi.fn(),
   getHours: vi.fn(),
   login: vi.fn(),
   book: vi.fn(),
   getBookings: vi.fn(),
+  getCancelRules: vi.fn(),
+  cancelBooking: vi.fn(),
 }));
 
 vi.mock("@/lib/integrations/papajohns-client", () => ({
@@ -65,10 +76,12 @@ import {
   addIntegration,
   bookAppointment,
   bookingWindow,
+  cancelAppointment,
   confirmIntegrationCode,
   connectIntegration,
   forgetAppointment,
   getBookingDay,
+  getBookingServices,
   getPastAppointments,
   listUserIntegrations,
   readAppointments,
@@ -117,7 +130,10 @@ afterEach(() => {
 
 describe("listUserIntegrations", () => {
   it("never hands out the sealed credential, and drops keys the catalog no longer has", async () => {
-    selects.push([row({ accountEmail: "j@example.com", credentialsSealed: "v1.x.y.z" }), row({ id: "old", integrationKey: "gone" })]);
+    selects.push([
+      { ...row({ accountEmail: "j@example.com" }), connected: true },
+      { ...row({ id: "old", integrationKey: "gone" }), connected: false },
+    ]);
     const list = await listUserIntegrations(USER);
     expect(list).toEqual([
       {
@@ -130,7 +146,9 @@ describe("listUserIntegrations", () => {
         createdAt: "2026-12-01T00:00:00.000Z",
       },
     ]);
-    expect(JSON.stringify(list)).not.toContain("v1.x.y.z");
+    const columns = vi.mocked(db.select).mock.calls[0]?.[0] as Record<string, unknown> | undefined;
+    expect(columns).toBeDefined();
+    expect(Object.keys(columns ?? {})).not.toContain("credentialsSealed");
   });
 });
 
@@ -189,6 +207,27 @@ describe("booking window", () => {
       "already passed"
     );
     expect(bewe.getHours).not.toHaveBeenCalled();
+  });
+});
+
+describe("the shop's catalogue", () => {
+  it("is cached for an hour for what is only shown", () => {
+    expect(cachedReads).toEqual([
+      { keyParts: ["bewe-services"], revalidate: 3600 },
+      { keyParts: ["bewe-employees"], revalidate: 3600 },
+    ]);
+  });
+
+  it("lists the services, and passes on the shop's own error when it does not answer", async () => {
+    vi.mocked(bewe.getServices).mockResolvedValueOnce([
+      { id: SERVICE, name: "CORTE DE CABELLO", category: "X", minutes: 30, price: 7700, description: "long" },
+    ]);
+    expect(await getBookingServices(KEY)).toEqual([
+      { id: SERVICE, name: "CORTE DE CABELLO", category: "X", minutes: 30, price: 7700 },
+    ]);
+
+    vi.mocked(bewe.getServices).mockRejectedValueOnce(new Error("down"));
+    await expect(getBookingServices(KEY)).rejects.toThrow("down");
   });
 });
 
@@ -594,5 +633,76 @@ describe("connecting with an emailed code", () => {
     expect(readStoredSignIn("hunter2")).toBeNull();
     expect(readStoredSignIn('{"refreshToken":"","username":"u"}')).toBeNull();
     expect(readStoredSignIn('{"refreshToken":"rt","username":"u"}')).toEqual({ refreshToken: "rt", username: "u" });
+    expect(readStoredSignIn('{"refreshToken":"rt","username":"u","idToken":"a.b.c","idTokenExpiresAt":5}')).toEqual({
+      refreshToken: "rt",
+      username: "u",
+      idToken: "a.b.c",
+      idTokenExpiresAt: 5,
+    });
+    expect(readStoredSignIn('{"refreshToken":"rt","username":"u","idToken":"a.b.c"}')).toEqual({ refreshToken: "rt", username: "u" });
+  });
+});
+
+describe("cancelAppointment", () => {
+  // NOW is 2026-12-11 12:00 at the shop; APPOINTMENT is 2026-12-14 at 10:00 there.
+  const connected = (appointments: { bookingId: string | null }[] = [APPOINTMENT]): void => {
+    const sealed = row({ accountEmail: "j@example.com", credentialsSealed: sealSecret("pw"), settings: { appointments } });
+    // openCredentials, then forgetAppointment's own read.
+    selects.push([sealed], [sealed]);
+    vi.mocked(bewe.login).mockResolvedValueOnce({ token: "t", client: {} as never });
+  };
+
+  it("cancels it at the shop by its booking id, then forgets it and takes its task off the board", async () => {
+    connected();
+    vi.mocked(bewe.getCancelRules).mockResolvedValueOnce({ allowed: true, minimumMinutes: 30 });
+    vi.mocked(bewe.cancelBooking).mockResolvedValueOnce(undefined);
+    await cancelAppointment(USER, { key: KEY, day: "2026-12-14", hour: "10:00" }, NOW);
+    expect(bewe.cancelBooking).toHaveBeenCalledWith(expect.objectContaining({ token: "t" }), "bk0");
+    expect(calls.update[0]).toMatchObject({ settings: { appointments: [] } });
+    expect(board.takeAppointmentOffBoard).toHaveBeenCalledWith(USER, "task-1");
+  });
+
+  it("finds the booking in the shop's record when it was stored without an id", async () => {
+    connected([{ ...APPOINTMENT, bookingId: null }]);
+    vi.mocked(bewe.getCancelRules).mockResolvedValueOnce({ allowed: true, minimumMinutes: 30 });
+    vi.mocked(bewe.getBookings).mockResolvedValueOnce([
+      { id: "old", day: "2026-12-14", hour: "10:00", services: [], serviceIds: [], employeeId: null, employee: null, state: "res_client_rejected" },
+      { id: "live", day: "2026-12-14", hour: "10:00", services: [], serviceIds: [], employeeId: null, employee: null, state: "confirmed" },
+    ]);
+    await cancelAppointment(USER, { key: KEY, day: "2026-12-14", hour: "10:00" }, NOW);
+    expect(bewe.cancelBooking).toHaveBeenCalledWith(expect.anything(), "live");
+  });
+
+  it("refuses when the shop takes no cancellations online, asking nothing of it", async () => {
+    connected();
+    vi.mocked(bewe.getCancelRules).mockResolvedValueOnce({ allowed: false, minimumMinutes: 30 });
+    await expect(cancelAppointment(USER, { key: KEY, day: "2026-12-14", hour: "10:00" }, NOW)).rejects.toThrow(/Call it to cancel/);
+    expect(bewe.cancelBooking).not.toHaveBeenCalled();
+  });
+
+  it("refuses closer to the start than the shop allows, on the shop's clock", async () => {
+    connected();
+    vi.mocked(bewe.getCancelRules).mockResolvedValueOnce({ allowed: true, minimumMinutes: 30 });
+    // 09:40 at the shop (15:40 UTC) on the day: 20 minutes before 10:00.
+    const late = new Date("2026-12-14T15:40:00Z");
+    await expect(cancelAppointment(USER, { key: KEY, day: "2026-12-14", hour: "10:00" }, late)).rejects.toThrow(/less than 30 minutes/);
+    expect(bewe.cancelBooking).not.toHaveBeenCalled();
+  });
+
+  it("only forgets one the shop no longer has", async () => {
+    connected([{ ...APPOINTMENT, bookingId: null }]);
+    vi.mocked(bewe.getCancelRules).mockResolvedValueOnce({ allowed: true, minimumMinutes: 30 });
+    vi.mocked(bewe.getBookings).mockResolvedValueOnce([]);
+    await expect(cancelAppointment(USER, { key: KEY, day: "2026-12-14", hour: "10:00" }, NOW)).rejects.toThrow(/no longer has/);
+    expect(bewe.cancelBooking).not.toHaveBeenCalled();
+    expect(calls.update[0]).toMatchObject({ settings: { appointments: [] } });
+  });
+
+  it("keeps the appointment when the shop refuses to cancel it", async () => {
+    connected();
+    vi.mocked(bewe.getCancelRules).mockResolvedValueOnce({ allowed: true, minimumMinutes: 30 });
+    vi.mocked(bewe.cancelBooking).mockRejectedValueOnce(new Refusal("The barbershop did not cancel it"));
+    await expect(cancelAppointment(USER, { key: KEY, day: "2026-12-14", hour: "10:00" }, NOW)).rejects.toThrow(/did not cancel/);
+    expect(calls.update).toHaveLength(0);
   });
 });

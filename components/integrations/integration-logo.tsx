@@ -11,19 +11,23 @@ const SIZE = { sm: "size-10 rounded-lg p-1", md: "size-12 rounded-xl p-1.5" } as
 /**
  * The business's logo on a tile, or its kind's icon when it has none or the
  * image does not load (the logo is the business's own file, on its own site).
+ * `icon` shows only the kind's icon: the logo belongs to the integration's own
+ * page, and lists and the dashboard keep to the app's icons.
  */
 export function IntegrationLogo({
   definition,
   size = "md",
+  icon = false,
   className,
 }: {
   definition: IntegrationDefinition;
   size?: keyof typeof SIZE;
+  icon?: boolean;
   className?: string;
 }): React.ReactElement {
   const [failed, setFailed] = useState(false);
   const Fallback = definition.provider.kind === "papajohns-order" ? Pizza : Scissors;
-  const logo = definition.logo;
+  const logo = icon ? undefined : definition.logo;
   return (
     <span
       className={cn(

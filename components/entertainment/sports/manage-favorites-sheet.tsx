@@ -2,7 +2,6 @@
 
 import { startTransition, useOptimistic, useState } from "react";
 import { Star } from "lucide-react";
-import { toast } from "sonner";
 
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -24,6 +23,7 @@ import { cn } from "@/lib/utils";
 import type { SportId } from "@/types/sports";
 
 import { setSportFavoriteAction } from "@/app/actions/sports";
+import { runAction } from "@/lib/actions/run";
 
 /**
  * What following a sport gets you. The row used to repeat the sport's short
@@ -84,10 +84,9 @@ export function ManageFavoritesSheet({
       startTransition(async () => {
         toggleOptimistic({ sportId, next });
         // A rejection (network) must still clear the spinner and roll back.
-        const result = await setSportFavoriteAction({ sportId, isFavorite: next }).catch(
-          () => ({ success: false as const, error: "Failed to update favorites" })
-        );
-        if (!result.success) toast.error(result.error);
+        await runAction(setSportFavoriteAction({ sportId, isFavorite: next }), {
+          failure: "Failed to update favorites",
+        });
         resolve();
       })
     );

@@ -6,6 +6,7 @@ import { ChevronLeft, ChevronRight, Scale } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
 import { Eyebrow, Heading, Mono, Text } from "@/components/ui/typography";
+import { isoDay } from "@/lib/finance/schedule";
 import { isResultOnly } from "@/lib/finance/trading";
 import { cn } from "@/lib/utils";
 import { UTC_MONTH_YEAR_LONG, formatDay } from "@/lib/utils/date";
@@ -18,8 +19,7 @@ const MAX_LANES = 3;
 const MONTH_TITLE = UTC_MONTH_YEAR_LONG;
 
 const dayDate = (day: string): Date => new Date(`${day}T00:00:00Z`);
-const isoOf = (d: Date): string => d.toISOString().slice(0, 10);
-const addDays = (day: string, n: number): string => isoOf(new Date(dayDate(day).getTime() + n * 86_400_000));
+const addDays = (day: string, n: number): string => isoDay(new Date(dayDate(day).getTime() + n * 86_400_000));
 
 /** Monday on or before `day`. */
 function mondayOf(day: string): string {
@@ -29,7 +29,7 @@ function mondayOf(day: string): string {
 function shiftMonth(month: string, by: number): string {
   const [y, m] = month.split("-").map(Number);
   const d = new Date(Date.UTC(y, m - 1 + by, 1));
-  return isoOf(d).slice(0, 7);
+  return isoDay(d).slice(0, 7);
 }
 
 /** Every week (Monday first) the month touches. */

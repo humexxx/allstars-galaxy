@@ -77,17 +77,17 @@ import type {
   FinancePlanIncome,
   FinancePlanLineOverride,
   FinancePlanWithLines,
+  LineKind,
+  OverrideAction,
+  OverrideSide,
   Projection,
 } from "@/types/finance";
+import { OVERRIDE_SIDES } from "@/types/finance";
+import type { DeleteLineOverrideData, LineOverrideData } from "@/schemas/finance";
+import { dateFromDay, localDayOf, localDayToUtc, utcDayToLocal } from "@/lib/utils/date";
 
 import { DebtFormDialog, type DebtFormValues } from "./debt-form-dialog";
-import {
-  LineFormDialog,
-  toISODate,
-  type LineFormValues,
-} from "./line-form-dialog";
-
-type EntrySide = "income" | "expense" | "debt";
+import { LineFormDialog, type LineFormValues } from "./line-form-dialog";
 
 /** The mutation callbacks reject on failure, having already reported it. */
 type PlanCalendarProps = {
@@ -105,19 +105,8 @@ type PlanCalendarProps = {
   onUpdateIncome: (id: string, input: LineFormValues) => Promise<void>;
   onUpdateExpense: (id: string, input: LineFormValues) => Promise<void>;
   onUpdateDebt: (id: string, input: DebtFormValues) => Promise<void>;
-  onUpsertOverride: (input: {
-    parentSide: "income" | "expense" | "debt";
-    parentId: string;
-    monthYear: string;
-    action: "skip" | "reschedule" | "amount";
-    date?: string | null;
-    monthlyAmount?: string | null;
-  }) => Promise<void>;
-  onDeleteOverride: (input: {
-    parentSide: "income" | "expense" | "debt";
-    parentId: string;
-    monthYear: string;
-  }) => Promise<void>;
+  onUpsertOverride: (input: LineOverrideData) => Promise<void>;
+  onDeleteOverride: (input: DeleteLineOverrideData) => Promise<void>;
 };
 
 /**
@@ -132,7 +121,7 @@ export type DayEntry = { cadenceMonth: string } & (
       side: "income";
       name: string;
       amount: number;
-      kind: "recurring" | "one_time";
+      kind: LineKind;
       source: FinancePlanIncome;
     }
   | {
@@ -140,7 +129,7 @@ export type DayEntry = { cadenceMonth: string } & (
       side: "expense";
       name: string;
       amount: number;
-      kind: "recurring" | "one_time";
+      kind: LineKind;
       source: FinancePlanExpense;
     }
   | {
@@ -152,23 +141,6 @@ export type DayEntry = { cadenceMonth: string } & (
       source: FinancePlanDebt;
     }
 );
-
-function parseISODate(value: string | null | undefined): Date | null {
-  if (!value) return null;
-  const [y, m, d] = value.split("-").map((p) => parseInt(p, 10));
-  if (!Number.isFinite(y) || !Number.isFinite(m) || !Number.isFinite(d)) return null;
-  return new Date(y, m - 1, d);
-}
-
-/** A UTC-midnight instant as the same calendar day at LOCAL midnight. */
-function utcToLocalDay(d: Date): Date {
-  return new Date(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate());
-}
-
-/** A local calendar day as UTC midnight (the schedule's date encoding). */
-function toUtcDay(d: Date): Date {
-  return new Date(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()));
-}
 
 // Build the list of income/expense/debt entries that land on each visible
 // day, from the SAME occurrence resolver the projection uses (overrides,
@@ -197,8 +169,8 @@ export function buildDayMap(
       debts: source.debts,
       overrides: source.overrides,
     },
-    toUtcDay(days[0]),
-    toUtcDay(days[days.length - 1])
+    localDayToUtc(days[0]),
+    localDayToUtc(days[days.length - 1])
   );
   const incomes = new Map(source.incomes.map((i) => [i.id, i]));
   const expenses = new Map(source.expenses.map((e) => [e.id, e]));
@@ -249,6 +221,13 @@ export function buildDayMap(
   return map;
 }
 
+/** "2 entries: income, debt" — the narrow day's dots, spelled out. */
+export function dayEntriesLabel(entries: readonly Pick<DayEntry, "side">[]): string {
+  if (entries.length === 0) return "nothing planned";
+  const kinds = OVERRIDE_SIDES.filter((side) => entries.some((e) => e.side === side));
+  return `${entries.length} ${entries.length === 1 ? "entry" : "entries"}: ${kinds.join(", ")}`;
+}
+
 type DialogState =
   | { kind: "none" }
   | { kind: "add"; side: "income" | "expense"; date: string }
@@ -266,7 +245,7 @@ const DND_MIME = "application/x-allstars-finance-entry";
 const NO_ENTRIES: DayEntry[] = [];
 type DragPayload = {
   id: string;
-  side: EntrySide;
+  side: OverrideSide;
   sourceDate: string;
   /** Absent only on a drag started from a page loaded before it existed. */
   cadenceMonth?: string;
@@ -298,16 +277,16 @@ type OptimisticUpdate =
   | { kind: "debt-move"; id: string; dayOfMonth: number }
   | {
       kind: "upsert-override";
-      parentSide: EntrySide;
+      parentSide: OverrideSide;
       parentId: string;
       monthYear: string;
-      action: "skip" | "reschedule" | "amount";
+      action: OverrideAction;
       date?: string | null;
       monthlyAmount?: string | null;
     }
   | {
       kind: "delete-override";
-      parentSide: EntrySide;
+      parentSide: OverrideSide;
       parentId: string;
       monthYear: string;
     };
@@ -406,15 +385,14 @@ export function PlanCalendar({
   // evening west of Greenwich, which fails hydration.
   const todayTime = today.getTime();
   const todayMonth = useMemo(() => {
-    const day = new Date(todayTime);
-    return new Date(day.getUTCFullYear(), day.getUTCMonth(), day.getUTCDate());
+    return utcDayToLocal(new Date(todayTime));
   }, [todayTime]);
   const [cursor, setCursor] = useState<Date>(todayMonth);
   const [dialog, setDialog] = useState<DialogState>({ kind: "none" });
   const [expandedDay, setExpandedDay] = useState<string | null>(null);
   // A narrow calendar is a month to pick a day from, with that day's entries
   // listed under it: a 45px cell cannot hold a name and an amount.
-  const [pickedDay, setPickedDay] = useState<string>(() => toISODate(todayMonth));
+  const [pickedDay, setPickedDay] = useState<string>(() => localDayOf(todayMonth));
   const [dragOverDay, setDragOverDay] = useState<string | null>(null);
 
   // Period anchor day. 0 (feature disabled) collapses to day=1 — calendar
@@ -430,12 +408,10 @@ export function PlanCalendar({
   // last day renders greyed out.
   const currentRange = useMemo<Period>(() => {
     const r = periodRangeFor(
-      new Date(
-        Date.UTC(cursor.getFullYear(), cursor.getMonth(), cursor.getDate())
-      ),
+      localDayToUtc(cursor),
       anchorDay
     );
-    return { start: utcToLocalDay(r.start), end: utcToLocalDay(r.end) };
+    return { start: utcDayToLocal(r.start), end: utcDayToLocal(r.end) };
   }, [cursor, anchorDay]);
 
   // Optimistic snapshot — every operation that touches the plan applies its
@@ -528,7 +504,7 @@ export function PlanCalendar({
   // recurrence type), which ripples to every month.
   const applyMoveAll = useCallback(
     (targetKey: string, payload: DragPayload) => {
-      const target = parseISODate(targetKey);
+      const target = dateFromDay(targetKey);
       if (!target) return;
 
       if (payload.side === "income") {
@@ -676,11 +652,11 @@ export function PlanCalendar({
   // touching the schedule.
   const handleSkipMonth = useCallback(
     (
-      side: "income" | "expense" | "debt",
+      side: OverrideSide,
       parentId: string,
       monthYear: string
     ) => {
-      const d = parseISODate(monthYear);
+      const d = dateFromDay(monthYear);
       if (!d) return;
       const key = { parentSide: side, parentId, monthYear };
       // A skip replaces whatever override the month already had; undoing it
@@ -743,11 +719,11 @@ export function PlanCalendar({
   // into another month goes back to its own).
   const handleResetMonth = useCallback(
     (
-      side: "income" | "expense" | "debt",
+      side: OverrideSide,
       parentId: string,
       monthYear: string
     ) => {
-      const d = parseISODate(monthYear);
+      const d = dateFromDay(monthYear);
       if (!d) return;
       startOptimisticTransition(async () => {
         addOptimistic({
@@ -776,8 +752,8 @@ export function PlanCalendar({
   const applyJustThisMonth = useCallback(
     (targetKey: string, payload: DragPayload) => {
       const monthYear = cadenceMonthOf(payload);
-      const month = parseISODate(monthYear);
-      const target = parseISODate(targetKey);
+      const month = dateFromDay(monthYear);
+      const target = dateFromDay(targetKey);
       if (!month || !target) return;
       if (!rescheduleWithinReach(monthYear, targetKey)) {
         toast.error(
@@ -847,9 +823,9 @@ export function PlanCalendar({
   // re-renders when its own props change — not on every drag-over elsewhere.
   // A day picked in another period is not on screen: fall back to the first
   // day of the one that is.
-  const selectedDay = days.some((day) => toISODate(day) === pickedDay)
+  const selectedDay = days.some((day) => localDayOf(day) === pickedDay)
     ? pickedDay
-    : toISODate(new Date(rangeStartMs));
+    : localDayOf(new Date(rangeStartMs));
 
   const toggleExpand = useCallback(
     (key: string) => setExpandedDay((prev) => (prev === key ? null : key)),
@@ -952,7 +928,7 @@ export function PlanCalendar({
             short month fills the card instead of ending above its bottom. */}
         <div className="grid grid-cols-7 gap-1 xl:min-h-0 xl:flex-1 xl:auto-rows-fr">
           {days.map((day) => {
-            const key = toISODate(day);
+            const key = localDayOf(day);
             const entries = dayMap.get(key) ?? NO_ENTRIES;
             const muted = day < currentRange.start || day > currentRange.end;
             // Highlight the configured confirmation day in each rendered
@@ -1150,10 +1126,10 @@ function MoveRecurringPrompt({
   onJustThisMonth: () => void;
   onEditDetails: () => void;
 }) {
-  const sourceDate = pending ? parseISODate(pending.payload.sourceDate) : null;
-  const targetDate = pending ? parseISODate(pending.targetKey) : null;
+  const sourceDate = pending ? dateFromDay(pending.payload.sourceDate) : null;
+  const targetDate = pending ? dateFromDay(pending.targetKey) : null;
   const cadenceMonth = pending ? cadenceMonthOf(pending.payload) : null;
-  const cadenceDate = cadenceMonth ? parseISODate(cadenceMonth) : null;
+  const cadenceDate = cadenceMonth ? dateFromDay(cadenceMonth) : null;
   const withinReach =
     !!pending && !!cadenceMonth && rescheduleWithinReach(cadenceMonth, pending.targetKey);
 
@@ -1327,9 +1303,7 @@ const CalendarCell = memo(function CalendarCell({
       <button
         type="button"
         aria-pressed={isSelected}
-        aria-label={`${dayLabel}${isCurrent ? " (today)" : ""}${isAnchor ? " (confirmation day)" : ""}, ${
-          entries.length === 0 ? "nothing planned" : `${entries.length} ${entries.length === 1 ? "entry" : "entries"}`
-        }`}
+        aria-label={`${dayLabel}${isCurrent ? " (today)" : ""}${isAnchor ? " (confirmation day)" : ""}, ${dayEntriesLabel(entries)}`}
         onClick={() => onSelect(isoKey)}
         className="flex min-h-12 w-full cursor-pointer flex-col items-center gap-1 rounded-xl py-1.5 outline-none focus-visible:ring-2 focus-visible:ring-ring @2xl/cal:hidden"
       >
@@ -1566,7 +1540,7 @@ function EntryMenuItems({
   );
 }
 
-const SIDE_DOT: Record<EntrySide, string> = {
+const SIDE_DOT: Record<OverrideSide, string> = {
   income: "bg-success",
   expense: "bg-warning",
   debt: "bg-destructive",
@@ -1657,7 +1631,7 @@ function DayAgenda({
   );
 }
 
-function chipPalette(side: EntrySide): string {
+function chipPalette(side: OverrideSide): string {
   return side === "income"
     ? "bg-success/10 text-success"
     : side === "expense"

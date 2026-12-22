@@ -6,8 +6,8 @@ import { TableHead } from "@/components/ui/table";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { isBracketDrawn } from "@/lib/sports/bracket";
 import { cn } from "@/lib/utils";
-import type { BracketRound, Match, NewsStory, SportId, Team } from "@/types/sports";
-import { HIGHLIGHT_SPORTS } from "@/types/sports";
+import type { BracketRound, Match, NewsStory, SportId, Team, TeamSheetSource } from "@/types/sports";
+import { HIGHLIGHT_SPORTS, TEAM_SHEET_SPORTS } from "@/types/sports";
 
 import { ChampionCard } from "./champion-card";
 import { KnockoutBracket } from "./knockout-bracket";
@@ -19,6 +19,7 @@ import { SportShell } from "./sport-shell";
 import { TeamBadge } from "./team-badge";
 import { TeamPicksProvider } from "./team-picks";
 import { TeamPick } from "./team-pick";
+import { TeamSheetProvider } from "./team-sheet";
 
 /** A view's teams by id, for the list, the table and the bracket to name them by. */
 export function useTeamsMap(teams: readonly Team[]): Map<string, Team> {
@@ -27,8 +28,8 @@ export function useTeamsMap(teams: readonly Team[]): Map<string, Team> {
 
 /**
  * A US league's page — the NFL, the NBA, MLB, the NHL: Overview (the games
- * day by day beside the sport's own table, a team tapped in either narrowing
- * the games to its own), the bracket, and News when there is any.
+ * day by day beside the sport's own table, a team tapped in either opening
+ * its sheet of players and games), the bracket, and News when there is any.
  *
  * The bracket's tab is not there until somebody is drawn into it: a locked
  * tab was something to tap that did nothing, for most of a season. Once there
@@ -96,6 +97,21 @@ export function LeagueView({
     const sport = HIGHLIGHT_SPORTS.find((s) => s === sportId);
     return sport ? { sport } : null;
   }, [sportId]);
+  const sheet = useMemo((): TeamSheetSource | null => {
+    const sport = TEAM_SHEET_SPORTS.find((s) => s === sportId);
+    return sport && sport !== "football" ? { sport } : null;
+  }, [sportId]);
+  const overview = (
+    <OverviewSplit
+      matches={
+        games.length === 0 && table ? null : (
+          <MatchesByDate matches={games} teams={teams} emptyTitle={emptyTitle} />
+        )
+      }
+      table={table}
+      tableLabel="Standings"
+    />
+  );
 
   return (
     <Tabs defaultValue={opening} className="gap-6">
@@ -116,15 +132,13 @@ export function LeagueView({
           {lead}
           <HighlightsSport.Provider value={highlights}>
           <TeamPicksProvider matches={games}>
-            <OverviewSplit
-              matches={
-                games.length === 0 && table ? null : (
-                  <MatchesByDate matches={games} teams={teams} emptyTitle={emptyTitle} />
-                )
-              }
-              table={table}
-              tableLabel="Standings"
-            />
+            {sheet ? (
+              <TeamSheetProvider source={sheet} label={title}>
+                {overview}
+              </TeamSheetProvider>
+            ) : (
+              overview
+            )}
           </TeamPicksProvider>
           </HighlightsSport.Provider>
         </TabsContent>
@@ -167,7 +181,7 @@ export function LeagueView({
 
 /**
  * A standings row's header: the team's badge and name, a tap on them
- * narrowing the games to its own. The name takes what the figures leave and
+ * opening the team's sheet (or narrowing the games to its own). The name takes what the figures leave and
  * gives way, cut short rather than pushing the table past its card; with
  * `codeWhenNarrow` it is the club's code until the card (an `@container`)
  * has room for the name.

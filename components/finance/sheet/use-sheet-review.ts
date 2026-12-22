@@ -5,6 +5,7 @@ import { useCallback, useState } from "react";
 import { toast } from "sonner";
 
 import { getPlanSheetReviewAction } from "@/app/actions/plan-sheet";
+import { runAction } from "@/lib/actions/run";
 import type { PlanSheetAnswer, PlanSheetCheck, PlanSheetCheckEvent, PlanSheetReview, PlanSheetStage } from "@/types/plan-sheet";
 
 const FAILED = "The spreadsheet could not be checked";
@@ -62,11 +63,10 @@ export function useSheetReview(): {
 } {
   const [review, setReview] = useState<PlanSheetReview | null>(null);
   const openReview = useCallback(async (planId: string): Promise<boolean> => {
-    const result = await getPlanSheetReviewAction(planId);
-    if (!result.success) {
-      toast.error(result.error);
-      return false;
-    }
+    const result = await runAction(getPlanSheetReviewAction(planId), {
+      failure: "Could not load the review",
+    });
+    if (!result.ok) return false;
     if (!result.data) {
       toast.info("Nothing left to review: your plan matches the spreadsheet.");
       return false;

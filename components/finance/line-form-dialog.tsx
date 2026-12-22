@@ -59,9 +59,9 @@ import { Spinner } from "@/components/ui/spinner";
 import { Switch } from "@/components/ui/switch";
 import { Eyebrow, Text } from "@/components/ui/typography";
 import { cn } from "@/lib/utils";
-import type { RecurrenceType } from "@/types/finance";
+import { dateFromDay } from "@/lib/utils/date";
+import type { LineKind, RecurrenceType } from "@/types/finance";
 
-export type LineKind = "recurring" | "one_time";
 export type LineVariant = "income" | "expense";
 
 export type LineFormValues = {
@@ -97,19 +97,6 @@ type LineFormDialogProps = {
 
 /** Same rule as the server's `moneySchema`: non-negative, up to 2 decimals. */
 const MONEY = /^\d+(\.\d{1,2})?$/;
-
-function toISODate(d: Date): string {
-  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(
-    d.getDate()
-  ).padStart(2, "0")}`;
-}
-
-function fromISODate(s: string | null | undefined): Date | undefined {
-  if (!s) return undefined;
-  const [y, m, d] = s.split("-").map((p) => parseInt(p, 10));
-  if (!Number.isFinite(y) || !Number.isFinite(m) || !Number.isFinite(d)) return undefined;
-  return new Date(y, m - 1, d);
-}
 
 export function LineFormDialog({
   open,
@@ -763,7 +750,7 @@ function MonthPicker({
   clearable?: boolean;
 }) {
   const [open, setOpen] = useState(false);
-  const selected = fromISODate(value);
+  const selected = dateFromDay(value);
   // Only rendered after a click opens the dialog, so reading the clock here
   // never runs during the server render.
   const today = new Date();
@@ -881,4 +868,3 @@ function MonthPicker({
   );
 }
 
-export { fromISODate, toISODate };

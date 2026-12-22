@@ -16,7 +16,7 @@ import { PortalPageContainer } from "@/components/portal/page-container"
  * of the investor's four columns, and only those two are drawn.
  *
  * Keep the tab count, the action count and the KPI columns in sync with
- * `components/portal/portfolio-client.tsx`.
+ * `components/portfolio/portfolio-client.tsx`.
  */
 export default function PortfolioLoading() {
   return (

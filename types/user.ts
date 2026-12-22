@@ -21,3 +21,6 @@ export type UserListItem = {
   /** Extras an admin granted this account. */
   enabledFeatures: AppFeature[];
 };
+
+/** A person as a picker lists them. */
+export type UserOption = Pick<UserListItem, "id" | "email" | "fullName">;

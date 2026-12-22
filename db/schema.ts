@@ -1,6 +1,9 @@
 import { pgTable, jsonb, text, uuid, timestamp, pgSchema, real, pgEnum, numeric, index, boolean, integer, date, check, unique, uniqueIndex, type AnyPgColumn } from "drizzle-orm/pg-core";
 import { relations, sql } from "drizzle-orm";
 
+import type { IntegrationRequestStatus } from "@/types/integration-requests";
+import type { PlanChangeLine } from "@/types/plans-assistant";
+
 // Three kinds of account, and the role answers exactly ONE question: may this
 // person create investment methods?
 //   user     — a client. Invests in methods, creates none.
@@ -1625,11 +1628,10 @@ export const userPreferences = pgTable("user_preferences", {
     .notNull()
     .references(() => users.id, { onDelete: "cascade" })
     .unique(),
-  // Decorative module mascot shown after page content (e.g. the miner on
-  // finance pages). Toggleable from /portal/settings.
+  // No longer used by the app: the module mascots were removed. Kept, and
+  // left to their defaults on insert, because production reads them until the
+  // release that removes the mascots is live; a later migration drops both.
   showContextAvatar: boolean("show_context_avatar").notNull().default(true),
-  // Who that mascot is drawn as: a `MascotCharacter` id. Text, not an enum, so
-  // adding a character is a code change and never a migration.
   mascotCharacter: text("mascot_character").notNull().default("explorer"),
   // Net-worth milestones annotated on the projection charts. Global (not
   // per-plan) and editable from /portal/settings. NULL means "never touched
@@ -1701,13 +1703,7 @@ export type PlanSheetProposal = {
   /** Each a `planChangeSchema` input naming the plan by `planId`. */
   changes: unknown[];
   /** One per change, in order: the change in words. */
-  lines: {
-    action: "create" | "add" | "update" | "remove";
-    subject: "plan" | "income" | "expense" | "debt";
-    planName: string;
-    title: string;
-    details: string[];
-  }[];
+  lines: PlanChangeLine[];
 };
 
 // The Google account a user linked so the app can read their spreadsheets.
@@ -1885,7 +1881,7 @@ export const integrationRequests = pgTable(
     name: text("name").notNull(),
     purpose: text("purpose"),
     url: text("url"),
-    status: text("status").$type<"new" | "planned" | "done" | "declined">().default("new").notNull(),
+    status: text("status").$type<IntegrationRequestStatus>().default("new").notNull(),
     createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
     updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow().notNull(),
   },

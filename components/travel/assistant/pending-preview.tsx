@@ -90,12 +90,16 @@ export function PendingMarks({ preview, children }: { preview: TripPreview | nul
   // row with photos and a row without are nowhere near the same height.
   useEffect(() => {
     if (!settling) return;
+    const calm = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
     const boxes: HTMLElement[] = [];
     const leaving = [...document.querySelectorAll<HTMLElement>('[data-pending-row="remove"], [data-pending-leaving]')].flatMap((row) => {
       // The box that holds the row's place in its list, when that is not the
       // row itself: its border and its gap have to close up with it.
       const el = row.closest<HTMLElement>("[data-pending-box]") ?? row;
       if (typeof el.animate !== "function") return [];
+      // Nothing moves under reduced motion: the row only fades, and its room
+      // closes when the saved trip replaces the preview.
+      if (calm) return [el.animate([{ opacity: getComputedStyle(el).opacity }, { opacity: 0 }], { duration: 200, fill: "forwards" })];
       const { height, marginTop, marginBottom, paddingTop, paddingBottom, borderTopWidth, borderBottomWidth, opacity } =
         getComputedStyle(el);
       // A list that spaces its rows with a gap keeps the gap of a row with no

@@ -1,9 +1,7 @@
-import { Suspense } from "react";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 
 import { F1RacePage } from "@/components/entertainment/sports/f1-race-page";
-import { ModuleMascot } from "@/components/portal/module-mascot";
 import { requireModulePage } from "@/lib/services/module-access-service";
 import { listUserFavoriteSportIds } from "@/lib/services/sports-service";
 import { loadF1Race } from "@/lib/sports/detail";
@@ -32,26 +30,21 @@ export default async function F1RaceRoute({ params, searchParams }: Props): Prom
     searchParams,
   ]);
   if (!detail) notFound();
+  // Keyed by tab: a link to another tab of this page opens it.
   return (
-    <>
-      {/* Keyed by tab: a link to another tab of this page opens it. */}
-      <F1RacePage
-        key={tab ?? ""}
-        race={detail.race}
-        season={detail.data.season}
-        drivers={detail.data.drivers}
-        classification={detail.classification}
-        sessions={detail.sessions}
-        current={detail.current}
-        previous={neighbour(detail.data.races, detail.race.round - 1)}
-        next={neighbour(detail.data.races, detail.race.round + 1)}
-        favoriteSportIds={favorites}
-        initialTab={tab}
-      />
-      <Suspense fallback={null}>
-        <ModuleMascot variant="sports" sport="f1" />
-      </Suspense>
-    </>
+    <F1RacePage
+      key={tab ?? ""}
+      race={detail.race}
+      season={detail.data.season}
+      drivers={detail.data.drivers}
+      classification={detail.classification}
+      sessions={detail.sessions}
+      current={detail.current}
+      previous={neighbour(detail.data.races, detail.race.round - 1)}
+      next={neighbour(detail.data.races, detail.race.round + 1)}
+      favoriteSportIds={favorites}
+      initialTab={tab}
+    />
   );
 }
 

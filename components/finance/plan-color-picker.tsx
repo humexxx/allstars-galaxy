@@ -2,7 +2,6 @@
 
 import { useState, useTransition } from "react";
 import { Check } from "lucide-react";
-import { toast } from "sonner";
 
 import {
   Popover,
@@ -12,6 +11,7 @@ import {
 import { Separator } from "@/components/ui/separator";
 import { Text } from "@/components/ui/typography";
 import { setPlanColorAction } from "@/app/actions/finance-plans";
+import { runAction } from "@/lib/actions/run";
 import type { FinancePlan } from "@/types/finance";
 import { cn } from "@/lib/utils";
 import { PLAN_COLORS } from "@/lib/finance/plan-colors";
@@ -51,11 +51,10 @@ export function PlanColorPicker({
   const save = (next: string) => {
     setPending(next);
     startSave(async () => {
-      const result = await setPlanColorAction({ id: plan.id, color: next });
-      if (!result.success) {
-        setPending(null);
-        toast.error(result.error);
-      }
+      const result = await runAction(setPlanColorAction({ id: plan.id, color: next }), {
+        failure: "Could not change the colour",
+      });
+      if (!result.ok) setPending(null);
     });
   };
 

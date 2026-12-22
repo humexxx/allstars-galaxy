@@ -21,6 +21,8 @@ import { Button } from "@/components/ui/button";
 import { Spinner } from "@/components/ui/spinner";
 import { useIsMobile } from "@/hooks/use-mobile";
 import { useAssistantChat } from "@/components/assistant/use-assistant-chat";
+import type { ProposalEntry as Entry } from "@/components/assistant/proposal";
+import { runAction } from "@/lib/actions/run";
 import { uploadTripPhoto, type UploadedPhoto } from "@/lib/travel/photo-upload";
 import type {
   TravelAssistantEvent,
@@ -40,17 +42,13 @@ import {
   type TripHandOver,
 } from "./pending-preview";
 import { PendingReviewBar } from "./pending-review-bar";
-import { ProposalCard, type ProposalState } from "./proposal-card";
+import { ProposalCard, type TravelProposalState } from "./proposal-card";
 
-type ProposalEntry = {
-  kind: "proposal";
-  id: string;
-  proposal: TravelProposal;
-  state: ProposalState;
-  applied?: TravelChangeLine[];
-  undoToken?: string | null;
-  error?: string;
-};
+type ProposalEntry = Entry<
+  TravelProposal,
+  TravelProposalState,
+  { applied?: TravelChangeLine[]; undoToken?: string | null }
+>;
 
 const SUGGESTIONS = [
   "Plan Orlando from Jan 16 to 24: flights SJO → MCO, a hotel near the parks and two days at Universal",
@@ -352,11 +350,8 @@ export function TravelAssistant({ children }: { children?: ReactNode }) {
     devRef.current = {
       emulate: async () => {
         await leaveDrawer();
-        const result = await emulateTravelProposalAction(tripId).catch(() => OFFLINE);
-        if (!result.success) {
-          toast.error(result.error);
-          return;
-        }
+        const result = await runAction(emulateTravelProposalAction(tripId), { failure: OFFLINE.error });
+        if (!result.ok || !result.data) return;
         const proposal = result.data;
         setEntries((all) => [
           ...all.map((e) => (e.kind === "proposal" && e.state === "open" ? { ...e, state: "cancelled" as const } : e)),

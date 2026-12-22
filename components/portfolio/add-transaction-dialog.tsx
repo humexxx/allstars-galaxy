@@ -11,12 +11,7 @@ import {
 import { InvestmentMethodSelector } from "./investment-method-selector";
 import { TransactionForm } from "./transaction-form";
 import type { InvestmentMethod } from "@/types/portfolio";
-
-type User = {
-  id: string;
-  fullName: string | null;
-  email: string | null;
-};
+import type { UserOption } from "@/types/user";
 
 type AddTransactionDialogProps = {
   open: boolean;
@@ -35,7 +30,7 @@ type AddTransactionDialogProps = {
     userId?: string;
   }) => Promise<boolean>;
   isAdmin: boolean;
-  users?: User[];
+  users?: UserOption[];
   adminUserId?: string;
 };
 

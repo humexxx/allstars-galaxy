@@ -3,7 +3,7 @@ import "server-only";
 import { cache } from "react";
 import { and, eq, sql } from "drizzle-orm";
 
-import { db } from "@/db";
+import { db, type DbTx } from "@/db";
 import { tradingBalanceAdjustments, tradingCashMovements, tradingTrades } from "@/db/schema";
 import { balanceAt, buildJournal, legsForResult, toJournalAdjustment, toJournalTrade, tradeLegs } from "@/lib/finance/trading";
 import { isoDay } from "@/lib/finance/schedule";
@@ -33,7 +33,7 @@ export class TradingJournalError extends Error {}
 
 const decimal = (n: number): string => String(n);
 
-export type JournalTx = Parameters<Parameters<typeof db.transaction>[0]>[0];
+export type JournalTx = DbTx;
 
 /**
  * One money-moving write at a time per journal: the balance a withdrawal is

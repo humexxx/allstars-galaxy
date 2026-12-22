@@ -4,12 +4,12 @@ import { db } from "@/db";
 import { transactions, users, investmentMethods, portfolios } from "@/db/schema";
 import { desc, eq, and, type SQL } from "drizzle-orm";
 import { alias } from "drizzle-orm/pg-core";
-import type { AdminTransactionRow } from "@/types";
+import type { AdminTransactionRow, TransactionStatus, TransactionType } from "@/types";
 
 export type TransactionFilter = {
   userId?: string;
-  status?: "pending" | "approved" | "rejected";
-  type?: "buy" | "withdrawal";
+  status?: Exclude<TransactionStatus, "closed">;
+  type?: TransactionType;
 };
 
 export async function getAdminTransactions(filters?: TransactionFilter): Promise<AdminTransactionRow[]> {

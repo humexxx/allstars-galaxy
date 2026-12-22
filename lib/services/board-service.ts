@@ -1,6 +1,6 @@
 import "server-only";
 
-import { db } from "@/db";
+import { db, type DbTx } from "@/db";
 import { Refusal } from "@/lib/errors/refusal";
 import { boardColumns, boardTasks, roadPathCheckIns } from "@/db/schema";
 import { eq, and, asc, count, desc, gt, lt, ne, inArray, isNull, sql } from "drizzle-orm";
@@ -11,8 +11,6 @@ import type {
   CreateBoardTaskData,
   UpdateBoardTaskData,
 } from "@/schemas/board";
-
-type Tx = Parameters<Parameters<typeof db.transaction>[0]>[0];
 
 /**
  * Every board is a list of days. A task sits on one day's board
@@ -163,7 +161,7 @@ async function ensureColumnOwnership(columnId: string, userId: string): Promise<
  * a habit's task records the day as done. Leaving the column undoes both.
  */
 async function settleCompletion(
-  tx: Tx,
+  tx: DbTx,
   task: Pick<BoardTask, "id" | "roadPathId" | "boardDate" | "completedAt">,
   finished: boolean
 ): Promise<void> {
@@ -188,7 +186,7 @@ async function settleCompletion(
  * positional maths assumes no holes and no ties; rows written before the
  * daily board (two cards both at 0) had both.
  */
-async function renumber(tx: Tx, userId: string, columnId: string, day: string): Promise<void> {
+async function renumber(tx: DbTx, userId: string, columnId: string, day: string): Promise<void> {
   await tx.execute(sql`
     UPDATE ${boardTasks} SET "order" = ranked.position
     FROM (

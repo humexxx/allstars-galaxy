@@ -17,17 +17,12 @@ import {
   PopoverContent,
   PopoverTrigger,
 } from "@/components/ui/popover";
-
-type User = {
-  id: string;
-  fullName: string | null;
-  email: string | null;
-};
+import type { UserOption } from "@/types/user";
 
 type UserSelectorProps = {
   /** Set on the trigger so a `<label htmlFor>` names it. */
   id?: string;
-  users: User[];
+  users: UserOption[];
   value: string;
   onValueChange: (value: string) => void;
   placeholder?: string;

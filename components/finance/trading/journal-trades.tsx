@@ -2,13 +2,13 @@
 
 import { useState, useTransition } from "react";
 import { ArrowDownLeft, ArrowUpRight, MoreHorizontal, Pencil, Scale, Trash2, X } from "lucide-react";
-import { toast } from "sonner";
 
 import {
   deleteBalanceAdjustmentAction,
   deleteCashMovementAction,
   deleteTradeAction,
 } from "@/app/actions/trading-journal";
+import { runAction } from "@/lib/actions/run";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
@@ -81,9 +81,10 @@ export function JournalTradesTable({
 
   const remove = (trade: JournalTrade): void =>
     startTransition(async () => {
-      const result = await deleteTradeAction(trade.id);
-      if (result.success) toast.success(`${trade.symbol} deleted`);
-      else toast.error(result.error);
+      await runAction(deleteTradeAction(trade.id), {
+        success: `${trade.symbol} deleted`,
+        failure: `Could not delete ${trade.symbol}`,
+      });
     });
 
   return (
@@ -225,15 +226,17 @@ export function JournalCashCard({
   const [, startTransition] = useTransition();
   const removeCash = (c: JournalCashMovement): void =>
     startTransition(async () => {
-      const result = await deleteCashMovementAction(c.id);
-      if (result.success) toast.success(c.kind === "deposit" ? "Deposit deleted" : "Withdrawal deleted");
-      else toast.error(result.error);
+      await runAction(deleteCashMovementAction(c.id), {
+        success: c.kind === "deposit" ? "Deposit deleted" : "Withdrawal deleted",
+        failure: c.kind === "deposit" ? "Could not delete the deposit" : "Could not delete the withdrawal",
+      });
     });
   const removeAdjustment = (a: JournalAdjustment): void =>
     startTransition(async () => {
-      const result = await deleteBalanceAdjustmentAction(a.id);
-      if (result.success) toast.success("Adjustment deleted");
-      else toast.error(result.error);
+      await runAction(deleteBalanceAdjustmentAction(a.id), {
+        success: "Adjustment deleted",
+        failure: "Could not delete the adjustment",
+      });
     });
 
   const movements: Movement[] = [

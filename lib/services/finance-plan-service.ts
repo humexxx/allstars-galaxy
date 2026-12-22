@@ -2,7 +2,7 @@ import "server-only";
 
 import { cache } from "react";
 
-import { db } from "@/db";
+import { db, type DbTx } from "@/db";
 import {
   financePlans,
   financePlanConfirmations,
@@ -236,15 +236,13 @@ export async function createPlan(
  */
 export type PlanRestatement = OpeningRestatement & { syncConfirmationId: string | null };
 
-type Tx = Parameters<Parameters<typeof db.transaction>[0]>[0];
-
 /**
  * Writes a restatement's debt balances, re-dates the plan and syncs a
  * same-day confirmation. `extraDebts` are debts created in the same
  * transaction (not yet in `debtBalances`).
  */
 async function writeRestatement(
-  tx: Tx,
+  tx: DbTx,
   planId: string,
   r: PlanRestatement,
   extraDebts: { id: string; balance: string }[] = []
@@ -323,7 +321,7 @@ export async function updatePlan(
     // The base plan must exist and belong to the same user.
     await ensureOwnership(data.basedOnPlanId, userId);
   }
-  const run = async (exec: typeof db | Tx): Promise<FinancePlan | undefined> => {
+  const run = async (exec: typeof db | DbTx): Promise<FinancePlan | undefined> => {
     const [plan] = await exec
       .update(financePlans)
       .set({
@@ -880,7 +878,7 @@ export async function addDebt(
 }
 
 function insertDebt(
-  exec: typeof db | Tx,
+  exec: typeof db | DbTx,
   planId: string,
   data: PlanDebtData
 ): Promise<FinancePlanDebt[]> {
@@ -913,7 +911,7 @@ export async function updateDebt(
   restatement?: PlanRestatement | null
 ): Promise<FinancePlanDebt> {
   await ensureOwnership(planId, userId);
-  const run = async (exec: typeof db | Tx): Promise<FinancePlanDebt | undefined> => {
+  const run = async (exec: typeof db | DbTx): Promise<FinancePlanDebt | undefined> => {
     const [row] = await exec
       .update(financePlanDebts)
       .set({
@@ -980,7 +978,7 @@ export async function deleteDebt(
  * one at another plan's line.
  */
 async function isLineOfPlan(
-  exec: typeof db | Tx,
+  exec: typeof db | DbTx,
   side: LineOverrideData["parentSide"],
   lineId: string,
   planId: string

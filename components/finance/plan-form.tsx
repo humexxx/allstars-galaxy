@@ -49,6 +49,7 @@ import {
 import { Mono, Text } from "@/components/ui/typography";
 
 import { createPlanAction, updatePlanAction } from "@/app/actions/finance-plans";
+import { runAction } from "@/lib/actions/run";
 import { cn } from "@/lib/utils";
 import { formatRoi } from "@/components/portfolio/figures";
 import { PLAN_COLORS } from "@/lib/finance/plan-colors";
@@ -244,23 +245,23 @@ export function PlanForm({
     // sends restates the opening balances as of today, and one left alone
     // must keep rolling forward rather than be re-stated as what it showed.
     const { initialSavings, initialInvestments, ...rest } = payload;
-    const result = plan
-      ? await updatePlanAction({
-          id: plan.id,
-          ...rest,
-          ...(initialSavings !== shownSavings ? { initialSavings } : {}),
-          ...(initialInvestments !== shownInvestments ? { initialInvestments } : {}),
-        })
-      : await createPlanAction(payload);
-
-    if (result.success) {
-      toast.success(plan ? "Plan saved" : "Plan created");
-      // The action revalidated the plans segment; the push alone lands on
-      // fresh data.
-      router.push(`/portal/finance/plans/${result.data.id}`);
-    } else {
-      toast.error(result.error);
-    }
+    const result = await runAction(
+      plan
+        ? updatePlanAction({
+            id: plan.id,
+            ...rest,
+            ...(initialSavings !== shownSavings ? { initialSavings } : {}),
+            ...(initialInvestments !== shownInvestments ? { initialInvestments } : {}),
+          })
+        : createPlanAction(payload),
+      {
+        success: plan ? "Plan saved" : "Plan created",
+        failure: plan ? "Could not save the plan" : "Could not create the plan",
+      }
+    );
+    // The action revalidated the plans segment; the push alone lands on
+    // fresh data.
+    if (result.ok && result.data) router.push(`/portal/finance/plans/${result.data.id}`);
   };
 
   /** Wires one registered field to its error the way screen readers expect. */

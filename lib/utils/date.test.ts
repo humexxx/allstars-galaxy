@@ -14,6 +14,10 @@ import {
   formatShortDay,
   formatWeekdayDay,
   toDay,
+  localDayOf,
+  dateFromDay,
+  utcDayToLocal,
+  localDayToUtc,
 } from "./date";
 import { formatCurrencyCompact } from "./format";
 
@@ -184,5 +188,45 @@ describe("formatProjectionMonth", () => {
   it("marks the year so a month never reads as a day", () => {
     expect(formatProjectionMonth(new Date(Date.UTC(2026, 10, 1)))).toBe("Nov ’26");
     expect(formatProjectionMonth(new Date(Date.UTC(2027, 0, 1)))).toBe("Jan ’27");
+  });
+});
+
+describe("localDayOf", () => {
+  it("prints the local calendar day, zero-padded", () => {
+    expect(localDayOf(new Date(2026, 2, 8, 23, 59))).toBe("2026-03-08");
+    expect(localDayOf(new Date(2027, 0, 1))).toBe("2027-01-01");
+  });
+});
+
+describe("dateFromDay", () => {
+  it("reads a calendar day as local midnight by default", () => {
+    const d = dateFromDay("2026-03-08");
+    expect(d && [d.getFullYear(), d.getMonth(), d.getDate(), d.getHours()]).toEqual([2026, 2, 8, 0]);
+  });
+
+  it("reads it at local noon when asked", () => {
+    expect(dateFromDay("2026-03-08", { at: "noon" })?.getHours()).toBe(12);
+  });
+
+  it("is null for anything that is not a calendar day", () => {
+    expect(dateFromDay(null)).toBeNull();
+    expect(dateFromDay(undefined)).toBeNull();
+    expect(dateFromDay("")).toBeNull();
+    expect(dateFromDay("2026-03")).toBeNull();
+    expect(dateFromDay("2026-03-08T00:00:00Z")).toBeNull();
+  });
+
+  it("round-trips with localDayOf", () => {
+    const d = dateFromDay("2026-11-01");
+    expect(d && localDayOf(d)).toBe("2026-11-01");
+  });
+});
+
+describe("utcDayToLocal / localDayToUtc", () => {
+  it("keeps the calendar day across the two encodings", () => {
+    const utc = new Date(Date.UTC(2026, 9, 31));
+    const local = utcDayToLocal(utc);
+    expect([local.getFullYear(), local.getMonth(), local.getDate()]).toEqual([2026, 9, 31]);
+    expect(localDayToUtc(local).toISOString()).toBe("2026-10-31T00:00:00.000Z");
   });
 });

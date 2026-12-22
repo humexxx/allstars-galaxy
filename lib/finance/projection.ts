@@ -42,6 +42,7 @@ import type {
   StrategyOutcome,
   TodayState,
 } from "@/types/finance";
+import { DEBT_STRATEGIES } from "@/types/finance";
 
 import {
   type Period,
@@ -147,8 +148,8 @@ function orderDebtsByStrategy(debts: DebtState[], strategy: DebtStrategy): DebtS
 }
 
 function strategyOf(plan: FinancePlan): DebtStrategy {
-  const raw = plan.debtStrategy as string;
-  return raw === "avalanche" || raw === "snowball" || raw === "none" ? raw : "avalanche";
+  const raw: string = plan.debtStrategy;
+  return (DEBT_STRATEGIES as readonly string[]).includes(raw) ? (raw as DebtStrategy) : "avalanche";
 }
 
 /** UTC midnight of the 1st of the plan's start month — the plan's start date. */

@@ -28,7 +28,6 @@ import {
   InputGroupButton,
   InputGroupInput,
 } from "@/components/ui/input-group";
-import { Spinner } from "@/components/ui/spinner";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { InvestmentMethodsView } from "@/components/portfolio/investment-methods-view";
 import type { Holding } from "@/components/portfolio/holdings";
@@ -63,16 +62,7 @@ import { InvestorSummaryTable } from "@/components/portfolio/investor-summary-ta
 import { MarginChartSkeleton, PerformanceChartSkeleton } from "@/components/portfolio/chart-skeletons";
 import { PriceFreshness } from "@/components/portfolio/price-freshness";
 import type { CashFlowPoint } from "@/components/portfolio/performance-series";
-import {
-  AlertDialog,
-  AlertDialogAction,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-} from "@/components/ui/alert-dialog";
+import { ConfirmAction } from "@/components/ui/confirm-action";
 import { useRegisterDevTool } from "@/components/dev-tools/dev-tools-context";
 
 import { createTransactionAction } from "@/app/actions/transactions";
@@ -80,6 +70,7 @@ import { deleteManualSnapshotsAction } from "@/app/actions/portfolio-snapshots";
 import { repriceContributionsAction } from "@/app/actions/allocations";
 import type { MarginPoint } from "@/lib/finance/margin-history";
 import type { ChartDataPoint } from "@/types/chart";
+import type { UserOption } from "@/types/user";
 import type {
   InvestorBreakdown as InvestorBreakdownRow,
   MarginHistoryInput,
@@ -96,12 +87,6 @@ import type {
 } from "@/types/portfolio";
 import { ThumbBar } from "@/components/portal/thumb-bar";
 import { deferred, useWarm } from "@/components/ui/deferred";
-
-type User = {
-  id: string;
-  fullName: string | null;
-  email: string | null;
-};
 
 type PortfolioData = {
   portfolio: Pick<Portfolio, "id" | "name"> | null;
@@ -120,7 +105,7 @@ type PortfolioData = {
   nextInterest: NextInterest | null;
   methods: InvestmentMethod[];
   isAdmin: boolean;
-  users?: User[];
+  users?: UserOption[];
   /** Methods this user owns + who holds money in them. Empty for everyone
    *  who doesn't run any. Never folded into the portfolio totals. */
   methodInvestors: MethodInvestors[];
@@ -753,38 +738,17 @@ export default function PortfolioClientPage({ data }: { data: PortfolioData }) {
       )}
 
       {data.isAdmin && (
-        <AlertDialog
+        <ConfirmAction
           open={isClearDialogOpen}
           onOpenChange={(open) => !isClearing && setIsClearDialogOpen(open)}
-        >
-          <AlertDialogContent>
-            <AlertDialogHeader>
-              <AlertDialogTitle>Clear manual snapshots</AlertDialogTitle>
-              <AlertDialogDescription>
-                This permanently deletes every manual snapshot from every
-                portfolio, not only yours. Snapshots created by the system, by
-                transaction approvals or marked admin enforce stay intact.
-              </AlertDialogDescription>
-            </AlertDialogHeader>
-            <AlertDialogFooter>
-              <AlertDialogCancel disabled={isClearing}>Cancel</AlertDialogCancel>
-              {/* preventDefault keeps the dialog open until the delete settles:
-                  Radix closes on click, which hid the pending label and let a
-                  failure arrive with no dialog to show it in. */}
-              <AlertDialogAction
-                variant="destructive"
-                onClick={(e) => {
-                  e.preventDefault();
-                  void handleClearSnapshots();
-                }}
-                disabled={isClearing}
-              >
-                {isClearing && <Spinner />}
-                {isClearing ? "Clearing…" : "Clear all manual snapshots"}
-              </AlertDialogAction>
-            </AlertDialogFooter>
-          </AlertDialogContent>
-        </AlertDialog>
+          title="Clear manual snapshots"
+          description="This permanently deletes every manual snapshot from every portfolio, not only yours. Snapshots created by the system, by transaction approvals or marked admin enforce stay intact."
+          confirmLabel="Clear all manual snapshots"
+          cancelLabel="Cancel"
+          pending={isClearing}
+          pendingLabel="Clearing…"
+          onConfirm={handleClearSnapshots}
+        />
       )}
     </>
   );

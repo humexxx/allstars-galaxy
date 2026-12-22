@@ -1,6 +1,9 @@
 import { pgTable, jsonb, text, uuid, timestamp, pgSchema, real, pgEnum, numeric, index, boolean, integer, date, check, unique, uniqueIndex, type AnyPgColumn } from "drizzle-orm/pg-core";
 import { relations, sql } from "drizzle-orm";
 
+import type { IntegrationRequestStatus } from "@/types/integration-requests";
+import type { PlanChangeLine } from "@/types/plans-assistant";
+
 // Three kinds of account, and the role answers exactly ONE question: may this
 // person create investment methods?
 //   user     — a client. Invests in methods, creates none.
@@ -1700,13 +1703,7 @@ export type PlanSheetProposal = {
   /** Each a `planChangeSchema` input naming the plan by `planId`. */
   changes: unknown[];
   /** One per change, in order: the change in words. */
-  lines: {
-    action: "create" | "add" | "update" | "remove";
-    subject: "plan" | "income" | "expense" | "debt";
-    planName: string;
-    title: string;
-    details: string[];
-  }[];
+  lines: PlanChangeLine[];
 };
 
 // The Google account a user linked so the app can read their spreadsheets.
@@ -1884,7 +1881,7 @@ export const integrationRequests = pgTable(
     name: text("name").notNull(),
     purpose: text("purpose"),
     url: text("url"),
-    status: text("status").$type<"new" | "planned" | "done" | "declined">().default("new").notNull(),
+    status: text("status").$type<IntegrationRequestStatus>().default("new").notNull(),
     createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
     updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow().notNull(),
   },

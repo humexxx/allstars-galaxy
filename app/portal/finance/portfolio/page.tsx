@@ -24,7 +24,7 @@ import type { PortfolioStats, PortfolioTransaction } from "@/types/portfolio";
 import { getRequestTodayIso } from "@/lib/utils/request-today";
 import { holdingsOf } from "@/components/portfolio/holdings";
 import { nextInterest } from "@/components/portfolio/next-interest";
-import PortfolioClientPage from "@/components/portal/portfolio-client";
+import PortfolioClientPage from "@/components/portfolio/portfolio-client";
 import { performanceSeries, recentGain } from "@/components/portfolio/performance-series";
 import { PortalPageContainer } from "@/components/portal/page-container";
 

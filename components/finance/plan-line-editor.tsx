@@ -277,7 +277,7 @@ function GroupRows({
         <TableCell className="hidden sm:table-cell">
           <KindBadge line={group.headline} />
         </TableCell>
-        <TableCell className="text-right font-mono tabular-nums">
+        <TableCell className="text-right tabular-nums">
           {formatCurrency(Number(group.headline.monthlyAmount))}
         </TableCell>
         <TableCell className="hidden text-xs text-muted-foreground sm:table-cell">
@@ -393,7 +393,7 @@ function LineRow({
       <TableCell className="hidden sm:table-cell">
         <KindBadge line={line} />
       </TableCell>
-      <TableCell className="text-right font-mono tabular-nums">
+      <TableCell className="text-right tabular-nums">
         {formatCurrency(Number(line.monthlyAmount))}
       </TableCell>
       <TableCell className="hidden text-xs text-muted-foreground sm:table-cell">

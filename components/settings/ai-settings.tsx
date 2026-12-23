@@ -151,9 +151,9 @@ export function AiSettingsPane({
               <PopoverTrigger asChild>
                 <Button
                   type="button"
-                  variant="outline"
+                  variant="field"
                   aria-label="Model and effort the assistants use"
-                  className="w-56 justify-between font-normal"
+                  className="w-56 justify-between"
                 >
                   <span className="truncate">
                     {aiModel(model).label}

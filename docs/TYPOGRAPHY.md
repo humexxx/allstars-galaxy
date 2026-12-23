@@ -21,8 +21,10 @@ When writing or modifying UI:
 2. **Use the primitives in [`@/components/ui/typography`](../components/ui/typography.tsx)**
    (`Heading`, `Text`, `Eyebrow`, `Code`, `Mono`) instead of writing raw
    `text-* font-* tracking-*` chains. They encode the scale below.
-3. **For numbers, IDs, hashes, timestamps, code → `font-mono tabular-nums`**
-   (or the `<Mono>` / `<Code>` components). Mixing proportional digits in
+3. **For numbers, dates and times → `tabular-nums`** (or `<Mono>`, which is
+   that): the UI face with digits of one width, as Google's own products set
+   figures. The mono face is for code only: `<Code>`, `Kbd`, a URL or an id to
+   be copied. Mixing proportional digits in
    columns of numbers misaligns them.
 4. **Never set a font family.** No `font-serif`, no inline `style={{ fontFamily }}`,
    no custom `@font-face`. The two families above are the only allowed families.
@@ -36,7 +38,7 @@ When writing or modifying UI:
 | Family       | CSS variable           | Tailwind utility | When to use                                  |
 | ------------ | ---------------------- | ---------------- | -------------------------------------------- |
 | Geist Sans   | `--font-geist-sans`    | `font-sans`      | Everything by default — headings, UI, body   |
-| Geist Mono   | `--font-geist-mono`    | `font-mono`      | Code, IDs, hashes, deployment URLs, numerics |
+| Geist Mono   | `--font-geist-mono`    | `font-mono`      | Code, IDs, hashes, URLs to copy, keyboard hints |
 
 Both are loaded via the `geist` package in [`app/layout.tsx`](../app/layout.tsx)
 and exposed through the Tailwind `@theme` block in
@@ -66,10 +68,10 @@ feel oversized. **Tailwind class** is the exact string in `headingVariants`.
 
 | Level     | Size (mobile → desktop) | Tailwind class                                  | Weight | Default tag | Use it for                          |
 | --------- | ----------------------- | ----------------------------------------------- | ------ | ----------- | ----------------------------------- |
-| `display` | 36 → 48 → 60 px         | `text-4xl sm:text-5xl lg:text-6xl`              | 700    | `h1`        | Landing hero only                   |
-| `hero`    | 24 → 36 px              | `text-2xl font-bold sm:text-4xl`                | 700    | `h1`        | Detail-page titles that are long names (a trip, an article) |
-| `title`   | 20 → 24 px              | `text-xl sm:text-2xl`                           | 600    | `h1`        | **Every portal page title**: `PageHeader` (both sizes), a sport's name, the dashboard greeting, the auth forms |
-| `h1`      | 30 → 36 px              | `text-3xl sm:text-4xl`                          | 700    | `h1`        | Marketing pages only (the landing) |
+| `display` | 36 → 48 → 60 px         | `text-4xl sm:text-5xl lg:text-6xl`              | 500    | `h1`        | Landing hero only                   |
+| `hero`    | 24 → 36 px              | `text-2xl font-medium sm:text-4xl`              | 500    | `h1`        | Detail-page titles that are long names (a trip, an article) |
+| `title`   | 20 → 30 px              | `text-xl sm:text-3xl`                           | 400    | `h1`        | **Every portal page title**: `PageHeader` (both sizes), a sport's name, the dashboard greeting, the auth forms |
+| `h1`      | 30 → 36 px              | `text-3xl sm:text-4xl`                          | 500    | `h1`        | Marketing pages only (the landing) |
 | `h2`      | 24 → 30 px              | `text-2xl sm:text-3xl`                          | 500    | `h2`        | Major section headings              |
 | `h3`      | 20 → 24 px              | `text-xl sm:text-2xl`                           | 500    | `h3`        | Subsection headings, plan titles    |
 | `h4`      | 18 → 20 px              | `text-lg sm:text-xl`                            | 500    | `h4`        | Card titles                         |
@@ -77,7 +79,7 @@ feel oversized. **Tailwind class** is the exact string in `headingVariants`.
 | `h6`      | 14 → 16 px              | `text-sm sm:text-base`                          | 500    | `h6`        | List-item headings, table captions  |
 
 **The portal's hierarchy, top to bottom** (measured across every page,
-2026-12-02): the page title is `title` (24px semibold) — one style, never a
+2026-12-02): the page title is `title` (30px regular, 20px on a phone) — one style, never a
 bigger or lighter one; a card or section title is 18px medium (`CardTitle`,
 `h5`); a title inside a card (a featured race, a tournament, a lead story, an
 empty state) is at most 20px medium (`h4`), so nothing in a page outranks its
@@ -85,8 +87,9 @@ title; a sub-heading is 16px medium (`h6`); a label is `Eyebrow` (12px medium,
 muted, sentence case — table headers included); body is 14px. `h1`–`h3` are the
 landing's sizes and are not used inside the portal.
 
-Weights: the portal's page title is `font-semibold`, every level under it
-`font-medium`; `font-bold` is the landing's (`display`, `hero`, `h1`).
+Weights: rank comes from size. The page title, a dialog's and a sheet's are
+regular, every other level `font-medium`, and no heading is bold. `font-semibold`
+is for a figure that leads its card.
 
 All levels carry `tracking-tight`. When you need a number/stat to read like a
 heading (KPI hero values), don't use `<Heading>` — apply the same mobile-first
@@ -182,11 +185,10 @@ less.
 | Component | Renders | Use it for                                                   |
 | --------- | ------- | ------------------------------------------------------------ |
 | `<Code>`  | `<code>` with subtle background | Inline code, env-var names, short identifiers |
-| `<Mono>`  | `<span>` with `font-mono tabular-nums`, no background | Numbers in tables, hashes, durations, timestamps, deploy URLs |
+| `<Mono>`  | `<span>` with `tabular-nums` in the UI face, no background | Figures: money, counts, dates, times, durations |
 
 ```tsx
 <Code>DATABASE_URL</Code>
-<Mono>5c6ae72</Mono>
 <Mono>$1,234.56</Mono>
 ```
 

@@ -118,7 +118,7 @@ function PnlFields({
               onChange={(e) => typeAmount(e.target.value)}
               placeholder="0.00"
               autoFocus={autoFocus}
-              className={cn("font-mono tabular-nums", tone)}
+              className={cn("tabular-nums", tone)}
             />
             <InputGroupAddon align="inline-end">
               {/* A phone's decimal keypad has no minus key. */}
@@ -144,7 +144,7 @@ function PnlFields({
               onBlur={() => setDraft(null)}
               placeholder="0"
               disabled={base <= 0}
-              className={cn("font-mono tabular-nums", tone)}
+              className={cn("tabular-nums", tone)}
             />
             <InputGroupAddon align="inline-end">
               <InputGroupText>%</InputGroupText>
@@ -619,7 +619,7 @@ export function AdjustBalanceDialog({
                   placeholder={balance.toFixed(2)}
                   aria-describedby="adjust-difference"
                   autoFocus
-                  className="font-mono tabular-nums"
+                  className="tabular-nums"
                 />
               </InputGroup>
               <Text
@@ -629,8 +629,8 @@ export function AdjustBalanceDialog({
                 aria-live="polite"
                 className={cn(
                   "text-2xs",
-                  sign > 0 && "font-mono text-success",
-                  sign < 0 && "font-mono text-destructive"
+                  sign > 0 && "tabular-nums text-success",
+                  sign < 0 && "tabular-nums text-destructive"
                 )}
               >
                 {difference == null

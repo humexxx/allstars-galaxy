@@ -236,7 +236,7 @@ export function MarginChart({
             onValueChange={(v) => v && setRange(v as RangeValue)}
           >
             {RANGES.map(([value, label]) => (
-              <ToggleGroupItem key={value} value={value} className="font-mono tabular-nums max-sm:px-3">
+              <ToggleGroupItem key={value} value={value} className="tabular-nums max-sm:px-3">
                 {label}
               </ToggleGroupItem>
             ))}
@@ -248,7 +248,7 @@ export function MarginChart({
                 <SlidersHorizontal />
                 Filters
                 {filtered && (
-                  <Badge variant="secondary" className="font-mono tabular-nums">
+                  <Badge variant="secondary" className="tabular-nums">
                     {filterCount}
                   </Badge>
                 )}

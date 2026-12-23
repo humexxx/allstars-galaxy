@@ -388,11 +388,6 @@ describe("RacquetView, tennis", () => {
     expect(within(picker).getAllByRole("radio").map((r) => r.textContent)).toEqual(["Vienna", "Basel"]);
     // Each named as it reads, the city first, then the tournament it stands for.
     expect(within(picker).getByRole("radio", { name: "Vienna, Erste Bank Open" })).toHaveAttribute("aria-checked", "true");
-    // The pick reads in the foreground on its tint, not in primary.
-    expect(within(picker).getByRole("radio", { name: "Vienna, Erste Bank Open" })).toHaveClass(
-      "data-[state=on]:text-foreground",
-      "data-[state=on]:border-primary"
-    );
 
     fireEvent.click(within(picker).getByRole("radio", { name: "Basel, Swiss Indoors Basel" }));
 

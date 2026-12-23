@@ -252,7 +252,7 @@ export function JournalCalendarGrid({
                     <span className="flex w-full items-center justify-center gap-1 @xl:justify-between">
                       <span
                         className={cn(
-                          "font-mono text-2xs",
+                          "tabular-nums text-2xs",
                           day === today &&
                             "inline-flex h-5 min-w-5 items-center justify-center rounded-full bg-primary-fill px-1 font-semibold text-primary-foreground"
                         )}

@@ -1,6 +1,7 @@
 "use client";
 
 import { Fragment, useEffect, useRef } from "react";
+import { Check } from "lucide-react";
 
 import { cn } from "@/lib/utils";
 
@@ -59,12 +60,13 @@ export function CompetitionRail<T extends string>({
                   title={group.label ? `${group.label}: ${item.name}` : undefined}
                   onClick={() => !current && onPick(item.id)}
                   className={cn(
-                    "h-8 shrink-0 cursor-pointer rounded-full px-3 text-sm whitespace-nowrap ring-1 transition-colors ring-inset focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-hidden pointer-coarse:h-9",
+                    "inline-flex h-8 shrink-0 cursor-pointer items-center gap-1.5 rounded-md px-3 text-sm whitespace-nowrap ring-1 transition-colors state-layer ring-inset focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-hidden pointer-coarse:h-9",
                     current
-                      ? "bg-primary/10 font-medium text-primary ring-primary/30"
-                      : "bg-card text-muted-foreground ring-foreground/10 hover:bg-muted hover:text-foreground"
+                      ? "bg-primary-container font-medium text-primary-container-foreground ring-transparent"
+                      : "text-muted-foreground ring-outline/60"
                   )}
                 >
+                  {current && <Check aria-hidden className="-ml-1 size-4" />}
                   {item.name}
                 </button>
               );

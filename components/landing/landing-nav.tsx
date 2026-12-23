@@ -38,7 +38,7 @@ export function LandingNav({ signupsOpen }: { signupsOpen: boolean }) {
     : { href: "/login", label: "Log in" };
 
   return (
-    <header className="sticky top-0 z-50 border-b bg-background/70 backdrop-blur-xl">
+    <header className="sticky top-0 z-50 border-b bg-background">
       <div className="mx-auto flex h-14 max-w-7xl items-center justify-between px-6">
         <div className="flex items-center gap-8">
           <Link
@@ -72,7 +72,7 @@ export function LandingNav({ signupsOpen }: { signupsOpen: boolean }) {
           )}
           <Link
             href={primary.href}
-            className="inline-flex h-8 items-center justify-center rounded-full bg-foreground px-4 text-sm font-medium text-background transition hover:bg-foreground/90"
+            className="inline-flex h-10 items-center justify-center rounded-full bg-primary-fill px-5 text-sm font-medium text-primary-foreground transition state-layer"
           >
             {primary.label}
             <ArrowRight className="ml-1 size-3" />
@@ -118,7 +118,7 @@ export function LandingNav({ signupsOpen }: { signupsOpen: boolean }) {
               )}
               <Link
                 href={primary.href}
-                className="flex-1 rounded-full bg-foreground px-4 py-2 text-center text-sm font-medium text-background"
+                className="flex-1 rounded-full bg-primary-fill px-4 py-2.5 text-center text-sm font-medium text-primary-foreground"
               >
                 {primary.label}
               </Link>

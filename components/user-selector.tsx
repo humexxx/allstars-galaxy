@@ -53,7 +53,7 @@ export function UserSelector({
         <Button
           id={id}
           type="button"
-          variant="outline"
+          variant="field"
           role="combobox"
           aria-expanded={open}
           aria-haspopup="listbox"

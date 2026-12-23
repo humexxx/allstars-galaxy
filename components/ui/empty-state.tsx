@@ -11,7 +11,7 @@ type EmptyStateProps = {
   action?: ReactNode;
   className?: string;
   /**
-   * `inline` — a dashed placeholder inside a card or list: "nothing here yet".
+   * `inline` — a quiet placeholder inside a card or list: "nothing here yet".
    * `card` — a whole-page empty state (first run, not found), centred in the
    * content area on its own card.
    */
@@ -46,8 +46,8 @@ export function EmptyState({
       >
         <Card className="w-full max-w-md items-center gap-6 px-6 py-8 text-center">
           {Icon && (
-            <div className="rounded-full bg-primary/10 p-5">
-              <Icon aria-hidden className="size-10 text-primary" />
+            <div className="rounded-full bg-primary-container p-5 text-primary-container-foreground">
+              <Icon aria-hidden className="size-10" />
             </div>
           )}
           <div className="flex flex-col gap-2">
@@ -70,11 +70,15 @@ export function EmptyState({
     <div
       data-slot="empty-state"
       className={cn(
-        "flex flex-col items-center justify-center gap-3 rounded-lg border border-dashed p-8 text-center",
+        "flex flex-col items-center justify-center gap-3 rounded-xl bg-muted/50 p-8 text-center",
         className
       )}
     >
-      {Icon && <Icon aria-hidden className="size-8 text-muted-foreground" />}
+      {Icon && (
+        <span className="grid size-14 place-items-center rounded-full bg-primary-container text-primary-container-foreground">
+          <Icon aria-hidden className="size-6" />
+        </span>
+      )}
       <div className="flex flex-col gap-1">
         <Text weight="medium">{title}</Text>
         {description && (

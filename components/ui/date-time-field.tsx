@@ -74,7 +74,7 @@ function TimeFields({
         e.preventDefault();
         step(part, e.key === "ArrowUp" ? 1 : -1);
       }}
-      className="w-11 px-0 text-center font-mono tabular-nums"
+      className="w-11 px-0 text-center tabular-nums"
     />
   );
 
@@ -83,7 +83,7 @@ function TimeFields({
       <legend className="sr-only">Time</legend>
       <div className="flex items-center gap-1">
         {field("hour", "Hour")}
-        <span aria-hidden className="font-mono text-muted-foreground">
+        <span aria-hidden className="tabular-nums text-muted-foreground">
           :
         </span>
         {field("minute", "Minute")}
@@ -166,7 +166,7 @@ export function DateTimeField({
         <Button
           id={id}
           type="button"
-          variant={clearable ? "ghost" : "outline"}
+          variant={clearable ? "ghost" : "field"}
           disabled={disabled}
           aria-invalid={ariaInvalid}
           aria-describedby={ariaDescribedBy}
@@ -174,7 +174,7 @@ export function DateTimeField({
           aria-labelledby={ariaLabelledBy}
           className={cn(
             "min-w-0 flex-1 justify-start text-left font-normal",
-            clearable && "shadow-none hover:bg-transparent",
+            clearable && "rounded-md px-3 hover:bg-none active:bg-none",
             !selected && "text-muted-foreground"
           )}
         >

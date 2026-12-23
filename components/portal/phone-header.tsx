@@ -56,7 +56,7 @@ export function PhoneHeader({
         </Button>
       )}
       {back ? (
-        <Title aria-hidden={decorative || undefined} className="min-w-0 flex-1 truncate text-base font-semibold">
+        <Title aria-hidden={decorative || undefined} className="min-w-0 flex-1 truncate text-lg font-normal">
           {title}
         </Title>
       ) : (

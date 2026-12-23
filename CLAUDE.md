@@ -120,8 +120,8 @@ migrations/          Auto-generated SQL migrations
 ### Typography
 **Read [`docs/TYPOGRAPHY.md`](docs/TYPOGRAPHY.md) and
 [`docs/SPACING.md`](docs/SPACING.md) before writing or modifying any UI.** The
-app uses **Geist Sans** (UI/body) and **Geist Mono** (code, numerics,
-identifiers). Prefer the primitives in `@/components/ui/typography` (`Heading`,
+app uses **Geist Sans** (UI, body and figures, with `tabular-nums`) and
+**Geist Mono** (code and identifiers only). Prefer the primitives in `@/components/ui/typography` (`Heading`,
 `Text`, `Eyebrow`, `Code`, `Mono`) over raw `text-* font-* tracking-*` chains.
 Never introduce another font family. The smallest sanctioned size is `text-2xs`
 (10px); never use arbitrary `text-[Npx]`. For spacing, reuse the Tailwind scale —

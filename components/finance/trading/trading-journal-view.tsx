@@ -213,7 +213,7 @@ export function TradingJournalView({
                   </Mono>
                   <Badge
                     variant={moneySign(monthPnl) > 0 ? "success" : moneySign(monthPnl) < 0 ? "destructive" : "secondary"}
-                    className="font-mono"
+                    className="tabular-nums"
                   >
                     {formatSignedCurrency(monthPnl)} · this month
                   </Badge>

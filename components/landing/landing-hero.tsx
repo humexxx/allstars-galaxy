@@ -57,7 +57,7 @@ export function LandingHero({ signupsOpen }: { signupsOpen: boolean }): React.Re
         <div className="mx-auto mt-10 flex max-w-xs flex-col gap-3 sm:max-w-none sm:flex-row sm:items-center sm:justify-center">
           <Link
             href={signupsOpen ? "/signup" : "/login"}
-            className="inline-flex h-12 items-center justify-center rounded-full bg-primary-fill px-7 text-sm font-semibold text-primary-foreground transition hover:bg-primary-fill/90"
+            className="inline-flex h-12 items-center justify-center rounded-full bg-primary-fill px-7 text-sm font-medium text-primary-foreground transition hover:bg-primary-fill/90"
           >
             {signupsOpen ? "Get started" : "Log in"}
             <ArrowRight className="ml-1 size-4" />
@@ -92,7 +92,7 @@ export function LandingHero({ signupsOpen }: { signupsOpen: boolean }): React.Re
             <Tile className="sm:col-span-2 lg:col-span-4" icon={TrendingUp} title="Net worth">
               <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
                 <Mono className="text-3xl font-semibold text-success sm:text-4xl">$284,150</Mono>
-                <Badge variant="success" className="font-mono">
+                <Badge variant="success" className="tabular-nums">
                   +$4,320 · vs Nov
                 </Badge>
               </div>

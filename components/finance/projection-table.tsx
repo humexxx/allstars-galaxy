@@ -253,22 +253,22 @@ export function ProjectionTable({
                       );
                     })()}
                   </TableCell>
-                  <TableCell className="text-right font-mono tabular-nums">
+                  <TableCell className="text-right tabular-nums">
                     {formatCurrency(shownCash(m.savings))}
                   </TableCell>
                   {hasInvestments && (
-                    <TableCell className="text-right font-mono tabular-nums">
+                    <TableCell className="text-right tabular-nums">
                       {formatCurrency(m.investments)}
                       <Change pct={changeOf(m.investments, prev?.investments)} />
                     </TableCell>
                   )}
-                  <TableCell className="text-right font-mono tabular-nums">
+                  <TableCell className="text-right tabular-nums">
                     {formatCurrency(m.totalDebt)}
                     <Change pct={changeOf(m.totalDebt, prev?.totalDebt)} goodWhen="down" />
                   </TableCell>
                   <TableCell
                     className={cn(
-                      "text-right font-mono font-semibold tabular-nums",
+                      "text-right font-semibold tabular-nums",
                       moneySign(m.netWorth) < 0 && "text-destructive"
                     )}
                   >

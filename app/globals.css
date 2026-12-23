@@ -46,20 +46,51 @@
 }
 @media (width < 48rem) {
   :root:has([data-mobile-dock]) {
-    --dock-clearance: calc(var(--spacing) * 17);
+    --dock-clearance: calc(var(--spacing) * 16);
   }
   /* A page with a floating main action ends a row lower, so its last line
      is never under the button. */
   :root:has([data-thumb-bar]) {
-    --thumb-clearance: calc(var(--spacing) * 14);
+    --thumb-clearance: calc(var(--spacing) * 16);
   }
 }
 
+/* A control answers in its own ink: 8% of it under the pointer, 12% while it
+   is held, over whatever it is filled with, so every variant and both themes
+   share one rule. `RippleHost` spreads the press from where it landed. It runs the two
+   ripple properties itself, so a control keeps its own `animation`. */
+@property --ripple-size {
+  syntax: "<percentage>";
+  inherits: false;
+  initial-value: 0%;
+}
+@property --ripple-ink {
+  syntax: "<percentage>";
+  inherits: false;
+  initial-value: 0%;
+}
+@utility state-layer {
+  @media (hover: hover) {
+    &:hover {
+      background-image: linear-gradient(color-mix(in oklab, currentColor 8%, transparent) 0 100%);
+    }
+  }
+  &:active {
+    background-image: linear-gradient(color-mix(in oklab, currentColor 12%, transparent) 0 100%);
+  }
+  &[data-ripple] {
+    background-image: radial-gradient(
+      circle farthest-corner at var(--ripple-x, 50%) var(--ripple-y, 50%),
+      color-mix(in oklab, currentColor var(--ripple-ink), transparent) var(--ripple-size),
+      transparent calc(var(--ripple-size) + 1%)
+    );
+  }
+}
 @theme inline {
-  /* iOS motion: a little longer than the web default and on the UIKit
-     ease-in-out curve, so every transition-* utility settles the same way. */
+  /* Material's standard motion: quick to answer, a long settle, the same curve
+     under every transition-* utility. */
   --default-transition-duration: 200ms;
-  --default-transition-timing-function: cubic-bezier(0.32, 0.72, 0, 1);
+  --default-transition-timing-function: cubic-bezier(0.2, 0, 0, 1);
   /* A route arriving: opacity alone. tw-animate's `animate-in` also sets a
      transform and a filter, and either makes the element the box its
      `position: fixed` children are placed in for as long as it runs. */
@@ -75,6 +106,12 @@
   --color-primary: var(--primary);
   --color-primary-fill: var(--primary-fill);
   --color-primary-foreground: var(--primary-foreground);
+  --color-primary-container: var(--primary-container);
+  --color-primary-container-foreground: var(--primary-container-foreground);
+  --color-outline: var(--outline);
+  --color-inverse: var(--inverse);
+  --color-inverse-foreground: var(--inverse-foreground);
+  --color-inverse-primary: var(--inverse-primary);
   --color-secondary: var(--secondary);
   --color-secondary-foreground: var(--secondary-foreground);
   --color-muted: var(--muted);
@@ -122,8 +159,8 @@
   --color-chart-1: var(--chart-1);
   --radius-xl: calc(var(--radius) + 4px);
   --radius-2xl: calc(var(--radius) + 8px);
-  --radius-3xl: calc(var(--radius) + 12px);
-  --radius-4xl: calc(var(--radius) + 16px);
+  --radius-3xl: calc(var(--radius) + 16px);
+  --radius-4xl: calc(var(--radius) + 20px);
 }
 
 /* A card's padding and the gap between its parts: 24px, 16px on a phone and
@@ -162,6 +199,17 @@
      `primary` here; dark mode splits them. */
   --primary-fill: var(--primary);
   --primary-foreground: oklch(1 0 0);
+  /* The tonal pair: what is selected or offered second (the nav item you are
+     on, a chosen segment or chip, a tonal button, the phone's main action). */
+  --primary-container: #d3e3fd;
+  --primary-container-foreground: #041e49;
+  /* The edge of something you fill in or tick: 3:1 or more on a card, unlike
+     `--border`, which only divides. */
+  --outline: #747775;
+  /* A snackbar: the other theme's surface, so it stands off any page. */
+  --inverse: #303030;
+  --inverse-foreground: #f2f2f2;
+  --inverse-primary: #a8c7fa;
 
   --secondary: oklch(0.913 0.012 252);
   --secondary-foreground: oklch(0.239 0 0);
@@ -230,8 +278,8 @@
   --sidebar-foreground: oklch(0.3 0.01 264);
   --sidebar-primary: oklch(0.495 0.199 261);
   --sidebar-primary-foreground: oklch(1 0 0);
-  --sidebar-accent: oklch(0.9 0.03 255);
-  --sidebar-accent-foreground: oklch(0.25 0.06 262);
+  --sidebar-accent: var(--primary-container);
+  --sidebar-accent-foreground: var(--primary-container-foreground);
   --sidebar-border: oklch(0.89 0.008 255);
   --sidebar-ring: oklch(0.495 0.199 261);
 }
@@ -252,6 +300,12 @@
      as Material does: the reverse of the day's blue fill under white. */
   --primary-fill: oklch(0.825 0.08 260);
   --primary-foreground: oklch(0.321 0.121 260);
+  --primary-container: #004a77;
+  --primary-container-foreground: #c2e7ff;
+  --outline: #8e918f;
+  --inverse: #e3e3e3;
+  --inverse-foreground: #1f1f1f;
+  --inverse-primary: #0b57d0;
 
   --secondary: oklch(0.342 0.014 274);
   --secondary-foreground: oklch(0.938 0.011 275);
@@ -305,8 +359,8 @@
   --sidebar-foreground: oklch(0.88 0.011 275);
   --sidebar-primary: oklch(0.809 0.097 257);
   --sidebar-primary-foreground: oklch(0.321 0.121 260);
-  --sidebar-accent: oklch(0.358 0.016 276);
-  --sidebar-accent-foreground: oklch(0.938 0.011 275);
+  --sidebar-accent: var(--primary-container);
+  --sidebar-accent-foreground: var(--primary-container-foreground);
   --sidebar-border: oklch(1 0 0 / 8%);
   --sidebar-ring: oklch(0.809 0.097 257);
 }

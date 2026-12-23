@@ -77,7 +77,7 @@ export function DateField({
         <Button
           id={id}
           type="button"
-          variant={showClear ? "ghost" : "outline"}
+          variant={showClear ? "ghost" : "field"}
           disabled={disabled}
           aria-invalid={ariaInvalid}
           aria-describedby={ariaDescribedBy}
@@ -90,9 +90,8 @@ export function DateField({
             "min-w-0 flex-1 justify-start text-left font-normal",
             // A field, not a button: same corners and border as Input and
             // the Select trigger, or it reads as a pill among square fields.
-            "rounded-md",
-            !showClear && "border-input/80 shadow-none",
-            showClear && "shadow-none hover:bg-transparent",
+            "rounded-md px-3",
+            showClear && "hover:bg-none active:bg-none",
             !selected && "text-muted-foreground"
           )}
         >

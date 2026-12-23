@@ -8,7 +8,7 @@ import { cn } from "@/lib/utils";
 
 /**
  * The pages of the area the reader is in, as a row of plain words at the head
- * of the page — the one they are on in ink, the others muted. The sidebar says
+ * of the page — the one they are on in blue, the others muted. The sidebar says
  * where everything is; this says what sits beside what you are looking at,
  * one tap away. Nothing on a page that belongs to no area (the dashboard,
  * settings).
@@ -37,8 +37,8 @@ export function AreaTabs({ sections, className }: { sections: NavSection[]; clas
             href={item.url}
             aria-current={active ? "page" : undefined}
             className={cn(
-              "relative shrink-0 rounded-full px-2.5 py-1.5 text-sm outline-none transition-colors focus-visible:ring-2 focus-visible:ring-ring pointer-coarse:after:absolute pointer-coarse:after:-inset-y-2 pointer-coarse:after:inset-x-0",
-              active ? "font-semibold text-foreground" : "text-muted-foreground hover:text-foreground"
+              "relative shrink-0 rounded-full px-3 py-1.5 text-sm outline-none transition-colors state-layer focus-visible:ring-2 focus-visible:ring-ring pointer-coarse:after:absolute pointer-coarse:after:-inset-y-2 pointer-coarse:after:inset-x-0",
+              active ? "font-medium text-primary" : "text-muted-foreground hover:text-foreground"
             )}
           >
             {item.title}

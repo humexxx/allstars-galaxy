@@ -123,14 +123,14 @@ export function JournalTradesTable({
                         {position && <span className="text-2xs text-muted-foreground">{position}</span>}
                         {/* A phone has no room for two date columns beside the result:
                             the dates ride under the instrument, and the P&L stays on screen. */}
-                        <span className="font-mono text-2xs text-muted-foreground sm:hidden">
+                        <span className="tabular-nums text-2xs text-muted-foreground sm:hidden">
                           {opened}
                           {closed == null ? " · open" : t.closedDay === t.openedDay ? "" : ` → ${closed}`}
                         </span>
                       </span>
                     </TableCell>
-                    <TableCell className="hidden font-mono sm:table-cell">{opened}</TableCell>
-                    <TableCell className="hidden font-mono sm:table-cell">
+                    <TableCell className="hidden tabular-nums sm:table-cell">{opened}</TableCell>
+                    <TableCell className="hidden tabular-nums sm:table-cell">
                       {closed ? (
                         closed
                       ) : (

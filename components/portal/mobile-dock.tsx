@@ -86,18 +86,19 @@ export function MobileDock({
 
   return (
     <>
-      {/* The strip clears the home indicator; only the pill takes touches. */}
+      {/* A bar the width of the screen, a step of tone off the page; its colour
+          runs under the home indicator. */}
       <div
         data-mobile-dock
-        className="pointer-events-none fixed inset-x-0 bottom-0 z-40 px-3 pb-safe-3 md:hidden print:hidden"
+        className="fixed inset-x-0 bottom-0 z-40 bg-sidebar pb-safe-0 md:hidden print:hidden"
       >
         <nav
           aria-label="Main"
           className={cn(
-            "pointer-events-auto flex h-14 items-stretch rounded-full bg-popover/90 px-1.5 shadow-lg ring-1 ring-foreground/10 backdrop-blur-xl",
+            "flex h-16 items-stretch px-2",
             // The header that frames an impersonation scrolls away on a phone;
             // the dock never does.
-            isImpersonating && "ring-2 ring-warning/60"
+            isImpersonating && "border-t-2 border-warning/60"
           )}
         >
           <DockLink
@@ -193,9 +194,9 @@ export function MobileDock({
                             aria-current={active ? "page" : undefined}
                             className={cn(
                               tileClass,
-                              "outline-none transition-colors focus-visible:ring-2 focus-visible:ring-ring active:bg-muted",
+                              "outline-none transition-colors focus-visible:ring-2 focus-visible:ring-ring state-layer",
                               active
-                                ? "bg-primary/10 font-medium text-primary"
+                                ? "bg-primary-container font-medium text-primary-container-foreground"
                                 : "text-foreground",
                             )}
                           >
@@ -307,15 +308,15 @@ export function MobileDock({
 }
 
 const dockItemClass =
-  "group/dock flex min-w-0 flex-1 cursor-pointer flex-col items-center justify-center gap-0.5 rounded-full outline-none focus-visible:ring-2 focus-visible:ring-ring";
+  "group/dock flex min-w-0 flex-1 cursor-pointer flex-col items-center justify-center gap-0.5 rounded-xl outline-none focus-visible:ring-2 focus-visible:ring-ring";
 
 const tileClass =
-  "flex h-18 flex-col items-center justify-center gap-1.5 rounded-2xl bg-muted/60 px-1";
+  "flex h-18 flex-col items-center justify-center gap-1.5 rounded-xl bg-muted/60 px-1";
 
 function dockLabelClass(active: boolean): string {
   return cn(
     "w-full truncate px-1 text-center text-2xs",
-    active ? "font-semibold text-foreground" : "text-muted-foreground",
+    active ? "font-medium text-foreground" : "text-muted-foreground",
   );
 }
 
@@ -329,10 +330,10 @@ function DockMark({
   return (
     <span
       className={cn(
-        "flex h-7 w-12 items-center justify-center rounded-full transition-colors",
+        "flex h-8 w-14 items-center justify-center rounded-full transition-colors",
         active
-          ? "bg-primary/15 text-primary group-active/dock:bg-primary/25"
-          : "text-muted-foreground group-active/dock:bg-muted group-active/dock:text-foreground",
+          ? "bg-primary-container text-primary-container-foreground"
+          : "text-muted-foreground group-active/dock:bg-foreground/12",
       )}
     >
       <Icon aria-hidden="true" className="size-5" />

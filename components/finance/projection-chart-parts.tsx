@@ -113,7 +113,7 @@ export function TooltipRow({
         />
         {label}
       </span>
-      <span className={cn("font-mono tabular-nums text-foreground", valueClass)}>
+      <span className={cn("tabular-nums text-foreground", valueClass)}>
         {value}
       </span>
     </div>

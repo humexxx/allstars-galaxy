@@ -678,7 +678,7 @@ export function TripDetail({
               <TabsTrigger value="travellers">
                 Travellers
                 {trip.members.length > 0 && (
-                  <span className="text-muted-foreground tabular-nums">{trip.members.length}</span>
+                  <span className="tabular-nums">{trip.members.length}</span>
                 )}
               </TabsTrigger>
             </TabsList>

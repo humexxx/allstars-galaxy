@@ -276,7 +276,7 @@ function TripDiscount({
       <PopoverTrigger asChild>
         <Button
           type="button"
-          variant="outline"
+          variant="field"
           aria-label={
             percent ? `Discount for ${who}: ${formatDiscount(percent)}` : `Add a discount for ${who}`
           }

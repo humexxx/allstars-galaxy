@@ -274,7 +274,7 @@ function ChartTooltipContent({
                       {/* `!= null`, not truthiness: a series at exactly 0 is
                           a value to show, not a missing one. */}
                       {item.value != null && (
-                        <span className="text-foreground font-mono font-medium tabular-nums">
+                        <span className="text-foreground font-medium tabular-nums">
                           {item.value.toLocaleString("en-US")}
                         </span>
                       )}

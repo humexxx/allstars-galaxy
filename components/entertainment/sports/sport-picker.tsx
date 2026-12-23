@@ -4,7 +4,6 @@ import { useEffect, useRef, type MouseEvent } from "react";
 import Link from "next/link";
 
 import { Button } from "@/components/ui/button";
-import { ButtonGroup } from "@/components/ui/button-group";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { SPORTS } from "@/lib/data/sports/registry";
 import { sportPath } from "@/lib/sports/paths";
@@ -56,10 +55,11 @@ export function SportPicker({
     // Padded inside its scroller and pulled back out, so a focus ring is not
     // clipped. An edge with sports past it fades: cut square after a whole
     // name, the row read as complete.
-    <ButtonGroup
+    <div
+      role="group"
       ref={group}
       aria-label="Sports"
-      className="no-scrollbar relative -m-1 max-w-full min-w-0 overflow-x-auto p-1 data-overflow-end:mask-r-from-90% data-overflow-start:mask-l-from-90%"
+      className="no-scrollbar relative -m-1 flex max-w-full items-center gap-1 min-w-0 overflow-x-auto p-1 data-overflow-end:mask-r-from-90% data-overflow-start:mask-l-from-90%"
     >
       {sports.map((sport) => (
         <SportLink
@@ -70,7 +70,7 @@ export function SportPicker({
           onClick={(event) => pick(event, sport.id)}
         />
       ))}
-    </ButtonGroup>
+    </div>
   );
 }
 
@@ -88,17 +88,10 @@ function SportLink({
 }): React.ReactElement {
   const link = (
     <Button
-      variant="outline"
+      variant={current ? "secondary" : "ghost"}
       size="sm"
       asChild
-      // A bar as well as the shade: the shade alone is 1.18:1, and a hovered
-      // sport looks the same. `dark:bg-muted` replaces the variant's
-      // `dark:bg-input/30`, which would otherwise win.
-      className={cn(
-        current
-          ? "relative bg-muted text-foreground after:absolute after:inset-x-2 after:bottom-0 after:border-b-2 after:border-primary dark:bg-muted"
-          : "text-muted-foreground"
-      )}
+      className={cn(!current && "text-muted-foreground")}
     >
       <Link
         href={sportPath(sport.id)}

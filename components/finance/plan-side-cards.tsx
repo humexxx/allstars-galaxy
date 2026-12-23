@@ -44,7 +44,7 @@ function FigureWithTip({
         <span
           tabIndex={0}
           className={cn(
-            "cursor-help rounded-sm font-mono tabular-nums underline decoration-muted-foreground/40 decoration-dotted underline-offset-4 outline-none focus-visible:ring-2 focus-visible:ring-ring/50",
+            "cursor-help rounded-sm tabular-nums underline decoration-muted-foreground/40 decoration-dotted underline-offset-4 outline-none focus-visible:ring-2 focus-visible:ring-ring/50",
             className
           )}
         >

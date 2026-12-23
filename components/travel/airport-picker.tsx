@@ -102,10 +102,10 @@ export function AirportPicker({
         <Button
           id={id}
           type="button"
-          variant="outline"
+          variant="field"
           role="combobox"
           aria-expanded={open}
-          className="w-full justify-between font-normal"
+          className="w-full justify-between"
         >
           <span className={cn("truncate", !value && "text-muted-foreground")}>
             {value || placeholder}

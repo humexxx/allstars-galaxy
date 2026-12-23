@@ -28,7 +28,7 @@ export function LandingCta({ signupsOpen }: { signupsOpen: boolean }) {
         <div className="mt-8 flex flex-col items-center justify-center gap-3 sm:flex-row">
           <Link
             href={signupsOpen ? "/signup" : "/login"}
-            className="inline-flex h-12 items-center justify-center rounded-full bg-primary-fill px-7 text-sm font-semibold text-primary-foreground transition hover:bg-primary-fill/90"
+            className="inline-flex h-12 items-center justify-center rounded-full bg-primary-fill px-7 text-sm font-medium text-primary-foreground transition hover:bg-primary-fill/90"
           >
             {signupsOpen ? "Start free" : "Log in"}
             <ArrowRight className="ml-1 h-4 w-4" />

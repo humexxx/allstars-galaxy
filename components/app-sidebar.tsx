@@ -76,14 +76,14 @@ export function AppSidebar({
         {/* Folds the panel away; the header then carries the way back. */}
         <SidebarTrigger className="hidden size-8 text-muted-foreground lg:inline-flex" />
       </SidebarHeader>
-      <div className="px-2 pb-1">
+      <div className="px-4 pb-1">
         <button
           type="button"
           onClick={() => {
             handleNavClick()
             window.dispatchEvent(new Event(OPEN_COMMAND_MENU))
           }}
-          className="flex h-9 w-full cursor-pointer items-center gap-2 rounded-full bg-sidebar-accent/60 px-3 text-sm text-muted-foreground outline-none transition-colors hover:bg-sidebar-accent hover:text-sidebar-accent-foreground focus-visible:ring-2 focus-visible:ring-sidebar-ring"
+          className="flex h-10 w-full cursor-pointer items-center gap-2 rounded-full state-layer bg-foreground/6 px-3 text-sm text-muted-foreground outline-none transition-colors focus-visible:ring-2 focus-visible:ring-sidebar-ring"
         >
           <Search aria-hidden="true" className="size-4" />
           <span className="flex-1 text-left">Search</span>
@@ -147,7 +147,7 @@ export function AppSidebar({
           you need to know what you are actually looking at. Injected from
           package.json at build time (see next.config.ts), so every release
           rebuild surfaces the new number without anyone editing a string. */}
-      <SidebarFooter className="gap-1 px-2">
+      <SidebarFooter className="gap-1 px-4">
         <SidebarMenu>
           <SidebarMenuItem>
             <SidebarMenuButton

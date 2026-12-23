@@ -424,7 +424,7 @@ export function PlanEditor({
             {/* A phone switches part of the plan from where the thumb is,
                 whatever it has scrolled to. */}
             <ThumbBar phoneOnly>
-              <TabsList className="h-12 min-w-0 flex-1 shadow-lg">
+              <TabsList className="h-14 min-w-0 flex-1 shadow-lg">
                 <TabsTrigger value="overview" className="px-2">Overview</TabsTrigger>
                 <TabsTrigger ref={phoneSetupTabRef} value="setup" className="px-2">Setup</TabsTrigger>
                 <TabsTrigger value="settings" className="px-2">Settings</TabsTrigger>
@@ -434,7 +434,7 @@ export function PlanEditor({
               {tab === "setup" && (
                 <DropdownMenu>
                   <DropdownMenuTrigger asChild>
-                    <Button size="icon" className="w-12" aria-label="Add income, an expense or a debt">
+                    <Button size="icon" className="w-14" aria-label="Add income, an expense or a debt">
                       <Plus />
                     </Button>
                   </DropdownMenuTrigger>
@@ -1317,7 +1317,7 @@ function StrategyPicker({
             <label
               key={key}
               htmlFor={id}
-              className="flex w-full cursor-pointer items-start gap-2 rounded-md border px-2.5 py-1.5 transition hover:border-foreground/60 hover:bg-muted/30 has-data-checked:border-foreground has-data-checked:bg-muted/40"
+              className="flex w-full cursor-pointer items-start gap-2 rounded-md border px-2.5 py-1.5 transition hover:bg-muted/30 has-data-checked:border-primary has-data-checked:bg-primary/5"
             >
               {/* Two lines, not two columns: side by side, the debt-free text
                   took the whole width of the narrow sidebar and squeezed the

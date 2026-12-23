@@ -2,6 +2,7 @@
 
 import * as React from "react"
 import { type VariantProps } from "class-variance-authority"
+import { Check } from "lucide-react"
 import { ToggleGroup as ToggleGroupPrimitive } from "radix-ui"
 
 import { toggleVariants } from "@/components/ui/toggle"
@@ -15,11 +16,12 @@ const ToggleGroupContext = React.createContext<
 })
 
 /**
- * A segmented control — the iOS `UISegmentedControl`. The default variant is
- * a grey track with the selected segment lifted onto a white chip, the same
- * look as `TabsList`, so a view switcher reads identically whether or not it
+ * A segmented control. The default variant is a grey track with the selected
+ * segment in the tonal blue (`--primary-container`), the same look as `TabsList`, so a view switcher reads identically whether or not it
  * owns tab panels. Use `Tabs` when each option reveals its own panel; use
  * this when the options change *how* one thing is shown (range, view, unit).
+ * `outline` is a row of filter chips: a chosen one is tonal and
+ * ticked, unless it has nothing written on it (a colour swatch).
  */
 function ToggleGroup({
   className,
@@ -39,7 +41,7 @@ function ToggleGroup({
         variant === "outline"
           ? "flex-wrap gap-1.5"
           : cn(
-              // Same track as TabsList: grey rail, selected segment lifted.
+              // Same track as TabsList: grey rail, tonal selected segment.
               "rounded-full bg-muted p-0.75",
               // `sm` is a desktop density: a phone gets the default track,
               // whose 34px segments a thumb can hit (26px ones it missed).
@@ -84,11 +86,14 @@ function ToggleGroupItem({
         // padding above and below it, so the whole 40px rail is the target.
         (context.variant ?? variant ?? "default") === "default"
           ? "relative h-full min-w-fit flex-1 max-sm:h-full max-sm:min-w-fit pointer-coarse:after:absolute pointer-coarse:after:inset-x-0 pointer-coarse:after:-inset-y-0.75"
-          : "flex-none",
+          : "group/chip flex-none",
         className
       )}
       {...props}
     >
+      {(context.variant ?? variant) === "outline" && children && (
+        <Check aria-hidden className="-ml-0.5 hidden group-data-[state=on]/chip:block" />
+      )}
       {children}
     </ToggleGroupPrimitive.Item>
   )

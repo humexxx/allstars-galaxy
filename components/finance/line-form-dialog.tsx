@@ -781,10 +781,10 @@ function MonthPicker({
       <PopoverTrigger asChild>
         <Button
           id={id}
-          variant={showClear ? "ghost" : "outline"}
+          variant={showClear ? "ghost" : "field"}
           className={cn(
             "min-w-0 flex-1 justify-start font-normal",
-            showClear && "shadow-none hover:bg-transparent",
+            showClear && "rounded-md px-3 hover:bg-none active:bg-none",
             !selected && "text-muted-foreground"
           )}
           type="button"

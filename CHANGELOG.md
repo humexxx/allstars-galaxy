@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.39.0](https://github.com/humexxx/allstars-galaxy/compare/v0.38.1...v0.39.0) (2026-12-23)
+
+
+### Features
+
+* **ui:** controls, selection and figures follow Google's Material 3 ([3d48dd9](https://github.com/humexxx/allstars-galaxy/commit/3d48dd96fcef37d1d10bfc0a1bec76fb666d547c))
+* **ui:** controls, selection and figures follow Google's Material 3 ([135f43c](https://github.com/humexxx/allstars-galaxy/commit/135f43c80b51307beba2756aef378fd60cc03388))
+
 ## [0.38.1](https://github.com/humexxx/allstars-galaxy/compare/v0.38.0...v0.38.1) (2026-12-22)
 
 

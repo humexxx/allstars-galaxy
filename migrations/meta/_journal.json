@@ -610,6 +610,13 @@
       "when": 1797812499762,
       "tag": "0086_jazzy_psylocke",
       "breakpoints": true
+    },
+    {
+      "idx": 87,
+      "version": "7",
+      "when": 1798126468352,
+      "tag": "0087_remarkable_champions",
+      "breakpoints": true
     }
   ]
 }

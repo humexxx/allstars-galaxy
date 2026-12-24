@@ -1,6 +1,8 @@
 import { is } from "drizzle-orm";
-import { PgTable, getTableConfig } from "drizzle-orm/pg-core";
+import { PgDialect, PgTable, getTableConfig } from "drizzle-orm/pg-core";
 import { describe, expect, it } from "vitest";
+
+import { INTEGRATION_REQUEST_STATUSES } from "@/types/integration-requests";
 
 import * as schema from "./schema";
 
@@ -17,5 +19,16 @@ describe("db schema", () => {
 
     expect(publicTables.length).toBeGreaterThan(0);
     expect(publicTables.filter((config) => !config.enableRLS).map((config) => config.name)).toEqual([]);
+  });
+
+  it("lets an integration request hold exactly the statuses the app knows", () => {
+    const status = getTableConfig(schema.integrationRequests).checks.find(
+      (constraint) => constraint.name === "integration_requests_status_chk"
+    );
+    const text = status ? new PgDialect().sqlToQuery(status.value).sql : "";
+
+    expect([...text.matchAll(/'([^']+)'/g)].map((match) => match[1])).toEqual([
+      ...INTEGRATION_REQUEST_STATUSES,
+    ]);
   });
 });

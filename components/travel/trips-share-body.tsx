@@ -34,10 +34,11 @@ import { Spinner } from "@/components/ui/spinner";
 import { Switch } from "@/components/ui/switch";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { OptionRow } from "@/components/travel/message-option-row";
+import { PaymentBreakdownRow } from "@/components/travel/payment-breakdown-row";
 import { Text } from "@/components/ui/typography";
 import { bundleTitle, partialTravellers, sharedTravellers, type SharedTraveller } from "@/lib/travel/share-bundle";
 import { defaultShareExpiry, shareExpiryLabel, type ShareExpiryDraft } from "@/lib/travel/share-expiry";
-import { messagePayments, tripsBill, tripsMessage, type MessageLanguage } from "@/lib/travel/share-message";
+import { tripsBill, tripsMessage, type MessageLanguage } from "@/lib/travel/share-message";
 import type { TripShareBundle } from "@/types/travel";
 
 import { ShareExpiryField, expiryToSave, type ShareExpiryContext } from "./share-expiry";
@@ -430,10 +431,6 @@ function BundleMessage({
   // One total is the default; with no single figure to give (two currencies)
   // each trip keeps its own, and there is nothing to switch.
   const oneTotal = useMemo(() => tripsBill(trips, scope) !== null, [trips, scope]);
-  const hasPayments = useMemo(
-    () => trips.some((trip) => messagePayments(trip, scope?.memberIds[trip.id] ?? null).length > 0),
-    [trips, scope]
-  );
   const [canShare] = useState(() => typeof navigator !== "undefined" && typeof navigator.share === "function");
 
   const message = useMemo(
@@ -498,18 +495,12 @@ function BundleMessage({
           </OptionRow>
         )}
         {prices && (
-          <OptionRow
+          <PaymentBreakdownRow
             id="trips-message-payments"
-            label="Payment breakdown"
-            hint={hasPayments ? "Each payment's day, amount and note" : "No payments recorded yet"}
-          >
-            <Switch
-              id="trips-message-payments"
-              checked={hasPayments && breakdown}
-              onCheckedChange={setBreakdown}
-              disabled={!hasPayments}
-            />
-          </OptionRow>
+            readers={trips.map((trip) => ({ trip, memberId: scope?.memberIds[trip.id] ?? null }))}
+            checked={breakdown}
+            onCheckedChange={setBreakdown}
+          />
         )}
         <OptionRow
           id="trips-message-link"

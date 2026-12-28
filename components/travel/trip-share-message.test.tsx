@@ -108,7 +108,13 @@ describe("TripShareMessage", () => {
   it("switches the breakdown off when nobody has paid", () => {
     render(<TripShareMessage trip={{ ...TRIP, contributions: [] }} baseUrl="https://x.test/" />);
     expect(screen.getByRole("switch", { name: "Payment breakdown" })).toBeDisabled();
-    expect(screen.getByText("No payments recorded yet")).toBeInTheDocument();
+    expect(screen.getByText("No payments logged yet")).toBeInTheDocument();
+  });
+
+  it("does not say nobody paid when the trip only lacks a price", () => {
+    render(<TripShareMessage trip={{ ...TRIP, items: [] }} baseUrl="https://x.test/" />);
+    expect(screen.getByRole("switch", { name: "Payment breakdown" })).toBeDisabled();
+    expect(screen.getByText("Needs a price on the trip first")).toBeInTheDocument();
   });
 
   it("does not close a message without the money with a link that shows it", () => {

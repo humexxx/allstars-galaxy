@@ -18,7 +18,7 @@ export type TripMessageOptions = {
   named?: boolean;
   /** Off where the money is added up once for several trips: the items keep their prices, the trip has no total of its own. */
   close?: boolean;
-  /** Each payment on its own line after the money: its day, amount and note. */
+  /** Each payment on its own line after the money: its day and amount. */
   payments?: boolean;
   /** What the same reader was last sent: the message then opens with what changed since. */
   since?: { day: string; items: TripMessageSnapshotItem[] } | null;
@@ -198,39 +198,47 @@ export function tripBill(trip: MessageTrip, memberId: string | null): TripBill |
   return { ...everyone, paid: [...paidBy.values()].reduce((a, b) => a + b, 0) };
 }
 
+/** A trip in a message, and who it is read as; null is the whole trip. */
+export type MessageReader = { trip: MessageTrip; memberId: string | null };
+
 /**
- * The payments behind a message's "paid so far", oldest first and undated
- * last. Empty where the trip has no bill, since its message then has no paid
- * figure for them to add up to.
+ * The payments behind a message's "paid so far". Empty where the trip has no
+ * bill, since its message then has no paid figure for them to add up to.
  */
-export function messagePayments(trip: MessageTrip, memberId: string | null): MessageTrip["contributions"] {
+export function messagePayments({ trip, memberId }: MessageReader): MessageTrip["contributions"] {
   if (tripBill(trip, memberId) === null) return [];
   const member = trip.members.find((m) => m.id === memberId) ?? null;
-  return trip.contributions
-    .filter((c) => paidAmount(c) > 0 && (!member || c.memberId === member.id))
-    .reverse()
-    .sort((a, b) => (a.paidOn ?? "9999").localeCompare(b.paidOn ?? "9999"));
+  return trip.contributions.filter((c) => paidAmount(c) > 0 && (!member || c.memberId === member.id));
 }
 
-/** "• Dec 5 · $600 (€500) · Hotel deposit", with who paid when the message is for everyone. */
-function paymentLines(trip: MessageTrip, memberId: string | null, language: MessageLanguage, year: boolean): string[] {
-  const names = new Map(trip.members.map((m) => [m.id, m.name]));
-  const named = !names.has(memberId ?? "") && names.size > 1;
-  return messagePayments(trip, memberId).map((c) => {
-    const amount = formatTripMoney(paidAmount(c), trip.currency);
+/**
+ * The payments one by one, "• Dec 5 · $600 (€500)", as one list in the order
+ * they were made whatever trip each was for, undated last. Who paid is named
+ * when the message is for everyone, and the year once there are two.
+ */
+function paymentLines(readers: MessageReader[], language: MessageLanguage): string[] {
+  const payments = readers
+    .flatMap((reader) =>
+      // Read newest first: reversed, payments of one day keep the order they were logged in.
+      messagePayments(reader)
+        .reverse()
+        .map((payment) => ({ payment, trip: reader.trip, named: reader.memberId === null && reader.trip.members.length > 1 }))
+    )
+    .sort((a, b) => (a.payment.paidOn ?? "9999").localeCompare(b.payment.paidOn ?? "9999"));
+  if (payments.length === 0) return [];
+  const year = new Set(payments.flatMap(({ payment }) => (payment.paidOn ? [payment.paidOn.slice(0, 4)] : []))).size > 1;
+  const lines = payments.map(({ payment, trip, named }) => {
+    const amount = formatTripMoney(paidAmount(payment), trip.currency);
     const parts = [
-      c.paidOn ? messageDays(c.paidOn, null, language, year) : null,
-      named ? names.get(c.memberId) : null,
-      isForeign(c, trip.currency) ? `${amount} (${formatTripMoney(Number(c.amount), currencyOf(c, trip.currency))})` : amount,
-      c.note?.trim().replace(/\s+/g, " "),
+      payment.paidOn ? messageDays(payment.paidOn, null, language, year) : null,
+      named ? trip.members.find((m) => m.id === payment.memberId)?.name : null,
+      isForeign(payment, trip.currency)
+        ? `${amount} (${formatTripMoney(Number(payment.amount), currencyOf(payment, trip.currency))})`
+        : amount,
     ];
     return `• ${parts.filter(Boolean).join(" · ")}`;
   });
-}
-
-/** Payments made across a new year say which year each was in. */
-function spansYears(payments: MessageTrip["contributions"]): boolean {
-  return new Set(payments.flatMap((c) => (c.paidOn ? [c.paidOn.slice(0, 4)] : []))).size > 1;
+  return ["", `🧾 ${WORDS[language].payments}`, ...lines];
 }
 
 /** "⏳ Still to go: $300 (up to $360)", or the tick when nothing is. */
@@ -420,13 +428,7 @@ export function tripMessage(trip: MessageTrip, options: TripMessageOptions): str
         }
       }
     }
-    if (options.payments) {
-      const payments = messagePayments(trip, options.memberId);
-      if (payments.length > 0) {
-        lines.push("", `🧾 ${words.payments}`);
-        lines.push(...paymentLines(trip, options.memberId, language, spansYears(payments)));
-      }
-    }
+    if (options.payments) lines.push(...paymentLines([{ trip, memberId: member?.id ?? null }], language));
   }
 
   if (options.link) {
@@ -443,7 +445,7 @@ export type TripsMessageOptions = {
   prices: boolean;
   /** Each trip's own total above the one for all of them. Off by default: one total reads better than three. */
   subtotals?: boolean;
-  /** Each payment on its own line: under its trip's subtotal, else after the one total, trip by trip. */
+  /** Each payment on its own line: one list by date after the one total, or each trip's own when there is no single total. */
   payments?: boolean;
   link?: string | null;
 };
@@ -479,7 +481,7 @@ export function tripsMessage(trips: TripsTrip[], options: TripsMessageOptions): 
   const close = options.subtotals === true || all === null;
 
   const blocks = trips.map((trip) =>
-    tripMessage(trip, { memberId: person?.memberIds[trip.id] ?? null, language, prices, named: false, close, payments: options.payments })
+    tripMessage(trip, { memberId: person?.memberIds[trip.id] ?? null, language, prices, named: false, close, payments: options.payments && all === null })
   );
   const lines = [`🧳 ${words.trips(trips.length, person?.name ?? null)}`, "", blocks.join(`\n\n${DIVIDER}\n\n`)];
 
@@ -493,20 +495,8 @@ export function tripsMessage(trips: TripsTrip[], options: TripsMessageOptions): 
       lines.push(`💵 ${words.paid}: ${formatTripMoney(all.paid, all.currency)}`);
       lines.push(balanceLine(all, all.currency, language));
     }
-    if (options.payments && !close) {
-      const paid = trips
-        .map((trip) => {
-          const memberId = person?.memberIds[trip.id] ?? null;
-          return { trip, memberId, payments: messagePayments(trip, memberId) };
-        })
-        .filter((entry) => entry.payments.length > 0);
-      const year = spansYears(paid.flatMap((entry) => entry.payments));
-      if (paid.length > 0) lines.push("", `🧾 ${words.payments}`);
-      for (const { trip, memberId, payments } of paid) {
-        const sum = payments.reduce((total, c) => total + paidAmount(c), 0);
-        lines.push(`🌍 ${trip.title}: ${formatTripMoney(sum, trip.currency)}`);
-        lines.push(...paymentLines(trip, memberId, language, year));
-      }
+    if (options.payments) {
+      lines.push(...paymentLines(trips.map((trip) => ({ trip, memberId: person?.memberIds[trip.id] ?? null })), language));
     }
   }
 

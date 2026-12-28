@@ -18,7 +18,8 @@ import { Switch } from "@/components/ui/switch";
 import { recordTripMessageCopyAction } from "@/app/actions/travel";
 import { useReaderTimeZone } from "@/components/reader-time-zone";
 import { OptionRow } from "@/components/travel/message-option-row";
-import { messageChanges, messageDays, messagePayments, tripMessage, type MessageLanguage } from "@/lib/travel/share-message";
+import { PaymentBreakdownRow } from "@/components/travel/payment-breakdown-row";
+import { messageChanges, messageDays, tripMessage, type MessageLanguage } from "@/lib/travel/share-message";
 import { calendarDayInTimeZone } from "@/lib/utils/date";
 import type { TripMessageCopy, TripWithRelations } from "@/types/travel";
 
@@ -62,7 +63,6 @@ export function TripShareMessage({
 
   const memberId = scopeId === EVERYONE ? null : scopeId;
   const who = trip.members.find((m) => m.id === memberId)?.name ?? null;
-  const hasPayments = useMemo(() => messagePayments(trip, memberId).length > 0, [trip, memberId]);
   // A live link made for the same reader: the message can close with it.
   const link = useMemo(() => {
     const live = trip.shares.filter(
@@ -174,18 +174,12 @@ export function TripShareMessage({
           <Switch id="message-prices" checked={prices} onCheckedChange={setPrices} />
         </OptionRow>
         {prices && (
-          <OptionRow
+          <PaymentBreakdownRow
             id="message-payments"
-            label="Payment breakdown"
-            hint={hasPayments ? "Each payment's day, amount and note" : "No payments recorded yet"}
-          >
-            <Switch
-              id="message-payments"
-              checked={hasPayments && breakdown}
-              onCheckedChange={setBreakdown}
-              disabled={!hasPayments}
-            />
-          </OptionRow>
+            readers={[{ trip, memberId }]}
+            checked={breakdown}
+            onCheckedChange={setBreakdown}
+          />
         )}
         <OptionRow
           id="message-link"

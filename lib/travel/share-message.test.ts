@@ -250,11 +250,11 @@ describe("the payment breakdown", () => {
   };
   const after = (text: string): string[] => text.split("🧾 ")[1].split("\n");
 
-  it("lists a traveller's own payments oldest first, and only when asked", () => {
+  it("lists a traveller's own payments oldest first and without their notes, only when asked", () => {
     const options = { memberId: "ana", language: "en", prices: true } as const;
     expect(tripMessage(PAID, options)).not.toContain("🧾");
     const text = tripMessage(PAID, { ...options, payments: true });
-    expect(after(text)).toEqual(["Payments", "• Nov 2 · $200 · Cabin deposit", "• Dec 5 · $120 (€100)", "• $10.50"]);
+    expect(after(text)).toEqual(["Payments", "• Nov 2 · $200", "• Dec 5 · $120 (€100)", "• $10.50"]);
     expect(text).toContain("💵 Paid so far: $330.50");
   });
 
@@ -272,27 +272,27 @@ describe("the payment breakdown", () => {
     expect(tripMessage(TRIP, { memberId: "bea", language: "en", prices: true, payments: true })).not.toContain("🧾");
   });
 
-  it("goes trip by trip after one total, or under each trip's own", () => {
-    const trips = [
-      { ...PAID, id: "t1", title: "Charlotte" },
-      { ...TRIP, id: "t2", title: "Orlando", contributions: [pay({ id: "9", amount: "75.00", paidOn: "2026-12-10" })] },
-    ];
-    const options = { person: { name: "Ana", memberIds: { t1: "ana", t2: "ana" } }, language: "en", prices: true, payments: true } as const;
-    const text = tripsMessage(trips, options);
-    expect(text).toContain("💵 Paid so far: $405.50");
-    expect(after(text)).toEqual([
-      "Payments",
-      "🌍 Charlotte: $330.50",
-      "• Nov 2 · $200 · Cabin deposit",
-      "• Dec 5 · $120 (€100)",
-      "• $10.50",
-      "🌍 Orlando: $75",
-      "• Dec 10 · $75",
-    ]);
-    const split = tripsMessage(trips, { ...options, subtotals: true });
-    expect(split.match(/🧾/g)).toHaveLength(2);
-    expect(split.match(/Dec 10/g)).toHaveLength(1);
-    expect(split.indexOf("Dec 10")).toBeLessThan(split.indexOf("🧮"));
+  const TRIPS = [
+    { ...PAID, id: "t1", title: "Charlotte" },
+    { ...TRIP, id: "t2", title: "Orlando", contributions: [pay({ id: "9", amount: "75.00", paidOn: "2026-11-15" })] },
+  ];
+  const OPTIONS = { person: { name: "Ana", memberIds: { t1: "ana", t2: "ana" } }, language: "en", prices: true, payments: true } as const;
+
+  it("is one list by date for several trips, with or without subtotals", () => {
+    for (const subtotals of [false, true]) {
+      const text = tripsMessage(TRIPS, { ...OPTIONS, subtotals });
+      expect(text.match(/🧾/g)).toHaveLength(1);
+      expect(after(text)).toEqual(["Payments", "• Nov 2 · $200", "• Nov 15 · $75", "• Dec 5 · $120 (€100)", "• $10.50"]);
+      expect(text).toContain("🧮 Both trips");
+      expect(text).toContain("💵 Paid so far: $405.50");
+    }
+  });
+
+  it("stays with each trip when there is no one total to list it under", () => {
+    const text = tripsMessage([TRIPS[0], { ...TRIPS[1], currency: "EUR" }], OPTIONS);
+    expect(text.match(/🧾/g)).toHaveLength(2);
+    expect(after(text)).not.toContain("• Nov 15 · €75");
+    expect(text).toContain("🧾 Payments\n• Nov 15 · €75");
   });
 });
 

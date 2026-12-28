@@ -19,7 +19,7 @@ import { Input } from "@/components/ui/input";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import type { BoardColumn as BoardColumnType, BoardTask } from "@/types";
 import type { CreateBoardTaskData } from "@/schemas/board";
-import { preloadOn } from "../dialog-opener";
+import { preloadOn } from "@/components/ui/deferred";
 import { loadTaskDialog } from "./lazy-dialogs";
 import { cn } from "@/lib/utils";
 

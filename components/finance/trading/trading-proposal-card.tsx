@@ -2,9 +2,7 @@
 
 import {
   ArrowDownLeft,
-  ArrowRight,
   ArrowUpRight,
-  Check,
   Minus,
   Pencil,
   Plus,
@@ -14,9 +12,7 @@ import {
 } from "lucide-react";
 
 import type { ProposalState } from "@/components/assistant/proposal";
-import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
-import { Spinner } from "@/components/ui/spinner";
+import { OutlookRow, ProposalActions, ProposalBadge, ProposalError } from "@/components/assistant/proposal-parts";
 import { Mono, Text } from "@/components/ui/typography";
 import { cn } from "@/lib/utils";
 import { formatCurrency, formatSignedCurrency, moneySign } from "@/lib/utils/format";
@@ -70,8 +66,7 @@ export function TradingProposalCard({
         <Text weight="medium" className="min-w-0">
           {proposal.set.summary}
         </Text>
-        {state === "applied" && <Badge variant="success">Applied</Badge>}
-        {state === "cancelled" && <Badge variant="outline">Discarded</Badge>}
+        <ProposalBadge state={state} />
       </div>
 
       <ul className="flex flex-col gap-2">
@@ -81,46 +76,20 @@ export function TradingProposalCard({
       </ul>
 
       <dl className="flex flex-col gap-1 border-t pt-3">
-        {rows.map(({ label, pick, tone }) => {
-          const before = pick(proposal.before);
-          const after = pick(proposal.after);
-          const changed = before !== after;
-          return (
-            <div key={label} className="flex items-baseline justify-between gap-3">
-              <Text asChild variant="small">
-                <dt>{label}</dt>
-              </Text>
-              <dd className="flex min-w-0 items-baseline gap-1 text-right">
-                {changed && (
-                  <>
-                    <Mono className="text-xs text-muted-foreground line-through">{before}</Mono>
-                    <ArrowRight className="size-3 shrink-0 text-muted-foreground" aria-label="becomes" />
-                  </>
-                )}
-                <Mono className={cn("text-xs", changed && "font-semibold", tone?.(proposal.after))}>{after}</Mono>
-              </dd>
-            </div>
-          );
-        })}
+        {rows.map(({ label, pick, tone }) => (
+          <OutlookRow
+            key={label}
+            label={label}
+            before={pick(proposal.before)}
+            after={pick(proposal.after)}
+            tone={tone?.(proposal.after)}
+          />
+        ))}
       </dl>
 
-      {error && (
-        <Text variant="small" role="alert" className="text-destructive">
-          {error}
-        </Text>
-      )}
+      <ProposalError error={error} />
 
-      {(state === "open" || state === "applying") && (
-        <div className="flex gap-2">
-          <Button size="sm" onClick={onApply} disabled={state === "applying"}>
-            {state === "applying" ? <Spinner /> : <Check />}
-            Apply
-          </Button>
-          <Button size="sm" variant="ghost" onClick={onCancel} disabled={state === "applying"}>
-            Discard
-          </Button>
-        </div>
-      )}
+      <ProposalActions state={state} onApply={onApply} onCancel={onCancel} />
     </div>
   );
 }

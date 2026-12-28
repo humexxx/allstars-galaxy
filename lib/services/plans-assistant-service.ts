@@ -5,6 +5,7 @@ import { randomUUID } from "node:crypto";
 import { describeDebtFree, formatDebtFree } from "@/lib/finance/chart-series";
 import { compareDebtStrategies } from "@/lib/finance/projection";
 import { nextPlanColor } from "@/lib/finance/plan-colors";
+import { planUpdatePayload } from "@/lib/finance/plan-update-payload";
 import { formatCurrency, roundCents } from "@/lib/utils/format";
 import {
   createFinancePlanSchema,
@@ -253,26 +254,6 @@ function formSettings(s: Record<string, unknown>): Record<string, unknown> {
   };
 }
 
-/** A stored plan's settings as the update form sends them (balances left out: not edits). */
-function planForm(p: FinancePlan): Record<string, unknown> {
-  return {
-    id: p.id,
-    name: p.name,
-    description: p.description,
-    startMonth: p.startMonth,
-    monthsAhead: p.monthsAhead,
-    monthlySavingsRate: p.monthlySavingsRate,
-    includePortfolio: p.includePortfolio,
-    surplusToDebtsPercent: p.surplusToDebtsPercent,
-    debtStrategy: p.debtStrategy,
-    autoInvestPercent: p.autoInvestPercent,
-    autoInvestMethodId: p.autoInvestMethodId,
-    autoInvestCustomRate: p.autoInvestCustomRate,
-    confirmationDayOfMonth: p.confirmationDayOfMonth,
-    color: p.color,
-  };
-}
-
 function checked<T>(
   schema: { safeParse: (v: unknown) => { success: true; data: T } | { success: false; error: { issues: { path: PropertyKey[]; message: string }[] } } },
   value: unknown,
@@ -435,7 +416,7 @@ async function playChange(c: PlanOperationContext, w: Working, change: PlanChang
       const id = targetId(w, change);
       const plan = w.plans.get(id)!;
       const patch = formSettings(change.settings);
-      const data = checked(updateFinancePlanSchema, { ...planForm(plan), ...patch }, where);
+      const data = checked(updateFinancePlanSchema, { ...planUpdatePayload(plan), ...patch }, where);
       const edits = {
         ...(data.initialSavings !== undefined ? { savings: data.initialSavings } : {}),
         ...(data.initialInvestments !== undefined ? { investments: data.initialInvestments } : {}),
@@ -767,7 +748,7 @@ async function applyChange(
     }
     case "update_plan": {
       const id = real(change);
-      const plan = await updatePlanOperation(c, { ...planForm(current(id)), ...formSettings(change.settings) });
+      const plan = await updatePlanOperation(c, { ...planUpdatePayload(current(id)), ...formSettings(change.settings) });
       stored.set(id, { ...current(id), ...plan });
       return;
     }

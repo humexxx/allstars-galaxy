@@ -11,12 +11,9 @@ import { getPortfolioPerformanceData } from "@/lib/services/chart-service";
 import { listInvestmentMethods, ownsAnyMethod } from "@/lib/services/investment-method-service";
 import { getDisabledModules, requireModulePage } from "@/lib/services/module-access-service";
 import { getUserPreferences } from "@/lib/services/user-preferences-service";
-import {
-  compareDebtStrategies,
-  findUserPlanWithLines,
-  projectPlan,
-  projectionOptionsFor,
-} from "@/lib/services/finance-plan-service";
+import { compareDebtStrategies, projectPlan } from "@/lib/finance/projection";
+import { findUserPlanWithLines } from "@/lib/services/finance-plan-service";
+import { projectionOptionsFor } from "@/lib/services/finance-projection-inputs";
 import {
   calibratePlan,
   getRecentMonthlySnapshots,

@@ -100,6 +100,7 @@ vi.mock("@/db", () => ({
 import { db } from "@/db";
 import { paidAmount } from "@/lib/travel/currency";
 import { tripCost } from "@/lib/travel/pricing";
+import { getPublicTripByToken } from "./travel-public-service";
 import {
   addTripContribution,
   addTripItem,
@@ -113,7 +114,6 @@ import {
   deleteTripPhoto,
   deleteTripShare,
   getDashboardTravelSummary,
-  getPublicTripByToken,
   getTripWithRelations,
   listTripProgress,
   listUserTrips,

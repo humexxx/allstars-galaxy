@@ -6,7 +6,7 @@ import { ChevronRight, Pencil, Plus, Trash2 } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { ConfirmAction } from "@/components/ui/confirm-action";
-import { deferred } from "@/components/ui/deferred";
+import { deferred, useDeferredMount, useReturnFocus } from "@/components/ui/deferred";
 import {
   Table,
   TableBody,
@@ -17,7 +17,6 @@ import {
 } from "@/components/ui/table";
 import { Spinner } from "@/components/ui/spinner";
 import { Heading, Mono, Text } from "@/components/ui/typography";
-import { useDeferredMount } from "@/components/ui/use-deferred-mount";
 import { cn } from "@/lib/utils";
 import { formatDay, formatMonth } from "@/lib/utils/date";
 import { formatCurrency } from "@/lib/utils/format";
@@ -109,11 +108,16 @@ export function PlanLineEditor({
     | { open: true; mode: "edit"; line: EditorLine }
   >({ open: false });
   const form = useDeferredMount(loadLineForm, dialogState.open);
+  const { rememberOpener, onCloseAutoFocus } = useReturnFocus();
 
   // A deleted row takes its focused button with it; focus lands here instead
   // of on <body>.
   const addButtonRef = useRef<HTMLButtonElement>(null);
-  useImperativeHandle(adder, () => () => setDialogState({ open: true, mode: "add" }), []);
+  const openAdd = (): void => {
+    rememberOpener(addButtonRef.current);
+    setDialogState({ open: true, mode: "add" });
+  };
+  useImperativeHandle(adder, () => openAdd);
 
   const browserToday = useBrowserToday();
   const todayIso = today ? isoDay(today) : browserToday;
@@ -125,8 +129,10 @@ export function PlanLineEditor({
   const owedGroups = groupLinesByName(owedLines, todayIso);
 
   const close = () => setDialogState({ open: false });
-  const edit = (line: EditorLine): void =>
+  const edit = (line: EditorLine, opener: HTMLElement): void => {
+    rememberOpener(opener);
     setDialogState({ open: true, mode: "edit", line });
+  };
   const rowActions = {
     variant,
     onEdit: edit,
@@ -155,7 +161,7 @@ export function PlanLineEditor({
           ref={addButtonRef}
           size="sm"
           variant="outline"
-          onClick={() => setDialogState({ open: true, mode: "add" })}
+          onClick={openAdd}
         >
           <Plus />
           {addLabel}
@@ -214,6 +220,7 @@ export function PlanLineEditor({
               : undefined
           }
           onSubmit={handleSubmit}
+          onCloseAutoFocus={onCloseAutoFocus}
         />
       )}
     </div>
@@ -222,7 +229,7 @@ export function PlanLineEditor({
 
 type RowActions = {
   variant: LineVariant;
-  onEdit: (line: EditorLine) => void;
+  onEdit: (line: EditorLine, opener: HTMLElement) => void;
   onDelete: (id: string) => Promise<void>;
   onDeleted: () => void;
 };
@@ -409,7 +416,7 @@ function LineRow({
           <Button
             variant="ghost"
             size="icon-sm"
-            onClick={() => onEdit(line)}
+            onClick={(e) => onEdit(line, e.currentTarget)}
             aria-label={`Edit ${label}`}
           >
             <Pencil />

@@ -25,6 +25,10 @@ describe("countAt", () => {
     expect(countAt(0, 100, 450, 900)).toBeGreaterThan(50);
   });
 
+  it("follows the curve it is given", () => {
+    expect(countAt(0, 100, 450, 900, (t) => t)).toBe(50);
+  });
+
   it("lands at once when there is no time to count in", () => {
     expect(countAt(0, 100, 0, 0)).toBe(100);
   });

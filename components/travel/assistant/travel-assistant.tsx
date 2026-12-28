@@ -7,20 +7,15 @@ import { toast } from "sonner";
 
 import { emulateTravelProposalAction } from "@/app/actions/dev-tools";
 import { applyTravelChangesAction, undoTravelChangesAction } from "@/app/actions/travel-assistant";
+import { ChatLog } from "@/components/assistant/chat-log";
 import { AssistantButton, ChatHeader, ChatWindow } from "@/components/assistant/chat-window";
 import { Composer } from "@/components/assistant/composer";
-import {
-  AssistantBubble,
-  AssistantError,
-  AssistantStatus,
-  Suggestions,
-  UserBubble,
-} from "@/components/assistant/messages";
 import { useDevToolsCommands, useRegisterDevTool } from "@/components/dev-tools/dev-tools-context";
 import { Button } from "@/components/ui/button";
 import { Spinner } from "@/components/ui/spinner";
 import { useIsMobile } from "@/hooks/use-mobile";
 import { useAssistantChat } from "@/components/assistant/use-assistant-chat";
+import { OFFLINE, useProposals } from "@/components/assistant/use-proposals";
 import type { ProposalEntry as Entry } from "@/components/assistant/proposal";
 import { runAction } from "@/lib/actions/run";
 import { uploadTripPhoto, type UploadedPhoto } from "@/lib/travel/photo-upload";
@@ -61,7 +56,6 @@ const TRAVEL = "/portal/entertainment/travel-planner";
 const DRAWER_CLOSE_MS = 350;
 /** How long a trip the assistant proposes is watched opening in the list before its page takes over. */
 const LIST_BEAT_MS = 1100;
-const OFFLINE = { success: false as const, error: "Could not reach the server. Nothing was saved. Try again." };
 
 /**
  * The travel assistant: a corner button on the Travel pages that opens a chat.
@@ -121,20 +115,11 @@ export function TravelAssistant({ children }: { children?: ReactNode }) {
   const chat = useAssistantChat<TravelAssistantEvent, ProposalEntry>({
     endpoint: "/api/travel/assistant",
     context: () => ({ key: tripId ?? "list", value: { tripId } }),
-    onEvent: (event, chat) => {
+    onEvent: (event) => {
       switch (event.type) {
         case "proposal":
           proposed.current = event.proposal;
-          const cardId = chat.newId();
-          chat.setEntries((all) => [
-            // A newer proposal replaces one still waiting: the page shows one.
-            ...all.map((e) =>
-              e.kind === "proposal" && e.state === "open" ? { ...e, state: "cancelled" as const } : e
-            ),
-            { kind: "proposal", id: cardId, proposal: event.proposal, state: "open" },
-          ]);
-          // The card closes the answer: what is said after it reads above it.
-          chat.keepLast(cardId);
+          receive(event.proposal);
           return true;
         case "navigate":
           if (event.href !== pathname) router.push(event.href);
@@ -144,10 +129,8 @@ export function TravelAssistant({ children }: { children?: ReactNode }) {
       }
     },
   });
-  const { entries, setEntries, draft, setDraft, busy, status, input, scroller } = chat;
-
-  const update = (id: string, patch: Partial<ProposalEntry>): void =>
-    setEntries((all) => all.map((e) => (e.id === id && e.kind === "proposal" ? { ...e, ...patch } : e)));
+  const { entries, draft, setDraft, busy, input } = chat;
+  const { receive, update } = useProposals(chat);
 
   async function attach(files: FileList | null): Promise<void> {
     if (!files?.length) return;
@@ -224,7 +207,6 @@ export function TravelAssistant({ children }: { children?: ReactNode }) {
     // opened is about to have nothing on it.
     window.clearTimeout(listBeat.current);
     update(entry.id, { state: "applying", error: undefined });
-    // A dropped connection rejects instead of answering; the card must not stay "applying".
     const result = await applyTravelChangesAction(entry.proposal.set).catch(() => OFFLINE);
     if (!result.success) {
       update(entry.id, { state: "open", error: result.error });
@@ -353,10 +335,7 @@ export function TravelAssistant({ children }: { children?: ReactNode }) {
         const result = await runAction(emulateTravelProposalAction(tripId), { failure: OFFLINE.error });
         if (!result.ok || !result.data) return;
         const proposal = result.data;
-        setEntries((all) => [
-          ...all.map((e) => (e.kind === "proposal" && e.state === "open" ? { ...e, state: "cancelled" as const } : e)),
-          { kind: "proposal", id: chat.newId(), proposal, state: "open" },
-        ]);
+        receive(proposal);
         showOnPage(proposal);
       },
     };
@@ -402,54 +381,35 @@ export function TravelAssistant({ children }: { children?: ReactNode }) {
           busy={busy}
         />
 
-        <div
-          ref={scroller}
-          role="log"
-          aria-live="polite"
-          aria-busy={chat.streamingId !== null}
-          className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto p-4"
-        >
-          {entries.length === 0 && <Suggestions title="Where to next?" items={SUGGESTIONS} onPick={setDraft} />}
-
-          {entries.map((entry) => {
-            switch (entry.kind) {
-              case "user":
-                return (
-                  <UserBubble key={entry.id} text={entry.text}>
-                    {entry.images && entry.images.length > 0 && (
-                      <div className="flex flex-wrap justify-end gap-1">
-                        {entry.images.map((url) => (
-                          <span key={url} className="relative block size-16 overflow-hidden rounded-lg bg-muted">
-                            <TripPhoto src={url} alt="Attached image" sizes="64px" />
-                          </span>
-                        ))}
-                      </div>
-                    )}
-                  </UserBubble>
-                );
-              case "assistant":
-                return <AssistantBubble key={entry.id} text={entry.text} streaming={entry.id === chat.streamingId} />;
-              case "error":
-                return <AssistantError key={entry.id} message={entry.message} />;
-              case "proposal":
-                return (
-                  <ProposalCard
-                    key={entry.id}
-                    proposal={entry.proposal}
-                    state={entry.state}
-                    applied={entry.applied}
-                    error={entry.error}
-                    canUndo={entry.id === lastApplied && Boolean(entry.undoToken)}
-                    onApply={() => void apply(entry)}
-                    onCancel={() => cancel(entry)}
-                    onUndo={() => void undo(entry)}
-                  />
-                );
-            }
-          })}
-
-          {busy && <AssistantStatus label={status} />}
-        </div>
+        <ChatLog
+          chat={chat}
+          suggestionsTitle="Where to next?"
+          suggestions={SUGGESTIONS}
+          onPick={setDraft}
+          renderUserExtra={({ images }) =>
+            images && images.length > 0 && (
+              <div className="flex flex-wrap justify-end gap-1">
+                {images.map((url) => (
+                  <span key={url} className="relative block size-16 overflow-hidden rounded-lg bg-muted">
+                    <TripPhoto src={url} alt="Attached image" sizes="64px" />
+                  </span>
+                ))}
+              </div>
+            )
+          }
+          renderProposal={(entry) => (
+            <ProposalCard
+              proposal={entry.proposal}
+              state={entry.state}
+              applied={entry.applied}
+              error={entry.error}
+              canUndo={entry.id === lastApplied && Boolean(entry.undoToken)}
+              onApply={() => void apply(entry)}
+              onCancel={() => cancel(entry)}
+              onUndo={() => void undo(entry)}
+            />
+          )}
+        />
 
         <Composer
           draft={draft}

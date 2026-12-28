@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { NBA_DATA } from "@/lib/data/sports/nba";
-import type { BracketMatch, BracketRound, Match, MatchStatus, NbaStanding } from "@/types/sports";
+import type { Match, MatchStatus } from "@/types/sports";
 
 import gamesOct18 from "./__fixtures__/balldontlie-nba-games-2026-10-18.json";
 import postseason2026 from "./__fixtures__/espn-nba-postseason-2026.json";
@@ -13,7 +13,6 @@ vi.mock("./espn-highlights-service", () => ({ flagHighlights: async (_source: un
 import { __testing, getNbaData } from "./balldontlie-nba-service";
 
 const {
-  currentSeason,
   seasonLabel,
   recentAndNext,
   statusFrom,
@@ -21,17 +20,12 @@ const {
   gameWindow,
   standingsFrom,
   teamFrom,
-  logoFor,
   playoffYear,
-  playoffsFrom,
   tipOffFrom,
   championFrom,
   preseasonFrom,
   channelsFrom,
   withChannels,
-  cupFeedFrom,
-  cupFrom,
-  withCupLabels,
 } = __testing;
 
 const logo = (slug: string) =>
@@ -50,7 +44,7 @@ const game = (date: string, final = false) => ({
     visitor_team_score: 0,
 });
 
-type HeaderEvent = Parameters<typeof playoffsFrom>[0][number];
+type HeaderEvent = Parameters<typeof preseasonFrom>[0][number];
 
 /** A scores-bar answer's events, as `fetchHeader` hands them over. */
 const eventsOf = (json: unknown): HeaderEvent[] =>
@@ -85,19 +79,7 @@ describe("matchFrom", () => {
   });
 });
 
-describe("currentSeason", () => {
-  it("names a season by the year it starts in", () => {
-    // The NBA labels 2026–27 as "2026", and before October the season that
-    // matters is still the previous one.
-    expect(currentSeason(new Date("2026-08-24"))).toBe(2025);
-    expect(currentSeason(new Date("2026-10-20"))).toBe(2026);
-  });
-
-  it("flips on October 1, the day ESPN's season starts", () => {
-    expect(currentSeason(new Date(2026, 8, 30, 12))).toBe(2025);
-    expect(currentSeason(new Date(2026, 9, 1, 12))).toBe(2026);
-  });
-
+describe("seasonLabel", () => {
   it("spans the new year", () => {
     expect(seasonLabel(2025)).toBe("2025–26");
     expect(seasonLabel(2099)).toBe("2099–00");
@@ -394,27 +376,7 @@ describe("standingsFrom", () => {
   });
 });
 
-describe("logoFor", () => {
-  it("names the file the way ESPN names the team", () => {
-    // The six balldontlie spells differently; ESPN's files go by ESPN's
-    // abbreviation, and the naive "nop" / "uta" are 404s.
-    expect(logoFor("GSW")).toBe(logo("gs"));
-    expect(logoFor("NOP")).toBe(logo("no"));
-    expect(logoFor("NYK")).toBe(logo("ny"));
-    expect(logoFor("SAS")).toBe(logo("sa"));
-    expect(logoFor("UTA")).toBe(logo("utah"));
-    expect(logoFor("WAS")).toBe(logo("wsh"));
-  });
-
-  it("lower-cases everybody else's own abbreviation", () => {
-    expect(logoFor("LAL")).toBe(logo("lal"));
-    expect(logoFor("BKN")).toBe(logo("bkn"));
-  });
-
-  it("guesses nothing for a team it does not know", () => {
-    expect(logoFor("EST")).toBeUndefined();
-  });
-
+describe("teamFrom", () => {
   it("puts the logo on a game's teams", () => {
     // balldontlie's own team object, trimmed.
     const team = teamFrom({
@@ -603,182 +565,6 @@ describe("channelsFrom and withChannels", () => {
       on("BOS", "NYK", "2026-11-03T00:00:00Z", ["NBC"]),
     ];
     expect(withChannels(games, channels)[0].broadcasts).toBeUndefined();
-  });
-});
-
-// ESPN's 2025–26 postseason as the scoreboard header sent it, trimmed to what
-// the mapper reads, with the play-in and the regular season's last night.
-const fixtureEvents = eventsOf(postseason2026);
-type HeaderCompetitor = NonNullable<HeaderEvent["competitors"]>[number];
-
-const withCompetitors = (
-  event: HeaderEvent,
-  change: (c: HeaderCompetitor) => HeaderCompetitor
-): HeaderEvent => ({ ...event, competitors: (event.competitors ?? []).map(change) });
-
-/** A game as ESPN lists it before tip-off: nobody has won it, no series record. */
-const unplayed = (event: HeaderEvent): HeaderEvent => ({
-  ...withCompetitors(event, (c) => ({ ...c, winner: false, seriesRecord: undefined })),
-  fullStatus: { type: { name: "STATUS_SCHEDULED", state: "pre" } },
-});
-
-/** The first round as it stood at `cutoff`; the later rounds were not drawn yet. */
-const firstRoundAt = (cutoff: string): HeaderEvent[] =>
-  fixtureEvents
-    .filter((e) => e.note?.includes("1st Round"))
-    .map((e) => ((e.date ?? "") < cutoff ? e : unplayed(e)));
-
-const line = (m: BracketMatch): string => {
-  const [home, away] = [m.homeTeamId ?? "TBD", m.awayTeamId ?? "TBD"];
-  return typeof m.homeScore === "number" && typeof m.awayScore === "number"
-    ? `${home} ${m.homeScore}–${m.awayScore} ${away}`
-    : `${home} v ${away}`;
-};
-const lines = (round: BracketRound): string[] => round.matches.map(line);
-
-describe("playoffsFrom", () => {
-  const { rounds, teams } = playoffsFrom(fixtureEvents);
-
-  it("draws the 2025–26 postseason as four rounds of series", () => {
-    expect(rounds.map((r) => [r.id, r.label, r.matches.length])).toEqual([
-      ["round-of-16", "First Round", 8],
-      ["quarter-final", "Conference Semifinals", 4],
-      ["semi-final", "Conference Finals", 2],
-      ["final", "NBA Finals", 1],
-    ]);
-  });
-
-  it("scores each series in wins and names its winner", () => {
-    // East then West; in each half 1v8, 4v5, 3v6, 2v7 with the higher seed
-    // first. The ids are balldontlie's: ESPN's NY and SA are NYK and SAS.
-    expect(rounds.map(lines)).toEqual([
-      ["DET 4–3 ORL", "CLE 4–3 TOR", "NYK 4–2 ATL", "BOS 3–4 PHI", "OKC 4–0 PHX", "LAL 4–2 HOU", "DEN 2–4 MIN", "SAS 4–1 POR"],
-      ["DET 3–4 CLE", "NYK 4–0 PHI", "OKC 4–0 LAL", "MIN 2–4 SAS"],
-      ["CLE 0–4 NYK", "OKC 3–4 SAS"],
-      ["NYK 4–1 SAS"],
-    ]);
-    expect(rounds.map((r) => r.matches.map((m) => m.winnerTeamId))).toEqual([
-      ["DET", "CLE", "NYK", "PHI", "OKC", "LAL", "MIN", "SAS"],
-      ["CLE", "NYK", "OKC", "SAS"],
-      ["NYK", "SAS"],
-      ["NYK"],
-    ]);
-  });
-
-  it("puts the two series that feed a later one side by side, its home team's on top", () => {
-    // KnockoutBracket's treeOrder pairs ties by team: the later tie's home
-    // side's feeder above, its away side's below. Home being the upper
-    // feeder's team, the order survives it — East over West, 1v8 over 4v5.
-    for (let r = 1; r < rounds.length; r++) {
-      rounds[r].matches.forEach((m, k) => {
-        const upper = rounds[r - 1].matches[2 * k];
-        const lower = rounds[r - 1].matches[2 * k + 1];
-        expect([upper.homeTeamId, upper.awayTeamId]).toContain(m.homeTeamId);
-        expect([lower.homeTeamId, lower.awayTeamId]).toContain(m.awayTeamId);
-      });
-    }
-  });
-
-  it("dates a finished series by its deciding game, and every series is a best of seven", () => {
-    expect(rounds[0].matches[0].date).toBe("2026-05-03T19:30:00Z"); // DET–ORL, game 7
-    expect(rounds[3].matches[0].date).toBe("2026-06-14T00:30:00Z"); // the finals, game 5
-    expect(rounds.flatMap((r) => r.matches).every((m) => m.bestOf === 7)).toBe(true);
-  });
-
-  it("gives every slot an id of its own", () => {
-    const ids = rounds.flatMap((r) => r.matches.map((m) => m.id));
-    expect(new Set(ids).size).toBe(15);
-    expect(ids[0]).toBe("nba-round-of-16-east-0");
-    expect(ids[4]).toBe("nba-round-of-16-west-0");
-    expect(ids[14]).toBe("nba-final");
-  });
-
-  it("leaves the play-in out and brings the sixteen teams with their logos", () => {
-    // Miami and Charlotte only played the play-in; Orlando and Phoenix came
-    // through it into the bracket.
-    const ids = teams.map((t) => t.id);
-    expect(ids).toHaveLength(16);
-    expect(ids).not.toContain("MIA");
-    expect(ids).not.toContain("CHA");
-    expect(teams.find((t) => t.id === "NYK")).toMatchObject({
-      name: "New York Knicks",
-      shortName: "Knicks",
-      code: "NYK",
-      logoUrl: logo("ny"),
-      primaryColor: "#006BB6",
-    });
-  });
-
-  it("counts the wins itself when ESPN leaves the series record out", () => {
-    const bare = fixtureEvents.map((e) => withCompetitors(e, (c) => ({ ...c, seriesRecord: undefined })));
-    expect(playoffsFrom(bare).rounds.map(lines)).toEqual(rounds.map(lines));
-  });
-
-  it("dates a series still going by its next game, and draws the rest of the tree TBD", () => {
-    const { rounds: early } = playoffsFrom(firstRoundAt("2026-04-28T00:00:00Z"));
-    expect(lines(early[0])).toEqual([
-      "DET 1–2 ORL", "CLE 2–2 TOR", "NYK 2–2 ATL", "BOS 3–1 PHI", "OKC 3–0 PHX", "LAL 3–1 HOU", "DEN 1–3 MIN", "SAS 3–1 POR",
-    ]);
-    expect(early[0].matches.map((m) => m.date)).toEqual([
-      "2026-04-28T00:00:00Z", "2026-04-29T23:30:00Z", "2026-04-29T00:00:00Z", "2026-04-28T23:00:00Z",
-      "2026-04-28T01:30:00Z", "2026-04-30T02:00:00Z", "2026-04-28T02:30:00Z", "2026-04-29T01:30:00Z",
-    ]);
-    expect(early[0].matches.every((m) => m.winnerTeamId === null)).toBe(true);
-    expect(early.slice(1).map(lines)).toEqual([
-      ["TBD v TBD", "TBD v TBD", "TBD v TBD", "TBD v TBD"],
-      ["TBD v TBD", "TBD v TBD"],
-      ["TBD v TBD"],
-    ]);
-  });
-
-  it("writes a first-round winner into the next round before ESPN draws it", () => {
-    // Oklahoma City swept Phoenix and San Antonio beat Portland in five while
-    // the other six were still going.
-    const { rounds: later } = playoffsFrom(firstRoundAt("2026-04-29T12:00:00Z"));
-    expect(later[0].matches[4]).toMatchObject({
-      winnerTeamId: "OKC",
-      homeScore: 4,
-      awayScore: 0,
-      date: "2026-04-28T01:30:00Z",
-    });
-    expect(lines(later[1])).toEqual(["TBD v TBD", "TBD v TBD", "OKC v TBD", "TBD v SAS"]);
-  });
-
-  it("carries no winner on from a first round it could not seed", () => {
-    // Without seeds the order inside a half is a guess, and a guess must not
-    // pair two winners who were never going to meet.
-    const unseeded = firstRoundAt("2026-04-29T12:00:00Z").map((e) =>
-      withCompetitors(e, (c) => ({ ...c, recordStats: undefined }))
-    );
-    const { rounds: guessed } = playoffsFrom(unseeded);
-    expect(guessed[0].matches.map((m) => m.winnerTeamId).filter(Boolean)).toEqual(["OKC", "SAS"]);
-    expect(lines(guessed[1])).toEqual(["TBD v TBD", "TBD v TBD", "TBD v TBD", "TBD v TBD"]);
-  });
-
-  it("draws a first round still waiting on the play-in", () => {
-    // Until the play-in settles the eighth seeds, their series are against a
-    // "TBD" team.
-    const waiting = firstRoundAt("2026-04-01T00:00:00Z").map((e) =>
-      withCompetitors(e, (c) =>
-        c.abbreviation === "ORL" || c.abbreviation === "PHX"
-          ? { ...c, abbreviation: "TBD", displayName: "TBD", name: "TBD" }
-          : c
-      )
-    );
-    const { rounds: drawn, teams: known } = playoffsFrom(waiting);
-    expect(lines(drawn[0])).toEqual([
-      "DET v TBD", "CLE v TOR", "NYK v ATL", "BOS v PHI", "OKC v TBD", "LAL v HOU", "DEN v MIN", "SAS v POR",
-    ]);
-    expect(drawn[0].matches[0].date).toBe("2026-04-19T22:30:00Z"); // Detroit's game 1
-    expect(known.map((t) => t.id)).not.toContain("TBD");
-  });
-
-  it("has no rounds before the postseason, the play-in included", () => {
-    expect(playoffsFrom(fixtureEvents.filter((e) => e.seasonType !== "3"))).toEqual({
-      rounds: [],
-      teams: [],
-    });
-    expect(playoffsFrom([])).toEqual({ rounds: [], teams: [] });
   });
 });
 
@@ -1082,123 +868,6 @@ describe("getNbaData through the year", () => {
     expect(data).not.toBe(NBA_DATA);
     expect(data.games).toHaveLength(1);
     expect(data.playoffs).toEqual([]);
-  });
-});
-
-describe("the NBA Cup", () => {
-  const side = (code: string, homeAway: "home" | "away", score?: number) => ({
-    abbreviation: code,
-    displayName: code,
-    homeAway,
-    ...(score === undefined ? {} : { score: String(score) }),
-  });
-  const cupGame = (
-    id: string,
-    note: string,
-    date: string,
-    home: string,
-    away: string,
-    score?: [number, number]
-  ) => ({
-    id,
-    date,
-    note,
-    fullStatus: { type: { state: score ? "post" : "pre", name: score ? "STATUS_FINAL" : "STATUS_SCHEDULED" } },
-    competitors: [side(home, "home", score?.[0]), side(away, "away", score?.[1])],
-  });
-  const GROUP = "NBA Cup - Group Play";
-  // East: BOS, NY, WSH meet among themselves; West: GS, LAL meet. NY is ESPN's code for the Knicks.
-  const events = [
-    cupGame("1", GROUP, "2026-11-07T00:00Z", "BOS", "NY", [110, 100]),
-    cupGame("2", GROUP, "2026-11-14T00:00Z", "NY", "WSH", [120, 90]),
-    cupGame("3", GROUP, "2026-11-21T00:00Z", "WSH", "BOS", [101, 99]),
-    cupGame("4", GROUP, "2026-11-28T00:00Z", "GS", "LAL"),
-    cupGame("5", "NBA Cup - Quarterfinals", "2026-12-04T05:00:00Z", "TBD", "TBD"),
-    cupGame("6", "NBA Cup Championship", "2026-12-11T05:00:00Z", "TBD", "TBD"),
-    // Not a Cup game.
-    cupGame("7", "", "2026-11-08T00:00Z", "BOS", "LAL", [100, 90]),
-  ];
-  const standing = (teamId: string, conference: "east" | "west"): NbaStanding => ({
-    position: 1,
-    teamId,
-    conference,
-    played: 0,
-    won: 0,
-    drawn: 0,
-    lost: 0,
-    goalsFor: 0,
-    goalsAgainst: 0,
-    points: 0,
-    winPct: 0,
-    gamesBehind: 0,
-    streak: "",
-    last10: "",
-  });
-  const table = [
-    standing("BOS", "east"),
-    standing("NYK", "east"),
-    standing("WAS", "east"),
-    standing("GSW", "west"),
-    standing("LAL", "west"),
-  ];
-
-  it("reads the Cup's games off their note, in balldontlie's codes, and nothing else", () => {
-    const feed = cupFeedFrom(events as never);
-    expect(feed.games.map((g) => g.id)).toEqual(["1", "2", "3", "4", "5", "6"]);
-    expect(feed.games[1]).toMatchObject({ stage: "group", homeTeamId: "NYK", awayTeamId: "WAS", played: true });
-    expect(feed.games[4]).toMatchObject({ stage: "quarter-final", homeTeamId: null, awayTeamId: null });
-    expect(feed.games[5].stage).toBe("final");
-  });
-
-  it("throws when ESPN lists no Cup game, so a bad answer is never cached", () => {
-    expect(() => cupFeedFrom([events[6]] as never)).toThrow();
-  });
-
-  it("finds the groups by who meets whom, ranks them and marks who goes through", () => {
-    const cup = cupFrom(cupFeedFrom(events as never), table)!;
-    expect(cup.groups.map((g) => g.conference)).toEqual(["east", "west"]);
-    const east = cup.groups[0];
-    // Three level at 1–1: point difference decides (BOS +8, NYK +20, WAS −28).
-    expect(east.rows.map((r) => [r.teamId, r.won, r.lost, r.pointDiff])).toEqual([
-      ["NYK", 1, 1, 20],
-      ["BOS", 1, 1, 8],
-      ["WAS", 1, 1, -28],
-    ]);
-    expect(east.rows[0].advancing).toBe("winner");
-    expect(east.rows[1].advancing).toBe("wildcard");
-    expect(cup.groupNightsLeft).toBe(1);
-  });
-
-  it("dates the knockout by New York's calendar and leaves it undrawn until ESPN names its teams", () => {
-    const cup = cupFrom(cupFeedFrom(events as never), table)!;
-    expect(cup.knockoutDates).toEqual([
-      { label: "Quarterfinals", from: "2026-12-04", to: "2026-12-04" },
-      { label: "Championship", from: "2026-12-11", to: "2026-12-11" },
-    ]);
-    expect(cup.knockout.map((r) => r.matches.length)).toEqual([4, 2, 1]);
-    expect(cup.knockout.flatMap((r) => r.matches).every((m) => !m.homeTeamId && !m.awayTeamId)).toBe(true);
-  });
-
-  it("has no Cup without a table to name each group's conference", () => {
-    expect(cupFrom(cupFeedFrom(events as never), [])).toBeNull();
-  });
-
-  it("labels the listed games that are Cup games", () => {
-    const feed = cupFeedFrom(events as never);
-    const game = (id: string, home: string, away: string, kickoff: string): Match => ({
-      id,
-      homeTeamId: home,
-      awayTeamId: away,
-      homeScore: null,
-      awayScore: null,
-      kickoff,
-      status: "scheduled",
-    });
-    const labelled = withCupLabels(
-      [game("a", "GSW", "LAL", "2026-11-28T00:30:00Z"), game("b", "BOS", "LAL", "2026-11-08T00:00:00Z")],
-      feed
-    );
-    expect(labelled.map((g) => g.stageLabel)).toEqual(["NBA Cup · Group play", undefined]);
   });
 });
 

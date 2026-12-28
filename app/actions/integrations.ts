@@ -9,7 +9,6 @@ import {
   addIntegration,
   bookAppointment,
   cancelAppointment,
-  forgetAppointment,
   confirmIntegrationCode,
   connectIntegration,
   disconnectIntegration,
@@ -18,7 +17,6 @@ import {
   removeIntegration,
 } from "@/lib/services/integrations-service";
 import {
-  getFoodOrderSetup,
   placeFoodOrder,
   quoteFoodOrder,
   removeFoodFavorite,
@@ -58,7 +56,6 @@ import type {
   FoodOrderConfirmation,
   FoodOrderQuote,
   FoodOrderSettings,
-  FoodOrderSetup,
   UserIntegration,
 } from "@/types/integrations";
 
@@ -175,7 +172,7 @@ export async function bookAppointmentAction(input: BookAppointmentData): Promise
   });
 }
 
-/** Forgets a remembered booking here and on the board. Cancels nothing at the shop. */
+/** Cancels it at the shop, then forgets it here and on the board. */
 export async function cancelAppointmentAction(input: ForgetAppointmentData): Promise<ActionResult> {
   return safe(LABEL, async () => {
     const ctx = await requireModuleContext("integrations");
@@ -185,34 +182,6 @@ export async function cancelAppointmentAction(input: ForgetAppointmentData): Pro
     await cancelAppointment(ctx.effectiveUserId, parsed.data);
     refresh();
     return { success: true };
-  });
-}
-
-export async function forgetAppointmentAction(input: ForgetAppointmentData): Promise<ActionResult> {
-  return safe(LABEL, async () => {
-    const ctx = await requireModuleContext("integrations");
-    const parsed = forgetAppointmentSchema.safeParse(input);
-    if (!parsed.success) return { success: false, error: parsed.error.issues[0].message };
-    await forgetAppointment(ctx.effectiveUserId, parsed.data);
-    await logImpersonatedMutation({
-      action: "integrations.forget-appointment",
-      entityTable: "user_integrations",
-      metadata: { key: parsed.data.key, day: parsed.data.day, hour: parsed.data.hour },
-    });
-    refresh();
-    revalidatePath("/portal/productivity/board");
-    return { success: true };
-  });
-}
-
-/** Reads with the owner's own Papa John's account, so it is owner-only like every call that signs in. */
-export async function getFoodOrderSetupAction(key: string): Promise<ActionResult<FoodOrderSetup>> {
-  return safe(LABEL, async () => {
-    const ctx = await requireModuleContext("integrations");
-    if (ctx.isImpersonating) return { success: false, error: OWNER_ONLY };
-    const parsed = integrationKeySchema.safeParse(key);
-    if (!parsed.success) return { success: false, error: "That integration does not exist" };
-    return { success: true, data: await getFoodOrderSetup(ctx.effectiveUserId, parsed.data) };
   });
 }
 

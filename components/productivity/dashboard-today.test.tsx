@@ -2,7 +2,7 @@
 import { render } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 
-import { SWEEP_MS } from "@/components/finance/dashboard-motion";
+import { SWEEP_MS } from "@/components/ui/motion-clock";
 
 vi.mock("@/app/actions/board", () => ({
   createBoardTaskAction: vi.fn(),

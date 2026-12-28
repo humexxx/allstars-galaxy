@@ -13,11 +13,11 @@ import type {
   TeamSheetSport,
 } from "@/types/sports";
 
-import { BDL_TO_ESPN, ESPN_TO_BDL } from "./balldontlie-nba-service";
 import { finalStatus, getEspnFootballLeague, isEspnFootballLeague, liveClock } from "./espn-football-service";
 import { CODE_ALIASES as NHL_CODE_ALIASES } from "./espn-nhl-service";
 import { headerStatus, type HeaderStatus } from "./espn-scoreboard";
 import { fetchEspnJson } from "./espn-site";
+import { BDL_TO_ESPN, ESPN_TO_BDL } from "./nba-teams";
 import { cachedFeed } from "./upstream";
 
 /**

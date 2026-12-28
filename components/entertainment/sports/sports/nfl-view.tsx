@@ -1,15 +1,9 @@
 "use client";
 
-import { useState } from "react";
+import type { NewsStory, NflConference, NflData, NflStanding } from "@/types/sports";
 
-import { Card, CardContent } from "@/components/ui/card";
-import { Table, TableBody, TableCell, TableHeader, TableRow } from "@/components/ui/table";
-import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
-import type { NewsStory, NflConference, NflData, Team } from "@/types/sports";
-
-import { LeagueView, StandingsTeamCell, useTeamsMap } from "../shared/league-view";
-import { ShowMoreRows, useShownRows } from "../shared/show-more";
-import { SportsTh, TableCellNum } from "../shared/table-primitives";
+import { ConferenceStandings } from "../shared/conference-standings";
+import { LeagueView, useTeamsMap } from "../shared/league-view";
 
 type NflViewProps = {
   data: NflData;
@@ -18,6 +12,17 @@ type NflViewProps = {
   /** `?tab=news` opens on the news. */
   initialTab?: string;
 };
+
+const CONFERENCES: ReadonlyArray<{ id: NflConference; label: string; tableLabel: string }> = [
+  { id: "afc", label: "AFC", tableLabel: "AFC standings" },
+  { id: "nfc", label: "NFC", tableLabel: "NFC standings" },
+];
+
+const COLUMNS: ReadonlyArray<{ label: string; short: string; value: (row: NflStanding) => number | string }> = [
+  { label: "Wins", short: "W", value: (row) => row.wins },
+  { label: "Losses", short: "L", value: (row) => row.losses },
+  { label: "Ties", short: "T", value: (row) => row.ties },
+];
 
 export function NflView({ data, news = [], initialTab }: NflViewProps): React.ReactElement {
   const teamsMap = useTeamsMap(data.teams);
@@ -34,78 +39,7 @@ export function NflView({ data, news = [], initialTab }: NflViewProps): React.Re
       news={news}
       initialTab={initialTab}
       emptyTitle="No games this week."
-      table={<NflStandings data={data} teamsMap={teamsMap} />}
+      table={<ConferenceStandings rows={data.standings} teams={teamsMap} conferences={CONFERENCES} columns={COLUMNS} />}
     />
-  );
-}
-
-function NflStandings({
-  data,
-  teamsMap,
-}: {
-  data: NflData;
-  teamsMap: Map<string, Team>;
-}): React.ReactElement {
-  const [conf, setConf] = useState<NflConference>("afc");
-  const rows = data.standings
-    .filter((s) => s.conference === conf)
-    .sort((a, b) => a.position - b.position);
-  const shownRows = useShownRows(rows, conf);
-
-  return (
-    <Card size="sm">
-      <CardContent className="flex flex-col gap-3">
-        {/* A segmented control: both conferences share the one table below. */}
-        <ToggleGroup
-          type="single"
-          size="sm"
-          value={conf}
-          onValueChange={(v) => v && setConf(v as NflConference)}
-          aria-label="Conference"
-        >
-          <ToggleGroupItem value="afc">AFC</ToggleGroupItem>
-          <ToggleGroupItem value="nfc">NFC</ToggleGroupItem>
-        </ToggleGroup>
-        <Table aria-label={`${conf.toUpperCase()} standings`}>
-          <TableHeader>
-            <TableRow className="bg-muted/40 hover:bg-muted/40">
-              <SportsTh className="w-8" label="Seed">
-                #
-              </SportsTh>
-              <SportsTh>
-                Team
-              </SportsTh>
-              <SportsTh className="text-center" label="Wins">
-                W
-              </SportsTh>
-              <SportsTh className="text-center" label="Losses">
-                L
-              </SportsTh>
-              <SportsTh className="text-center" label="Ties">
-                T
-              </SportsTh>
-            </TableRow>
-          </TableHeader>
-          <TableBody>
-            {shownRows.shown.map((row) => {
-              const team = teamsMap.get(row.teamId);
-              const isLeader = row.position === 1;
-              return (
-                <TableRow key={row.teamId} className="hover:bg-transparent">
-                  <TableCell className="text-sm tabular-nums text-muted-foreground">
-                    {row.position}
-                  </TableCell>
-                  <StandingsTeamCell team={team} teamId={row.teamId} isLeader={isLeader} />
-                  <TableCellNum value={row.wins} />
-                  <TableCellNum value={row.losses} />
-                  <TableCellNum value={row.ties} />
-                </TableRow>
-              );
-            })}
-          </TableBody>
-        </Table>
-        <ShowMoreRows rows={shownRows} />
-      </CardContent>
-    </Card>
   );
 }

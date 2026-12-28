@@ -2,8 +2,9 @@
 import { act, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { buildDayMap, dayEntriesLabel, PlanCalendar } from "./plan-calendar";
+import { PlanCalendar } from "./plan-calendar";
 import { projectedDebtPayments } from "@/lib/finance/debt-payments";
+import { buildDayMap, dayEntriesLabel } from "@/lib/finance/plan-calendar-model";
 import type {
   FinancePlanExpense,
   FinancePlanLineOverride,

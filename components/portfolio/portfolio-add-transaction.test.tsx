@@ -75,8 +75,51 @@ describe("PortfolioClientPage: Add transaction", () => {
 
     fireEvent.keyDown(screen.getByRole("dialog"), { key: "Escape" });
     await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    await waitFor(() => expect(add).toHaveFocus());
 
     fireEvent.click(add);
     expect(await screen.findByRole("dialog")).toHaveTextContent("Steady Income");
+  });
+
+  it("keeps the focus in the form when a method is picked, and returns it when that is closed", async () => {
+    render(<PortfolioClientPage data={data} />);
+    const add = screen.getByRole("button", { name: "Add transaction" });
+    fireEvent.click(add);
+    fireEvent.click(await screen.findByRole("button", { name: /Steady Income/ }));
+
+    const form = await screen.findByRole("dialog", { name: "Add transaction" });
+    await waitFor(() => expect(screen.getAllByRole("dialog")).toHaveLength(1));
+    await waitFor(() => expect(form).toContainElement(document.activeElement as HTMLElement));
+
+    fireEvent.keyDown(form, { key: "Escape" });
+    await waitFor(() => expect(add).toHaveFocus());
+  });
+});
+
+describe("PortfolioClientPage: a method's forms", () => {
+  it("give the focus back to the method's Edit button, from the editor and from its allocation form", async () => {
+    render(
+      <PortfolioClientPage
+        data={{
+          ...data,
+          methodInvestors: [
+            { methodId: "m1", methodName: "Steady Income", enabled: true, investors: [], totalInvested: 0, totalHolding: 0 },
+          ],
+        }}
+      />
+    );
+    fireEvent.mouseDown(screen.getByRole("tab", { name: "Methods" }));
+    const edit = screen.getByRole("button", { name: "Edit Steady Income" });
+
+    fireEvent.click(edit);
+    fireEvent.keyDown(await screen.findByRole("dialog", { name: "Edit method" }), { key: "Escape" });
+    await waitFor(() => expect(edit).toHaveFocus());
+
+    fireEvent.click(edit);
+    fireEvent.click(await screen.findByRole("button", { name: "Set allocation" }));
+    const allocation = await screen.findByRole("dialog", { name: /Allocation/ });
+    await waitFor(() => expect(allocation).toContainElement(document.activeElement as HTMLElement));
+    fireEvent.keyDown(allocation, { key: "Escape" });
+    await waitFor(() => expect(edit).toHaveFocus());
   });
 });

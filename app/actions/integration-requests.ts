@@ -6,8 +6,6 @@ import { safe, type ActionResult } from "@/lib/actions/safe";
 import { requireAdmin } from "@/lib/services/auth-server";
 import {
   createIntegrationRequest,
-  listAllIntegrationRequests,
-  listMyIntegrationRequests,
   setIntegrationRequestStatus,
 } from "@/lib/services/integration-requests-service";
 import { requireModuleContext } from "@/lib/services/module-access-service";
@@ -17,7 +15,7 @@ import {
   type SuggestIntegrationInput,
   type UpdateIntegrationRequestStatusData,
 } from "@/schemas/integration-requests";
-import type { AdminIntegrationRequest, IntegrationRequest } from "@/types/integration-requests";
+import type { IntegrationRequest } from "@/types/integration-requests";
 
 const LABEL = "integration-requests";
 const CATALOG = "/portal/integrations";
@@ -38,21 +36,6 @@ export async function suggestIntegrationAction(
     revalidatePath(CATALOG);
     revalidatePath(ADMIN);
     return { success: true, data: request };
-  });
-}
-
-export async function getMyIntegrationRequestsAction(): Promise<ActionResult<IntegrationRequest[]>> {
-  return safe(LABEL, async () => {
-    const ctx = await requireModuleContext("integrations");
-    if (ctx.isImpersonating) return { success: false, error: OWNER_ONLY };
-    return { success: true, data: await listMyIntegrationRequests(ctx.effectiveUserId) };
-  });
-}
-
-export async function getIntegrationRequestsAction(): Promise<ActionResult<AdminIntegrationRequest[]>> {
-  return safe(LABEL, async () => {
-    await requireAdmin();
-    return { success: true, data: await listAllIntegrationRequests() };
   });
 }
 

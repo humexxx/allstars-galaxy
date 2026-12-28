@@ -19,7 +19,7 @@ import {
 import { DEFAULT_FINANCE_MILESTONES } from "@/lib/finance/milestones";
 
 import { ChartContainer, ChartTooltip } from "@/components/ui/chart";
-import { useDrawOnView } from "@/components/ui/use-draw-on-view";
+import { STAGGER_MS, SWEEP_MS, sweepReachMs } from "@/components/ui/motion-clock";
 import {
   Tooltip,
   TooltipContent,
@@ -39,13 +39,7 @@ import type { ChartConfig } from "@/types/chart";
 import { usePrefersReducedMotion } from "@/hooks/use-prefers-reduced-motion";
 
 import { dashboardSeries } from "./dashboard-finance-series";
-import {
-  CHART_START_EVENT,
-  drawDelay,
-  STAGGER_MS,
-  sweepReachMs,
-  SWEEP_MS,
-} from "./dashboard-motion";
+import { CHART_START_EVENT, drawDelay } from "./dashboard-motion";
 import {
   ChartPlaceholder,
   DEBT,
@@ -61,6 +55,7 @@ import {
   fadeStart,
   formatMoneyTick,
   sweepFrom,
+  useMeasuredChart,
 } from "./projection-chart-parts";
 
 /**
@@ -498,18 +493,7 @@ export const ProjectionChart = memo(function ProjectionChart({
   // real pixels (labels have a fixed px width; crossings are in axis units).
   // The same element tells when the chart is on screen: below the fold it
   // holds its arrival until it is seen.
-  const { ref: containerRef, waiting } = useDrawOnView<HTMLDivElement>();
-  const [containerWidth, setContainerWidth] = useState<number | null>(null);
-  useEffect(() => {
-    const el = containerRef.current;
-    if (!el) return;
-    const observer = new ResizeObserver((entries) => {
-      const w = entries[0]?.contentRect.width;
-      if (w) setContainerWidth(w);
-    });
-    observer.observe(el);
-    return () => observer.disconnect();
-  }, [containerRef]);
+  const { ref: containerRef, waiting, width: containerWidth } = useMeasuredChart();
 
   const isNarrow = containerWidth !== null && containerWidth < NARROW_CONTAINER;
   const labelWidthPx = isNarrow ? LABEL_WIDTH_NARROW : LABEL_WIDTH;

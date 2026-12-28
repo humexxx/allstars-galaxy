@@ -6,15 +6,14 @@ import { TriangleAlert } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
+import { localDayOf } from "@/lib/utils/date";
 
 const DISMISS_KEY_PREFIX = "cg-confirmation-dismissed:";
 
 /** The reader's calendar day: a UTC key expired at 7pm for someone in UTC-5
  *  and then re-showed the prompt mid-afternoon. */
 function dismissKeyFor(planId: string): string {
-  const now = new Date();
-  const day = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`;
-  return `${DISMISS_KEY_PREFIX}${planId}:${day}`;
+  return `${DISMISS_KEY_PREFIX}${planId}:${localDayOf(new Date())}`;
 }
 
 function subscribeStorage(cb: () => void): () => void {

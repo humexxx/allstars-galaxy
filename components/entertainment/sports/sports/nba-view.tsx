@@ -1,16 +1,13 @@
 "use client";
 
-import { useState, type ReactElement } from "react";
+import type { ReactElement } from "react";
 
 import { Card, CardContent } from "@/components/ui/card";
-import { Table, TableBody, TableCell, TableHeader, TableRow } from "@/components/ui/table";
-import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { Text } from "@/components/ui/typography";
-import type { NbaConference, NbaCup as NbaCupData, NbaData, NewsStory, Team } from "@/types/sports";
+import type { NbaConference, NbaCup as NbaCupData, NbaData, NbaStanding, NewsStory, Team } from "@/types/sports";
 
-import { LeagueView, StandingsTeamCell, useTeamsMap } from "../shared/league-view";
-import { ShowMoreRows, useShownRows } from "../shared/show-more";
-import { SportsTh, TableCellNum } from "../shared/table-primitives";
+import { ConferenceStandings } from "../shared/conference-standings";
+import { LeagueView, useTeamsMap } from "../shared/league-view";
 import { TeamBadge } from "../shared/team-badge";
 import { useMatchTime } from "../shared/time-zone-context";
 import { NbaCup } from "./nba-cup";
@@ -24,6 +21,17 @@ type NbaViewProps = {
   /** The NBA Cup, November to December: a tab of its own while there is one. */
   cup?: NbaCupData | null;
 };
+
+const CONFERENCES: ReadonlyArray<{ id: NbaConference; label: string; tableLabel: string }> = [
+  { id: "east", label: "East", tableLabel: "Eastern Conference standings" },
+  { id: "west", label: "West", tableLabel: "Western Conference standings" },
+];
+
+const COLUMNS: ReadonlyArray<{ label: string; short: string; value: (row: NbaStanding) => number | string }> = [
+  { label: "Wins", short: "W", value: (row) => row.won },
+  { label: "Losses", short: "L", value: (row) => row.lost },
+  { label: "Games behind", short: "GB", value: (row) => (row.gamesBehind === 0 ? "—" : row.gamesBehind) },
+];
 
 export function NbaView({ data, news = [], initialTab, cup }: NbaViewProps): React.ReactElement {
   const teamsMap = useTeamsMap(data.teams);
@@ -44,7 +52,11 @@ export function NbaView({ data, news = [], initialTab, cup }: NbaViewProps): Rea
       initialTab={initialTab}
       emptyTitle="No games scheduled right now."
       lead={<SeasonNote data={data} teamsMap={teamsMap} hasStandings={hasStandings} />}
-      table={hasStandings && <NbaStandings data={data} teamsMap={teamsMap} />}
+      table={
+        hasStandings && (
+          <ConferenceStandings rows={data.standings} teams={teamsMap} conferences={CONFERENCES} columns={COLUMNS} />
+        )
+      }
       extraTab={cup ? { value: "cup", label: "NBA Cup", content: <NbaCup cup={cup} teams={teamsMap} /> } : undefined}
     />
   );
@@ -87,77 +99,6 @@ function SeasonNote({
           )}
           <Text variant="small">{detail}</Text>
         </div>
-      </CardContent>
-    </Card>
-  );
-}
-
-function NbaStandings({
-  data,
-  teamsMap,
-}: {
-  data: NbaData;
-  teamsMap: Map<string, Team>;
-}): ReactElement {
-  const [conf, setConf] = useState<NbaConference>("east");
-  const rows = data.standings
-    .filter((s) => s.conference === conf)
-    .sort((a, b) => a.position - b.position);
-  const shownRows = useShownRows(rows, conf);
-
-  return (
-    <Card size="sm">
-      <CardContent className="flex flex-col gap-3">
-        {/* A segmented control: both conferences share the one table below. */}
-        <ToggleGroup
-          type="single"
-          size="sm"
-          value={conf}
-          onValueChange={(v) => v && setConf(v as NbaConference)}
-          aria-label="Conference"
-        >
-          <ToggleGroupItem value="east">East</ToggleGroupItem>
-          <ToggleGroupItem value="west">West</ToggleGroupItem>
-        </ToggleGroup>
-        <Table aria-label={`${conf === "east" ? "Eastern" : "Western"} Conference standings`}>
-          <TableHeader>
-            <TableRow className="bg-muted/40 hover:bg-muted/40">
-              <SportsTh className="w-8" label="Seed">
-                #
-              </SportsTh>
-              <SportsTh>
-                Team
-              </SportsTh>
-              <SportsTh className="text-center" label="Wins">
-                W
-              </SportsTh>
-              <SportsTh className="text-center" label="Losses">
-                L
-              </SportsTh>
-              <SportsTh className="text-center" label="Games behind">
-                GB
-              </SportsTh>
-            </TableRow>
-          </TableHeader>
-          <TableBody>
-            {shownRows.shown.map((row) => {
-              const team = teamsMap.get(row.teamId);
-              const isLeader = row.position === 1;
-              return (
-                <TableRow key={row.teamId} className="hover:bg-transparent">
-                  <TableCell className="text-sm tabular-nums text-muted-foreground">
-                    {row.position}
-                  </TableCell>
-                  <StandingsTeamCell team={team} teamId={row.teamId} isLeader={isLeader} />
-                  <TableCellNum value={row.won} />
-                  <TableCellNum value={row.lost} />
-                  <TableCellNum value={row.gamesBehind === 0 ? "—" : row.gamesBehind} />
-                </TableRow>
-              );
-            })}
-          </TableBody>
-        </Table>
-        <ShowMoreRows rows={shownRows} />
       </CardContent>
     </Card>
   );

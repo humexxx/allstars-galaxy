@@ -23,7 +23,6 @@ import {
 } from "@/components/ui/select";
 import { Spinner } from "@/components/ui/spinner";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { Text } from "@/components/ui/typography";
 import { MoneyInput } from "@/components/ui/money-input";
 import {
@@ -59,6 +58,7 @@ import { ItineraryEditor } from "@/components/travel/itinerary-editor";
 import { PhotoPicker } from "@/components/travel/photo-picker";
 import { CATEGORIES, categoryMeta, CategoryIcon } from "@/components/travel/category";
 import { DiscountField } from "@/components/travel/discount-field";
+import { TravellerChips, names } from "@/components/travel/traveller-chips";
 import {
   formatDiscount,
   itemPayers,
@@ -87,84 +87,6 @@ const PRICE_UNIT_LABELS: Record<TripPriceUnit, string> = {
   per_person: "per person",
 };
 
-/**
- * The one form behind every way into an item.
- *
- * Lives on its own because both views open it — the itinerary from a row, the
- * calendar from a bar — and reaching into the itinerary for it would drag the
- * whole list along with it.
- */
-type Traveller = PayingTraveller;
-
-/** "Ana and Alejandra", or "Jason, Ana and Alejandra". */
-function names(ids: string[], travellers: Traveller[]): string {
-  const picked = ids.map((id) => travellers.find((t) => t.id === id)?.name ?? "?");
-  if (picked.length <= 1) return picked.join("");
-  return `${picked.slice(0, -1).join(", ")} and ${picked[picked.length - 1]}`;
-}
-
-/** The "Everyone" chip's value inside the group; never saved. */
-const EVERYONE = "__everyone__";
-
-/**
- * A row of traveller chips where an empty selection means everybody.
- *
- * "Everyone" is the absence of a choice, not a choice of its own — an empty
- * list is already what both of these fields mean by "all of them". It sits in
- * the same multi-select group so the whole row is one control with one name,
- * and every chip announces whether it is pressed.
- */
-function TravellerChips({
-  label,
-  travellers,
-  selected,
-  onChange,
-  allLabel,
-  hint,
-}: {
-  label: string;
-  travellers: Traveller[];
-  selected: string[];
-  onChange: (ids: string[]) => void;
-  allLabel: string;
-  hint: string;
-}) {
-  return (
-    <FieldSet className="gap-1">
-      <FieldLegend variant="label" className="mb-1 text-xs">
-        {label}
-      </FieldLegend>
-      <ToggleGroup
-        type="multiple"
-        variant="outline"
-        size="sm"
-        value={selected.length === 0 ? [EVERYONE] : selected}
-        onValueChange={(next) => {
-          // Pressing "Everyone" clears the named travellers; pressing a name
-          // releases "Everyone". Pressing "Everyone" again leaves it on — it
-          // is what an empty selection means.
-          const choseEveryone = next.includes(EVERYONE) && selected.length > 0;
-          onChange(choseEveryone ? [] : next.filter((id) => id !== EVERYONE));
-        }}
-      >
-        {/* `flex-none`: the group item is `flex-1 min-w-0` for segmented
-            controls, which in a wrapping row of chips never wraps — every
-            chip shrank to a share of one line and the names printed over
-            each other. A chip is as wide as its name. */}
-        <ToggleGroupItem value={EVERYONE} className="flex-none px-3">
-          {allLabel}
-        </ToggleGroupItem>
-        {travellers.map((t) => (
-          <ToggleGroupItem key={t.id} value={t.id} className="flex-none px-3">
-            {t.name}
-          </ToggleGroupItem>
-        ))}
-      </ToggleGroup>
-      <Text variant="small">{hint}</Text>
-    </FieldSet>
-  );
-}
-
 type FormTab = "details" | "people" | "extras";
 
 /** How many things a tab holds, beside its name. */
@@ -176,6 +98,13 @@ function TabCount({ children }: { children: number }): React.ReactElement {
   );
 }
 
+/**
+ * The one form behind every way into an item.
+ *
+ * Lives on its own because both views open it — the itinerary from a row, the
+ * calendar from a bar — and reaching into the itinerary for it would drag the
+ * whole list along with it.
+ */
 export function ItemForm({
   tripId,
   item,
@@ -190,7 +119,7 @@ export function ItemForm({
   /** The trip's currency; a price can be typed in another one. */
   currency: string;
   /** Who is on the trip, so this item can name who is covering it. */
-  travellers?: Traveller[];
+  travellers?: PayingTraveller[];
   onDone: () => void;
 }) {
   const [isPending, startTransition] = useTransition();

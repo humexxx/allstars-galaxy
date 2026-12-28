@@ -2,11 +2,8 @@
 
 import { useEffect, useState } from "react";
 
-import { STAGGER_MS, SWEEP_MS, sweepEasing } from "@/components/finance/dashboard-motion";
+import { MORPH_MS, STAGGER_MS, SWEEP_MS, sweepEasing } from "@/components/ui/motion-clock";
 import { usePrefersReducedMotion } from "@/hooks/use-prefers-reduced-motion";
-
-/** A change of range or filter: the shape moves to its new place, it is not drawn again. */
-export const MORPH_MS = 420;
 
 // recharts types `animationEasing` as the named curves only, but its animator
 // takes any t → progress function. Floored at 0: a reveal's clip takes the

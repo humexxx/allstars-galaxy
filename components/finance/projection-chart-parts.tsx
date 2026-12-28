@@ -1,13 +1,15 @@
 "use client";
 
+import { useEffect, useState } from "react";
+
 import { ChartStandIn } from "@/components/portal/dashboard-card-skeleton";
-import { MORPH_MS } from "@/components/ui/chart-motion";
+import { useDrawOnView } from "@/components/ui/use-draw-on-view";
 import { cn } from "@/lib/utils";
 import { UTC_DAY, UTC_MONTH_YEAR_LONG, UTC_SHORT_DAY, formatProjectionMonth } from "@/lib/utils/date";
 import { formatCurrencyCompact } from "@/lib/utils/format";
 
 import { dashboardSeries } from "./dashboard-finance-series";
-import { SWEEP_MS, sweepEasing } from "./dashboard-motion";
+import { MORPH_MS, SWEEP_MS, sweepEasing } from "@/components/ui/motion-clock";
 
 export const DEBT = dashboardSeries("debt").color;
 
@@ -48,6 +50,32 @@ export const MORPH = {
 /** A part's own delay for the CSS chart utilities. */
 export function arriveAt(ms: number): React.CSSProperties {
   return { "--chart-at": `${Math.round(ms)}ms` } as React.CSSProperties;
+}
+
+/**
+ * A chart's container: its width (null until measured) and whether it is still
+ * below the fold. Draw only once the width is known and it is on screen: the
+ * measurement re-renders the chart, and a re-render mid-way through the
+ * draw-in ended it on the spot.
+ */
+export function useMeasuredChart(): {
+  ref: React.RefObject<HTMLDivElement | null>;
+  waiting: boolean;
+  width: number | null;
+} {
+  const { ref, waiting } = useDrawOnView<HTMLDivElement>();
+  const [width, setWidth] = useState<number | null>(null);
+  useEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    const observer = new ResizeObserver((entries) => {
+      const w = entries[0]?.contentRect.width;
+      if (w) setWidth(w);
+    });
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, [ref]);
+  return { ref, waiting, width };
 }
 
 /** The chart's placeholder until it can measure itself: the dashboard's curve, on the wave. */

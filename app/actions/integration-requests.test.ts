@@ -5,8 +5,6 @@ vi.mock("@/lib/services/module-access-service", () => ({ requireModuleContext: v
 vi.mock("@/lib/services/auth-server", () => ({ requireAdmin: vi.fn() }));
 vi.mock("@/lib/services/integration-requests-service", () => ({
   createIntegrationRequest: vi.fn(),
-  listMyIntegrationRequests: vi.fn(),
-  listAllIntegrationRequests: vi.fn(),
   setIntegrationRequestStatus: vi.fn(),
 }));
 
@@ -15,15 +13,11 @@ import { Refusal } from "@/lib/errors/refusal";
 import { requireAdmin } from "@/lib/services/auth-server";
 import {
   createIntegrationRequest,
-  listAllIntegrationRequests,
-  listMyIntegrationRequests,
   setIntegrationRequestStatus,
 } from "@/lib/services/integration-requests-service";
 import { requireModuleContext } from "@/lib/services/module-access-service";
 
 import {
-  getIntegrationRequestsAction,
-  getMyIntegrationRequestsAction,
   suggestIntegrationAction,
   updateIntegrationRequestStatusAction,
 } from "./integration-requests";
@@ -86,34 +80,6 @@ describe("suggestIntegrationAction", () => {
     vi.mocked(requireModuleContext).mockRejectedValueOnce(new Error("Forbidden"));
     expect(await suggestIntegrationAction({ name: "Uber" })).toEqual({ success: false, error: "Action failed" });
     expect(createIntegrationRequest).not.toHaveBeenCalled();
-  });
-});
-
-describe("getMyIntegrationRequestsAction", () => {
-  it("lists the effective user's own", async () => {
-    vi.mocked(listMyIntegrationRequests).mockResolvedValueOnce([]);
-    expect(await getMyIntegrationRequestsAction()).toEqual({ success: true, data: [] });
-    expect(listMyIntegrationRequests).toHaveBeenCalledWith(USER);
-  });
-
-  it("is refused while impersonating", async () => {
-    signedIn(true);
-    expect((await getMyIntegrationRequestsAction()).success).toBe(false);
-    expect(listMyIntegrationRequests).not.toHaveBeenCalled();
-  });
-});
-
-describe("getIntegrationRequestsAction", () => {
-  it("lists everything for an admin", async () => {
-    vi.mocked(listAllIntegrationRequests).mockResolvedValueOnce([]);
-    expect(await getIntegrationRequestsAction()).toEqual({ success: true, data: [] });
-    expect(requireAdmin).toHaveBeenCalled();
-  });
-
-  it("refuses anyone else", async () => {
-    vi.mocked(requireAdmin).mockRejectedValueOnce(new Error("Forbidden: Admin access required"));
-    expect((await getIntegrationRequestsAction()).success).toBe(false);
-    expect(listAllIntegrationRequests).not.toHaveBeenCalled();
   });
 });
 

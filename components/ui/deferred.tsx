@@ -1,7 +1,7 @@
 "use client";
 
 import dynamic from "next/dynamic";
-import { useEffect, type ComponentType } from "react";
+import { useCallback, useEffect, useRef, useState, type ComponentType } from "react";
 import { toast } from "sonner";
 
 function LoadFailed(): null {
@@ -29,4 +29,67 @@ export function useWarm(load: () => Promise<unknown>, enabled = true): void {
     const timer = window.setTimeout(() => void load().catch(() => undefined), 2000);
     return () => window.clearTimeout(timer);
   }, [load, enabled]);
+}
+
+/**
+ * When a `deferred()` dialog is in the page: from the moment its code is here
+ * (fetched once idle, or on the first sign of use through `warm`), or from its
+ * first open, whichever comes first — then always, so its close animation
+ * plays. Mounted closed ahead of the click because React holds a lazy
+ * component's first appearance back about 300ms.
+ */
+export function useDeferredMount(
+  load: () => Promise<unknown>,
+  open: boolean
+): { mounted: boolean; warm: () => Promise<void> } {
+  const [mounted, setMounted] = useState(open);
+  if (open && !mounted) setMounted(true);
+
+  const warm = useCallback(
+    (): Promise<void> =>
+      load().then(
+        () => setMounted(true),
+        () => undefined
+      ),
+    [load]
+  );
+  useWarm(warm);
+
+  return { mounted, warm };
+}
+
+type PreloadHandlers = {
+  onPointerEnter: () => void;
+  onPointerDown: () => void;
+  onFocus: () => void;
+};
+
+/** Handlers for the button that opens a deferred dialog: its code is on the way before the click. */
+export function preloadOn(load: () => Promise<unknown>): PreloadHandlers {
+  const preload = (): void => void load().catch(() => undefined);
+  return { onPointerEnter: preload, onPointerDown: preload, onFocus: preload };
+}
+
+type ReturnFocus = {
+  /** Called with the element that is opening the dialog. */
+  rememberOpener: (element: HTMLElement | null) => void;
+  onCloseAutoFocus: (event: Event) => void;
+};
+
+/**
+ * Focus back to what opened a dialog that has no `DialogTrigger`. Radix
+ * cancels the browser's own return and focuses its trigger, and without one
+ * a keyboard user was left at the top of the page.
+ */
+export function useReturnFocus(): ReturnFocus {
+  const opener = useRef<HTMLElement | null>(null);
+  return {
+    rememberOpener: (element) => {
+      opener.current = element;
+    },
+    onCloseAutoFocus: (event) => {
+      event.preventDefault();
+      opener.current?.focus();
+    },
+  };
 }

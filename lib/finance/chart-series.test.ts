@@ -7,7 +7,6 @@ import {
   buildPlanTimeline,
   calendarTicks,
   chartParts,
-  computeProjectionWindow,
   debtFreeMonthsFromNow,
   describeDebtFree,
   forecastKpiPoints,
@@ -27,8 +26,8 @@ function utc(year: number, monthZeroIdx: number, day: number): Date {
   return new Date(Date.UTC(year, monthZeroIdx, day));
 }
 
-// Minimal projection: buildChartSeries / computeProjectionWindow only read
-// `months[].date` and `.netWorth`, so we cast a partial shape through unknown.
+// Minimal projection: buildChartSeries only reads `months[].date`
+// and `.netWorth`, so we cast a partial shape through unknown.
 function projectionOf(
   months: { date: Date; netWorth: number }[]
 ): Projection {
@@ -40,43 +39,6 @@ function projectionOf(
 function snap(date: Date, netWorth: number): PlanHistoryPoint {
   return { date, netWorth, savings: 0, investments: 0, totalDebt: 0 };
 }
-
-describe("computeProjectionWindow", () => {
-  it("anchors ~25% past on today's month", () => {
-    // Projection Mar..Aug (6 months), today = Jun → index 3.
-    const proj = projectionOf([
-      { date: utc(2026, 2, 1), netWorth: 1 }, // Mar
-      { date: utc(2026, 3, 1), netWorth: 2 }, // Apr
-      { date: utc(2026, 4, 1), netWorth: 3 }, // May
-      { date: utc(2026, 5, 1), netWorth: 4 }, // Jun (today)
-      { date: utc(2026, 6, 1), netWorth: 5 }, // Jul
-      { date: utc(2026, 7, 1), netWorth: 6 }, // Aug
-    ]);
-    const w = computeProjectionWindow(proj, 12, utc(2026, 5, 20));
-    // targetPast = round(12*0.25)=3, today index 3 → pastCount 3, startIndex 0.
-    expect(w.pastCount).toBe(3);
-    expect(w.startIndex).toBe(0);
-    expect(w.count).toBe(6);
-  });
-
-  it("locates today by PERIOD, not calendar month, when anchorDay > 1", () => {
-    // Period-anchored (day-15) projection. "today" = Jun 6 falls BEFORE the
-    // June anchor, so it belongs to the May-15 period (index 2), NOT the
-    // Jun-15 period. A calendar-month bucket would wrongly pick June (index 3).
-    const proj = projectionOf([
-      { date: utc(2026, 2, 15), netWorth: 1 }, // Mar-15 period (idx 0)
-      { date: utc(2026, 3, 15), netWorth: 2 }, // Apr-15 (idx 1)
-      { date: utc(2026, 4, 15), netWorth: 3 }, // May-15 (idx 2) ← today's period
-      { date: utc(2026, 5, 15), netWorth: 4 }, // Jun-15 (idx 3)
-      { date: utc(2026, 6, 15), netWorth: 5 }, // Jul-15 (idx 4)
-    ]);
-    const w = computeProjectionWindow(proj, 12, utc(2026, 5, 6), 15);
-    // today index 2 → pastCount min(3,2)=2, startIndex 0.
-    expect(w.pastCount).toBe(2);
-    expect(w.todayIndex).toBe(2);
-    expect(w.startIndex).toBe(0);
-  });
-});
 
 const iso = (d: Date): string => d.toISOString().slice(0, 10);
 

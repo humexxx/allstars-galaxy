@@ -15,7 +15,7 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { TaskCheck } from "../task-check";
-import { preloadOn } from "../dialog-opener";
+import { preloadOn } from "@/components/ui/deferred";
 import { loadTaskDialog, TaskDialog } from "./lazy-dialogs";
 import { dayKey, dueTone, formatDueDay, type DueTone } from "./due-date";
 import type { BoardColumn, BoardTask, TaskPriority } from "@/types";

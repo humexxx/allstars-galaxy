@@ -218,6 +218,7 @@ describe("TripsOverview", () => {
     const dialog = await screen.findByRole("dialog");
     fireEvent.keyDown(dialog, { key: "Escape" });
     await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+    await waitFor(() => expect(button).toHaveFocus());
     fireEvent.click(button);
     expect(screen.getByRole("dialog")).toBeInTheDocument();
   });

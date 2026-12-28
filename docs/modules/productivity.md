@@ -43,7 +43,7 @@ getter actions were deleted — pages read through the services.
 - `zoned-date.ts` — day keys and labels in the reader's zone (`tz` cookie), plus `calendarDayKey` / `formatCalendarDay` for road-path days stored as UTC midnight
 - `board/lazy-dialogs.ts` — the task and column forms, fetched on first use; the board has one create form (`BoardView`), opened by the header and by each column
 - `board/due-date.ts` — `dueTone` (overdue / today / tomorrow)
-- `board/board-day-nav.tsx` — previous / next day links and "Back to today"; the board view sets the day's progress beside it (`DayProgress`) and gives every card a check that moves it to Done's end or back (`handleToggleDone`, the same optimistic move as a drag)
+- `board/board-day-nav.tsx` — previous / next day links and "Back to today"; the board view sets the day's progress beside it (`DayProgress`, `board/day-progress.tsx`) and gives every card a check that moves it to Done's end or back (`toggleDone` in `board/use-board.ts`, the same optimistic move as a drag)
 - `board/carry-over-dialog.tsx` — "You didn't finish some things. Move them to today?"; a task named like one already on today's board starts unticked
 - `dashboard-productivity-card.tsx` — the dashboard's card (between finance and travel): today's board and each scheduled habit with its week and streak
 - `dashboard-today.tsx` — the card's left panel, a client checklist: a ring of the day's share done, each task with a `TaskCheck`, and "Add a task for today"; a tick or an added task shows at once, is saved behind it, and `router.refresh()` brings the dashboard's own data back (the actions revalidate `/portal/productivity` only)

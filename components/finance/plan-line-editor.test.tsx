@@ -78,4 +78,14 @@ describe("PlanLineEditor", () => {
     fireEvent.click(screen.getByRole("button", { name: "Edit Side gig" }));
     expect(within(await screen.findByRole("dialog")).getByDisplayValue("Side gig")).toBeInTheDocument();
   });
+
+  it("gives the focus back to the row's Edit button when its form closes", async () => {
+    renderEditor();
+    const edit = screen.getByRole("button", { name: "Edit Side gig" });
+
+    fireEvent.click(edit);
+    fireEvent.keyDown(await screen.findByRole("dialog"), { key: "Escape" });
+
+    await waitFor(() => expect(edit).toHaveFocus());
+  });
 });

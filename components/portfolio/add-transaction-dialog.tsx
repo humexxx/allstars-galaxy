@@ -32,6 +32,7 @@ type AddTransactionDialogProps = {
   isAdmin: boolean;
   users?: UserOption[];
   adminUserId?: string;
+  onCloseAutoFocus?: (event: Event) => void;
 };
 
 export function AddTransactionDialog({
@@ -42,6 +43,7 @@ export function AddTransactionDialog({
   isAdmin,
   users = [],
   adminUserId,
+  onCloseAutoFocus,
 }: AddTransactionDialogProps) {
   const [selectedMethod, setSelectedMethod] = useState<InvestmentMethod | null>(null);
   const [showSelector, setShowSelector] = useState(true);
@@ -81,6 +83,11 @@ export function AddTransactionDialog({
     onClose();
   };
 
+  // Going from one step to the other closes a dialog too; the focus is the next one's.
+  const returnFocus = (event: Event): void => {
+    if (!open) onCloseAutoFocus?.(event);
+  };
+
   return (
     <>
       <InvestmentMethodSelector
@@ -88,9 +95,10 @@ export function AddTransactionDialog({
         onClose={handleClose}
         onSelect={handleMethodSelect}
         methods={methods}
+        onCloseAutoFocus={returnFocus}
       />
       <Dialog open={open && !showSelector && selectedMethod !== null} onOpenChange={handleClose}>
-        <DialogContent className="sm:max-w-lg">
+        <DialogContent className="sm:max-w-lg" onCloseAutoFocus={returnFocus}>
           <DialogHeader>
             <DialogTitle>Add transaction</DialogTitle>
             <DialogDescription>

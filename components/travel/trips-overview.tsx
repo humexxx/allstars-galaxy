@@ -19,11 +19,11 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { EmptyState } from "@/components/ui/empty-state";
 import { Progress } from "@/components/ui/progress";
-import { STAGGER_MS } from "@/components/finance/dashboard-motion";
+import { STAGGER_MS } from "@/components/ui/motion-clock";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Eyebrow, Heading, Mono, Text } from "@/components/ui/typography";
 import { daysBetween } from "@/lib/travel/calendar";
-import { deferred, useWarm } from "@/components/ui/deferred";
+import { deferred, preloadOn, useReturnFocus, useWarm } from "@/components/ui/deferred";
 import { cn } from "@/lib/utils";
 import { formatDayRange } from "@/lib/utils/date";
 import { formatTripMoney, moneyRange } from "@/lib/travel/format";
@@ -44,7 +44,6 @@ import { ThumbBar } from "@/components/portal/thumb-bar";
 // and the day picker, which nothing else on this page needs.
 const loadLogVisit = (): Promise<typeof import("./map/log-visit-dialog")> => import("./map/log-visit-dialog");
 const LogVisitDialog = deferred(() => loadLogVisit().then((mod) => mod.LogVisitDialog));
-const preloadLogVisit = (): void => void loadLogVisit().catch(() => undefined);
 
 type TripsOverviewProps = {
   trips: Trip[];
@@ -136,14 +135,12 @@ function NewTripButton({ className }: { className?: string }) {
  * "I have been somewhere": a place for the map from before the trips were
  * kept here. The Map view's one action, and the empty page's second.
  */
-function LogVisitButton({ onClick }: { onClick: () => void }) {
+function LogVisitButton({ onOpen }: { onOpen: (opener: HTMLElement) => void }) {
   return (
     <Button
       variant="outline"
-      onClick={onClick}
-      onPointerEnter={preloadLogVisit}
-      onPointerDown={preloadLogVisit}
-      onFocus={preloadLogVisit}
+      onClick={(e) => onOpen(e.currentTarget)}
+      {...preloadOn(loadLogVisit)}
       title="Log a place you've been"
     >
       <MapPinPlus />
@@ -227,7 +224,9 @@ export function TripsOverview({ trips, visitCount = 0, today, progress }: TripsO
   const [logging, setLogging] = useState(false);
   // Mounted by its first opening and kept, so its way out is animated too.
   const [logMounted, setLogMounted] = useState(false);
-  const openLogVisit = (): void => {
+  const { rememberOpener, onCloseAutoFocus } = useReturnFocus();
+  const openLogVisit = (opener: HTMLElement): void => {
+    rememberOpener(opener);
     setLogging(true);
     setLogMounted(true);
   };
@@ -299,6 +298,7 @@ export function TripsOverview({ trips, visitCount = 0, today, progress }: TripsO
     <LogVisitDialog
       open={logging}
       onOpenChange={setLogging}
+      onCloseAutoFocus={onCloseAutoFocus}
       onLogged={() => {
         setLogging(false);
         setLogged(true);
@@ -321,7 +321,7 @@ export function TripsOverview({ trips, visitCount = 0, today, progress }: TripsO
           action={
             <div className="flex flex-wrap justify-center gap-2">
               <NewTripButton />
-              <LogVisitButton onClick={openLogVisit} />
+              <LogVisitButton onOpen={openLogVisit} />
             </div>
           }
         />
@@ -382,7 +382,7 @@ export function TripsOverview({ trips, visitCount = 0, today, progress }: TripsO
                     }}
                   />
                 )}
-                <ThumbBar>{view === "map" ? <LogVisitButton onClick={openLogVisit} /> : <NewTripButton />}</ThumbBar>
+                <ThumbBar>{view === "map" ? <LogVisitButton onOpen={openLogVisit} /> : <NewTripButton />}</ThumbBar>
               </div>
             )}
           </>

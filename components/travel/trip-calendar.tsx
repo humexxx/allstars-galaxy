@@ -21,7 +21,7 @@ import {
 import { Heading, Mono, Text } from "@/components/ui/typography";
 import { cn } from "@/lib/utils";
 import { moneyRange } from "@/lib/travel/format";
-import { formatMonthLong, formatWeekdayDay } from "@/lib/utils/date";
+import { formatMonthLong, formatWeekdayDay, localDayOf } from "@/lib/utils/date";
 import { MarqueeText } from "./marquee-text";
 
 import type {
@@ -54,7 +54,6 @@ import { categoryMeta } from "./category";
 import { readerCost, viewerItems, type ItineraryViewer } from "@/lib/travel/viewer";
 import {
   addMonths,
-  isoDay,
   daysBetween,
   laneCount,
   layOutWeek,
@@ -203,7 +202,7 @@ function MonthCalendar({
   // Snapshotted once, not read during render: this component is rendered on
   // the server too, and a server in UTC against a reader six hours behind
   // would ring a different cell in each pass and hydrate mismatched.
-  const [today] = useState(() => isoDay(new Date()));
+  const [today] = useState(() => localDayOf(new Date()));
   const [overDay, setOverDay] = useState<string | null>(null);
 
   const handleDrop = (payload: DragPayload, targetDay: string) => {

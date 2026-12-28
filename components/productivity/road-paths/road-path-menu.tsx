@@ -6,7 +6,7 @@ import { MoreHorizontal, Pencil } from "lucide-react";
 
 import { ConfirmAction } from "@/components/ui/confirm-action";
 import { Button } from "@/components/ui/button";
-import { useWarm } from "@/components/ui/deferred";
+import { preloadOn, useReturnFocus, useWarm } from "@/components/ui/deferred";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -17,7 +17,6 @@ import { deleteRoadPathAction } from "@/app/actions/road-path";
 import { runAction } from "@/lib/actions/run";
 import type { RoadPath } from "@/types";
 
-import { preloadOn, useReturnFocus } from "../dialog-opener";
 import { loadRoadPathDialog, RoadPathDialog } from "./lazy-road-path-dialog";
 
 type RoadPathMenuProps = {

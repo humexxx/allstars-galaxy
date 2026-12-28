@@ -158,7 +158,8 @@ Every chart arrives the same way, and none is left on recharts' defaults (a
 1.5s ease that also ignores reduced motion). A recharts series spreads
 `useChartDraw(seriesCount)(order)` from
 [`components/ui/chart-motion.ts`](components/ui/chart-motion.ts): a 900ms sweep
-on the dashboard's curve, each series a beat after the last, then a short move
+on the app's one clock ([`components/ui/motion-clock.ts`](components/ui/motion-clock.ts):
+durations and easings), each series a beat after the last, then a short move
 when a range or filter changes. A chart drawn by hand uses the `chart-sweep` /
 `chart-grow` / `chart-pop` / `chart-fade` utilities in
 [`app/globals.css`](app/globals.css) (`--chart-at` is a part's own delay);

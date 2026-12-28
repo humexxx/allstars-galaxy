@@ -39,7 +39,7 @@ import {
 } from "@/components/ui/select";
 import { Spinner } from "@/components/ui/spinner";
 import { runAction } from "@/lib/actions/run";
-import { isoDay } from "@/lib/travel/calendar";
+import { localDayOf } from "@/lib/utils/date";
 import type { TripContribution } from "@/types/travel";
 
 import type { PaymentsTraveller } from "./trip-payments";
@@ -91,7 +91,7 @@ export function PaymentDialog({
     // The local day, not the UTC one: `toISOString()` west of Greenwich in
     // the evening already reads as tomorrow, so a payment logged tonight was
     // dated for a day that has not happened.
-    contribution?.paidOn ?? isoDay(new Date())
+    contribution?.paidOn ?? localDayOf(new Date())
   );
   const [memberId, setMemberId] = useState(
     contribution?.memberId ??

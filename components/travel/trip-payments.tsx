@@ -16,7 +16,7 @@ import { Badge } from "@/components/ui/badge";
 import { Mono, Text } from "@/components/ui/typography";
 import { EmptyState } from "@/components/ui/empty-state";
 import { Progress } from "@/components/ui/progress";
-import { STAGGER_MS } from "@/components/finance/dashboard-motion";
+import { STAGGER_MS } from "@/components/ui/motion-clock";
 
 import type { TripContribution, TripWithRelations } from "@/types/travel";
 import { formatTripMoney } from "@/lib/travel/format";

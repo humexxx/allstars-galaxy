@@ -24,6 +24,7 @@ import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { createRoadPathAction, updateRoadPathAction } from "@/app/actions/road-path";
 import { runAction } from "@/lib/actions/run";
 import { WEEKDAYS, frequencyLabel, scheduleLabel } from "@/lib/productivity/habit";
+import { localDayOf } from "@/lib/utils/date";
 import { createRoadPathSchema, type CreateRoadPathInput } from "@/schemas/road-path";
 import type { RoadPath } from "@/types";
 
@@ -37,14 +38,6 @@ type RoadPathDialogProps = {
   onCloseAutoFocus?: (event: Event) => void;
 };
 
-/** Today as YYYY-MM-DD, in the user's own zone. */
-function today(): string {
-  const d = new Date();
-  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(
-    d.getDate()
-  ).padStart(2, "0")}`;
-}
-
 /**
  * Every field is in here, so the controls start controlled (a Checkbox fed
  * `undefined` flips from uncontrolled to controlled on its first click) and
@@ -57,7 +50,7 @@ function valuesOf(roadPath?: RoadPath): CreateRoadPathInput {
       description: "",
       // The schema requires a start date. Leaving the field empty used to send
       // `new Date("")` — an Invalid Date nothing rejected until the insert.
-      startDate: today(),
+      startDate: localDayOf(new Date()),
       scheduleDays: [],
     };
   }

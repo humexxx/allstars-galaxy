@@ -5,7 +5,7 @@ import { Pencil, Plus, Trash2 } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 import { ConfirmAction } from "@/components/ui/confirm-action";
-import { deferred } from "@/components/ui/deferred";
+import { deferred, useDeferredMount, useReturnFocus } from "@/components/ui/deferred";
 import { Spinner } from "@/components/ui/spinner";
 import { Heading, Text } from "@/components/ui/typography";
 import {
@@ -16,7 +16,6 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
-import { useDeferredMount } from "@/components/ui/use-deferred-mount";
 import { formatCurrency } from "@/lib/utils/format";
 import { describeRecurrence } from "@/lib/finance/recurrence-label";
 
@@ -70,10 +69,15 @@ export function PlanDebtEditor({ debts, onAdd, onUpdate, onDelete, adder }: Plan
     { open: false } | { open: true; mode: "add" } | { open: true; mode: "edit"; debt: FinancePlanDebt }
   >({ open: false });
   const form = useDeferredMount(loadDebtForm, dialogState.open);
+  const { rememberOpener, onCloseAutoFocus } = useReturnFocus();
   // A deleted row takes its focused button with it; focus lands here instead
   // of on <body>.
   const addButtonRef = useRef<HTMLButtonElement>(null);
-  useImperativeHandle(adder, () => () => setDialogState({ open: true, mode: "add" }), []);
+  const openAdd = (): void => {
+    rememberOpener(addButtonRef.current);
+    setDialogState({ open: true, mode: "add" });
+  };
+  useImperativeHandle(adder, () => openAdd);
 
   // Failures propagate so the dialog stays open; the caller already toasted.
   const handleSubmit = async (values: DebtFormValues): Promise<void> => {
@@ -99,7 +103,7 @@ export function PlanDebtEditor({ debts, onAdd, onUpdate, onDelete, adder }: Plan
           ref={addButtonRef}
           size="sm"
           variant="outline"
-          onClick={() => setDialogState({ open: true, mode: "add" })}
+          onClick={openAdd}
         >
           <Plus />
           Add debt
@@ -135,7 +139,10 @@ export function PlanDebtEditor({ debts, onAdd, onUpdate, onDelete, adder }: Plan
               <DebtRow
                 key={debt.id}
                 debt={debt}
-                onEdit={() => setDialogState({ open: true, mode: "edit", debt })}
+                onEdit={(opener) => {
+                  rememberOpener(opener);
+                  setDialogState({ open: true, mode: "edit", debt });
+                }}
                 onDelete={onDelete}
                 onDeleted={() => addButtonRef.current?.focus()}
               />
@@ -169,6 +176,7 @@ export function PlanDebtEditor({ debts, onAdd, onUpdate, onDelete, adder }: Plan
               : undefined
           }
           onSubmit={handleSubmit}
+          onCloseAutoFocus={onCloseAutoFocus}
         />
       )}
     </div>
@@ -182,7 +190,7 @@ function DebtRow({
   onDeleted,
 }: {
   debt: FinancePlanDebt;
-  onEdit: () => void;
+  onEdit: (opener: HTMLElement) => void;
   onDelete: PlanDebtEditorProps["onDelete"];
   onDeleted: () => void;
 }) {
@@ -216,7 +224,7 @@ function DebtRow({
       </TableCell>
       <TableCell className="text-right">
         <div className="flex justify-end gap-1">
-          <Button variant="ghost" size="icon-sm" onClick={onEdit} aria-label={`Edit ${debt.name}`}>
+          <Button variant="ghost" size="icon-sm" onClick={(e) => onEdit(e.currentTarget)} aria-label={`Edit ${debt.name}`}>
             <Pencil />
           </Button>
           <ConfirmAction

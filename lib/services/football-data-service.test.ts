@@ -5,8 +5,7 @@ import type { Team } from "@/types/sports";
 
 import { __testing, getFootballDataClubMatches, getFootballLeagueData } from "./football-data-service";
 
-const { goalsOf, mapMatches, buildKnockoutBracket, noteBudget, budget } =
-  __testing;
+const { mapMatches, noteBudget, budget } = __testing;
 
 const team = (name: string, tla: string) => ({ id: tla.length, name, shortName: name, tla });
 
@@ -50,33 +49,6 @@ const SHOOTOUT = {
   penalties: { home: 3, away: 4 },
 };
 
-describe("goalsOf", () => {
-  it("takes the shoot-out back out of the score", () => {
-    expect(goalsOf(SHOOTOUT as never)).toEqual({
-      home: 1,
-      away: 1,
-      penalties: { home: 3, away: 4 },
-    });
-  });
-
-  it("subtracts the penalties when the provider sends no regular time", () => {
-    const bare = { ...SHOOTOUT, regularTime: undefined, extraTime: undefined };
-    expect(goalsOf(bare as never)).toMatchObject({ home: 1, away: 1 });
-  });
-
-  it("keeps extra-time goals, which are part of the result", () => {
-    expect(
-      goalsOf({
-        duration: "EXTRA_TIME",
-        fullTime: { home: 3, away: 2 },
-        regularTime: { home: 2, away: 2 },
-        extraTime: { home: 1, away: 0 },
-        penalties: null,
-      } as never)
-    ).toEqual({ home: 3, away: 2 });
-  });
-});
-
 describe("mapMatches", () => {
   it("prints a shoot-out as the draw it was, with the penalties beside it", () => {
     const [m] = mapMatches(
@@ -89,67 +61,6 @@ describe("mapMatches", () => {
       penalties: { home: 3, away: 4 },
       status: "pen",
       stageLabel: "Round of 32",
-    });
-  });
-});
-
-describe("buildKnockoutBracket", () => {
-  it("leaves a leg-two shoot-out out of the aggregate and still names the winner", () => {
-    const legs = [
-      match({
-        id: 1,
-        home: "Arsenal",
-        away: "Inter",
-        stage: "LAST_16",
-        utcDate: "2027-03-03T20:00:00Z",
-        score: { winner: "DRAW", duration: "REGULAR", fullTime: { home: 1, away: 1 } },
-      }),
-      match({
-        id: 2,
-        home: "Inter",
-        away: "Arsenal",
-        stage: "LAST_16",
-        utcDate: "2027-03-11T20:00:00Z",
-        score: {
-          winner: "HOME_TEAM",
-          duration: "PENALTY_SHOOTOUT",
-          fullTime: { home: 5, away: 3 },
-          regularTime: { home: 0, away: 0 },
-          extraTime: { home: 0, away: 0 },
-          penalties: { home: 5, away: 3 },
-        },
-      }),
-    ];
-    legs[1].matchday = 2;
-    const [round] = buildKnockoutBracket(legs as never, new Map())!;
-    expect(round.matches[0]).toMatchObject({
-      aggregateHome: 1,
-      aggregateAway: 1,
-      winnerTeamId: "inter",
-    });
-  });
-  it("names no winner of a one-leg final still being played", () => {
-    const live = match({
-      id: 3,
-      home: "Argentina",
-      away: "France",
-      stage: "FINAL",
-      status: "IN_PLAY",
-      score: { winner: "HOME_TEAM", duration: "REGULAR", fullTime: { home: 1, away: 0 } },
-    });
-    const [final] = buildKnockoutBracket([live] as never, new Map())!;
-    expect(final.id).toBe("final");
-    expect(final.matches[0]).toMatchObject({ homeScore: 1, awayScore: 0, winnerTeamId: null });
-  });
-
-  it("carries a final's shoot-out beside the draw it settled", () => {
-    const decided = match({ id: 4, home: "Argentina", away: "France", stage: "FINAL", score: SHOOTOUT });
-    const [final] = buildKnockoutBracket([decided] as never, new Map())!;
-    expect(final.matches[0]).toMatchObject({
-      homeScore: 1,
-      awayScore: 1,
-      penalties: { home: 3, away: 4 },
-      winnerTeamId: "france",
     });
   });
 });

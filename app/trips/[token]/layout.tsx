@@ -1,7 +1,7 @@
 import type { ReactNode } from "react";
 
 import { PublicTripShell } from "@/components/travel/public-trip-shell";
-import { getPublicTripByToken } from "@/lib/services/travel-service";
+import { getPublicTripByToken } from "@/lib/services/travel-public-service";
 
 /**
  * This layout exists rather than the parent one because the invitation is

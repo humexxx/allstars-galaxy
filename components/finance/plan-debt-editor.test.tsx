@@ -18,5 +18,6 @@ describe("PlanDebtEditor", () => {
 
     fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
     await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    await waitFor(() => expect(screen.getByRole("button", { name: "Add debt" })).toHaveFocus());
   });
 });

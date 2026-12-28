@@ -4,9 +4,8 @@ import { useState } from "react";
 import { Plus } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
-import { useWarm } from "@/components/ui/deferred";
+import { preloadOn, useReturnFocus, useWarm } from "@/components/ui/deferred";
 
-import { preloadOn, useReturnFocus } from "../dialog-opener";
 import { loadRoadPathDialog, RoadPathDialog } from "./lazy-road-path-dialog";
 
 export function CreateRoadPathButton(): React.ReactElement {

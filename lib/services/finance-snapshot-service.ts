@@ -11,16 +11,15 @@ import {
 } from "@/db/schema";
 import type { FinanceSnapshotSource } from "@/schemas/finance-snapshot";
 
+import { getPlanWithLines, type PlanRestatement } from "./finance-plan-service";
 import {
   getAutoInvestRates,
-  getPlanWithLines,
   getPortfolioPositionForUser,
   loadProjectionInputs,
   projectionOptionsFor,
   projectionOptionsOf,
-  type PlanRestatement,
   type ProjectionInputs,
-} from "./finance-plan-service";
+} from "./finance-projection-inputs";
 import {
   changesOpeningBalances,
   effectiveEdits,
@@ -53,7 +52,7 @@ import {
   type ProjectOptions,
 } from "@/lib/finance/projection";
 import { owedAfter, owedRepayments, type OwedRepayment } from "@/lib/finance/receivables";
-import { isoDay, monthKeyOf, parseIsoDay, planOccurrences } from "@/lib/finance/schedule";
+import { isoDay, monthKeyOf, parseIsoDay } from "@/lib/finance/schedule";
 import { calendarDayInTimeZone, earliestCalendarDay } from "@/lib/utils/date";
 import {
   alignTimelineToday,
@@ -640,9 +639,9 @@ const CHECKPOINT_SOURCES: ("confirmation" | "manual")[] = [CONFIRMATION, "manual
 
 /**
  * Where the plan stands on `day`, recorded as a movement snapshot: the same
- * day-aware position the dashboard shows as "Today". Written on days money
- * moves (by the daily cron) and when the plan is edited (by its actions); a
- * second one on the same day replaces the first, so the day keeps its last.
+ * day-aware position the dashboard shows as "Today". Written when the
+ * plan is edited (by its actions); a second one on the same day replaces the
+ * first, so the day keeps its last.
  */
 export async function recordMovementSnapshot(
   planId: string,
@@ -691,54 +690,6 @@ export async function recordMovementSnapshot(
     }
   });
   return { created: true };
-}
-
-/** True when any income, expense or debt payment of the plan lands on `day`. */
-export function movesOn(plan: FinancePlanWithLines, day: Date): boolean {
-  const from = new Date(day);
-  from.setUTCHours(0, 0, 0, 0);
-  const to = new Date(day);
-  to.setUTCHours(23, 59, 59, 999);
-  return (
-    planOccurrences(
-      {
-        startMonth: new Date(plan.startMonth),
-        incomes: plan.incomes,
-        expenses: plan.expenses,
-        debts: plan.debts,
-        overrides: plan.overrides,
-      },
-      from,
-      to
-    ).length > 0
-  );
-}
-
-/**
- * The cron's half: a movement snapshot for every plan with money moving on
- * the cron's day (the earliest calendar day on Earth, as for the period
- * snapshots). Edits record their own from the actions.
- */
-export async function createMovementSnapshots(now: Date = new Date()): Promise<{
-  snapshotsCreated: number;
-  errors: string[];
-}> {
-  const day = earliestCalendarDay(now);
-  const plans = await db.select().from(financePlans).where(eq(financePlans.isMain, true));
-  let snapshotsCreated = 0;
-  const errors: string[] = [];
-  for (const row of plans) {
-    try {
-      const plan = await getPlanWithLines(row.id, row.userId);
-      if (!plan || !movesOn(plan, day)) continue;
-      const result = await recordMovementSnapshot(row.id, row.userId, day);
-      if (result.created) snapshotsCreated += 1;
-    } catch (err) {
-      errors.push(`${row.id}: ${err instanceof Error ? err.message : "Unknown error"}`);
-      console.error(`createMovementSnapshots plan=${row.id}:`, err);
-    }
-  }
-  return { snapshotsCreated, errors };
 }
 
 /**

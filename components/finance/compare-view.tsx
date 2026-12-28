@@ -7,7 +7,7 @@ import {
 } from "@/lib/finance/chart-series";
 import { UTC_MONTH_YEAR } from "@/lib/utils/date";
 import dynamic from "next/dynamic";
-import { useMemo, useState } from "react";
+import { useMemo } from "react";
 
 import { LineChart } from "lucide-react";
 
@@ -25,6 +25,8 @@ import { Eyebrow, Heading, Mono } from "@/components/ui/typography";
 
 import { formatCurrency, moneySign } from "@/lib/utils/format";
 import type { FinancePlan, PlanSummary } from "@/types/finance";
+
+import { usePlanSelection } from "./use-plan-selection";
 
 // Same rationale as plan-editor: defer recharts to a lazy chunk.
 const ComparePlansChart = dynamic(
@@ -64,25 +66,7 @@ type CompareViewProps = {
 };
 
 export function CompareView({ plans: entries, today }: CompareViewProps): React.ReactElement {
-  const [selected, setSelected] = useState<Set<string>>(
-    new Set(entries.map((e) => e.plan.id))
-  );
-  // A plan cloned or created after mount arrives through router.refresh(),
-  // which reconciles rather than remounts — so it has to be added to the
-  // selection here or the copy shows up unchecked, with no line on the chart.
-  const [knownIds, setKnownIds] = useState<string[]>(() => entries.map((e) => e.plan.id));
-  const currentIds = entries.map((e) => e.plan.id);
-  if (
-    currentIds.length !== knownIds.length ||
-    currentIds.some((id, i) => id !== knownIds[i])
-  ) {
-    const known = new Set(knownIds);
-    const added = currentIds.filter((id) => !known.has(id));
-    setKnownIds(currentIds);
-    if (added.length > 0) {
-      setSelected((prev) => new Set([...prev, ...added]));
-    }
-  }
+  const { selected, toggle } = usePlanSelection(entries.map((e) => e.plan.id));
 
   const filtered = useMemo(
     () =>
@@ -91,15 +75,6 @@ export function CompareView({ plans: entries, today }: CompareViewProps): React.
         .map((e) => ({ plan: e.plan, timeline: e.timeline })),
     [entries, selected]
   );
-
-  const toggle = (id: string) => {
-    setSelected((prev) => {
-      const next = new Set(prev);
-      if (next.has(id)) next.delete(id);
-      else next.add(id);
-      return next;
-    });
-  };
 
   return (
     <div className="flex flex-col gap-6">

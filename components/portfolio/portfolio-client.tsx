@@ -33,7 +33,7 @@ import { InvestmentMethodsView } from "@/components/portfolio/investment-methods
 import type { Holding } from "@/components/portfolio/holdings";
 import { HoldingsView } from "@/components/portfolio/holdings-view";
 import type { NextInterest } from "@/components/portfolio/next-interest";
-import { OwnerKpiGrid } from "@/components/portal/owner-kpi-grid";
+import { OwnerKpiGrid } from "@/components/portfolio/owner-kpi-grid";
 import { PageHeader } from "@/components/portal/page-header";
 
 import { StatCard, maskValue, statToneClass, maskedCurrency } from "@/components/ui/stat-card";
@@ -85,8 +85,7 @@ import type {
   TransactionTableRow,
 } from "@/types/portfolio";
 import { ThumbBar } from "@/components/portal/thumb-bar";
-import { deferred, useWarm } from "@/components/ui/deferred";
-import { useDeferredMount } from "@/components/ui/use-deferred-mount";
+import { deferred, useDeferredMount, useReturnFocus, useWarm } from "@/components/ui/deferred";
 
 type PortfolioData = {
   portfolio: Pick<Portfolio, "id" | "name"> | null;
@@ -137,7 +136,7 @@ type PortfolioData = {
 // bundle stops paying for the owner's dashboard.
 const MarginChart = dynamic(
   () =>
-    import("@/components/portal/margin-chart").then((mod) => mod.MarginChart),
+    import("@/components/portfolio/margin-chart").then((mod) => mod.MarginChart),
   {
     ssr: false,
     loading: () => <MarginChartSkeleton />,
@@ -156,8 +155,8 @@ const AddTransactionDialog = deferred(() =>
 // investor loads.
 const loadMethodEditor = (): Promise<typeof import("@/components/portfolio/method-editor-dialog")> =>
   import("@/components/portfolio/method-editor-dialog");
-const loadAllocation = (): Promise<typeof import("@/components/portal/allocation-dialog")> =>
-  import("@/components/portal/allocation-dialog");
+const loadAllocation = (): Promise<typeof import("@/components/portfolio/allocation-dialog")> =>
+  import("@/components/portfolio/allocation-dialog");
 const loadOwnerForms = (): Promise<unknown> => Promise.all([loadMethodEditor(), loadAllocation()]);
 const MethodEditorDialog = deferred(() => loadMethodEditor().then((mod) => mod.MethodEditorDialog));
 const AllocationDialog = deferred(() => loadAllocation().then((mod) => mod.AllocationDialog));
@@ -266,6 +265,9 @@ export default function PortfolioClientPage({ data }: { data: PortfolioData }) {
   const [allocatingMethod, setAllocatingMethod] = useState<InvestmentMethod | null>(null);
   const [isDialogOpen, setIsDialogOpen] = useState(false);
   const addTransaction = useDeferredMount(loadAddTransaction, isDialogOpen);
+  const transactionFocus = useReturnFocus();
+  // One for the editor and the allocation form it leads to: both go back to the method's card.
+  const methodFocus = useReturnFocus();
   const [showCharts, setShowCharts] = useState(true);
   const [hideValues, setHideValues] = useState(false);
   const [isSnapshotDialogOpen, setIsSnapshotDialogOpen] = useState(false);
@@ -482,7 +484,10 @@ export default function PortfolioClientPage({ data }: { data: PortfolioData }) {
               )}
               <ThumbBar>
                 <Button
-                  onClick={() => setIsDialogOpen(true)}
+                  onClick={(e) => {
+                    transactionFocus.rememberOpener(e.currentTarget);
+                    setIsDialogOpen(true);
+                  }}
                   onPointerEnter={addTransaction.warm}
                   onFocus={addTransaction.warm}
                 >
@@ -697,7 +702,10 @@ export default function PortfolioClientPage({ data }: { data: PortfolioData }) {
                 allocations={data.methodAllocations}
                 capital={methodCapital}
                 hideValues={hideValues}
-                onEditMethod={setEditingMethod}
+                onEditMethod={(method, opener) => {
+                  methodFocus.rememberOpener(opener);
+                  setEditingMethod(method);
+                }}
               />
             </TabsContent>
           )}
@@ -716,6 +724,7 @@ export default function PortfolioClientPage({ data }: { data: PortfolioData }) {
             setEditingMethod(null);
           }}
           onClose={() => setEditingMethod(null)}
+          onCloseAutoFocus={methodFocus.onCloseAutoFocus}
         />
       )}
 
@@ -730,6 +739,7 @@ export default function PortfolioClientPage({ data }: { data: PortfolioData }) {
               ?.allocations ?? []
           }
           onClose={() => setAllocatingMethod(null)}
+          onCloseAutoFocus={methodFocus.onCloseAutoFocus}
         />
       )}
 
@@ -742,6 +752,7 @@ export default function PortfolioClientPage({ data }: { data: PortfolioData }) {
           isAdmin={data.isAdmin}
           users={data.users}
           adminUserId={data.currentUserId}
+          onCloseAutoFocus={transactionFocus.onCloseAutoFocus}
         />
       )}
 

@@ -4,7 +4,6 @@ import {
   isDateInPeriod,
   iteratePeriods,
   nextPeriodStart,
-  periodAnchorIso,
   periodLengthDays,
   periodRangeFor,
   periodStartFor,
@@ -94,14 +93,6 @@ describe("iteratePeriods", () => {
     // No gap: each end is one day before the next start.
     expect(periods[0].end).toEqual(utc(2026, 1, 14));
     expect(periods[1].end).toEqual(utc(2026, 2, 14));
-  });
-});
-
-describe("periodAnchorIso", () => {
-  it("returns the YYYY-MM-DD of the period start", () => {
-    expect(periodAnchorIso(utc(2026, 0, 20), 15)).toBe("2026-01-15");
-    expect(periodAnchorIso(utc(2026, 0, 10), 15)).toBe("2025-12-15");
-    expect(periodAnchorIso(utc(2026, 1, 15), 31)).toBe("2026-01-31");
   });
 });
 

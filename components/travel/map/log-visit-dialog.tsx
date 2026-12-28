@@ -74,10 +74,12 @@ export function LogVisitDialog({
   open,
   onOpenChange,
   onLogged,
+  onCloseAutoFocus,
 }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   onLogged: () => void;
+  onCloseAutoFocus?: (event: Event) => void;
 }): React.ReactElement {
   const [saving, startSaving] = useTransition();
   const {
@@ -142,6 +144,7 @@ export function LogVisitDialog({
     <Dialog open={open} onOpenChange={close}>
       <DialogContent
         className="sm:max-w-md"
+        onCloseAutoFocus={onCloseAutoFocus}
         // Escape closes the list first. Here, not on the input: the dialog
         // listens on the document, before any handler of the input runs.
         onEscapeKeyDown={(event) => {

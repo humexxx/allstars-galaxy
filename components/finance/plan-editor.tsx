@@ -84,7 +84,7 @@ import { DeltaChip } from "./delta-chip";
 import { dashboardSeries, type DashboardSeries } from "./dashboard-finance-series";
 import { FinancialHealthDonut } from "./financial-health-donut";
 import { PlanDebtEditor } from "./plan-debt-editor";
-import { PlanForm } from "./plan-form";
+import { PlanFormSkeleton } from "./plan-form-skeleton";
 import { PlanLineEditor } from "./plan-line-editor";
 import { PortfolioCard, ScenarioDeltaCard, TradingCard } from "./plan-side-cards";
 import { ViewSwitcher, useSwitcherSwipe } from "./plan-view-switcher";
@@ -108,6 +108,13 @@ const PlanCalendar = dynamic(
 const loadConfirmation = (): Promise<typeof import("./confirmation-dialog")> =>
   import("./confirmation-dialog");
 const ConfirmationDialog = deferred(() => loadConfirmation().then((mod) => mod.ConfirmationDialog));
+
+// The Settings form carries zod, react-hook-form and the form itself, and the
+// page opens on Overview.
+const loadPlanForm = (): Promise<typeof import("./plan-form")> => import("./plan-form");
+const PlanForm = dynamic(() => loadPlanForm().then((mod) => mod.PlanForm), {
+  loading: () => <PlanFormSkeleton />,
+});
 
 const ProjectionTable = dynamic(
   () => import("./projection-table").then((mod) => mod.ProjectionTable),
@@ -305,6 +312,14 @@ export function PlanEditor({
   // Graph / Table / Calendar view-switcher); Setup / Settings are reached via
   // the More dropdown.
   const [tab, setTab] = useState<"overview" | "setup" | "settings">(initialTab);
+  // Settings is drawn from the first sign of a visit, then stays mounted so
+  // unsaved edits and a running spreadsheet check survive a change of tab.
+  const [settingsSeen, setSettingsSeen] = useState(initialTab === "settings");
+  const settingsIntent = {
+    onPointerEnter: () => setSettingsSeen(true),
+    onFocus: () => setSettingsSeen(true),
+  };
+  useWarm(loadPlanForm);
   const setupTabRef = useRef<HTMLButtonElement>(null);
   const phoneSetupTabRef = useRef<HTMLButtonElement>(null);
   const addIncome = useRef<() => void>(null);
@@ -364,7 +379,10 @@ export function PlanEditor({
   return (
     <Tabs
       value={tab}
-      onValueChange={(v) => setTab(v as typeof tab)}
+      onValueChange={(v) => {
+        setTab(v as typeof tab);
+        if (v === "settings") setSettingsSeen(true);
+      }}
       className="gap-6"
     >
       {/* Title, tabs and the rest of the plan's actions share one header row
@@ -419,7 +437,7 @@ export function PlanEditor({
             <TabsList className="max-md:hidden">
               <TabsTrigger value="overview">Overview</TabsTrigger>
               <TabsTrigger ref={setupTabRef} value="setup">Setup</TabsTrigger>
-              <TabsTrigger value="settings">Settings</TabsTrigger>
+              <TabsTrigger value="settings" {...settingsIntent}>Settings</TabsTrigger>
             </TabsList>
             {/* A phone switches part of the plan from where the thumb is,
                 whatever it has scrolled to. */}
@@ -427,7 +445,7 @@ export function PlanEditor({
               <TabsList className="h-14 min-w-0 flex-1 shadow-lg">
                 <TabsTrigger value="overview" className="px-2">Overview</TabsTrigger>
                 <TabsTrigger ref={phoneSetupTabRef} value="setup" className="px-2">Setup</TabsTrigger>
-                <TabsTrigger value="settings" className="px-2">Settings</TabsTrigger>
+                <TabsTrigger value="settings" className="px-2" {...settingsIntent}>Settings</TabsTrigger>
               </TabsList>
               {/* Setup's three tables each have an Add at their own top; the
                   thumb gets one, and asks which. */}
@@ -715,65 +733,69 @@ export function PlanEditor({
         // left at full width beside it looked like a different page.
         className="flex w-full max-w-3xl flex-col gap-6 data-[state=inactive]:hidden"
       >
-        <MainPlanToggle plan={plan} onMakeMain={mutations.makeMain} pending={isPending} />
-        {plan.basedOnPlanId && (
-          <Card>
-            <CardContent className="flex flex-wrap items-center justify-between gap-3">
-              <div className="flex items-center gap-3">
-                <GitBranch className="size-5 shrink-0 text-muted-foreground" aria-hidden="true" />
-                <div className="flex flex-col gap-0.5">
-                  <Text weight="medium">Scenario plan</Text>
-                  <Text variant="small">
-                    {ghost
-                      ? `Based on "${ghost.name}" — its projection shows as a reference line on this plan's chart.`
-                      : "Linked to a base plan that could not be loaded."}
-                  </Text>
-                </div>
-              </div>
-              <ConfirmAction
-                title="Detach from the base plan?"
-                description={
-                  ghost
-                    ? `This plan stops being a scenario of “${ghost.name}”: its reference line leaves the chart and the comparison with it goes away. Both plans keep all their entries.`
-                    : "This plan stops being a scenario: the link to its base plan is removed. Its entries stay."
-                }
-                confirmLabel="Detach"
-                cancelLabel="Keep it linked"
-                onConfirm={() => settle(mutations.detachFromBase())}
-              >
-                <Button type="button" variant="outline" size="sm" disabled={isPending}>
-                  {isPending ? <Spinner /> : <Unlink />}
-                  Detach
-                </Button>
-              </ConfirmAction>
-            </CardContent>
-          </Card>
+        {settingsSeen && (
+          <>
+            <MainPlanToggle plan={plan} onMakeMain={mutations.makeMain} pending={isPending} />
+            {plan.basedOnPlanId && (
+              <Card>
+                <CardContent className="flex flex-wrap items-center justify-between gap-3">
+                  <div className="flex items-center gap-3">
+                    <GitBranch className="size-5 shrink-0 text-muted-foreground" aria-hidden="true" />
+                    <div className="flex flex-col gap-0.5">
+                      <Text weight="medium">Scenario plan</Text>
+                      <Text variant="small">
+                        {ghost
+                          ? `Based on "${ghost.name}" — its projection shows as a reference line on this plan's chart.`
+                          : "Linked to a base plan that could not be loaded."}
+                      </Text>
+                    </div>
+                  </div>
+                  <ConfirmAction
+                    title="Detach from the base plan?"
+                    description={
+                      ghost
+                        ? `This plan stops being a scenario of “${ghost.name}”: its reference line leaves the chart and the comparison with it goes away. Both plans keep all their entries.`
+                        : "This plan stops being a scenario: the link to its base plan is removed. Its entries stay."
+                    }
+                    confirmLabel="Detach"
+                    cancelLabel="Keep it linked"
+                    onConfirm={() => settle(mutations.detachFromBase())}
+                  >
+                    <Button type="button" variant="outline" size="sm" disabled={isPending}>
+                      {isPending ? <Spinner /> : <Unlink />}
+                      Detach
+                    </Button>
+                  </ConfirmAction>
+                </CardContent>
+              </Card>
+            )}
+            {sheetSetup && <PlanSheetCard planId={plan.id} setup={sheetSetup} signInResult={googleSignIn} />}
+            {/* Mounted for good once seen, so re-seeded by key: whenever what the form was
+                given changes on the server (a save, the assistant, the strategy),
+                a form left as it was would save the old
+                figures back over the new ones. */}
+            <PlanForm
+              key={planFormSeed(plan)}
+              plan={plan}
+              current={prefill}
+              investmentMethods={investmentMethods}
+              hasDebts={plan.debts.length > 0}
+              debtStrategy={
+                debtComparison && (
+                  <StrategyPicker
+                    comparison={debtComparison}
+                    currentStrategy={currentStrategy}
+                    onChange={mutations.changeStrategy}
+                    pending={isPending}
+                    hadDebt={projection.hadDebt}
+                    anchorDay={effectiveAnchorDay}
+                    today={now}
+                  />
+                )
+              }
+            />
+          </>
         )}
-        {sheetSetup && <PlanSheetCard planId={plan.id} setup={sheetSetup} signInResult={googleSignIn} />}
-        {/* Always mounted, so re-seeded by key: whenever what the form was
-            given changes on the server (a save, the assistant, the strategy),
-            a form left as it was would save the old
-            figures back over the new ones. */}
-        <PlanForm
-          key={planFormSeed(plan)}
-          plan={plan}
-          current={prefill}
-          investmentMethods={investmentMethods}
-          hasDebts={plan.debts.length > 0}
-          debtStrategy={
-            debtComparison && (
-              <StrategyPicker
-                comparison={debtComparison}
-                currentStrategy={currentStrategy}
-                onChange={mutations.changeStrategy}
-                pending={isPending}
-                hadDebt={projection.hadDebt}
-                anchorDay={effectiveAnchorDay}
-                today={now}
-              />
-            )
-          }
-        />
       </TabsContent>
 
       {/* The confirmation dialog for the CURRENT period. Reached by clicking

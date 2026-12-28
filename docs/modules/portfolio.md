@@ -1,7 +1,7 @@
 # Portfolio
 
 > **Status:** Active (page redesigned to mirror plan-editor layout)
-> **Last reviewed:** 2026-12-21
+> **Last reviewed:** 2026-12-28
 
 ## Overview
 Tracks the user's real portfolio: transactions (buys/withdrawals), historical
@@ -27,11 +27,11 @@ Every action returns `ActionResult<X>` (see `app/actions/AGENTS.md`).
 - `snapshot-service.ts` — snapshot persistence/queries
 - `interest-service.ts` — ROI math (shared with [Finance](./finance.md)); `applyMonthlyInterest(forMonth, beforeDate?)` claims the month and compounds in one transaction. The compounding is a single `UPDATE` with the arithmetic in Postgres (`round(current_value * (1 + roi / 100), 2)`): a read-then-write overwrote a withdrawal approved in between with a value computed from the old balance, and `numeric` rounds exactly where `toFixed` on a float could miss a cent
 - `chart-service.ts` — chart data shaping (shared utility)
-- `price-service.ts` — quote storage + provider dispatch (`refreshPrices({ assetIds? })`, `getLatestPrices`, `getLatestQuotes` (price and fetch time in one read), `listPriceAssets`, `getPriceAsset`, `createPriceAsset`, `insertManualQuote`); `getHeldAssets` (the assets behind the owner's book) and `getHeldQuotes` (the same with each one's newest quote time), `refreshHeldPrices` (on-demand refresh, see Notes), `priceCronSchedule` (the price cron, read from `vercel.json`)
+- `price-service.ts` — quote storage + provider dispatch (`refreshPrices({ assetIds? })`, `getLatestPrices`, `listPriceAssets`, `getPriceAsset`, `createPriceAsset`, `insertManualQuote`); `getHeldQuotes` (the assets behind the owner's book, each with its newest quote time), `refreshHeldPrices` (on-demand refresh, see Notes), `priceCronSchedule` (the price cron, read from `vercel.json`)
 - `price-providers/` — one module per source: `massive.ts`, `coingecko.ts`, shared `types.ts`
-- `margin-service.ts` — margin maths over derived positions (never stored); its shapes live in `types/margin.ts`
+- `margin-service.ts` — margin maths over derived positions (never stored); its shapes live in `types/margin.ts`. `getManagedOverview` names the owner in every statement, so its reads leave together, and also returns `heldQuotes` and `allocationsByTransaction` from the same rows
 - `investment-method-service.ts` — `listAllInvestmentMethods`, `isMethodOwner`, `ownsAnyMethod`, `isAssetOnlyInOwnMethods`, `updateInvestmentMethod` (owner-scoped WHERE, one transaction returning `{ before, after }`) — the queries `allocations.ts` and the portfolio page used to run against `db` directly
-- `allocation-service.ts` — policy CRUD, `backfillTransactionAllocations`, `backfillAllOwners`, `getDerivedHoldings`
+- `allocation-service.ts` — policy CRUD, `backfillTransactionAllocations`, `backfillAllOwners`, `getDerivedHoldings(ownerUserId)`, `getAllocationsByTransaction` (the CSV export)
 - `margin-service.ts` also exports the pure builders `buildHistoryInput`, `buildInvestors` and `summarizeManagedAssets` (unit-tested without a DB), and `getManagedAssets` (request-cached `ManagedAssets` for the finance plan)
 
 ## Schemas — `/schemas/`
@@ -50,7 +50,7 @@ Removed as dead in the 2026-09-29 pass: `types/api.ts`, `types/snapshot.ts`, `li
 ## Components
 - `components/portfolio/portfolio-client.tsx` — page shell: `PageHeader size="compact"` (Default badge, three actions), 4-card KPI grid (an investor: Balance, Last 30 days, Earned in total, Next interest; an owner: `OwnerKpiGrid`), Overview / Holdings (an investor) / Transactions / Methods (an owner) tabs. Registers `Show charts`, `Hide values`, and admin `Manual snapshot` / `Clear manual snapshots` (a `ConfirmAction` that stays up while it runs) into the global dev drawer via `useRegisterDevTool` from `components/dev-tools/`.
 - `components/portfolio/investment-methods-view.tsx` — `/portal/investment-methods` view: plan-style header, 4-card KPI grid (Methods, Authors, Avg monthly ROI, Best monthly ROI), inline Risk-profile breakdown bar, grouped-by-author method cards with risk-tinted badges. Registers a `Show disabled methods` toggle in the dev drawer that hot-reveals methods normally filtered out.
-- `components/portfolio/` — supporting pieces: transactions table, performance chart (lazy-loaded), add-transaction dialog, manual-snapshot dialog, asset/allocation views.
+- `components/portfolio/` — supporting pieces: transactions table, performance chart (lazy-loaded), add-transaction dialog (`deferred()`, fetched when idle or on the button's hover/focus), manual-snapshot dialog, asset/allocation views.
 - `components/portfolio/price-freshness.tsx` — "Prices updated 2 h ago · next in 21 h" + Refresh, in the margin chart's bottom-right corner (`MarginChart status`); exact times per asset in a tooltip that a tap also opens. Its maths is `lib/finance/price-freshness.ts` (pure: cron parsing, next/last run, staleness, overdue, cooldown).
 - `components/portfolio/figures.ts` — `formatUnits` (2 decimals from one unit up, 4 significant digits below) and `formatRoi` (2–4 decimals, the stored precision).
 - `components/portfolio/performance-series.ts` — `performanceSeries` (the chart's value series, ending at the live total) and `rangeGain` (a range's gain net of deposits and withdrawals). Pure, no `"use client"`, so the server page can call it.
@@ -78,12 +78,11 @@ Removed as dead in the 2026-09-29 pass: `types/api.ts`, `types/snapshot.ts`, `li
 - **Review fixes (2026-10-16).** `applyMonthlyInterest` claims the month with a conditional upsert of `app_state.last_interest_run` (only a UTC month later than the one on record) inside the compounding transaction, so concurrent runs, a failed record write, or cron + manual snapshot can never compound a month twice; months up to the record count as done, and the manual path claims the snapshot's month (refused if taken or in the future). The manual-snapshot dialog sends "now" for today and the end of the local day for a past day — local midnight dropped that day's transactions. `backfillTransactionAllocations` prices `closed` buys too (same statuses as `getDerivedHoldings`). `isAssetOnlyInOwnMethods` also refuses when another owner's methods hold units of the asset in `transaction_allocations`.
 - **The owner-only chart loads on demand.** `MarginChart` is `next/dynamic`
   in `portfolio-client.tsx`, so an investor's bundle does not carry the owner
-  dashboard. `getUserPortfolio` / `getPortfolioStats` /
-  `getPortfolioAssets` are request-cached — every plan projection asks for them.
+  dashboard. `getUserPortfolio` / `getPortfolioAssets` are request-cached — every plan projection asks for them.
 - **The page reads each thing once (2026-12-15).** Its figures come from
-  `portfolioStatsOf(rows)`, the pure half of `getPortfolioStats`, over the
-  transactions it already loaded; one `getLatestQuotes` read gives both the
-  prices and how old they are. The browser receives the holdings worked out
+  `portfolioStatsOf(rows)`, over the
+  transactions it already loaded; the rows `getManagedOverview` read also give
+  the tables' allocations, their prices and how old those are (2026-12-28). The browser receives the holdings worked out
   on the server (`holdingsOf`) and the table rows, not the raw transactions a
   second time, and an admin's user picker gets id, name and email only. The
   method editor, the allocation dialog and the manual-snapshot dialog are
@@ -319,7 +318,7 @@ Removed as dead in the 2026-09-29 pass: `types/api.ts`, `types/snapshot.ts`, `li
   the approved transactions, and always ends on today's `totalValue`. The
   headline change is `rangeGain` — deposits are not performance.
 - **Closed buys count.** A buy drained by withdrawals is `closed`;
-  `getPortfolioStats`, `getPortfolioAssets` and `getMethodInvestors` used to
+  `portfolioStatsOf`, `getPortfolioAssets` and `getMethodInvestors` used to
   drop it while still counting its withdrawals, which turned the cash taken
   out into profit.
 - **CSV:** plain numbers are never quote-escaped (`'-500.00` is text a

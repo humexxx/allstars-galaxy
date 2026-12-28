@@ -1,8 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-// portfolio-service mixes three DB shapes:
+// portfolio-service mixes several DB shapes:
 //   - db.query.portfolios.findFirst / db.query.transactions.findFirst
-//   - db.select().from().where()                       (getPortfolioStats)
 //   - db.select({...}).from().leftJoin().where().orderBy()
 //                                                       (getPortfolioTransactions)
 //   - db.select({...}).from().leftJoin().where()       (getPortfolioAssets)
@@ -32,7 +31,7 @@ const selectChain: {
   where: vi.fn(),
   orderBy: vi.fn(),
   // The chain object itself is awaitable so that any path that stops at
-  // `.where(...)` (e.g. getPortfolioStats / getPortfolioAssets) resolves to
+  // `.where(...)` (e.g. getPortfolioAssets) resolves to
   // selectResult without us having to know which builder method is last.
   then(resolve) {
     return Promise.resolve(selectResult).then(resolve);
@@ -71,14 +70,16 @@ vi.mock("@/db", () => ({
 import {
   createPortfolio,
   getPortfolioAssets,
-  getPortfolioStats,
   getPortfolioTransactions,
   getUserPortfolio,
+  portfolioStatsOf,
 } from "./portfolio-service";
 import type {
   InvestmentMethod,
   PortfolioAsset,
 } from "@/types/portfolio";
+
+type StatsRows = Parameters<typeof portfolioStatsOf>[0];
 
 const USER_ID = "00000000-0000-0000-0000-000000000001";
 const PORTFOLIO_ID = "00000000-0000-0000-0000-000000000010";
@@ -182,13 +183,13 @@ describe("createPortfolio", () => {
   });
 });
 
-// ---------- getPortfolioStats ----------
+// ---------- portfolioStatsOf ----------
 
-describe("getPortfolioStats", () => {
-  it("returns all zeros when there are no approved buy transactions", async () => {
-    selectResult = [];
+describe("portfolioStatsOf", () => {
+  it("returns all zeros when there are no approved buy transactions", () => {
+    const rows: StatsRows = [];
 
-    const stats = await getPortfolioStats(PORTFOLIO_ID);
+    const stats = portfolioStatsOf(rows);
 
     expect(stats).toEqual({
       totalValue: 0,
@@ -201,14 +202,15 @@ describe("getPortfolioStats", () => {
     });
   });
 
-  it("sums initial + current value across approved buys", async () => {
-    selectResult = [
+  it("sums initial + current value across approved buys", () => {
+    const rows: StatsRows = [
       {
         initialValue: "1000.00",
         currentValue: "1100.00",
         investmentMethodId: METHOD_A,
         status: "approved",
         type: "buy",
+        total: null,
       },
       {
         initialValue: "500.00",
@@ -216,10 +218,11 @@ describe("getPortfolioStats", () => {
         investmentMethodId: METHOD_B,
         status: "approved",
         type: "buy",
+        total: null,
       },
     ];
 
-    const stats = await getPortfolioStats(PORTFOLIO_ID);
+    const stats = portfolioStatsOf(rows);
 
     expect(stats.totalValue).toBe(1700);
     expect(stats.costBasis).toBe(1500);
@@ -230,14 +233,15 @@ describe("getPortfolioStats", () => {
     expect(stats.activeTransactions).toBe(2);
   });
 
-  it("excludes closed transactions from method count + active count", async () => {
-    selectResult = [
+  it("excludes closed transactions from method count + active count", () => {
+    const rows: StatsRows = [
       {
         initialValue: "1000.00",
         currentValue: "1100.00",
         investmentMethodId: METHOD_A,
         status: "approved",
         type: "buy",
+        total: null,
       },
       {
         initialValue: "200.00",
@@ -245,10 +249,11 @@ describe("getPortfolioStats", () => {
         investmentMethodId: METHOD_B,
         status: "closed",
         type: "buy",
+        total: null,
       },
     ];
 
-    const stats = await getPortfolioStats(PORTFOLIO_ID);
+    const stats = portfolioStatsOf(rows);
 
     // costBasis/totalValue still include the closed row (matches implementation:
     // only the uniqueMethods + activeTransactions filters drop "closed").
@@ -258,22 +263,56 @@ describe("getPortfolioStats", () => {
     expect(stats.activeTransactions).toBe(1);
   });
 
-  it("treats null initialValue / currentValue as 0", async () => {
-    selectResult = [
+  it("treats null initialValue / currentValue as 0", () => {
+    const rows: StatsRows = [
       {
         initialValue: null,
         currentValue: null,
         investmentMethodId: METHOD_A,
         status: "approved",
         type: "buy",
+        total: null,
       },
     ];
 
-    const stats = await getPortfolioStats(PORTFOLIO_ID);
+    const stats = portfolioStatsOf(rows);
 
     expect(stats.totalValue).toBe(0);
     expect(stats.costBasis).toBe(0);
     expect(stats.allTimeProfitPercentage).toBe(0);
+  });
+});
+
+/**
+ * A plan reads the portfolio's worth off `getPortfolioAssets`, the portfolio
+ * page off `portfolioStatsOf`: two sums that must stay one figure.
+ */
+describe("the two sums of a portfolio's worth", () => {
+  it("agree over every type and status", async () => {
+    const row = (methodId: string, type: string, status: string, currentValue: string | null): Record<string, unknown> => ({
+      investmentMethodId: methodId,
+      investmentMethod: makeMethod(methodId, methodId),
+      type,
+      status,
+      amount: "500.00",
+      total: "500.00",
+      initialValue: "500.00",
+      currentValue,
+    });
+    const rows = [
+      row(METHOD_A, "buy", "approved", "1100.37"),
+      row(METHOD_B, "buy", "approved", "0.10"),
+      row(METHOD_A, "buy", "approved", "0.20"),
+      row(METHOD_A, "buy", "closed", "12.34"),
+      row(METHOD_A, "buy", "pending", "999.00"),
+      row(METHOD_B, "buy", "rejected", "888.00"),
+      row(METHOD_B, "withdrawal", "approved", null),
+      row("drained", "buy", "closed", "0.00"),
+    ];
+    selectResult = rows;
+    const held = (await getPortfolioAssets(PORTFOLIO_ID)).reduce((sum, a) => sum + a.holdingAmount, 0);
+    expect(held).toBeCloseTo(1113.01, 8);
+    expect(held).toBeCloseTo(portfolioStatsOf(rows as unknown as StatsRows).totalValue, 8);
   });
 });
 

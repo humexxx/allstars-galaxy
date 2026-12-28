@@ -1,20 +1,51 @@
-import { describe, expect, it, vi } from "vitest";
+import type { SQL } from "drizzle-orm";
+import { PgDialect, type PgTable } from "drizzle-orm/pg-core";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 
-// Only the pure builders are under test; the queries are not reached.
-vi.mock("@/db", () => ({ db: {} }));
+// Every statement is recorded and answered with the rows queued for its table.
+const { statements, answers, start } = vi.hoisted(() => {
+  const statements: { table: unknown; where?: SQL }[] = [];
+  const answers = new Map<unknown, unknown[]>();
+  function start(): Record<string, unknown> {
+    const statement: { table: unknown; where?: SQL } = { table: null };
+    statements.push(statement);
+    const chain: Record<string, unknown> = {};
+    chain.innerJoin = () => chain;
+    chain.orderBy = () => chain;
+    chain.from = (table: unknown) => {
+      statement.table = table;
+      return chain;
+    };
+    chain.where = (condition: SQL) => {
+      statement.where = condition;
+      return chain;
+    };
+    chain.then = (resolve: (rows: unknown[]) => unknown, reject: (error: unknown) => unknown) =>
+      Promise.resolve(answers.get(statement.table) ?? []).then(resolve, reject);
+    return chain;
+  }
+  return { statements, answers, start };
+});
+
+vi.mock("@/db", () => ({ db: { select: start, selectDistinctOn: start } }));
 vi.mock("./allocation-service", () => ({ getDerivedHoldings: vi.fn() }));
 vi.mock("./portfolio-service", () => ({ getMethodInvestors: vi.fn() }));
 
+import { investmentMethods, methodAllocations, priceQuotes, transactions } from "@/db/schema";
 import { buildMarginHistory } from "@/lib/finance/margin-history";
 
 import {
   buildHistoryInput,
   buildInvestors,
   expectedManagedRate,
+  getManagedAssets,
+  getManagedOverview,
   summarizeManagedAssets,
   type AllocRow,
   type TxRow,
 } from "./margin-service";
+import { getDerivedHoldings } from "./allocation-service";
+import { getMethodInvestors } from "./portfolio-service";
 
 const OWNER = "owner";
 const MARIA = "maria";
@@ -45,6 +76,7 @@ const alloc = (over: Partial<AllocRow>): AllocRow => ({
   pricedOn: new Date("2026-03-05T00:00:00Z"),
   symbol: "SPY",
   name: "SPDR S&P 500 ETF Trust",
+  source: "massive",
   ...over,
 });
 
@@ -174,5 +206,114 @@ describe("summarizeManagedAssets", () => {
     );
     expect(s.monthMarginPercent).toBeCloseTo((456.6 / 7431.78) * 100, 1); // +6.1%
     expect(s.allTimeMarginPercent).toBeCloseTo((-4768.73 / 7431.78) * 100, 1); // -64.2%
+  });
+});
+
+describe("getManagedOverview", () => {
+  const JULY = new Date("2026-07-31T21:00:00Z");
+  const SEPTEMBER = new Date("2026-09-15T21:00:00Z");
+
+  beforeEach(() => {
+    statements.length = 0;
+    answers.clear();
+    vi.mocked(getMethodInvestors).mockReset().mockResolvedValue([]);
+    vi.mocked(getDerivedHoldings).mockReset().mockResolvedValue([]);
+  });
+
+  function book(): void {
+    answers.set(investmentMethods, [
+      { id: GROWTH, name: "Growth Basket", monthlyRoi: "1.00", expectedMonthlyRoi: "2.50" },
+    ]);
+    answers.set(transactions, [BUY, WITHDRAWAL]);
+    answers.set(methodAllocations, [{ methodId: GROWTH, assetId: "spy", percent: "100", symbol: "SPY" }]);
+    answers.set(priceQuotes, [
+      { assetId: "spy", month: "2026-07", price: "650", fetchedAt: JULY },
+      { assetId: "spy", month: "2026-09", price: "700", fetchedAt: SEPTEMBER },
+    ]);
+    vi.mocked(getMethodInvestors).mockResolvedValue([
+      {
+        methodId: GROWTH,
+        methodName: "Growth Basket",
+        enabled: true,
+        investors: [
+          { userId: MARIA, email: null, fullName: "María", invested: 10000, holding: 9008.28, withdrawn: 1000 },
+        ],
+        totalInvested: 10000,
+        totalHolding: 9008.28,
+      },
+    ]);
+    vi.mocked(getDerivedHoldings).mockResolvedValue([
+      alloc({ transactionId: "buy", quantity: "10", amount: "6000" }),
+      alloc({ transactionId: "buy", assetId: "ada", symbol: "ADA", name: "Cardano", source: "coingecko", quantity: "5", amount: "4000", priceAtPurchase: "800" }),
+      alloc({ transactionId: "wd", quantity: "-1", amount: "-700", priceAtPurchase: "700" }),
+    ]);
+  }
+
+  it("sends every read before any has answered, each naming the owner", async () => {
+    const pending = getManagedOverview(OWNER);
+    const first = statements.map((s) => s.table as PgTable);
+    await pending;
+
+    expect(first).toEqual([investmentMethods, transactions, methodAllocations, priceQuotes]);
+    expect(statements).toHaveLength(4);
+    expect(getMethodInvestors).toHaveBeenCalledWith(OWNER);
+    expect(getDerivedHoldings).toHaveBeenCalledWith(OWNER);
+    for (const statement of statements) {
+      const { sql, params } = new PgDialect().sqlToQuery(statement.where!);
+      expect(sql).toMatch(/"investment_methods"\."owner_user_id" = \$\d/);
+      expect(params).toContain(OWNER);
+    }
+  });
+
+  it("values the book at each asset's newest price", async () => {
+    book();
+    const managed = await getManagedOverview(OWNER);
+
+    expect(managed.overview.methods[0].assets).toBe(9 * 700);
+    expect(managed.overview.unpriced).toBe(0);
+    expect(managed.investors[0].positions.find((p) => p.symbol === "SPY")).toMatchObject({ quantity: 9, price: 700 });
+    expect(managed.historyInput.prices).toEqual([
+      ["spy|2026-07", 650],
+      ["spy|2026-09", 700],
+    ]);
+  });
+
+  it("answers the page's allocations and price ages from the same rows", async () => {
+    book();
+    const managed = await getManagedOverview(OWNER);
+
+    expect(managed.heldQuotes).toEqual([
+      { assetId: "ada", symbol: "ADA", source: "coingecko", fetchedAt: null },
+      { assetId: "spy", symbol: "SPY", source: "massive", fetchedAt: SEPTEMBER },
+    ]);
+    expect(managed.allocationsByTransaction.get("buy")).toEqual([
+      { symbol: "SPY", quantity: 10, invested: 6000, priceAtPurchase: 600, price: 700 },
+      { symbol: "ADA", quantity: 5, invested: 4000, priceAtPurchase: 800, price: null },
+    ]);
+    expect(managed.allocationsByTransaction.get("wd")).toEqual([
+      { symbol: "SPY", quantity: -1, invested: -700, priceAtPurchase: 700, price: 700 },
+    ]);
+  });
+
+  it("keeps the expected return out of what the browser is sent", async () => {
+    book();
+    const { overview, history, historyInput, investors, allocations } = await getManagedOverview(OWNER);
+    expect(JSON.stringify({ overview, history, historyInput, investors, allocations })).not.toMatch(/expected/i);
+  });
+
+  it("gives an account that runs no method an empty, unconfigured book", async () => {
+    const managed = await getManagedOverview(OWNER);
+    expect(managed.overview).toMatchObject({ methods: [], unconfigured: true, unpriced: 0 });
+    expect(managed.history).toEqual([]);
+    expect(managed.heldQuotes).toEqual([]);
+    expect(managed.allocationsByTransaction.size).toBe(0);
+  });
+
+  it("weights the promised and expected returns without reading the methods again", async () => {
+    book();
+    const managed = await getManagedAssets(OWNER);
+    expect(managed.expectedMonthlyRate).toBeCloseTo(0.025, 10);
+    expect(managed.promisedMonthlyRate).toBeCloseTo(0.01, 10);
+    expect(statements.filter((s) => s.table === investmentMethods)).toHaveLength(1);
   });
 });

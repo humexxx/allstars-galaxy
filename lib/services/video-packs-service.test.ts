@@ -4,15 +4,15 @@ import { PgDialect } from "drizzle-orm/pg-core";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 type Op = "select" | "insert" | "update" | "delete";
-type Call = { op: Op; table: unknown; where?: SQL; order?: SQL; values?: unknown; set?: unknown; conflictTarget?: unknown };
+type Call = { op: Op; table: unknown; fields?: Record<string, unknown>; joins?: { table: unknown; on: SQL }[]; where?: SQL; order?: SQL; values?: unknown; set?: unknown; conflictTarget?: unknown };
 
 // Every statement the service sends is recorded, and answered from the rows
 // queued for its verb and table (nothing queued = no rows).
 const { calls, answers, start } = vi.hoisted(() => {
   const calls: Call[] = [];
   const answers = new Map<string, Map<unknown, unknown[][]>>();
-  function start(op: Op, table?: unknown): Record<string, unknown> {
-    const call: Call = { op, table };
+  function start(op: Op, table?: unknown, fields?: Record<string, unknown>): Record<string, unknown> {
+    const call: Call = { op, table, fields };
     calls.push(call);
     const chain: Record<string, unknown> = {};
     for (const step of ["groupBy", "limit", "returning"]) chain[step] = () => chain;
@@ -22,6 +22,10 @@ const { calls, answers, start } = vi.hoisted(() => {
     };
     chain.from = (from: unknown) => {
       call.table = from;
+      return chain;
+    };
+    chain.leftJoin = (joined: unknown, on: SQL) => {
+      (call.joins ??= []).push({ table: joined, on });
       return chain;
     };
     chain.where = (condition: SQL) => {
@@ -49,7 +53,7 @@ const { calls, answers, start } = vi.hoisted(() => {
 
 vi.mock("@/db", () => ({
   db: {
-    select: () => start("select"),
+    select: (fields?: Record<string, unknown>) => start("select", undefined, fields),
     insert: (table: unknown) => start("insert", table),
     update: (table: unknown) => start("update", table),
     delete: (table: unknown) => start("delete", table),
@@ -71,6 +75,8 @@ import {
   addVideoPackVideo,
   createVideoPack,
   deleteVideoPack,
+  getDashboardVideos,
+  listMyVideoPacks,
   listSharedVideoPacks,
   MAX_CHANNELS_PER_PACK,
   MAX_PACKS,
@@ -415,9 +421,71 @@ describe("unsubscribeFromVideoPack", () => {
   });
 });
 
+describe("listMyVideoPacks", () => {
+  const row = { description: null, isShared: true };
+  const own = { ...row, id: PACK_B, name: "Zed", ownerUserId: USER, ownerFullName: "Me", subscription: null };
+  const followed = { ...row, id: PACK, name: "Dev", ownerUserId: OTHER, ownerFullName: " Ana ", subscription: PACK };
+
+  it("lists the reader's own packs first, and names the owner of the ones they follow", async () => {
+    answer("select", videoPacks, [followed, own]);
+    answer("select", videoPackSubscriptions, [{ packId: PACK, count: 3 }]);
+
+    const packs = await listMyVideoPacks(USER);
+
+    expect(packs).toEqual([
+      { ...row, id: PACK_B, name: "Zed", role: "owner", ownerName: null, subscribers: 0, channels: [], videos: [] },
+      { ...row, id: PACK, name: "Dev", role: "subscriber", ownerName: "Ana", subscribers: 3, channels: [], videos: [] },
+    ]);
+  });
+
+  it("asks once for the packs: owned, or followed while still shared, joined to this reader's subscription only", async () => {
+    await listMyVideoPacks(USER);
+
+    const [read, ...more] = sent("select", videoPacks);
+    expect(more).toHaveLength(0);
+    const where = rendered(read);
+    expect(where.sql).toBe(
+      '("video_packs"."owner_user_id" = $1 or ("video_packs"."is_shared" = $2 and "video_pack_subscriptions"."pack_id" is not null))'
+    );
+    expect(where.params).toEqual([USER, true]);
+    const subscription = read.joins?.find((join) => join.table === videoPackSubscriptions);
+    const on = new PgDialect().sqlToQuery(subscription!.on);
+    expect(on.sql).toMatch(/"video_pack_subscriptions"\."user_id" = \$1/);
+    expect(on.params).toEqual([USER]);
+  });
+
+  it("never reads the owner's email", async () => {
+    await listMyVideoPacks(USER);
+
+    const [read] = sent("select", videoPacks);
+    expect(Object.values(read.fields ?? {})).toContain(users.fullName);
+    expect(Object.values(read.fields ?? {})).not.toContain(users.email);
+  });
+
+  it("gives the dashboard its videos without counting subscribers", async () => {
+    answer("select", videoPacks, [own]);
+
+    await getDashboardVideos(USER, "2026-12-28", "UTC");
+
+    expect(sent("select", videoPackChannels)).toHaveLength(1);
+    expect(sent("select", videoPackVideos)).toHaveLength(1);
+    expect(sent("select", videoPackSubscriptions)).toHaveLength(0);
+  });
+});
+
 describe("listSharedVideoPacks", () => {
+  it("asks only for packs others share that the reader does not follow", async () => {
+    await listSharedVideoPacks(USER);
+
+    const { sql, params } = rendered(sent("select", videoPacks)[0]);
+    expect(sql).toBe(
+      '("video_packs"."is_shared" = $1 and "video_packs"."owner_user_id" <> $2 and "video_pack_subscriptions"."pack_id" is null)'
+    );
+    expect(params).toEqual([true, USER]);
+  });
+
   it("leaves out a shared pack with no channels, and names an owner without a name 'Another member'", async () => {
-    const row = { description: null, isShared: true, ownerUserId: OTHER };
+    const row = { description: null, isShared: true, ownerUserId: OTHER, ownerFullName: "  " };
     answer("select", videoPacks, [
       { ...row, id: PACK, name: "Dev" },
       { ...row, id: PACK_B, name: "Empty" },
@@ -425,7 +493,6 @@ describe("listSharedVideoPacks", () => {
     answer("select", videoPackChannels, [
       { packId: PACK, channelId: CHANNEL_A, title: "Fireship", handle: "@fireship", avatarUrl: null },
     ]);
-    answer("select", users, [{ id: OTHER, fullName: "  " }]);
 
     const packs = await listSharedVideoPacks(USER);
 

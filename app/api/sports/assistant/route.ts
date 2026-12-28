@@ -1,14 +1,11 @@
-import { NextResponse } from "next/server";
 import { z } from "zod";
 
-import { aiLimitReached, aiLimitResponse, canUseAssistant } from "@/lib/ai/assistant/access";
-import { assistantMessagesSchema, bodyTooLarge, readAssistantBody } from "@/lib/ai/assistant/body";
+import { assistantMessagesSchema, readAssistantRequest } from "@/lib/ai/assistant/body";
 import { assistantClient, converse } from "@/lib/ai/assistant/converse";
+import { openAssistant } from "@/lib/ai/assistant/gate";
 import { streamAssistantTurn } from "@/lib/ai/assistant/respond";
 import { featureEffort, featureModel } from "@/lib/ai/models";
 import { getAiSettings, recordAiUsage } from "@/lib/services/ai-service";
-import { getEffectiveContext } from "@/lib/services/impersonation";
-import { isModuleEnabled } from "@/lib/services/module-access-service";
 import { sportsContextNote } from "@/lib/sports/assistant/context";
 import { SPORTS_ASSISTANT_SYSTEM } from "@/lib/sports/assistant/prompt";
 import { runSportsTool, SPORTS_ASSISTANT_TOOLS } from "@/lib/sports/assistant/tools";
@@ -36,28 +33,19 @@ const bodySchema = z.object({
 });
 
 export async function POST(request: Request): Promise<Response> {
-  const ctx = await getEffectiveContext();
-  if (!ctx) return NextResponse.json({ error: "Sign in again" }, { status: 401 });
-  if (!(await isModuleEnabled(ctx.effectiveUserId, "sports"))) {
-    return NextResponse.json({ error: "This module is not enabled for your account" }, { status: 403 });
-  }
-  if (!(await canUseAssistant(ctx))) {
-    return NextResponse.json({ error: "The sports assistant is not available" }, { status: 403 });
-  }
-  if (await aiLimitReached(ctx)) return aiLimitResponse();
-
-  const body = await readAssistantBody(request);
-  if (body.tooLarge) return bodyTooLarge();
-  const parsed = bodySchema.safeParse(body.json);
-  if (!parsed.success) return NextResponse.json({ error: "Invalid request" }, { status: 400 });
+  const gate = await openAssistant("sports", "sports assistant");
+  if (!gate.ok) return gate.response;
+  const { ctx } = gate;
+  const body = await readAssistantRequest(request, bodySchema);
+  if (!body.ok) return body.response;
 
   const userId = ctx.effectiveUserId;
   const [settings, timeZone] = await Promise.all([getAiSettings(), getRequestTimeZone()]);
   const model = featureModel(settings, "sports-assistant");
-  const history = parsed.data.messages as SportsAssistantMessage[];
+  const history = body.data.messages as SportsAssistantMessage[];
   const added: SportsAssistantMessage[] = [];
-  if (parsed.data.context) {
-    added.push({ role: "system", content: await sportsContextNote(userId, timeZone, parsed.data.context.path) });
+  if (body.data.context) {
+    added.push({ role: "system", content: await sportsContextNote(userId, timeZone, body.data.context.path) });
   }
 
   return streamAssistantTurn<SportsAssistantEvent>({

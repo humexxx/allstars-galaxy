@@ -23,10 +23,11 @@ import { STAGGER_MS } from "@/components/finance/dashboard-motion";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Eyebrow, Heading, Mono, Text } from "@/components/ui/typography";
 import { daysBetween } from "@/lib/travel/calendar";
+import { deferred, useWarm } from "@/components/ui/deferred";
 import { cn } from "@/lib/utils";
 import { formatDayRange } from "@/lib/utils/date";
-import { MAX_BUNDLE_TRIPS } from "@/schemas/travel";
 import { formatTripMoney, moneyRange } from "@/lib/travel/format";
+import { MAX_BUNDLE_TRIPS } from "@/lib/travel/limits";
 import type { Trip, TripProgress } from "@/types/travel";
 
 import { estimateBand, paidMeter } from "./paid-meter";
@@ -35,10 +36,15 @@ import { NEW_TRIP_PATH, tripPath } from "./trip-paths";
 import { TripPhoto } from "./trip-photo";
 import { TripsShareDialog, preloadTripsShare } from "./trips-share-dialog";
 import { PendingBadge, reviveTrip, usePendingProposal } from "./assistant/pending-preview";
-import { LogVisitDialog } from "./map/log-visit-dialog";
 import { TravelMapView } from "./map/map-view";
 import { useTravelMap } from "./map/use-travel-map";
 import { ThumbBar } from "@/components/portal/thumb-bar";
+
+// The form behind one button of the Map view: it brings zod, react-hook-form
+// and the day picker, which nothing else on this page needs.
+const loadLogVisit = (): Promise<typeof import("./map/log-visit-dialog")> => import("./map/log-visit-dialog");
+const LogVisitDialog = deferred(() => loadLogVisit().then((mod) => mod.LogVisitDialog));
+const preloadLogVisit = (): void => void loadLogVisit().catch(() => undefined);
 
 type TripsOverviewProps = {
   trips: Trip[];
@@ -132,7 +138,14 @@ function NewTripButton({ className }: { className?: string }) {
  */
 function LogVisitButton({ onClick }: { onClick: () => void }) {
   return (
-    <Button variant="outline" onClick={onClick} title="Log a place you've been">
+    <Button
+      variant="outline"
+      onClick={onClick}
+      onPointerEnter={preloadLogVisit}
+      onPointerDown={preloadLogVisit}
+      onFocus={preloadLogVisit}
+      title="Log a place you've been"
+    >
       <MapPinPlus />
       Log a visit
     </Button>
@@ -212,6 +225,12 @@ function SelectionActions({
 export function TripsOverview({ trips, visitCount = 0, today, progress }: TripsOverviewProps) {
   const [view, setView] = useState("list");
   const [logging, setLogging] = useState(false);
+  // Mounted by its first opening and kept, so its way out is animated too.
+  const [logMounted, setLogMounted] = useState(false);
+  const openLogVisit = (): void => {
+    setLogging(true);
+    setLogMounted(true);
+  };
   // Bumped when a visit is logged or removed: the map on screen is out of date.
   const [mapVersion, setMapVersion] = useState(0);
   const [logged, setLogged] = useState(visitCount > 0);
@@ -274,7 +293,9 @@ export function TripsOverview({ trips, visitCount = 0, today, progress }: TripsO
   }, [selecting, sharing]);
 
   const refreshMap = (): void => setMapVersion((v) => v + 1);
-  const logVisit = (
+  const nothingYet = trips.length === 0 && !logged && visitCount === 0 && proposed.length === 0;
+  useWarm(loadLogVisit, view === "map" || nothingYet);
+  const logVisit = logMounted && (
     <LogVisitDialog
       open={logging}
       onOpenChange={setLogging}
@@ -288,7 +309,7 @@ export function TripsOverview({ trips, visitCount = 0, today, progress }: TripsO
     />
   );
 
-  if (trips.length === 0 && !logged && visitCount === 0 && proposed.length === 0) {
+  if (nothingYet) {
     return (
       <>
         <PageHeader title={TITLE} />
@@ -300,7 +321,7 @@ export function TripsOverview({ trips, visitCount = 0, today, progress }: TripsO
           action={
             <div className="flex flex-wrap justify-center gap-2">
               <NewTripButton />
-              <LogVisitButton onClick={() => setLogging(true)} />
+              <LogVisitButton onClick={openLogVisit} />
             </div>
           }
         />
@@ -361,7 +382,7 @@ export function TripsOverview({ trips, visitCount = 0, today, progress }: TripsO
                     }}
                   />
                 )}
-                <ThumbBar>{view === "map" ? <LogVisitButton onClick={() => setLogging(true)} /> : <NewTripButton />}</ThumbBar>
+                <ThumbBar>{view === "map" ? <LogVisitButton onClick={openLogVisit} /> : <NewTripButton />}</ThumbBar>
               </div>
             )}
           </>

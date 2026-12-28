@@ -8,6 +8,11 @@ import { StoryFoot, StoryImage, StoryLink } from "./story-parts";
 const CARD =
   "flex w-44 shrink-0 snap-start flex-col gap-2 rounded-xl bg-card p-2 transition-colors focus-visible:outline-hidden hover:bg-muted/40 focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset";
 
+/** What a card draws: the parts below are client components, so anything more is sent for nothing. */
+function drawn(story: NewsStory): NewsStory {
+  return { ...story, description: null, about: [], image: story.image && { url: story.image.url } };
+}
+
 /**
  * A dashboard card's "Latest news": a rail of small cards, picture over
  * headline. Scroll-snap rather than a carousel library — the card is narrow,
@@ -35,7 +40,7 @@ export function NewsRail({
         </Eyebrow>
       }
     >
-      {stories.map((story) => (
+      {stories.map(drawn).map((story) => (
         <StoryLink key={story.id} story={story} className={CARD}>
           <StoryImage story={story} sizes="176px" className="aspect-video w-full rounded-md" />
           <Text as="span" variant="small" weight="medium" className="line-clamp-3 leading-snug text-foreground">

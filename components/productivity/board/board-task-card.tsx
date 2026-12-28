@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useRef, useState } from "react";
 import Link from "next/link";
 import { useSortable } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
@@ -15,7 +15,8 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { TaskCheck } from "../task-check";
-import { TaskDialog } from "./task-dialog";
+import { preloadOn } from "../dialog-opener";
+import { loadTaskDialog, TaskDialog } from "./lazy-dialogs";
 import { dayKey, dueTone, formatDueDay, type DueTone } from "./due-date";
 import type { BoardColumn, BoardTask, TaskPriority } from "@/types";
 import type { CreateBoardTaskData } from "@/schemas/board";
@@ -76,6 +77,7 @@ export function BoardTaskCard({
   // on the first edit and stays, so closing it still animates.
   const [editorMounted, setEditorMounted] = useState(false);
   const [confirmingDelete, setConfirmingDelete] = useState(false);
+  const menuButton = useRef<HTMLButtonElement>(null);
   const {
     attributes,
     listeners,
@@ -173,10 +175,12 @@ export function BoardTaskCard({
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
                 <Button
+                  ref={menuButton}
                   variant="ghost"
                   size="icon-sm"
                   className="-my-1.5 shrink-0 text-muted-foreground/60 opacity-60 transition hover:text-foreground focus-visible:opacity-100 data-[state=open]:opacity-100 sm:-my-0.5 sm:size-6 sm:pointer-fine:opacity-0 sm:pointer-fine:group-hover:opacity-100"
                   aria-label={`Options for ${task.title}`}
+                  {...preloadOn(loadTaskDialog)}
                 >
                   <MoreHorizontal />
                 </Button>
@@ -255,6 +259,10 @@ export function BoardTaskCard({
           task={task}
           open={editing}
           onOpenChange={setEditing}
+          onCloseAutoFocus={(e) => {
+            e.preventDefault();
+            menuButton.current?.focus();
+          }}
           onSubmit={(data) => onUpdate(task.id, data)}
         />
       ) : null}

@@ -14,8 +14,12 @@ import type { FinanceSnapshotSource } from "@/schemas/finance-snapshot";
 import {
   getAutoInvestRates,
   getPlanWithLines,
+  getPortfolioPositionForUser,
+  loadProjectionInputs,
   projectionOptionsFor,
+  projectionOptionsOf,
   type PlanRestatement,
+  type ProjectionInputs,
 } from "./finance-plan-service";
 import {
   changesOpeningBalances,
@@ -34,7 +38,7 @@ import {
   snapshotsOf,
   type HistoryOwner,
 } from "./finance-history";
-import { getManagedMarginHistory } from "./margin-service";
+import { getManagedAssets, getManagedMarginHistory } from "./margin-service";
 import { isModuleEnabled } from "./module-access-service";
 import { getTradingJournal } from "./trading-journal-service";
 import {
@@ -235,6 +239,40 @@ export async function buildCalibratedPlan(
   return calibratePlan(plan, latest, options);
 }
 
+/** What a plan's view reads besides the plan, already loaded by the caller. */
+export type PlanViewInputs = {
+  latest: ConfirmationWithDebts | null;
+  inputs: ProjectionInputs;
+  autoInvestRate: number;
+};
+
+/** The monthly rate a plan's auto-invest earns: its own, else its method's, else 0. */
+function autoInvestRateOf(plan: FinancePlanWithLines, rateByMethod: ReadonlyMap<string, number>): number {
+  if (plan.autoInvestCustomRate != null) return parseFloat(plan.autoInvestCustomRate);
+  return plan.autoInvestMethodId ? rateByMethod.get(plan.autoInvestMethodId) ?? 0 : 0;
+}
+
+/**
+ * Reads once what `loadCalibratedView` would read for each of `plans`, for a
+ * caller outside a render, where nothing is request-cached. `plans` are every
+ * version that will be projected: an edit can turn the portfolio on or pick
+ * another auto-invest method. Load it again after a write.
+ */
+export async function loadPlanViewInputs(
+  plans: readonly FinancePlanWithLines[],
+  userId: string
+): Promise<(plan: FinancePlanWithLines) => PlanViewInputs> {
+  const methodIds = plans.flatMap((p) =>
+    p.autoInvestCustomRate == null && p.autoInvestMethodId ? [p.autoInvestMethodId] : []
+  );
+  const [latest, inputs, rateByMethod] = await Promise.all([
+    getLatestConfirmation(userId),
+    loadProjectionInputs(userId, { portfolio: plans.some((p) => p.includePortfolio) }),
+    getAutoInvestRates([...new Set(methodIds)]),
+  ]);
+  return (plan) => ({ latest, inputs, autoInvestRate: autoInvestRateOf(plan, rateByMethod) });
+}
+
 /**
  * The calibrated plan and what projecting it needs, read together: the
  * projection's inputs depend on the plan's settings, which calibrating never
@@ -244,16 +282,16 @@ export async function buildCalibratedPlan(
 async function calibratedWithOptions(
   plan: FinancePlanWithLines,
   userId: string,
-  options: CalibrationOptions = {}
+  options: CalibrationOptions = {},
+  prefetched?: PlanViewInputs
 ): Promise<{
   latest: Awaited<ReturnType<typeof getLatestConfirmation>>;
   baseline: FinancePlanWithLines;
   projectOptions: ProjectOptions;
 }> {
-  const [latest, inputs] = await Promise.all([
-    getLatestConfirmation(plan.userId),
-    projectionOptionsFor(plan, userId),
-  ]);
+  const [latest, inputs] = prefetched
+    ? [prefetched.latest, projectionOptionsOf(plan, prefetched.inputs, prefetched.autoInvestRate)]
+    : await Promise.all([getLatestConfirmation(plan.userId), projectionOptionsFor(plan, userId)]);
   const baseline = calibratePlan(plan, latest, options);
   return {
     latest,
@@ -276,9 +314,10 @@ export async function loadCalibratedView(
   plan: FinancePlanWithLines,
   userId: string,
   today: Date,
-  options: CalibrationOptions = {}
+  options: CalibrationOptions = {},
+  prefetched?: PlanViewInputs
 ): Promise<CalibratedView> {
-  const { baseline, projectOptions } = await calibratedWithOptions(plan, userId, options);
+  const { baseline, projectOptions } = await calibratedWithOptions(plan, userId, options, prefetched);
   return viewOf(baseline, projectOptions, today);
 }
 
@@ -757,11 +796,28 @@ const checkpointRows = cache(async function checkpointRows(userId: string, since
 });
 
 /**
- * Starts the reads `getRecentMonthlySnapshots` will make that do not depend
- * on the plan, for a caller still waiting on the plan itself.
+ * Starts every read that projecting a plan and drawing its past will make and
+ * that does not depend on the plan, for a page still waiting on its plans.
+ * Each is request-cached: whoever asks next gets the same promise, and a
+ * failure is theirs to see. `historyMonths` and `today` must be the ones the
+ * page reads its history with, or that read is made twice.
  */
-export function preloadRecentSnapshots(userId: string, monthsBack: number, today: Date): void {
-  checkpointRows(userId, historyCutoff(today, monthsBack).getTime()).catch(() => undefined);
+export function preloadPlanInputs(
+  userId: string,
+  {
+    portfolioOn,
+    tradingOn,
+    historyMonths,
+    today,
+  }: { portfolioOn: boolean; tradingOn: boolean; historyMonths: number; today: Date }
+): void {
+  const reads: Promise<unknown>[] = [
+    checkpointRows(userId, historyCutoff(today, historyMonths).getTime()),
+    getLatestConfirmation(userId),
+    ...(tradingOn ? [getTradingJournal(userId, null)] : []),
+    ...(portfolioOn ? [getManagedAssets(userId), getPortfolioPositionForUser(userId)] : []),
+  ];
+  for (const read of reads) read.catch(() => undefined);
 }
 
 type MarginHistory = Awaited<ReturnType<typeof getManagedMarginHistory>>;
@@ -1008,6 +1064,9 @@ export type PlanOverview = {
   summary: PlanSummary;
 };
 
+/** How far back `loadPlanOverviews` reads the past, unless told otherwise. */
+export const OVERVIEW_HISTORY_MONTHS = 6;
+
 /**
  * Every plan calibrated, projected and put on a timeline the same way the
  * plan page does it — so the rail, the comparison chart and the plan page
@@ -1024,7 +1083,7 @@ export async function loadPlanOverviews(
   userId: string,
   today: Date,
   timeZone: string | null,
-  historyMonths: number = 6
+  historyMonths: number = OVERVIEW_HISTORY_MONTHS
 ): Promise<PlanOverview[]> {
   if (plans.length === 0) return [];
   // The rows carry their owner, so no ownership query is needed — but a plan
@@ -1053,17 +1112,11 @@ export async function loadPlanOverviews(
         timeZone,
         asOfFallback,
       });
-      const autoInvestRate =
-        plan.autoInvestCustomRate != null
-          ? parseFloat(plan.autoInvestCustomRate)
-          : plan.autoInvestMethodId
-            ? rateByMethod.get(plan.autoInvestMethodId) ?? 0
-            : 0;
       const view = viewOf(
         baseline,
         {
           ...inputsByPlan[index],
-          autoInvestRate,
+          autoInvestRate: autoInvestRateOf(plan, rateByMethod),
           overrides: baseline.overrides,
           asOf: baseline.asOf ?? null,
         },

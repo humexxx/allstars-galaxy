@@ -3,7 +3,6 @@
 import { useState } from "react";
 import { Controller, useForm, useWatch } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
-import { Plus } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -15,7 +14,6 @@ import {
   DialogFooter,
   DialogHeader,
   DialogTitle,
-  DialogTrigger,
   sheetFooter,
 } from "@/components/ui/dialog";
 import { Field, FieldDescription, FieldError, FieldLabel } from "@/components/ui/field";
@@ -34,9 +32,9 @@ import { calendarDayKey } from "../zoned-date";
 type RoadPathDialogProps = {
   /** Present = editing that path; absent = creating one. */
   roadPath?: RoadPath;
-  children?: React.ReactNode;
-  open?: boolean;
-  onOpenChange?: (open: boolean) => void;
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+  onCloseAutoFocus?: (event: Event) => void;
 };
 
 /** Today as YYYY-MM-DD, in the user's own zone. */
@@ -83,28 +81,15 @@ function scheduleHint(days: readonly number[]): string {
  */
 export function RoadPathDialog({
   roadPath,
-  children,
-  open: controlledOpen,
+  open,
   onOpenChange,
-}: RoadPathDialogProps) {
-  const [uncontrolledOpen, setUncontrolledOpen] = useState(false);
-  const open = controlledOpen ?? uncontrolledOpen;
-  const setOpen = onOpenChange ?? setUncontrolledOpen;
+  onCloseAutoFocus,
+}: RoadPathDialogProps): React.ReactElement {
   const isEdit = roadPath !== undefined;
 
   return (
-    <Dialog open={open} onOpenChange={setOpen}>
-      {children !== undefined || !isEdit ? (
-        <DialogTrigger asChild>
-          {children ?? (
-            <Button>
-              <Plus />
-              Create road path
-            </Button>
-          )}
-        </DialogTrigger>
-      ) : null}
-      <DialogContent className="sm:max-w-lg">
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      <DialogContent className="sm:max-w-lg" onCloseAutoFocus={onCloseAutoFocus}>
         <DialogHeader>
           <DialogTitle>{isEdit ? "Edit road path" : "Create road path"}</DialogTitle>
           <DialogDescription>
@@ -113,7 +98,7 @@ export function RoadPathDialog({
         </DialogHeader>
         {/* Mounted with the dialog's content, so every opening starts from
             the path as it is now. */}
-        <RoadPathForm roadPath={roadPath} onSaved={() => setOpen(false)} />
+        <RoadPathForm roadPath={roadPath} onSaved={() => onOpenChange(false)} />
       </DialogContent>
     </Dialog>
   );

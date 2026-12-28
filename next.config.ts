@@ -23,6 +23,9 @@ const nextConfig: NextConfig = {
     NEXT_PUBLIC_APP_VERSION: version,
   },
   images: {
+    // A month: uploads and avatars change by URL, never in place, and every
+    // re-optimisation spends quota. The default is four hours.
+    minimumCacheTTL: 2678400,
     remotePatterns: [
       // Google OAuth profile photos.
       { protocol: "https", hostname: "lh3.googleusercontent.com" },

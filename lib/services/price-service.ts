@@ -157,14 +157,6 @@ export async function getLatestPrices(assetIds: string[]): Promise<Map<string, n
 
 export type LatestQuote = { price: number; fetchedAt: Date };
 
-/** Latest quote per asset with the time it was fetched, keyed by asset id. */
-export async function getLatestQuotes(assetIds: string[]): Promise<Map<string, LatestQuote>> {
-  const rows = await latestQuoteRows(assetIds);
-  return new Map(
-    rows.map((r) => [r.assetId, { price: parseFloat(r.price), fetchedAt: r.fetchedAt }])
-  );
-}
-
 /** An asset behind somebody's book and when its newest quote was fetched. */
 export type HeldQuote = {
   assetId: string;
@@ -194,14 +186,10 @@ export async function getHeldQuotes(ownerUserId: string): Promise<HeldQuote[]> {
   });
 }
 
-export type HeldAsset = Pick<PriceAsset, "id" | "symbol" | "source">;
+type HeldAsset = Pick<PriceAsset, "id" | "symbol" | "source">;
 
-/**
- * Every asset the contributions to `ownerUserId`'s methods bought, by ticker.
- * For a caller that already holds the latest quotes and needs no second read
- * of them.
- */
-export async function getHeldAssets(ownerUserId: string): Promise<HeldAsset[]> {
+/** Every asset the contributions to `ownerUserId`'s methods bought, by ticker. */
+async function getHeldAssets(ownerUserId: string): Promise<HeldAsset[]> {
   const held = await db
     .selectDistinct({ id: priceAssets.id, symbol: priceAssets.symbol, source: priceAssets.source })
     .from(transactionAllocations)

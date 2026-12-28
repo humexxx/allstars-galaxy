@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect } from "react";
 import { Controller, useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { Button } from "@/components/ui/button";
@@ -13,7 +13,6 @@ import {
   DialogFooter,
   DialogHeader,
   DialogTitle,
-  DialogTrigger,
   sheetFooter,
 } from "@/components/ui/dialog";
 import { Field, FieldError, FieldLabel } from "@/components/ui/field";
@@ -27,7 +26,6 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { Plus } from "lucide-react";
 import { createBoardTaskSchema, type CreateBoardTaskData } from "@/schemas/board";
 import { toast } from "sonner";
 import type { BoardColumn, BoardTask, TaskPriority } from "@/types";
@@ -48,9 +46,9 @@ type TaskDialogProps = {
   /** Present = editing that task; absent = creating a new one. */
   task?: BoardTask;
   defaultColumnId?: string;
-  children?: React.ReactNode;
-  open?: boolean;
-  onOpenChange?: (open: boolean) => void;
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+  onCloseAutoFocus?: (event: Event) => void;
 };
 
 /**
@@ -67,13 +65,10 @@ export function TaskDialog({
   onSubmit,
   task,
   defaultColumnId,
-  children,
-  open: controlledOpen,
+  open,
   onOpenChange,
+  onCloseAutoFocus,
 }: TaskDialogProps): React.ReactElement {
-  const [uncontrolledOpen, setUncontrolledOpen] = useState<boolean>(false);
-  const open = controlledOpen ?? uncontrolledOpen;
-  const setOpen = onOpenChange ?? setUncontrolledOpen;
   const isEdit = task !== undefined;
 
   const initial = (): CreateBoardTaskData => ({
@@ -96,18 +91,18 @@ export function TaskDialog({
     defaultValues: initial(),
   });
 
-  // Reopening on a different task has to refill the fields; a dialog that
-  // keeps the last one edited is worse than no dialog.
+  // Reopening on a different task, or from another column, has to refill the
+  // fields; a dialog that keeps the last one edited is worse than no dialog.
   useEffect(() => {
     if (open) reset(initial());
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [open, task?.id]);
+  }, [open, task?.id, defaultColumnId]);
 
   const submit = async (data: CreateBoardTaskData): Promise<void> => {
     try {
       const message = await onSubmit(data);
       toast.success(message || (isEdit ? "Task updated" : "Task created"));
-      setOpen(false);
+      onOpenChange(false);
       if (!isEdit) reset(initial());
     } catch {
       // The parent already reported it.
@@ -115,18 +110,8 @@ export function TaskDialog({
   };
 
   return (
-    <Dialog open={open} onOpenChange={setOpen}>
-      {children !== undefined || !isEdit ? (
-        <DialogTrigger asChild>
-          {children || (
-            <Button>
-              <Plus />
-              Add task
-            </Button>
-          )}
-        </DialogTrigger>
-      ) : null}
-      <DialogContent>
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      <DialogContent onCloseAutoFocus={onCloseAutoFocus}>
         <DialogHeader>
           <DialogTitle>{isEdit ? "Edit task" : "Create new task"}</DialogTitle>
           <DialogDescription>

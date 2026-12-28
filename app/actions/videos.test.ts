@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("next/cache", () => ({
-  revalidatePath: vi.fn(),
+  refresh: vi.fn(),
 }));
 
 vi.mock("@/lib/services/module-access-service", () => ({
@@ -20,7 +20,7 @@ vi.mock("@/lib/services/video-packs-service", () => ({
   updateVideoPack: vi.fn(),
 }));
 
-import { revalidatePath } from "next/cache";
+import { refresh } from "next/cache";
 
 import { Refusal } from "@/lib/errors/refusal";
 import { requireModuleContext } from "@/lib/services/module-access-service";
@@ -55,7 +55,6 @@ const PACK = "11111111-1111-4111-8111-111111111111";
 const CHANNEL = "UCsBjURrPoezykLs9EqgamOA";
 const VIDEO = "dQw4w9WgXcQ";
 const VIDEO_LINK = `https://youtu.be/${VIDEO}`;
-const PAGE = "/portal/entertainment/videos";
 
 const services = [
   addVideoPackChannel,
@@ -71,7 +70,7 @@ const services = [
 
 function expectNothingDone(): void {
   for (const service of services) expect(service).not.toHaveBeenCalled();
-  expect(revalidatePath).not.toHaveBeenCalled();
+  expect(refresh).not.toHaveBeenCalled();
 }
 
 beforeEach(() => {
@@ -143,7 +142,7 @@ describe("createVideoPackAction", () => {
 
     expect(result).toEqual({ success: true, data: { id: PACK } });
     expect(createVideoPack).toHaveBeenCalledWith(EFFECTIVE_USER, { name: "Dev", description: null, isShared: true });
-    expect(revalidatePath).toHaveBeenCalledWith(PAGE);
+    expect(refresh).toHaveBeenCalledTimes(1);
   });
 
   it("keeps a new pack private unless it is asked to be shared", async () => {
@@ -177,7 +176,7 @@ describe("createVideoPackAction", () => {
       success: false,
       error: "You can have up to 12 packs. Remove one to add another.",
     });
-    expect(revalidatePath).not.toHaveBeenCalled();
+    expect(refresh).not.toHaveBeenCalled();
   });
 
   it("hides any other failure behind 'Action failed'", async () => {
@@ -199,7 +198,7 @@ describe("updateVideoPackAction", () => {
       description: "Daily",
       isShared: true,
     });
-    expect(revalidatePath).toHaveBeenCalledWith(PAGE);
+    expect(refresh).toHaveBeenCalledTimes(1);
   });
 
   it("answers 'Pack not found' to an id that is not one", async () => {
@@ -225,7 +224,7 @@ describe("updateVideoPackAction", () => {
       success: false,
       error: "Pack not found",
     });
-    expect(revalidatePath).not.toHaveBeenCalled();
+    expect(refresh).not.toHaveBeenCalled();
   });
 });
 
@@ -234,7 +233,7 @@ describe("deleteVideoPackAction", () => {
     await expect(deleteVideoPackAction(PACK)).resolves.toEqual({ success: true });
 
     expect(deleteVideoPack).toHaveBeenCalledWith(PACK, EFFECTIVE_USER);
-    expect(revalidatePath).toHaveBeenCalledWith(PAGE);
+    expect(refresh).toHaveBeenCalledTimes(1);
   });
 
   it("answers 'Pack not found' to an id that is not one", async () => {
@@ -252,7 +251,7 @@ describe("addVideoChannelAction", () => {
 
     expect(result).toEqual({ success: true, data: channel });
     expect(addVideoPackChannel).toHaveBeenCalledWith(PACK, EFFECTIVE_USER, "youtube.com/@fireship");
-    expect(revalidatePath).toHaveBeenCalledWith(PAGE);
+    expect(refresh).toHaveBeenCalledTimes(1);
   });
 
   it("returns the schema's message when nothing was pasted", async () => {
@@ -285,7 +284,7 @@ describe("addVideoChannelAction", () => {
       success: false,
       error: "YouTube has no channel there.",
     });
-    expect(revalidatePath).not.toHaveBeenCalled();
+    expect(refresh).not.toHaveBeenCalled();
   });
 });
 
@@ -294,7 +293,7 @@ describe("removeVideoChannelAction", () => {
     await expect(removeVideoChannelAction({ packId: PACK, channelId: CHANNEL })).resolves.toEqual({ success: true });
 
     expect(removeVideoPackChannel).toHaveBeenCalledWith(PACK, EFFECTIVE_USER, CHANNEL);
-    expect(revalidatePath).toHaveBeenCalledWith(PAGE);
+    expect(refresh).toHaveBeenCalledTimes(1);
   });
 
   it("returns the schema's message for a channel id that is not one", async () => {
@@ -322,7 +321,7 @@ describe("addPackVideoAction", () => {
     expect(result).toEqual({ success: true, data: { title: "100 seconds of tests" } });
     expect(addVideoPackVideo).toHaveBeenCalledTimes(1);
     expect(addVideoPackVideo).toHaveBeenCalledWith(PACK, EFFECTIVE_USER, VIDEO_LINK);
-    expect(revalidatePath).toHaveBeenCalledWith(PAGE);
+    expect(refresh).toHaveBeenCalledTimes(1);
   });
 
   it("returns the schema's message when nothing was pasted", async () => {
@@ -359,7 +358,7 @@ describe("addPackVideoAction", () => {
       success: false,
       error: message,
     });
-    expect(revalidatePath).not.toHaveBeenCalled();
+    expect(refresh).not.toHaveBeenCalled();
   });
 
   it("hides any other failure behind 'Action failed'", async () => {
@@ -370,7 +369,7 @@ describe("addPackVideoAction", () => {
       success: false,
       error: "Action failed",
     });
-    expect(revalidatePath).not.toHaveBeenCalled();
+    expect(refresh).not.toHaveBeenCalled();
     quiet.mockRestore();
   });
 });
@@ -381,7 +380,7 @@ describe("removePackVideoAction", () => {
 
     expect(removeVideoPackVideo).toHaveBeenCalledTimes(1);
     expect(removeVideoPackVideo).toHaveBeenCalledWith(PACK, EFFECTIVE_USER, VIDEO);
-    expect(revalidatePath).toHaveBeenCalledWith(PAGE);
+    expect(refresh).toHaveBeenCalledTimes(1);
   });
 
   it("returns the schema's message for a video id that is not one", async () => {
@@ -406,7 +405,7 @@ describe("removePackVideoAction", () => {
       success: false,
       error: "Pack not found",
     });
-    expect(revalidatePath).not.toHaveBeenCalled();
+    expect(refresh).not.toHaveBeenCalled();
   });
 });
 
@@ -415,7 +414,7 @@ describe("subscribeToVideoPackAction", () => {
     await expect(subscribeToVideoPackAction(PACK)).resolves.toEqual({ success: true });
 
     expect(subscribeToVideoPack).toHaveBeenCalledWith(PACK, EFFECTIVE_USER);
-    expect(revalidatePath).toHaveBeenCalledWith(PAGE);
+    expect(refresh).toHaveBeenCalledTimes(1);
   });
 
   it("answers 'Pack not found' to an id that is not one", async () => {
@@ -427,7 +426,7 @@ describe("subscribeToVideoPackAction", () => {
     vi.mocked(subscribeToVideoPack).mockRejectedValue(new Refusal("Pack not found"));
 
     await expect(subscribeToVideoPackAction(PACK)).resolves.toEqual({ success: false, error: "Pack not found" });
-    expect(revalidatePath).not.toHaveBeenCalled();
+    expect(refresh).not.toHaveBeenCalled();
   });
 });
 
@@ -436,7 +435,7 @@ describe("unsubscribeFromVideoPackAction", () => {
     await expect(unsubscribeFromVideoPackAction(PACK)).resolves.toEqual({ success: true });
 
     expect(unsubscribeFromVideoPack).toHaveBeenCalledWith(PACK, EFFECTIVE_USER);
-    expect(revalidatePath).toHaveBeenCalledWith(PAGE);
+    expect(refresh).toHaveBeenCalledTimes(1);
   });
 
   it("answers 'Pack not found' to an id that is not one", async () => {

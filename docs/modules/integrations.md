@@ -1,7 +1,7 @@
 # Integrations
 
 > **Status:** Active
-> **Last reviewed:** 2026-12-24
+> **Last reviewed:** 2026-12-28
 
 ## Overview
 Per-account integrations with outside services the owner uses on a routine,
@@ -18,7 +18,7 @@ that shows the total.
 - `/portal/integrations/[key]` — one integration: connect the account, then book an appointment or set up and place the usual food order. A group key (`barbershop`) is the group's page: pick the shop (`?shop=`; else the one the account uses, else the first), then the tabs Book / History / Account beside the shop's location. Until the account is connected, Account is the only tab that opens and the page starts on it; Papa John's has Order / History / Account the same way. A shop's own key redirects there.
 
 ## Server actions — `/app/actions/`
-- `integrations.ts` — add / remove, connect / disconnect an account (`requestIntegrationCodeAction` then `confirmIntegrationCodeAction` for a provider that emails a code), `getBookingDayAction` (a day's open times and which barbers are free on it), `bookAppointmentAction`, `forgetAppointmentAction` (stops showing a remembered booking and takes its task off the board; cancels nothing at the shop); `getFoodOrderSetupAction`, `saveFoodOrderSettingsAction`, `quoteFoodOrderAction`, `placeFoodOrderAction` (all owner-only; quote and place take an optional one-off `order` that is never saved)
+- `integrations.ts` (a change ends in `refresh()`, never `revalidatePath("/portal")`) — add / remove, connect / disconnect an account (`requestIntegrationCodeAction` then `confirmIntegrationCodeAction` for a provider that emails a code), `getBookingDayAction` (a day's open times and which barbers are free on it), `bookAppointmentAction`, `forgetAppointmentAction` (stops showing a remembered booking and takes its task off the board; cancels nothing at the shop); `getFoodOrderSetupAction`, `saveFoodOrderSettingsAction`, `quoteFoodOrderAction`, `placeFoodOrderAction` (all owner-only; quote and place take an optional one-off `order` that is never saved)
 - `integration-requests.ts` — `suggestIntegrationAction`, `getMyIntegrationRequestsAction` (module gate, owner-only); `getIntegrationRequestsAction`, `updateIntegrationRequestStatusAction` (`requireAdmin()`)
 
 ## Services — `/lib/services/`

@@ -10,11 +10,12 @@ import { listPlanSheets } from "@/lib/services/plan-sheet-service";
 import type { PlanSummary } from "@/types/finance";
 import type { PlanTimeline } from "@/lib/finance/chart-series";
 
-import { requireModulePage } from "@/lib/services/module-access-service";
+import { isModuleEnabled, requireModulePage } from "@/lib/services/module-access-service";
 import { ensureDefaultPlanLogged } from "@/lib/services/finance-default-plan";
+import { planRowOf } from "@/lib/finance/plan-row";
 import { listUserPlansWithLines } from "@/lib/services/finance-plan-service";
-import { getLastConfirmedDay, getLatestConfirmation } from "@/lib/services/finance-confirmation-service";
-import { loadPlanOverviews } from "@/lib/services/finance-snapshot-service";
+import { getLastConfirmedDay } from "@/lib/services/finance-confirmation-service";
+import { loadPlanOverviews, OVERVIEW_HISTORY_MONTHS, preloadPlanInputs } from "@/lib/services/finance-snapshot-service";
 import { getRequestTimeZone, readRequestTimeZone } from "@/lib/utils/request-today";
 import { todayInTimeZone } from "@/lib/utils/date";
 import { ThumbBar } from "@/components/portal/thumb-bar";
@@ -28,13 +29,24 @@ export const dynamic = "force-dynamic";
 
 export default async function FinancePlansPage() {
   const ctx = await requireModulePage("plans");
+  const [timeZone, portfolioOn, tradingOn] = await Promise.all([
+    getRequestTimeZone(),
+    isModuleEnabled(ctx.effectiveUserId, "portfolio"),
+    isModuleEnabled(ctx.effectiveUserId, "trading"),
+  ]);
+  const today = todayInTimeZone(timeZone);
+  // What projecting the plans needs does not depend on them: it leaves with
+  // them, and `loadPlanOverviews` finds it already on its way.
+  preloadPlanInputs(ctx.effectiveUserId, {
+    portfolioOn,
+    tradingOn,
+    historyMonths: OVERVIEW_HISTORY_MONTHS,
+    today,
+  });
   // Every account has a plan: one without gets its empty default, once the
   // reader's zone is known (it dates the plan). Only an empty list asks: the
   // check used to run before every read of the list, a round trip to the
   // database that every visit after the first waited on for nothing.
-  // What every plan calibrates from does not depend on the plans: it leaves
-  // with them, and `loadPlanOverviews` finds it already answered.
-  getLatestConfirmation(ctx.effectiveUserId).catch(() => undefined);
   const [knownZone, listed, lastConfirmedDay, sheetList, canAttachSheet] = await Promise.all([
     readRequestTimeZone(),
     listUserPlansWithLines(ctx.effectiveUserId),
@@ -53,8 +65,6 @@ export default async function FinancePlansPage() {
   // Every plan calibrated and projected exactly as its own page does it
   // (latest confirmation, fixed end date, the reader's today), so the rail's
   // figures and the chart match what the plan page shows.
-  const timeZone = await getRequestTimeZone();
-  const today = todayInTimeZone(timeZone);
   const overviews = await loadPlanOverviews(plans, ctx.effectiveUserId, today, timeZone);
   const summaries: Record<string, PlanSummary> = Object.fromEntries(
     overviews.map((o) => [o.plan.id, o.summary])
@@ -83,7 +93,7 @@ export default async function FinancePlansPage() {
           plan still gets its projection curve, and the rail grows into a real
           comparison as scenarios are added. */}
       <PlansWorkspace
-        plans={plans}
+        plans={plans.map(planRowOf)}
         summaries={summaries}
         timelines={timelines}
         today={today}

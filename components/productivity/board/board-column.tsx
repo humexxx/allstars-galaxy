@@ -19,7 +19,8 @@ import { Input } from "@/components/ui/input";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import type { BoardColumn as BoardColumnType, BoardTask } from "@/types";
 import type { CreateBoardTaskData } from "@/schemas/board";
-import { TaskDialog } from "./task-dialog";
+import { preloadOn } from "../dialog-opener";
+import { loadTaskDialog } from "./lazy-dialogs";
 import { cn } from "@/lib/utils";
 
 type BoardColumnProps = {
@@ -27,7 +28,10 @@ type BoardColumnProps = {
   /** Every column, so a task can be moved from its own edit form. */
   columns: BoardColumnType[];
   tasks: BoardTask[];
-  onCreateTask: (data: CreateBoardTaskData) => Promise<void>;
+  /** Opens the board's one create form on this column; `opener` gets the focus back. */
+  onAddTask: (columnId: string, opener: HTMLElement) => void;
+  /** That form is open on this column. */
+  isAddingTask?: boolean;
   onRenameColumn: (columnId: string, name: string) => Promise<void>;
   onDeleteColumn: (columnId: string) => Promise<void>;
   onDeleteTask: (taskId: string) => Promise<void>;
@@ -50,7 +54,8 @@ export function BoardColumn({
   column,
   columns,
   tasks,
-  onCreateTask,
+  onAddTask,
+  isAddingTask = false,
   onRenameColumn,
   onDeleteColumn,
   onDeleteTask,
@@ -151,21 +156,18 @@ export function BoardColumn({
           </Badge>
         </div>
         <div className="flex items-center gap-0.5">
-          <TaskDialog
-            columns={columns}
-            day={day}
-            defaultColumnId={column.id}
-            onSubmit={onCreateTask}
+          <Button
+            variant="ghost"
+            size="icon-sm"
+            className="text-muted-foreground hover:text-foreground"
+            aria-label={`Add task to ${column.name}`}
+            aria-haspopup="dialog"
+            aria-expanded={isAddingTask}
+            {...preloadOn(loadTaskDialog)}
+            onClick={(e) => onAddTask(column.id, e.currentTarget)}
           >
-            <Button
-              variant="ghost"
-              size="icon-sm"
-              className="text-muted-foreground hover:text-foreground"
-              aria-label={`Add task to ${column.name}`}
-            >
-              <Plus />
-            </Button>
-          </TaskDialog>
+            <Plus />
+          </Button>
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
               <Button

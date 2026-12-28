@@ -56,7 +56,6 @@ import {
 } from "@/lib/utils/format";
 import { formatShortDay } from "@/lib/utils/date";
 
-import { AddTransactionDialog } from "@/components/portfolio/add-transaction-dialog";
 import { TransactionsTable } from "@/components/portfolio/transactions-table";
 import { InvestorSummaryTable } from "@/components/portfolio/investor-summary-table";
 import { MarginChartSkeleton, PerformanceChartSkeleton } from "@/components/portfolio/chart-skeletons";
@@ -87,6 +86,7 @@ import type {
 } from "@/types/portfolio";
 import { ThumbBar } from "@/components/portal/thumb-bar";
 import { deferred, useWarm } from "@/components/ui/deferred";
+import { useDeferredMount } from "@/components/ui/use-deferred-mount";
 
 type PortfolioData = {
   portfolio: Pick<Portfolio, "id" | "name"> | null;
@@ -142,6 +142,14 @@ const MarginChart = dynamic(
     ssr: false,
     loading: () => <MarginChartSkeleton />,
   }
+);
+
+// The page's one form: everyone may open it, most visits do not.
+const loadAddTransaction = (): Promise<
+  typeof import("@/components/portfolio/add-transaction-dialog")
+> => import("@/components/portfolio/add-transaction-dialog");
+const AddTransactionDialog = deferred(() =>
+  loadAddTransaction().then((mod) => mod.AddTransactionDialog)
 );
 
 // Owner and admin forms: fetched when one is opened, not with the page every
@@ -257,6 +265,7 @@ export default function PortfolioClientPage({ data }: { data: PortfolioData }) {
   const [editingMethod, setEditingMethod] = useState<InvestmentMethod | null>(null);
   const [allocatingMethod, setAllocatingMethod] = useState<InvestmentMethod | null>(null);
   const [isDialogOpen, setIsDialogOpen] = useState(false);
+  const addTransaction = useDeferredMount(loadAddTransaction, isDialogOpen);
   const [showCharts, setShowCharts] = useState(true);
   const [hideValues, setHideValues] = useState(false);
   const [isSnapshotDialogOpen, setIsSnapshotDialogOpen] = useState(false);
@@ -472,7 +481,11 @@ export default function PortfolioClientPage({ data }: { data: PortfolioData }) {
                 </Tooltip>
               )}
               <ThumbBar>
-                <Button onClick={() => setIsDialogOpen(true)}>
+                <Button
+                  onClick={() => setIsDialogOpen(true)}
+                  onPointerEnter={addTransaction.warm}
+                  onFocus={addTransaction.warm}
+                >
                   <Plus /> Add transaction
                 </Button>
               </ThumbBar>
@@ -720,15 +733,17 @@ export default function PortfolioClientPage({ data }: { data: PortfolioData }) {
         />
       )}
 
-      <AddTransactionDialog
-        open={isDialogOpen}
-        onClose={() => setIsDialogOpen(false)}
-        methods={enabledMethods}
-        onSubmit={handleAddTransaction}
-        isAdmin={data.isAdmin}
-        users={data.users}
-        adminUserId={data.currentUserId}
-      />
+      {addTransaction.mounted && (
+        <AddTransactionDialog
+          open={isDialogOpen}
+          onClose={() => setIsDialogOpen(false)}
+          methods={enabledMethods}
+          onSubmit={handleAddTransaction}
+          isAdmin={data.isAdmin}
+          users={data.users}
+          adminUserId={data.currentUserId}
+        />
+      )}
 
       {data.isAdmin && (
         <ManualSnapshotDialog

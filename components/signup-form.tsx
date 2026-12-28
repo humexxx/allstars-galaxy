@@ -2,6 +2,7 @@
 
 import { cn } from "@/lib/utils"
 import { Button } from "@/components/ui/button"
+import { useWarm } from "@/components/ui/deferred"
 import {
   Field,
   FieldDescription,
@@ -13,7 +14,7 @@ import {
 import { Input } from "@/components/ui/input"
 import { Alert, AlertDescription } from "@/components/ui/alert"
 import { Heading, Text } from "@/components/ui/typography"
-import { AuthService } from "@/lib/auth/auth-client"
+import { AuthService, preloadAuth } from "@/lib/auth/auth-client"
 import { safeNextPath } from "@/lib/auth/safe-next"
 import { signupSchema, type SignupData } from "@/schemas/auth"
 import { useState } from "react"
@@ -26,6 +27,7 @@ export function SignupForm({
   className,
   ...props
 }: React.ComponentProps<"form">) {
+  useWarm(preloadAuth)
   const [isGoogleLoading, setIsGoogleLoading] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const router = useRouter()
@@ -80,6 +82,7 @@ export function SignupForm({
     <form
       className={cn("flex flex-col gap-6", className)}
       onSubmit={handleSubmit(onSubmit)}
+      onFocus={() => void preloadAuth()}
       noValidate
       {...props}
     >

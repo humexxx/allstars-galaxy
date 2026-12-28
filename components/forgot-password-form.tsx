@@ -2,6 +2,7 @@
 
 import { cn } from "@/lib/utils"
 import { Button } from "@/components/ui/button"
+import { useWarm } from "@/components/ui/deferred"
 import {
   Field,
   FieldGroup,
@@ -11,7 +12,7 @@ import {
 import { Input } from "@/components/ui/input"
 import { Alert, AlertDescription } from "@/components/ui/alert"
 import { Heading, Text } from "@/components/ui/typography"
-import { AuthService } from "@/lib/auth/auth-client"
+import { AuthService, preloadAuth } from "@/lib/auth/auth-client"
 import { forgotPasswordSchema, type ForgotPasswordData } from "@/schemas/auth"
 import { useState } from "react"
 import { useForm } from "react-hook-form"
@@ -22,6 +23,7 @@ export function ForgotPasswordForm({
   className,
   ...props
 }: React.ComponentProps<"form">) {
+  useWarm(preloadAuth)
   const [error, setError] = useState<string | null>(null)
   const [success, setSuccess] = useState(false)
 
@@ -49,6 +51,7 @@ export function ForgotPasswordForm({
     <form
       className={cn("flex flex-col gap-6", className)}
       onSubmit={handleSubmit(onSubmit)}
+      onFocus={() => void preloadAuth()}
       noValidate
       {...props}
     >

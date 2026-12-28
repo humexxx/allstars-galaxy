@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-vi.mock("next/cache", () => ({ revalidatePath: vi.fn() }));
+vi.mock("next/cache", () => ({ refresh: vi.fn(), revalidatePath: vi.fn() }));
 
 vi.mock("@/lib/services/impersonation", () => ({ logImpersonatedMutation: vi.fn() }));
 
@@ -26,7 +26,7 @@ vi.mock("@/lib/services/food-order-service", () => ({
   placeFoodOrder: vi.fn(),
 }));
 
-import { revalidatePath } from "next/cache";
+import { refresh, revalidatePath } from "next/cache";
 import { Refusal } from "@/lib/errors/refusal";
 import { requireModuleContext } from "@/lib/services/module-access-service";
 import {
@@ -81,11 +81,14 @@ describe("addIntegrationAction", () => {
     expect(result.success).toBe(true);
     expect(requireModuleContext).toHaveBeenCalledWith("integrations");
     expect(addIntegration).toHaveBeenCalledWith(USER, KEY);
-    expect(revalidatePath).toHaveBeenCalledWith("/portal/integrations");
+    expect(refresh).toHaveBeenCalledTimes(1);
+    // Revalidating the dashboard would expire every sports feed it reads.
+    expect(revalidatePath).not.toHaveBeenCalled();
   });
 
   it("refuses a key the catalog does not have", async () => {
     expect(await addIntegrationAction("nope")).toEqual({ success: false, error: "That integration does not exist" });
+    expect(refresh).not.toHaveBeenCalled();
     expect(addIntegration).not.toHaveBeenCalled();
   });
 });
@@ -124,6 +127,8 @@ describe("forgetAppointmentAction", () => {
     const result = await forgetAppointmentAction({ key: KEY, day: "2026-12-14", hour: "10:00" });
     expect(result).toEqual({ success: true });
     expect(forgetAppointment).toHaveBeenCalledWith(USER, { key: KEY, day: "2026-12-14", hour: "10:00" });
+    expect(refresh).toHaveBeenCalledTimes(1);
+    expect(vi.mocked(revalidatePath).mock.calls).toEqual([["/portal/productivity/board"]]);
   });
 
   it("refuses a day that is not a day", async () => {

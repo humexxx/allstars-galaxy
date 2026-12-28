@@ -1,6 +1,7 @@
 import "server-only";
 
 import { LOL_DATA } from "@/lib/data/sports/lol";
+import { lolImage } from "@/lib/sports/lol-images";
 import { orderMatchesForDisplay } from "@/lib/sports/match-order";
 import type {
   BracketLink,
@@ -199,9 +200,7 @@ function toTeam(ref: { name: string; code: string; image?: string }): Team {
     name: ref.name,
     shortName: ref.name,
     code: ref.code,
-    // The feed publishes logos as http://, which costs a redirect each and is
-    // mixed content on the https site.
-    logoUrl: ref.image?.replace(/^http:\/\//, "https://"),
+    logoUrl: lolImage(ref.image),
     primaryColor: ref.image
       ? LOGO_DISC
       : (FALLBACK_COLOR_BY_CODE[ref.code.toUpperCase()] ?? LOGO_DISC),

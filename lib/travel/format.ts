@@ -1,6 +1,4 @@
-import { format } from "date-fns";
-
-import { formatDay, formatWeekdayDay, formatWeekdayDayYear, toDay } from "@/lib/utils/date";
+import { formatDay, formatLongWeekdayDay, formatWeekdayDay, formatWeekdayDayYear, toDay } from "@/lib/utils/date";
 
 import { spansDays } from "./item-fields";
 import type { TripItemCategory } from "@/types/travel";
@@ -88,9 +86,9 @@ export function moneyRange(low: number, high: number, currency: string): string 
  * heading says so.
  */
 export function dayGroupLabel(day: string, runsUntil: string | null): string {
-  const opens = format(parseTripDate(day), "EEEE, MMM d");
+  const opens = formatLongWeekdayDay(day);
   if (!runsUntil || runsUntil <= day) return opens;
-  return `${opens} – ${format(parseTripDate(runsUntil), "EEE, MMM d")}`;
+  return `${opens} – ${formatWeekdayDay(runsUntil)}`;
 }
 
 /**

@@ -1,7 +1,7 @@
 import "server-only";
 
 import { cache } from "react";
-import { and, desc, eq, inArray, sql } from "drizzle-orm";
+import { and, desc, eq, inArray, sql, type SQL } from "drizzle-orm";
 
 import { db } from "@/db";
 import {
@@ -10,6 +10,7 @@ import {
   portfolios,
   priceAssets,
   priceQuotes,
+  transactionAllocations,
   transactions,
   users,
 } from "@/db/schema";
@@ -35,6 +36,7 @@ import type {
 } from "@/types/margin";
 import { getDerivedHoldings, type DerivedHoldingRow } from "./allocation-service";
 import { getMethodInvestors } from "./portfolio-service";
+import type { HeldQuote, LatestQuote } from "./price-service";
 
 export type {
   InvestorBreakdown,
@@ -43,28 +45,96 @@ export type {
   MarginOverview,
 } from "@/types/margin";
 
+/** What one transaction bought of one asset, with that asset's newest price. */
+export type PricedAllocation = {
+  symbol: string;
+  /** Units, negative for a withdrawal. */
+  quantity: number;
+  /** Cash routed to the asset, signed like the units. */
+  invested: number;
+  priceAtPurchase: number;
+  /** Null when the asset has never been quoted. */
+  price: number | null;
+};
+
 /**
- * Everything the Managed tab needs, in two round-trip stages.
- *
- * The three views used to load independently and each re-queried the same
- * owned methods, the same allocations and the same quotes — eleven round
- * trips, several of them sequential. Against a remote pooler where opening a
- * connection costs ~850ms and each query ~86ms, that was seconds of latency
- * for data that is one small read.
- *
- * Now: one query for the owned methods, then everything else concurrently off
- * that, and the maths runs in memory. Latest AND monthly prices come from a
- * single pass over the quotes rather than two queries.
+ * The overview, plus what the same rows also answer on the server: these never
+ * travel to the browser as they are.
  */
-export async function getManagedOverview(ownerUserId: string): Promise<ManagedOverview> {
-  const owned = await db
-    .select({
-      id: investmentMethods.id,
-      name: investmentMethods.name,
-      monthlyRoi: investmentMethods.monthlyRoi,
-    })
-    .from(investmentMethods)
-    .where(eq(investmentMethods.ownerUserId, ownerUserId));
+export type ManagedBook = ManagedOverview & {
+  /** The assets behind the book, by ticker, each with its newest quote's time. */
+  heldQuotes: HeldQuote[];
+  /** Only transactions in the owner's methods are in it. */
+  allocationsByTransaction: Map<string, PricedAllocation[]>;
+  /** Each owned method's promised and expected monthly return, in percent. */
+  rates: { methodId: string; promised: number; expected: number | null }[];
+};
+
+/**
+ * Everything the Managed tab needs, in one round trip.
+ *
+ * Every statement names the owner itself instead of waiting for the ids of
+ * their methods, so all six leave together and the maths runs in memory.
+ * Against a remote pooler where opening a connection costs ~850ms and each
+ * query ~86ms, each stage saved is latency the page no longer has. Latest AND
+ * monthly prices come from a single pass over the quotes.
+ */
+export async function getManagedOverview(ownerUserId: string): Promise<ManagedBook> {
+  const [owned, methodInvestors, allocRows, txRows, policyRows, { latest, monthly }] =
+    await Promise.all([
+      db
+        .select({
+          id: investmentMethods.id,
+          name: investmentMethods.name,
+          monthlyRoi: investmentMethods.monthlyRoi,
+          expectedMonthlyRoi: investmentMethods.expectedMonthlyRoi,
+        })
+        .from(investmentMethods)
+        .where(eq(investmentMethods.ownerUserId, ownerUserId)),
+      getMethodInvestors(ownerUserId),
+      getDerivedHoldings(ownerUserId),
+      // Every settled movement: buys (a buy drained by withdrawals flips to
+      // "closed" but its cash was real) AND the withdrawals themselves — leaving
+      // those out drew the balance before a withdrawal as if the withdrawn money
+      // had never been owed, and kept the units it sold in the investor's
+      // position.
+      db
+        .select({
+          txId: transactions.id,
+          methodId: transactions.investmentMethodId,
+          type: transactions.type,
+          date: transactions.date,
+          total: transactions.total,
+          initialValue: transactions.initialValue,
+          currentValue: transactions.currentValue,
+          sourceTransactionId: transactions.sourceTransactionId,
+          investorId: portfolios.userId,
+          fullName: users.fullName,
+          email: users.email,
+        })
+        .from(transactions)
+        .innerJoin(investmentMethods, eq(transactions.investmentMethodId, investmentMethods.id))
+        .innerJoin(portfolios, eq(transactions.portfolioId, portfolios.id))
+        .innerJoin(users, eq(portfolios.userId, users.id))
+        .where(
+          and(
+            eq(investmentMethods.ownerUserId, ownerUserId),
+            inArray(transactions.status, ["approved", "closed"])
+          )
+        ),
+      db
+        .select({
+          methodId: methodAllocations.methodId,
+          assetId: methodAllocations.assetId,
+          percent: methodAllocations.percent,
+          symbol: priceAssets.symbol,
+        })
+        .from(methodAllocations)
+        .innerJoin(investmentMethods, eq(methodAllocations.methodId, investmentMethods.id))
+        .innerJoin(priceAssets, eq(methodAllocations.assetId, priceAssets.id))
+        .where(eq(investmentMethods.ownerUserId, ownerUserId)),
+      loadQuotes(ownerUserId),
+    ]);
 
   if (owned.length === 0) {
     return {
@@ -81,57 +151,14 @@ export async function getManagedOverview(ownerUserId: string): Promise<ManagedOv
         investors: [],
         methods: [],
       },
+      heldQuotes: [],
+      allocationsByTransaction: new Map(),
+      rates: [],
     };
   }
 
-  const methodIds = owned.map((m) => m.id);
   const roiByMethod = new Map(owned.map((m) => [m.id, parseFloat(m.monthlyRoi) / 100]));
-
-  const [methodInvestors, allocRows, txRows, policyRows] = await Promise.all([
-    getMethodInvestors(ownerUserId),
-    getDerivedHoldings(methodIds),
-    // Every settled movement: buys (a buy drained by withdrawals flips to
-    // "closed" but its cash was real) AND the withdrawals themselves — leaving
-    // those out drew the balance before a withdrawal as if the withdrawn money
-    // had never been owed, and kept the units it sold in the investor's
-    // position.
-    db
-      .select({
-        txId: transactions.id,
-        methodId: transactions.investmentMethodId,
-        type: transactions.type,
-        date: transactions.date,
-        total: transactions.total,
-        initialValue: transactions.initialValue,
-        currentValue: transactions.currentValue,
-        sourceTransactionId: transactions.sourceTransactionId,
-        investorId: portfolios.userId,
-        fullName: users.fullName,
-        email: users.email,
-      })
-      .from(transactions)
-      .innerJoin(portfolios, eq(transactions.portfolioId, portfolios.id))
-      .innerJoin(users, eq(portfolios.userId, users.id))
-      .where(
-        and(
-          inArray(transactions.investmentMethodId, methodIds),
-          inArray(transactions.status, ["approved", "closed"])
-        )
-      ),
-    db
-      .select({
-        methodId: methodAllocations.methodId,
-        assetId: methodAllocations.assetId,
-        percent: methodAllocations.percent,
-        symbol: priceAssets.symbol,
-      })
-      .from(methodAllocations)
-      .innerJoin(priceAssets, eq(methodAllocations.assetId, priceAssets.id))
-      .where(inArray(methodAllocations.methodId, methodIds)),
-  ]);
-
-  const assetIds = [...new Set(allocRows.map((r) => r.assetId))];
-  const { latest, monthly } = await loadQuotes(assetIds);
+  const prices = new Map([...latest].map(([assetId, quote]) => [assetId, quote.price]));
   const today = new Date().toISOString().slice(0, 7);
 
   const historyInput = buildHistoryInput({
@@ -148,7 +175,7 @@ export async function getManagedOverview(ownerUserId: string): Promise<ManagedOv
 
   return {
     overview: {
-      ...buildOverview(methodInvestors, allocRows, latest, ownerUserId),
+      ...buildOverview(methodInvestors, allocRows, prices, ownerUserId),
       unpriced: txRows.filter((t) => !priced.has(t.txId)).length,
     },
     // The headline and the chart derive from the SAME rows, so the cards above
@@ -161,7 +188,7 @@ export async function getManagedOverview(ownerUserId: string): Promise<ManagedOv
       today,
     }),
     historyInput,
-    investors: buildInvestors(txRows, allocRows, latest, ownerUserId),
+    investors: buildInvestors(txRows, allocRows, prices, ownerUserId),
     allocations: owned.map((m) => ({
       methodId: m.id,
       allocations: policyRows
@@ -171,6 +198,13 @@ export async function getManagedOverview(ownerUserId: string): Promise<ManagedOv
           symbol: p.symbol,
           percent: parseFloat(p.percent),
         })),
+    })),
+    heldQuotes: heldQuotesOf(allocRows, latest),
+    allocationsByTransaction: allocationsByTransaction(allocRows, prices),
+    rates: owned.map((m) => ({
+      methodId: m.id,
+      promised: parseFloat(m.monthlyRoi),
+      expected: m.expectedMonthlyRoi == null ? null : parseFloat(m.expectedMonthlyRoi),
     })),
   };
 }
@@ -195,26 +229,16 @@ export const getManagedMarginHistory = cache(async function getManagedMarginHist
 export const getManagedAssets = cache(async function getManagedAssets(
   ownerUserId: string
 ): Promise<ManagedAssets> {
-  const [managed, expected] = await Promise.all([
-    managedOverview(ownerUserId),
-    db
-      .select({
-        id: investmentMethods.id,
-        monthlyRoi: investmentMethods.monthlyRoi,
-        expectedMonthlyRoi: investmentMethods.expectedMonthlyRoi,
-      })
-      .from(investmentMethods)
-      .where(eq(investmentMethods.ownerUserId, ownerUserId)),
-  ]);
+  const managed = await managedOverview(ownerUserId);
   return {
     ...summarizeManagedAssets(managed.investors, managed.history),
     expectedMonthlyRate: expectedManagedRate(
       managed.overview.methods,
-      new Map(expected.map((m) => [m.id, m.expectedMonthlyRoi == null ? null : parseFloat(m.expectedMonthlyRoi)]))
+      new Map(managed.rates.map((m) => [m.methodId, m.expected]))
     ),
     promisedMonthlyRate: expectedManagedRate(
       managed.overview.methods,
-      new Map(expected.map((m) => [m.id, parseFloat(m.monthlyRoi)]))
+      new Map(managed.rates.map((m) => [m.methodId, m.promised]))
     ),
   };
 });
@@ -350,18 +374,22 @@ export function buildHistoryInput(input: {
   };
 }
 
+/** The assets the owner's settled contributions bought, named in the statement. */
+function heldBy(ownerUserId: string): SQL {
+  return sql`${priceQuotes.assetId} in (select ${transactionAllocations.assetId} from ${transactionAllocations} inner join ${transactions} on ${transactions.id} = ${transactionAllocations.transactionId} inner join ${investmentMethods} on ${investmentMethods.id} = ${transactions.investmentMethodId} where ${investmentMethods.ownerUserId} = ${ownerUserId} and ${inArray(transactions.status, ["approved", "closed"])})`;
+}
+
 /**
- * Latest and month-end prices: the last quote of each asset's each month, and
- * nothing else. The table gains a row per asset on every refresh, and reading
- * all of them to keep one a month was the cost of every page that shows
- * managed money.
+ * Latest and month-end prices of the assets behind the owner's book: the last
+ * quote of each asset's each month, and nothing else. The table gains a row
+ * per asset on every refresh, and reading all of them to keep one a month was
+ * the cost of every page that shows managed money.
  */
 async function loadQuotes(
-  assetIds: string[]
-): Promise<{ latest: Map<string, number>; monthly: Map<string, number> }> {
-  const latest = new Map<string, number>();
+  ownerUserId: string
+): Promise<{ latest: Map<string, LatestQuote>; monthly: Map<string, number> }> {
+  const latest = new Map<string, LatestQuote>();
   const monthly = new Map<string, number>();
-  if (assetIds.length === 0) return { latest, monthly };
 
   const month = sql<string>`to_char(${priceQuotes.fetchedAt} at time zone 'UTC', 'YYYY-MM')`;
   const closes = await db
@@ -369,18 +397,56 @@ async function loadQuotes(
       assetId: priceQuotes.assetId,
       month,
       price: priceQuotes.price,
+      fetchedAt: priceQuotes.fetchedAt,
     })
     .from(priceQuotes)
-    .where(inArray(priceQuotes.assetId, assetIds))
+    .where(heldBy(ownerUserId))
     .orderBy(priceQuotes.assetId, month, desc(priceQuotes.fetchedAt));
 
   // Months ascend within an asset: its last row is its newest price.
   for (const q of closes) {
     const price = parseFloat(q.price);
-    latest.set(q.assetId, price);
+    latest.set(q.assetId, { price, fetchedAt: q.fetchedAt });
     monthly.set(`${q.assetId}|${q.month}`, price);
   }
   return { latest, monthly };
+}
+
+/** Every asset in the rows once, by ticker, with when it was last quoted. */
+export function heldQuotesOf(
+  allocRows: readonly AllocRow[],
+  latest: ReadonlyMap<string, LatestQuote>
+): HeldQuote[] {
+  const held = new Map<string, HeldQuote>();
+  for (const r of allocRows) {
+    held.set(r.assetId, {
+      assetId: r.assetId,
+      symbol: r.symbol,
+      source: r.source,
+      fetchedAt: latest.get(r.assetId)?.fetchedAt ?? null,
+    });
+  }
+  return [...held.values()].sort((a, b) => a.symbol.localeCompare(b.symbol));
+}
+
+/** What each transaction bought, keyed by transaction id. */
+export function allocationsByTransaction(
+  allocRows: readonly AllocRow[],
+  prices: ReadonlyMap<string, number>
+): Map<string, PricedAllocation[]> {
+  const byTx = new Map<string, PricedAllocation[]>();
+  for (const r of allocRows) {
+    const list = byTx.get(r.transactionId) ?? [];
+    list.push({
+      symbol: r.symbol,
+      quantity: parseFloat(r.quantity),
+      invested: parseFloat(r.amount),
+      priceAtPurchase: parseFloat(r.priceAtPurchase),
+      price: prices.get(r.assetId) ?? null,
+    });
+    byTx.set(r.transactionId, list);
+  }
+  return byTx;
 }
 
 export type AllocRow = DerivedHoldingRow;

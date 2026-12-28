@@ -28,6 +28,24 @@ describe("GameHighlightsButton", () => {
     expect(screen.queryByRole("button")).not.toBeInTheDocument();
   });
 
+  it("draws a play's still at the row's size, and the original if that fails", async () => {
+    const still = "https://espnmedia-cdn.akamaized.net/espn/media/common/a/a.jpg";
+    getGameHighlightsAction.mockResolvedValue({
+      success: true,
+      data: { recap: null, moments: [{ id: "b", headline: "Alley-oop slam", videoUrl: "https://cdn.example/b.mp4", thumbnailUrl: still }] },
+    });
+    button("nba");
+    fireEvent.click(screen.getByRole("button", { name: "Watch highlights: Pacers vs Cavaliers" }));
+
+    const video = await screen.findByLabelText("Alley-oop slam");
+    expect(video).toHaveAttribute("poster", still);
+    const thumb = document.querySelector("li img")!;
+    expect(thumb).toHaveAttribute("src", expect.stringContaining("/combiner/i?img="));
+    expect(thumb).toHaveAttribute("src", expect.stringContaining("&w=168&h=95&"));
+    fireEvent.error(thumb);
+    expect(thumb).toHaveAttribute("src", still);
+  });
+
   it("asks only once opened, plays the whole game first, and a play from the line when one is picked", async () => {
     getGameHighlightsAction.mockResolvedValue({
       success: true,

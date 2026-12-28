@@ -22,9 +22,15 @@ import {
 import { BoardColumn } from "./board-column";
 import { BoardTaskCard } from "./board-task-card";
 import { BoardDayNav } from "./board-day-nav";
-import { CreateColumnDialog } from "./create-column-dialog";
-import { TaskDialog } from "./task-dialog";
-import { Check, Columns3, Maximize2, Minimize2 } from "lucide-react";
+import { preloadOn, useReturnFocus } from "../dialog-opener";
+import {
+  CreateColumnDialog,
+  loadBoardForms,
+  loadCreateColumnDialog,
+  loadTaskDialog,
+  TaskDialog,
+} from "./lazy-dialogs";
+import { Check, Columns3, Maximize2, Minimize2, Plus } from "lucide-react";
 import { PageHeader } from "@/components/portal/page-header";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -52,7 +58,7 @@ import type { CreateBoardColumnData, CreateBoardTaskData } from "@/schemas/board
 import { runAction } from "@/lib/actions/run";
 import { toast } from "sonner";
 import { ThumbBar } from "@/components/portal/thumb-bar";
-import { deferred } from "@/components/ui/deferred";
+import { deferred, useWarm } from "@/components/ui/deferred";
 
 // Asked only on the first look at a day with leftovers; it opens itself.
 const CarryOverDialog = deferred(() =>
@@ -115,6 +121,13 @@ export function BoardView({
   const [columns, setColumns] = useState<BoardColumnType[]>(initialColumns);
   const [tasks, setTasks] = useState<BoardTask[]>(initialTasks);
   const [activeTask, setActiveTask] = useState<BoardTask | null>(null);
+  // One create form for the header and every column. Null until it is first
+  // asked for; kept after that, so closing it still animates.
+  const [taskForm, setTaskForm] = useState<{ open: boolean; columnId?: string } | null>(null);
+  const taskFocus = useReturnFocus();
+  const [columnForm, setColumnForm] = useState<{ open: boolean } | null>(null);
+  const columnFocus = useReturnFocus();
+  useWarm(loadBoardForms);
   const [pendingMutations, setPendingMutations] = useState<number>(0);
   const isSyncing = pendingMutations > 0;
 
@@ -307,6 +320,11 @@ export function BoardView({
       return;
     }
     moveTask(task, destination.id, (taskIndex.byColumnId[destination.id] ?? []).length);
+  };
+
+  const openTaskForm = (opener: HTMLElement, columnId?: string): void => {
+    taskFocus.rememberOpener(opener);
+    setTaskForm({ open: true, columnId });
   };
 
   const handleCreateTask = async (data: CreateBoardTaskData): Promise<void> => {
@@ -509,6 +527,21 @@ export function BoardView({
   const nextColumnOrder = columns.length > 0 ? Math.max(...columns.map((c) => c.order)) + 1 : 0;
   const isDraggingTask = activeTask !== null;
   const isPast = day < today;
+  const addColumnButton = (
+    <Button
+      variant="outline"
+      aria-haspopup="dialog"
+      aria-expanded={columnForm?.open === true}
+      {...preloadOn(loadCreateColumnDialog)}
+      onClick={(e) => {
+        columnFocus.rememberOpener(e.currentTarget);
+        setColumnForm({ open: true });
+      }}
+    >
+      <Plus />
+      Add column
+    </Button>
+  );
 
   return (
     <div
@@ -557,9 +590,17 @@ export function BoardView({
             {columns.length > 0 ? (
               <>
                 <ThumbBar>
-                  <TaskDialog columns={columns} day={day} onSubmit={handleCreateTask} />
+                  <Button
+                    aria-haspopup="dialog"
+                    aria-expanded={taskForm?.open === true && taskForm.columnId === undefined}
+                    {...preloadOn(loadTaskDialog)}
+                    onClick={(e) => openTaskForm(e.currentTarget)}
+                  >
+                    <Plus />
+                    Add task
+                  </Button>
                 </ThumbBar>
-                <CreateColumnDialog onCreate={handleCreateColumn} nextOrder={nextColumnOrder} />
+                {addColumnButton}
               </>
             ) : null}
           </>
@@ -593,7 +634,7 @@ export function BoardView({
           icon={Columns3}
           title="No columns yet"
           description="Create your first column to start."
-          action={<CreateColumnDialog onCreate={handleCreateColumn} nextOrder={nextColumnOrder} />}
+          action={addColumnButton}
         />
       ) : (
         <DndContext
@@ -637,7 +678,8 @@ export function BoardView({
                   column={column}
                   columns={columns}
                   tasks={taskIndex.byColumnId[column.id] ?? []}
-                  onCreateTask={handleCreateTask}
+                  onAddTask={(columnId, opener) => openTaskForm(opener, columnId)}
+                  isAddingTask={taskForm?.open === true && taskForm.columnId === column.id}
                   onRenameColumn={handleRenameColumn}
                   onDeleteColumn={handleDeleteColumn}
                   onDeleteTask={handleDeleteTask}
@@ -668,6 +710,27 @@ export function BoardView({
           </DragOverlay>
         </DndContext>
       )}
+
+      {taskForm ? (
+        <TaskDialog
+          columns={columns}
+          day={day}
+          defaultColumnId={taskForm.columnId}
+          open={taskForm.open}
+          onOpenChange={(open) => setTaskForm((form) => ({ ...form, open }))}
+          onCloseAutoFocus={taskFocus.onCloseAutoFocus}
+          onSubmit={handleCreateTask}
+        />
+      ) : null}
+      {columnForm ? (
+        <CreateColumnDialog
+          open={columnForm.open}
+          onOpenChange={(open) => setColumnForm({ open })}
+          onCloseAutoFocus={columnFocus.onCloseAutoFocus}
+          onCreate={handleCreateColumn}
+          nextOrder={nextColumnOrder}
+        />
+      ) : null}
     </div>
   );
 }

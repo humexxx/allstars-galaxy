@@ -6,6 +6,7 @@ import { ExternalLink, Play } from "lucide-react";
 import { useState, type ReactNode } from "react";
 
 import { Mono, Text } from "@/components/ui/typography";
+import { canResize, storyImageLoader } from "@/lib/sports/story-image";
 import { cn } from "@/lib/utils";
 import type { NewsStory } from "@/types/sports";
 
@@ -39,7 +40,9 @@ export function StoryLink({
 
 /**
  * A story's picture, or nothing once it fails to load: the card then reads as
- * the text card a story without a picture already is, not a grey box.
+ * the text card a story without a picture already is, not a grey box. A host
+ * that resizes serves it at the drawn size; if that fails, the original is
+ * tried before giving up.
  */
 export function StoryImage({
   story,
@@ -50,25 +53,29 @@ export function StoryImage({
   sizes: string;
   className: string;
 }): React.ReactElement | null {
-  const [failed, setFailed] = useState(false);
-  if (!story.image || failed) return null;
+  const [stage, setStage] = useState<"resized" | "direct" | "failed">("resized");
+  if (!story.image || stage === "failed") return null;
+  const resized = stage === "resized" && canResize(story.image.url);
+  const fail = (): void => setStage(resized ? "direct" : "failed");
   return (
     <div className={cn("relative overflow-hidden bg-muted", className)}>
       {/* The headline is the link's own text: an alt repeating it is read twice. */}
       <Image
+        // A new element for the retry: the failed one still reads as broken.
+        key={stage}
         src={story.image.url}
         alt=""
         fill
         sizes={sizes}
         className="object-cover"
-        onError={() => setFailed(true)}
+        onError={fail}
         // A picture that failed before hydration never fires `onError`.
         ref={(img) => {
-          if (img?.complete && img.naturalWidth === 0) setFailed(true);
+          if (img?.complete && img.naturalWidth === 0) fail();
         }}
-        // The wire's CDN is whatever the provider uses that week; an
-        // allowlist would break the day it changes.
-        unoptimized
+        // Any other CDN is whatever the provider uses that week; an allowlist
+        // would break the day it changes.
+        {...(resized ? { loader: storyImageLoader } : { unoptimized: true })}
       />
       {story.kind === "video" && (
         <span className="absolute bottom-1 left-1 inline-flex items-center gap-0.5 rounded-sm bg-black/70 px-1 text-2xs font-medium text-white">

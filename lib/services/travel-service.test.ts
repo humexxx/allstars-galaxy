@@ -239,6 +239,15 @@ describe("getTripWithRelations", () => {
     expect(out).toBeNull();
   });
 
+  it("hands over nothing of another user's trip, though its rows came back beside the lookup", async () => {
+    const tripId = "trip-of-somebody-else";
+    queueSelect([]); // not this user's
+    queueSelect([itemRow({ id: "i-1", tripId, title: "Their hotel" })]);
+    queueSelect([{ id: "p-1", tripId, url: "https://x/y.jpg" }]);
+
+    await expect(getTripWithRelations(tripId, USER_ID)).resolves.toBeNull();
+  });
+
   it("returns the trip with items, photos, and shares stitched together", async () => {
     // Use a unique trip id so React's per-request cache doesn't hit the "null"
     // result from the previous test.
@@ -271,7 +280,7 @@ describe("getTripWithRelations", () => {
       { ...items[0], stops, photos: [], payerIds: [], attendeeIds: [], discounts: {} },
     ]);
     expect(out?.members).toEqual(members);
-    // 1 for the trip + 9 parallel queries for relations. The count is the
+    // 1 for the trip + 9 for its relations, all in one round. The count is the
     // point: every relation is one query for the whole trip, so adding a
     // relation must not add a query per row.
     expect(dbMock.select).toHaveBeenCalledTimes(10);
@@ -784,8 +793,7 @@ describe("getPublicTripByToken", () => {
     const items = [itemRow()];
     const photos = [{ id: "p-1", tripId: TRIP_ID, url: "https://x/y.jpg" }];
 
-    queueSelect([share]); // share lookup
-    queueSelect([trip]); // trip lookup
+    queueSelect([{ share, trip }]); // the link and its trip, in one lookup
     queueSelect(items); // items
     queueSelect(photos); // photos
     queueSelect([]); // stops
@@ -828,8 +836,7 @@ describe("getPublicTripByToken", () => {
     // `showPrices` once gated only what the page drew. The rows went to the
     // browser whole, so View Source on a link made "without prices" — the
     // default for a whole-trip link — still read every price and note.
-    queueSelect([shareRow({ showPrices: false })]);
-    queueSelect([tripFixture()]);
+    queueSelect([{ share: shareRow({ showPrices: false }), trip: tripFixture() }]);
     queueSelect([
       itemRow({
         id: "i-1", title: "SJO ⇄ MCO", category: "flight",
@@ -868,8 +875,7 @@ describe("getPublicTripByToken", () => {
   });
 
   it("gives a traveller's link without prices their items and none of the money", async () => {
-    queueSelect([shareRow({ memberId: "bruno", showPrices: false })]);
-    queueSelect([tripFixture()]);
+    queueSelect([{ share: shareRow({ memberId: "bruno", showPrices: false }), trip: tripFixture() }]);
     queueSelect([
       itemRow({ id: "i-1", title: "Jason's flight", price: "613.47" }),
       itemRow({ id: "i-2", title: "Festival", price: "829.31", notes: "Wristbands at gate B" }),
@@ -888,13 +894,12 @@ describe("getPublicTripByToken", () => {
     // The scope is a bill, and this link shows none — so it is never built,
     // and the members and payments behind it are never read.
     expect(out?.scope).toBeNull();
-    expect(dbMock.select).toHaveBeenCalledTimes(7);
+    expect(dbMock.select).toHaveBeenCalledTimes(6);
     expect(JSON.stringify(out)).not.toMatch(/829\.31|Wristbands/);
   });
 
   it("prices a whole-trip link as the planner does, with the arithmetic behind each figure", async () => {
-    queueSelect([shareRow({ showPrices: true })]);
-    queueSelect([tripFixture()]);
+    queueSelect([{ share: shareRow({ showPrices: true }), trip: tripFixture() }]);
     queueSelect([
       itemRow({
         id: "i-1", title: "SJO ⇄ MCO", category: "flight",
@@ -959,8 +964,7 @@ describe("getPublicTripByToken", () => {
         priceMax: "800.00", priceUnit: "total", scheduledOn: null, endsOn: null },
     ];
 
-    queueSelect([share]);
-    queueSelect([tripFixture()]);
+    queueSelect([{ share, trip: tripFixture() }]);
     // One round: items, photos, members, payments. The scope reuses the items
     // already fetched rather than querying them a second time.
     queueSelect(items);
@@ -995,17 +999,16 @@ describe("getPublicTripByToken", () => {
     // second time. Counting the selects is what keeps a second round trip
     // from creeping back in behind the first. Two of them are the trip's
     // discounts, read in that same round.
-    expect(dbMock.select).toHaveBeenCalledTimes(11);
+    expect(dbMock.select).toHaveBeenCalledTimes(10);
   });
 
   it("carries no prices or notes on a link that hides prices", async () => {
     // The page hid them, but the items were serialised to the client
     // calendar with price, range, notes and cost — readable in the source.
     queueSelect([
-      { id: "s-1", tripId: TRIP_ID, token: "tok", revokedAt: null, expiresAt: null,
-        inviteeEmail: null, memberId: null, showPrices: false, createdAt: new Date() },
+      { share: { id: "s-1", tripId: TRIP_ID, token: "tok", revokedAt: null, expiresAt: null,
+        inviteeEmail: null, memberId: null, showPrices: false, createdAt: new Date() }, trip: tripFixture() },
     ]);
-    queueSelect([tripFixture()]);
     queueSelect([
       { id: "hotel", tripId: TRIP_ID, title: "Hotel", price: "180", priceMax: "220",
         priceUnit: "per_night", notes: "Door code 4412", scheduledOn: "2026-11-02",
@@ -1029,10 +1032,9 @@ describe("getPublicTripByToken", () => {
 
   it("leaves an unscoped link with no traveller attached", async () => {
     queueSelect([
-      { id: "s-1", tripId: TRIP_ID, token: "tok", revokedAt: null, expiresAt: null,
-        inviteeEmail: null, memberId: null, showPrices: false, createdAt: new Date() },
+      { share: { id: "s-1", tripId: TRIP_ID, token: "tok", revokedAt: null, expiresAt: null,
+        inviteeEmail: null, memberId: null, showPrices: false, createdAt: new Date() }, trip: tripFixture() },
     ]);
-    queueSelect([tripFixture()]);
     queueSelect([]); // items
     queueSelect([]); // photos
     queueSelect([]); // stops
@@ -1048,10 +1050,9 @@ describe("getPublicTripByToken", () => {
     // link that quietly reports somebody else's bill would be far worse than
     // one that widens.
     queueSelect([
-      { id: "s-1", tripId: TRIP_ID, token: "tok", revokedAt: null, expiresAt: null,
-        inviteeEmail: null, memberId: "ghost", showPrices: true, createdAt: new Date() },
+      { share: { id: "s-1", tripId: TRIP_ID, token: "tok", revokedAt: null, expiresAt: null,
+        inviteeEmail: null, memberId: "ghost", showPrices: true, createdAt: new Date() }, trip: tripFixture() },
     ]);
-    queueSelect([tripFixture()]);
     queueSelect([]); // items
     queueSelect([]); // photos
     queueSelect([]); // stops
@@ -1084,25 +1085,12 @@ describe("getPublicTripByToken", () => {
       inviteeEmail: null,
       createdAt: new Date(),
     };
-    queueSelect([expired]);
+    queueSelect([{ share: expired, trip: tripFixture() }]);
 
     const out = await getPublicTripByToken("tok");
     expect(out).toBeNull();
-  });
-
-  it("returns null when the share resolves but the trip row is missing", async () => {
-    const share = {
-      id: "s-1",
-      tripId: TRIP_ID,
-      token: "tok",
-      revokedAt: null,
-      expiresAt: null,
-    };
-    queueSelect([share]);
-    queueSelect([]); // trip lookup misses
-
-    const out = await getPublicTripByToken("tok");
-    expect(out).toBeNull();
+    // Refused on the link alone: nothing of the trip is read for it.
+    expect(dbMock.select).toHaveBeenCalledOnce();
   });
 });
 

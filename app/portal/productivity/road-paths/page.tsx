@@ -6,7 +6,7 @@ import Link from "next/link";
 import { Route } from "lucide-react";
 
 import { PageHeader } from "@/components/portal/page-header";
-import { RoadPathDialog } from "@/components/productivity/road-paths/road-path-dialog";
+import { CreateRoadPathButton } from "@/components/productivity/road-paths/create-road-path-button";
 import { RoadPathDetail } from "@/components/productivity/road-paths/road-path-detail";
 import { RoadPathMenu } from "@/components/productivity/road-paths/road-path-menu";
 import { RoadPathDetailSkeleton } from "@/components/productivity/road-paths/road-path-detail-skeleton";
@@ -63,7 +63,7 @@ export default async function RoadPathsPage({
         actions={
           roadPaths.length > 0 ? (
             <ThumbBar>
-              <RoadPathDialog />
+              <CreateRoadPathButton />
             </ThumbBar>
           ) : undefined
         }
@@ -74,7 +74,7 @@ export default async function RoadPathsPage({
           icon={Route}
           title="No road paths yet"
           description="Pick a habit and the days it repeats on — it shows up on your board by itself."
-          action={<RoadPathDialog />}
+          action={<CreateRoadPathButton />}
         />
       ) : (
         <RoadPathsView roadPaths={roadPaths} today={today} timeZone={timeZone} />

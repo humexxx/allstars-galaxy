@@ -7,6 +7,7 @@ import { zodResolver } from "@hookform/resolvers/zod"
 
 import { Alert, AlertDescription } from "@/components/ui/alert"
 import { Button } from "@/components/ui/button"
+import { useWarm } from "@/components/ui/deferred"
 import {
   Field,
   FieldDescription,
@@ -16,7 +17,7 @@ import {
 } from "@/components/ui/field"
 import { Input } from "@/components/ui/input"
 import { Heading, Text } from "@/components/ui/typography"
-import { AuthService } from "@/lib/auth/auth-client"
+import { AuthService, preloadAuth } from "@/lib/auth/auth-client"
 import { cn } from "@/lib/utils"
 import { updatePasswordSchema, type UpdatePasswordData } from "@/schemas/auth"
 
@@ -28,6 +29,7 @@ export function UpdatePasswordForm({
   className,
   ...props
 }: React.ComponentProps<"form">) {
+  useWarm(preloadAuth)
   const [error, setError] = useState<string | null>(null)
   const router = useRouter()
 
@@ -54,6 +56,7 @@ export function UpdatePasswordForm({
     <form
       className={cn("flex flex-col gap-6", className)}
       onSubmit={handleSubmit(onSubmit)}
+      onFocus={() => void preloadAuth()}
       noValidate
       {...props}
     >

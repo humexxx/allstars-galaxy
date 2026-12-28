@@ -35,6 +35,7 @@ import {
 } from "@/components/ui/alert-dialog";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
+import { deferred } from "@/components/ui/deferred";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -48,6 +49,7 @@ import {
   TooltipTrigger,
 } from "@/components/ui/tooltip";
 import { Heading, Mono, Text } from "@/components/ui/typography";
+import { useDeferredMount } from "@/components/ui/use-deferred-mount";
 import { cn } from "@/lib/utils";
 import { formatDay, formatDayRange, formatMonthLong } from "@/lib/utils/date";
 import {
@@ -86,8 +88,16 @@ import { OVERRIDE_SIDES } from "@/types/finance";
 import type { DeleteLineOverrideData, LineOverrideData } from "@/schemas/finance";
 import { dateFromDay, localDayOf, localDayToUtc, utcDayToLocal } from "@/lib/utils/date";
 
-import { DebtFormDialog, type DebtFormValues } from "./debt-form-dialog";
-import { LineFormDialog, type LineFormValues } from "./line-form-dialog";
+import type { DebtFormValues } from "./debt-form-dialog";
+import type { LineFormValues } from "./line-form-dialog";
+
+const loadLineForm = (): Promise<typeof import("./line-form-dialog")> =>
+  import("./line-form-dialog");
+const loadDebtForm = (): Promise<typeof import("./debt-form-dialog")> =>
+  import("./debt-form-dialog");
+const loadForms = (): Promise<unknown> => Promise.all([loadLineForm(), loadDebtForm()]);
+const LineFormDialog = deferred(() => loadLineForm().then((mod) => mod.LineFormDialog));
+const DebtFormDialog = deferred(() => loadDebtForm().then((mod) => mod.DebtFormDialog));
 
 /** The mutation callbacks reject on failure, having already reported it. */
 type PlanCalendarProps = {
@@ -389,6 +399,7 @@ export function PlanCalendar({
   }, [todayTime]);
   const [cursor, setCursor] = useState<Date>(todayMonth);
   const [dialog, setDialog] = useState<DialogState>({ kind: "none" });
+  const forms = useDeferredMount(loadForms, dialog.kind !== "none");
   const [expandedDay, setExpandedDay] = useState<string | null>(null);
   // A narrow calendar is a month to pick a day from, with that day's entries
   // listed under it: a 45px cell cannot hold a name and an amount.
@@ -863,7 +874,7 @@ export function PlanCalendar({
     // by the CALENDAR's width, not the viewport's. At 390px a cell is ~45px
     // wide and the full chip (grip, name, amount, menu) spilled into the
     // neighbouring days.
-    <Card className="@container/cal xl:h-full">
+    <Card className="@container/cal xl:h-full" onPointerEnter={forms.warm} onFocus={forms.warm}>
       <CardHeader className="gap-3">
         {header}
         <div className="flex flex-wrap items-center justify-between gap-2">
@@ -979,95 +990,99 @@ export function PlanCalendar({
         />
       </CardContent>
 
-      <LineFormDialog
-        open={dialog.kind === "add"}
-        onOpenChange={(o) => (o ? null : setDialog({ kind: "none" }))}
-        variant={dialog.kind === "add" ? dialog.side : "income"}
-        defaultDate={dialog.kind === "add" ? dialog.date : undefined}
-        initial={
-          dialog.kind === "add"
-            ? { kind: "one_time", date: dialog.date }
-            : undefined
-        }
-        onSubmit={handleAdd}
-      />
+      {forms.mounted && (
+        <>
+          <LineFormDialog
+            open={dialog.kind === "add"}
+            onOpenChange={(o) => (o ? null : setDialog({ kind: "none" }))}
+            variant={dialog.kind === "add" ? dialog.side : "income"}
+            defaultDate={dialog.kind === "add" ? dialog.date : undefined}
+            initial={
+              dialog.kind === "add"
+                ? { kind: "one_time", date: dialog.date }
+                : undefined
+            }
+            onSubmit={handleAdd}
+          />
 
-      <LineFormDialog
-        open={dialog.kind === "edit-income"}
-        onOpenChange={(o) => (o ? null : setDialog({ kind: "none" }))}
-        variant="income"
-        initial={
-          dialog.kind === "edit-income"
-            ? {
-                id: dialog.income.id,
-                name: dialog.income.name,
-                monthlyAmount: dialog.income.monthlyAmount,
-                kind: dialog.income.kind,
-                owedToMe: dialog.income.owedToMe,
-                dayOfMonth: dialog.income.dayOfMonth,
-                date: dialog.income.date,
-                startDate: dialog.income.startDate,
-                endDate: dialog.income.endDate,
-                recurrenceType: dialog.income.recurrenceType,
-                weekOfMonth: dialog.income.weekOfMonth,
-                dayOfWeek: dialog.income.dayOfWeek,
-                intervalMonths: dialog.income.intervalMonths,
-                recurrenceStart: dialog.income.recurrenceStart,
-              }
-            : undefined
-        }
-        onSubmit={handleEditIncome}
-      />
+          <LineFormDialog
+            open={dialog.kind === "edit-income"}
+            onOpenChange={(o) => (o ? null : setDialog({ kind: "none" }))}
+            variant="income"
+            initial={
+              dialog.kind === "edit-income"
+                ? {
+                    id: dialog.income.id,
+                    name: dialog.income.name,
+                    monthlyAmount: dialog.income.monthlyAmount,
+                    kind: dialog.income.kind,
+                    owedToMe: dialog.income.owedToMe,
+                    dayOfMonth: dialog.income.dayOfMonth,
+                    date: dialog.income.date,
+                    startDate: dialog.income.startDate,
+                    endDate: dialog.income.endDate,
+                    recurrenceType: dialog.income.recurrenceType,
+                    weekOfMonth: dialog.income.weekOfMonth,
+                    dayOfWeek: dialog.income.dayOfWeek,
+                    intervalMonths: dialog.income.intervalMonths,
+                    recurrenceStart: dialog.income.recurrenceStart,
+                  }
+                : undefined
+            }
+            onSubmit={handleEditIncome}
+          />
 
-      <LineFormDialog
-        open={dialog.kind === "edit-expense"}
-        onOpenChange={(o) => (o ? null : setDialog({ kind: "none" }))}
-        variant="expense"
-        initial={
-          dialog.kind === "edit-expense"
-            ? {
-                id: dialog.expense.id,
-                name: dialog.expense.name,
-                monthlyAmount: dialog.expense.monthlyAmount,
-                kind: dialog.expense.kind,
-                dayOfMonth: dialog.expense.dayOfMonth,
-                date: dialog.expense.date,
-                recurrenceType: dialog.expense.recurrenceType,
-                weekOfMonth: dialog.expense.weekOfMonth,
-                dayOfWeek: dialog.expense.dayOfWeek,
-                intervalMonths: dialog.expense.intervalMonths,
-                recurrenceStart: dialog.expense.recurrenceStart,
-              }
-            : undefined
-        }
-        onSubmit={handleEditExpense}
-      />
+          <LineFormDialog
+            open={dialog.kind === "edit-expense"}
+            onOpenChange={(o) => (o ? null : setDialog({ kind: "none" }))}
+            variant="expense"
+            initial={
+              dialog.kind === "edit-expense"
+                ? {
+                    id: dialog.expense.id,
+                    name: dialog.expense.name,
+                    monthlyAmount: dialog.expense.monthlyAmount,
+                    kind: dialog.expense.kind,
+                    dayOfMonth: dialog.expense.dayOfMonth,
+                    date: dialog.expense.date,
+                    recurrenceType: dialog.expense.recurrenceType,
+                    weekOfMonth: dialog.expense.weekOfMonth,
+                    dayOfWeek: dialog.expense.dayOfWeek,
+                    intervalMonths: dialog.expense.intervalMonths,
+                    recurrenceStart: dialog.expense.recurrenceStart,
+                  }
+                : undefined
+            }
+            onSubmit={handleEditExpense}
+          />
 
-      <DebtFormDialog
-        open={dialog.kind === "edit-debt"}
-        onOpenChange={(o) => (o ? null : setDialog({ kind: "none" }))}
-        initial={
-          dialog.kind === "edit-debt"
-            ? {
-                id: dialog.debt.id,
-                name: dialog.debt.name,
-                initialBalance: dialog.debt.initialBalance,
-                monthlyInterestRate: dialog.debt.monthlyInterestRate,
-                monthlyPayment: dialog.debt.monthlyPayment,
-                paymentType: dialog.debt.paymentType,
-                minPaymentPercent: dialog.debt.minPaymentPercent,
-                minPaymentFloor: dialog.debt.minPaymentFloor,
-                dayOfMonth: dialog.debt.dayOfMonth,
-                recurrenceType: dialog.debt.recurrenceType,
-                weekOfMonth: dialog.debt.weekOfMonth,
-                dayOfWeek: dialog.debt.dayOfWeek,
-                intervalMonths: dialog.debt.intervalMonths,
-                recurrenceStart: dialog.debt.recurrenceStart,
-              }
-            : undefined
-        }
-        onSubmit={handleEditDebt}
-      />
+          <DebtFormDialog
+            open={dialog.kind === "edit-debt"}
+            onOpenChange={(o) => (o ? null : setDialog({ kind: "none" }))}
+            initial={
+              dialog.kind === "edit-debt"
+                ? {
+                    id: dialog.debt.id,
+                    name: dialog.debt.name,
+                    initialBalance: dialog.debt.initialBalance,
+                    monthlyInterestRate: dialog.debt.monthlyInterestRate,
+                    monthlyPayment: dialog.debt.monthlyPayment,
+                    paymentType: dialog.debt.paymentType,
+                    minPaymentPercent: dialog.debt.minPaymentPercent,
+                    minPaymentFloor: dialog.debt.minPaymentFloor,
+                    dayOfMonth: dialog.debt.dayOfMonth,
+                    recurrenceType: dialog.debt.recurrenceType,
+                    weekOfMonth: dialog.debt.weekOfMonth,
+                    dayOfWeek: dialog.debt.dayOfWeek,
+                    intervalMonths: dialog.debt.intervalMonths,
+                    recurrenceStart: dialog.debt.recurrenceStart,
+                  }
+                : undefined
+            }
+            onSubmit={handleEditDebt}
+          />
+        </>
+      )}
 
       <MoveRecurringPrompt
         pending={pendingDrop}

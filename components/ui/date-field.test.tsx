@@ -1,8 +1,13 @@
 // @vitest-environment jsdom
-import { render, screen } from "@testing-library/react";
-import { describe, expect, it, vi } from "vitest";
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { beforeAll, describe, expect, it, vi } from "vitest";
 
 import { DateField } from "./date-field";
+
+// Compiled once here: the first import can outlast a findBy on a busy machine.
+beforeAll(async () => {
+  await import("@/components/ui/calendar");
+}, 30_000);
 
 describe("DateField", () => {
   it("puts the clear button inside the control, not beside it", () => {
@@ -27,5 +32,27 @@ describe("DateField", () => {
 
     expect(screen.queryByRole("button", { name: "Clear the date" })).toBeNull();
     expect(screen.getByRole("button", { name: "Not set" })).toBeInTheDocument();
+  });
+
+  it("shows the month's outline while the calendar loads, then puts focus on the day", async () => {
+    render(<DateField value="2027-03-24" onChange={vi.fn()} />);
+
+    fireEvent.click(screen.getByRole("button", { name: /Mar 24, 2027/ }));
+    expect(screen.getByRole("status", { name: "Loading the calendar" })).toBeInTheDocument();
+
+    const day = await screen.findByRole("button", { name: /March 24th, 2027/ });
+    await waitFor(() => expect(day).toHaveFocus());
+    expect(screen.queryByRole("status", { name: "Loading the calendar" })).toBeNull();
+  });
+
+  it("gives focus back to the field when the calendar is dismissed", async () => {
+    render(<DateField value="2027-03-24" onChange={vi.fn()} />);
+    const trigger = screen.getByRole("button", { name: /Mar 24, 2027/ });
+
+    fireEvent.click(trigger);
+    const day = await screen.findByRole("button", { name: /March 24th, 2027/ });
+    fireEvent.keyDown(day, { key: "Escape" });
+
+    await waitFor(() => expect(trigger).toHaveFocus());
   });
 });

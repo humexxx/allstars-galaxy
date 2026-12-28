@@ -23,7 +23,7 @@ vi.mock("@/lib/supabase", () => ({
   createClient: createClientMock,
 }));
 
-import { AuthService } from "./auth-client";
+import { AuthService, preloadAuth } from "./auth-client";
 
 beforeEach(() => {
   createClientMock.mockClear();
@@ -201,5 +201,32 @@ describe("AuthService.updatePassword", () => {
     supabaseAuthMock.updateUser.mockResolvedValueOnce({ error });
 
     await expect(AuthService.updatePassword("x")).rejects.toBe(error);
+  });
+});
+
+describe("when the Supabase client cannot be fetched", () => {
+  afterEach(() => {
+    vi.doUnmock("@/lib/supabase");
+    vi.resetModules();
+  });
+
+  it("says so in a sentence the form can show, and warming stays silent", async () => {
+    vi.resetModules();
+    vi.doMock("@/lib/supabase", () => {
+      throw new Error("ChunkLoadError: 3bntgbs46");
+    });
+    const fresh = await import("./auth-client");
+
+    await expect(fresh.preloadAuth()).resolves.toBeUndefined();
+    await expect(fresh.AuthService.loginWithPassword("a@example.com", "x")).rejects.toThrow(
+      /Check your connection/
+    );
+  });
+});
+
+describe("preloadAuth", () => {
+  it("fetches the code without creating a client", async () => {
+    await preloadAuth();
+    expect(createClientMock).not.toHaveBeenCalled();
   });
 });

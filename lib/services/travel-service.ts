@@ -341,14 +341,14 @@ export async function loadTripWithRelations(
   tripId: string,
   userId: string
 ): Promise<TripWithRelations | null> {
-  const [trip] = await exec
-    .select()
-    .from(trips)
-    .where(and(eq(trips.id, tripId), eq(trips.userId, userId)));
-  if (!trip) return null;
-
-  const [items, photos, shares, stops, members, contributions, payers, attendees, discounts] =
+  // One round of queries: the relations only need the id already in hand, so
+  // they do not wait for the trip.
+  const [[trip], items, photos, shares, stops, members, contributions, payers, attendees, discounts] =
     await Promise.all([
+    exec
+      .select()
+      .from(trips)
+      .where(and(eq(trips.id, tripId), eq(trips.userId, userId))),
     exec
       .select()
       .from(tripItems)
@@ -414,6 +414,9 @@ export async function loadTripWithRelations(
       .where(eq(tripItems.tripId, tripId)),
     loadItemDiscounts(exec, tripId),
   ]);
+  // Only this row proves the trip is the user's. Without it the relations
+  // read beside it may be somebody else's: nothing may be built from them.
+  if (!trip) return null;
 
   const stopsByItem = new Map<string, typeof stops>();
   for (const stop of stops) {
@@ -971,15 +974,14 @@ export async function deleteTripContribution(
 export const getPublicTripByToken = cache(async function getPublicTripByToken(
   token: string
 ): Promise<PublicTripView | null> {
-  const [share] = await db
-    .select()
+  const [found] = await db
+    .select({ share: tripShares, trip: trips })
     .from(tripShares)
+    .innerJoin(trips, eq(trips.id, tripShares.tripId))
     .where(and(eq(tripShares.token, token), isNull(tripShares.revokedAt)));
-  if (!share) return null;
+  if (!found) return null;
+  const { share, trip } = found;
   if (share.expiresAt && share.expiresAt.getTime() < Date.now()) return null;
-
-  const [trip] = await db.select().from(trips).where(eq(trips.id, share.tripId));
-  if (!trip) return null;
 
   const scopedTo = share.memberId;
 
@@ -1305,24 +1307,7 @@ function buildScope(
   // that falls back to the trip.
   if (!me) return null;
 
-  const shares = splitTrip(
-    items.map((i) => ({
-      id: i.id,
-      title: i.title,
-      price: i.price,
-      priceMax: i.priceMax,
-      priceUnit: i.priceUnit,
-      currency: i.currency,
-      exchangeRate: i.exchangeRate,
-      tentative: i.tentative,
-      scheduledOn: i.scheduledOn,
-      endsOn: i.endsOn,
-      payerIds: i.payerIds,
-      attendeeIds: i.attendeeIds,
-      discounts: i.discounts,
-    })),
-    members.map(toSplitMember)
-  );
+  const shares = splitTrip(items, members.map(toSplitMember));
 
   const mine = shares.find((sh) => sh.memberId === memberId);
   if (!mine) return null;

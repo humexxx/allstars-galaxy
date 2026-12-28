@@ -1,7 +1,7 @@
 # Auth
 
 > **Status:** Active
-> **Last reviewed:** 2026-12-15
+> **Last reviewed:** 2026-12-28
 
 ## Overview
 Supabase-backed authentication: email/password login, signup, password reset,
@@ -29,7 +29,8 @@ gates in `lib/services/auth-server.ts` / `lib/services/impersonation.ts`.
 
 ## Services
 - `lib/auth/auth-client.ts` — `AuthService`, the **browser** calls (password
-  and Google sign-in, sign-up, reset email, `updatePassword`). It lives outside
+  and Google sign-in, sign-up, reset email, `updatePassword`), which fetch the
+  Supabase client on demand (`preloadAuth` warms it from the forms). It lives outside
   `lib/services` because everything there is `server-only`.
 - `lib/services/auth-server.ts` — `requireAuth[Cached]`, `requireAdmin[Cached]`,
   `requireProvider`, `requireAdminOrRedirect` (redirects only on an

@@ -6,6 +6,7 @@ import { ChevronRight, Pencil, Plus, Trash2 } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { ConfirmAction } from "@/components/ui/confirm-action";
+import { deferred } from "@/components/ui/deferred";
 import {
   Table,
   TableBody,
@@ -16,6 +17,7 @@ import {
 } from "@/components/ui/table";
 import { Spinner } from "@/components/ui/spinner";
 import { Heading, Mono, Text } from "@/components/ui/typography";
+import { useDeferredMount } from "@/components/ui/use-deferred-mount";
 import { cn } from "@/lib/utils";
 import { formatDay, formatMonth } from "@/lib/utils/date";
 import { formatCurrency } from "@/lib/utils/format";
@@ -29,11 +31,11 @@ import { describeRecurrence } from "@/lib/finance/recurrence-label";
 import { isoDay } from "@/lib/finance/schedule";
 import { localDayToUtc } from "@/lib/utils/date";
 import type { LineKind, RecurrenceType } from "@/types/finance";
-import {
-  LineFormDialog,
-  type LineFormValues,
-  type LineVariant,
-} from "./line-form-dialog";
+import type { LineFormValues, LineVariant } from "./line-form-dialog";
+
+const loadLineForm = (): Promise<typeof import("./line-form-dialog")> =>
+  import("./line-form-dialog");
+const LineFormDialog = deferred(() => loadLineForm().then((mod) => mod.LineFormDialog));
 
 export type EditorLine = {
   id: string;
@@ -106,6 +108,7 @@ export function PlanLineEditor({
     | { open: true; mode: "add" }
     | { open: true; mode: "edit"; line: EditorLine }
   >({ open: false });
+  const form = useDeferredMount(loadLineForm, dialogState.open);
 
   // A deleted row takes its focused button with it; focus lands here instead
   // of on <body>.
@@ -142,7 +145,7 @@ export function PlanLineEditor({
   };
 
   return (
-    <div className="flex flex-col gap-3">
+    <div className="flex flex-col gap-3" onPointerEnter={form.warm} onFocus={form.warm}>
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
           <Heading level="h5" as="h2">{title}</Heading>
@@ -200,17 +203,19 @@ export function PlanLineEditor({
         </Table>
       </div>
 
-      <LineFormDialog
-        open={dialogState.open}
-        onOpenChange={(o) => (o ? null : close())}
-        variant={variant}
-        initial={
-          dialogState.open && dialogState.mode === "edit"
-            ? { ...dialogState.line }
-            : undefined
-        }
-        onSubmit={handleSubmit}
-      />
+      {form.mounted && (
+        <LineFormDialog
+          open={dialogState.open}
+          onOpenChange={(o) => (o ? null : close())}
+          variant={variant}
+          initial={
+            dialogState.open && dialogState.mode === "edit"
+              ? { ...dialogState.line }
+              : undefined
+          }
+          onSubmit={handleSubmit}
+        />
+      )}
     </div>
   );
 }

@@ -6,7 +6,6 @@ import { useState } from "react";
 import { useForm, useWatch } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
-import { format } from "date-fns";
 import { ChevronDown } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
@@ -25,7 +24,7 @@ import {
 import { UserSelector } from "@/components/user-selector";
 import { Eyebrow, Mono } from "@/components/ui/typography";
 import { formatCurrency } from "@/lib/utils/format";
-import { toDay } from "@/lib/utils/date";
+import { localDayOf, toDay } from "@/lib/utils/date";
 import { createTransactionSchema } from "@/schemas/transaction";
 import type { InvestmentMethod } from "@/types/portfolio";
 import type { TransactionType } from "@/types/transaction";
@@ -173,7 +172,7 @@ export function TransactionForm({
                 "now" regardless, so the picker is shown but locked. */}
             <DateField
               id="date"
-              value={format(date, "yyyy-MM-dd")}
+              value={localDayOf(date)}
               onChange={(day) =>
                 day && setValue("date", toDay(day), { shouldValidate: true, shouldDirty: true })
               }

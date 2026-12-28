@@ -5,6 +5,7 @@ import { Pencil, Plus, Trash2 } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 import { ConfirmAction } from "@/components/ui/confirm-action";
+import { deferred } from "@/components/ui/deferred";
 import { Spinner } from "@/components/ui/spinner";
 import { Heading, Text } from "@/components/ui/typography";
 import {
@@ -15,12 +16,17 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
+import { useDeferredMount } from "@/components/ui/use-deferred-mount";
 import { formatCurrency } from "@/lib/utils/format";
 import { describeRecurrence } from "@/lib/finance/recurrence-label";
 
 import type { FinancePlanDebt } from "@/types/finance";
 
-import { DebtFormDialog, type DebtFormValues } from "./debt-form-dialog";
+import type { DebtFormValues } from "./debt-form-dialog";
+
+const loadDebtForm = (): Promise<typeof import("./debt-form-dialog")> =>
+  import("./debt-form-dialog");
+const DebtFormDialog = deferred(() => loadDebtForm().then((mod) => mod.DebtFormDialog));
 
 type DebtInput = DebtFormValues;
 
@@ -63,6 +69,7 @@ export function PlanDebtEditor({ debts, onAdd, onUpdate, onDelete, adder }: Plan
   const [dialogState, setDialogState] = useState<
     { open: false } | { open: true; mode: "add" } | { open: true; mode: "edit"; debt: FinancePlanDebt }
   >({ open: false });
+  const form = useDeferredMount(loadDebtForm, dialogState.open);
   // A deleted row takes its focused button with it; focus lands here instead
   // of on <body>.
   const addButtonRef = useRef<HTMLButtonElement>(null);
@@ -78,7 +85,7 @@ export function PlanDebtEditor({ debts, onAdd, onUpdate, onDelete, adder }: Plan
   const editing = dialogState.open && dialogState.mode === "edit" ? dialogState.debt : null;
 
   return (
-    <div className="flex flex-col gap-3">
+    <div className="flex flex-col gap-3" onPointerEnter={form.warm} onFocus={form.warm}>
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="max-w-prose">
           <Heading level="h5" as="h2">Debts</Heading>
@@ -137,31 +144,33 @@ export function PlanDebtEditor({ debts, onAdd, onUpdate, onDelete, adder }: Plan
         </Table>
       </div>
 
-      <DebtFormDialog
-        open={dialogState.open}
-        onOpenChange={(o) => (o ? null : setDialogState({ open: false }))}
-        initial={
-          editing
-            ? {
-                id: editing.id,
-                name: editing.name,
-                initialBalance: editing.initialBalance,
-                monthlyInterestRate: editing.monthlyInterestRate,
-                monthlyPayment: editing.monthlyPayment,
-                paymentType: editing.paymentType,
-                minPaymentPercent: editing.minPaymentPercent,
-                minPaymentFloor: editing.minPaymentFloor,
-                dayOfMonth: editing.dayOfMonth,
-                recurrenceType: editing.recurrenceType,
-                weekOfMonth: editing.weekOfMonth,
-                dayOfWeek: editing.dayOfWeek,
-                intervalMonths: editing.intervalMonths,
-                recurrenceStart: editing.recurrenceStart,
-              }
-            : undefined
-        }
-        onSubmit={handleSubmit}
-      />
+      {form.mounted && (
+        <DebtFormDialog
+          open={dialogState.open}
+          onOpenChange={(o) => (o ? null : setDialogState({ open: false }))}
+          initial={
+            editing
+              ? {
+                  id: editing.id,
+                  name: editing.name,
+                  initialBalance: editing.initialBalance,
+                  monthlyInterestRate: editing.monthlyInterestRate,
+                  monthlyPayment: editing.monthlyPayment,
+                  paymentType: editing.paymentType,
+                  minPaymentPercent: editing.minPaymentPercent,
+                  minPaymentFloor: editing.minPaymentFloor,
+                  dayOfMonth: editing.dayOfMonth,
+                  recurrenceType: editing.recurrenceType,
+                  weekOfMonth: editing.weekOfMonth,
+                  dayOfWeek: editing.dayOfWeek,
+                  intervalMonths: editing.intervalMonths,
+                  recurrenceStart: editing.recurrenceStart,
+                }
+              : undefined
+          }
+          onSubmit={handleSubmit}
+        />
+      )}
     </div>
   );
 }

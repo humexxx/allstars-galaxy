@@ -1,11 +1,12 @@
 "use client";
 
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { MoreHorizontal, Pencil } from "lucide-react";
 
 import { ConfirmAction } from "@/components/ui/confirm-action";
 import { Button } from "@/components/ui/button";
+import { useWarm } from "@/components/ui/deferred";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -16,7 +17,8 @@ import { deleteRoadPathAction } from "@/app/actions/road-path";
 import { runAction } from "@/lib/actions/run";
 import type { RoadPath } from "@/types";
 
-import { RoadPathDialog } from "./road-path-dialog";
+import { preloadOn, useReturnFocus } from "../dialog-opener";
+import { loadRoadPathDialog, RoadPathDialog } from "./lazy-road-path-dialog";
 
 type RoadPathMenuProps = {
   roadPath: RoadPath;
@@ -31,8 +33,20 @@ type RoadPathMenuProps = {
 export function RoadPathMenu({ roadPath, variant = "card", afterDeleteHref, move }: RoadPathMenuProps) {
   const router = useRouter();
   const [editing, setEditing] = useState(false);
+  // Mounted on the first edit and kept, so closing it still animates.
+  const [editorMounted, setEditorMounted] = useState(false);
+  const menuButton = useRef<HTMLButtonElement>(null);
+  const { rememberOpener, onCloseAutoFocus } = useReturnFocus();
+  // On the list, the page's create button already fetches the same form.
+  useWarm(loadRoadPathDialog, variant !== "card");
   const [confirmingDelete, setConfirmingDelete] = useState(false);
   const [deleting, setDeleting] = useState(false);
+
+  const startEditing = (from: HTMLElement | null): void => {
+    rememberOpener(from);
+    setEditorMounted(true);
+    setEditing(true);
+  };
 
   const handleDelete = async (): Promise<void> => {
     setDeleting(true);
@@ -50,7 +64,11 @@ export function RoadPathMenu({ roadPath, variant = "card", afterDeleteHref, move
     <>
       <div className="flex items-center gap-2">
         {variant === "header" ? (
-          <Button variant="outline" onClick={() => setEditing(true)}>
+          <Button
+            variant="outline"
+            {...preloadOn(loadRoadPathDialog)}
+            onClick={(e) => startEditing(e.currentTarget)}
+          >
             <Pencil />
             Edit
           </Button>
@@ -58,15 +76,17 @@ export function RoadPathMenu({ roadPath, variant = "card", afterDeleteHref, move
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
             <Button
+              ref={menuButton}
               variant={variant === "header" ? "outline" : "ghost"}
               size={variant === "card" ? "icon-sm" : "icon"}
               aria-label={`Options for ${roadPath.title}`}
+              {...preloadOn(loadRoadPathDialog)}
             >
               <MoreHorizontal />
             </Button>
           </DropdownMenuTrigger>
           <DropdownMenuContent align="end">
-            <DropdownMenuItem onSelect={() => setEditing(true)}>Edit</DropdownMenuItem>
+            <DropdownMenuItem onSelect={() => startEditing(menuButton.current)}>Edit</DropdownMenuItem>
             {move?.up && <DropdownMenuItem onSelect={move.up}>Move up</DropdownMenuItem>}
             {move?.down && <DropdownMenuItem onSelect={move.down}>Move down</DropdownMenuItem>}
             <DropdownMenuItem variant="destructive" onSelect={() => setConfirmingDelete(true)}>
@@ -76,7 +96,14 @@ export function RoadPathMenu({ roadPath, variant = "card", afterDeleteHref, move
         </DropdownMenu>
       </div>
 
-      <RoadPathDialog roadPath={roadPath} open={editing} onOpenChange={setEditing} />
+      {editorMounted ? (
+        <RoadPathDialog
+          roadPath={roadPath}
+          open={editing}
+          onOpenChange={setEditing}
+          onCloseAutoFocus={onCloseAutoFocus}
+        />
+      ) : null}
 
       <ConfirmAction
         open={confirmingDelete}

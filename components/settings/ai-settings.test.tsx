@@ -66,6 +66,13 @@ describe("SettingsShell", () => {
     render(<SettingsShell preferences={PREFS} ai={AI} />);
     expect(screen.getByRole("tab", { name: "AI" })).toBeInTheDocument();
   });
+
+  it("fetches the AI pane when its tab is opened", async () => {
+    render(<SettingsShell preferences={PREFS} ai={AI} />);
+    const tab = screen.getByRole("tab", { name: "AI" });
+    fireEvent.mouseDown(tab, { button: 0 });
+    expect(await screen.findByText("October 2026")).toBeInTheDocument();
+  });
 });
 
 describe("the monthly credit meter", () => {

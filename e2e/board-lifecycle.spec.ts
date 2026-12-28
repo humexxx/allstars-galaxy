@@ -32,8 +32,7 @@ test.describe("Board — task lifecycle", () => {
     // Wait for default columns to render so the dialog has a column to pick.
     await expect(page.getByText("Todo", { exact: true }).first()).toBeVisible();
 
-    // Top-level "Add Task" button is the default trigger when no `children`
-    // override is passed (see TaskDialog).
+    // The page header's button; each column has one of its own.
     await page.getByRole("button", { name: /Add Task/i }).first().click();
 
     const dialog = page.getByRole("dialog", { name: /Create New Task/i });

@@ -10,6 +10,7 @@ import {
   formatDateTime,
   formatDay,
   formatDayRange,
+  formatLongWeekdayDay,
   formatMonth,
   formatShortDay,
   formatWeekdayDay,
@@ -38,6 +39,7 @@ describe("date formatters", () => {
     expect(formatDay("2026-09-03")).toBe("Sep 3, 2026");
     expect(formatShortDay("2026-09-03")).toBe("Sep 3");
     expect(formatWeekdayDay("2026-09-03")).toBe("Thu, Sep 3");
+    expect(formatLongWeekdayDay("2026-09-03")).toBe("Thursday, Sep 3");
     expect(formatMonth("2026-09-03")).toBe("Sep 2026");
   });
 

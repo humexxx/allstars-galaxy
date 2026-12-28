@@ -24,7 +24,7 @@ import { EmptyState } from "@/components/ui/empty-state";
 import { Eyebrow, Heading, Mono } from "@/components/ui/typography";
 
 import { formatCurrency, moneySign } from "@/lib/utils/format";
-import type { FinancePlan, PlanSummary, Projection } from "@/types/finance";
+import type { FinancePlan, PlanSummary } from "@/types/finance";
 
 // Same rationale as plan-editor: defer recharts to a lazy chunk.
 const ComparePlansChart = dynamic(
@@ -42,9 +42,17 @@ const ComparePlansChart = dynamic(
 /** One plan on the compare page, projected like its own page does it. */
 export type ComparePlanEntry = {
   plan: FinancePlan;
-  projection: Projection;
   timeline: PlanTimeline;
   summary: PlanSummary;
+  /** Where the projection ends. Only the figures: the months behind them are
+   *  over 100 KB a plan, and the chart draws from `timeline`. */
+  ending: {
+    savings: number;
+    investments: number;
+    portfolio: number;
+    debt: number;
+    netWorth: number;
+  };
 };
 
 const END_LABEL = UTC_MONTH_YEAR;
@@ -53,25 +61,17 @@ type CompareViewProps = {
   plans: ComparePlanEntry[];
   /** The reader's calendar day — the chart's today boundary. */
   today: Date;
-  /** When false, hide the per-plan "Ending state" cards — used when the host
-   *  page (e.g. the plans list) already shows those numbers on each plan card. */
-  showEndingState?: boolean;
 };
 
-export function CompareView({
-  plans: entries,
-  today,
-  showEndingState = true,
-}: CompareViewProps) {
-  const projections = entries.map((e) => e.projection);
+export function CompareView({ plans: entries, today }: CompareViewProps): React.ReactElement {
   const [selected, setSelected] = useState<Set<string>>(
-    new Set(projections.map((p) => p.plan.id))
+    new Set(entries.map((e) => e.plan.id))
   );
   // A plan cloned or created after mount arrives through router.refresh(),
   // which reconciles rather than remounts — so it has to be added to the
   // selection here or the copy shows up unchecked, with no line on the chart.
-  const [knownIds, setKnownIds] = useState<string[]>(() => projections.map((p) => p.plan.id));
-  const currentIds = projections.map((p) => p.plan.id);
+  const [knownIds, setKnownIds] = useState<string[]>(() => entries.map((e) => e.plan.id));
+  const currentIds = entries.map((e) => e.plan.id);
   if (
     currentIds.length !== knownIds.length ||
     currentIds.some((id, i) => id !== knownIds[i])
@@ -111,23 +111,23 @@ export function CompareView({
         </CardHeader>
         <CardContent>
           <div className="flex flex-wrap gap-3">
-            {projections.map((p) => (
+            {entries.map(({ plan }) => (
               <label
-                key={p.plan.id}
+                key={plan.id}
                 className="flex max-w-full min-w-0 cursor-pointer items-center gap-2 rounded-lg border px-3 py-2 text-sm font-medium"
               >
                 {/* The wrapping label names the checkbox: a second <Label>
                     inside it was a label nested in a label. */}
                 <Checkbox
-                  checked={selected.has(p.plan.id)}
-                  onCheckedChange={() => toggle(p.plan.id)}
+                  checked={selected.has(plan.id)}
+                  onCheckedChange={() => toggle(plan.id)}
                 />
                 <span
                   className="size-3 shrink-0 rounded-full"
-                  style={{ backgroundColor: p.plan.color }}
+                  style={{ backgroundColor: plan.color }}
                   aria-hidden="true"
                 />
-                <span className="min-w-0 truncate">{p.plan.name}</span>
+                <span className="min-w-0 truncate">{plan.name}</span>
               </label>
             ))}
           </div>
@@ -157,42 +157,39 @@ export function CompareView({
         </CardContent>
       </Card>
 
-      {showEndingState && (
-        <Card>
-          <CardHeader>
-            <CardTitle as="h2">Ending state per plan</CardTitle>
-          </CardHeader>
-          <CardContent>
-            {/* Columns by the card's own width: beside the app sidebar a
-                768px screen left two 170px tiles, where "Savings" ran into
-                its figure and "Net worth" broke in two. */}
-            <div className="@container">
-            <div className="grid gap-3 @lg:grid-cols-2 @3xl:grid-cols-3">
-              {entries.map((e) => (
-                <EndingStateTile key={e.plan.id} entry={e} />
-              ))}
-            </div>
-            </div>
-          </CardContent>
-        </Card>
-      )}
+      <Card>
+        <CardHeader>
+          <CardTitle as="h2">Ending state per plan</CardTitle>
+        </CardHeader>
+        <CardContent>
+          {/* Columns by the card's own width: beside the app sidebar a
+              768px screen left two 170px tiles, where "Savings" ran into
+              its figure and "Net worth" broke in two. */}
+          <div className="@container">
+          <div className="grid gap-3 @lg:grid-cols-2 @3xl:grid-cols-3">
+            {entries.map((e) => (
+              <EndingStateTile key={e.plan.id} entry={e} />
+            ))}
+          </div>
+          </div>
+        </CardContent>
+      </Card>
     </div>
   );
 }
 
-function EndingStateTile({ entry }: { entry: ComparePlanEntry }) {
-  const { projection: p, summary } = entry;
+function EndingStateTile({ entry }: { entry: ComparePlanEntry }): React.ReactElement {
+  const { plan, summary, ending } = entry;
   const debtFree = summaryDebtFree(summary);
-  const endingPortfolio = p.months.at(-1)?.portfolioValue ?? 0;
   return (
     <div
       className="rounded-lg border p-4"
-      style={{ borderLeftColor: p.plan.color, borderLeftWidth: 4 }}
+      style={{ borderLeftColor: plan.color, borderLeftWidth: 4 }}
     >
       {/* Wraps: beside a long debt-free badge the plan name broke over two
           lines on a phone; now the badge drops below it instead. */}
       <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1">
-        <Heading level="h6" as="h3" className="min-w-0 break-words">{p.plan.name}</Heading>
+        <Heading level="h6" as="h3" className="min-w-0 break-words">{plan.name}</Heading>
         {debtFree.kind !== "beyond-horizon" && (
           <Badge variant="outline">{formatDebtFree(debtFree)}</Badge>
         )}
@@ -207,37 +204,37 @@ function EndingStateTile({ entry }: { entry: ComparePlanEntry }) {
       <dl className="mt-3 flex flex-col gap-1 text-sm">
         <div className="flex justify-between gap-3">
           <dt className="text-muted-foreground">Cash</dt>
-          <dd><Mono>{formatCurrency(p.endingSavings)}</Mono></dd>
+          <dd><Mono>{formatCurrency(ending.savings)}</Mono></dd>
         </div>
         {/* Investments belong on the sheet: without them Savings − Debt did
             not add up to the Net worth line under it. */}
         <div className="flex justify-between gap-3">
           <dt className="text-muted-foreground">Investments</dt>
-          <dd><Mono>{formatCurrency(p.endingInvestments)}</Mono></dd>
+          <dd><Mono>{formatCurrency(ending.investments)}</Mono></dd>
         </div>
-        {endingPortfolio > 0 && (
+        {ending.portfolio > 0 && (
           <div className="flex justify-between gap-3">
             <dt className="text-muted-foreground">Portfolio</dt>
-            <dd><Mono>{formatCurrency(endingPortfolio)}</Mono></dd>
+            <dd><Mono>{formatCurrency(ending.portfolio)}</Mono></dd>
           </div>
         )}
         <div className="flex justify-between gap-3">
           <dt className="text-muted-foreground">Debt</dt>
-          <dd><Mono>{formatCurrency(p.endingDebt)}</Mono></dd>
+          <dd><Mono>{formatCurrency(ending.debt)}</Mono></dd>
         </div>
         <div className="flex justify-between gap-3 border-t pt-1 font-semibold">
           <dt>Net worth</dt>
           <dd>
             <Mono
               className={
-                moneySign(p.endingNetWorth) > 0
+                moneySign(ending.netWorth) > 0
                   ? "text-success"
-                  : moneySign(p.endingNetWorth) < 0
+                  : moneySign(ending.netWorth) < 0
                     ? "text-destructive"
                     : undefined
               }
             >
-              {formatCurrency(p.endingNetWorth)}
+              {formatCurrency(ending.netWorth)}
             </Mono>
           </dd>
         </div>

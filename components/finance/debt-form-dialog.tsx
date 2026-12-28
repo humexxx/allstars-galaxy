@@ -31,7 +31,7 @@ import {
   FIXED_DEBT_NEEDS_PAYMENT,
   MONTHLY_RATE_TOO_HIGH,
   SHARE_TOO_HIGH,
-} from "@/schemas/finance";
+} from "@/lib/finance/debt-rules";
 import type { DebtPaymentType, RecurrenceType } from "@/types/finance";
 
 import { RecurrenceFields } from "./line-form-dialog";

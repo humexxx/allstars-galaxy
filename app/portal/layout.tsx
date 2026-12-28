@@ -1,3 +1,4 @@
+import { Suspense } from "react";
 import { redirect } from "next/navigation";
 import { AppHeader } from "@/components/app-header";
 import { firstName, greeting } from "@/lib/utils/greeting";
@@ -8,12 +9,10 @@ import { MobileDock } from "@/components/portal/mobile-dock";
 import { DevToolsProvider } from "@/components/dev-tools/dev-tools-context";
 import { DevToolsDrawer } from "@/components/dev-tools/dev-tools-drawer";
 import { ReaderTimeZoneProvider } from "@/components/reader-time-zone";
-import { AiKeyExpiryNotice } from "@/components/portal/ai-key-expiry-notice";
-import { keyExpiryWarning, type KeyExpiryWarning } from "@/lib/ai/key-expiry";
-import { getAiSettingsCached } from "@/lib/services/ai-service";
+import { AiKeyExpiryGate } from "@/components/portal/ai-key-expiry-gate";
 import { getEffectiveContext } from "@/lib/services/impersonation";
 import { getDisabledModules } from "@/lib/services/module-access-service";
-import { getRequestTimeZone, getRequestTodayIso } from "@/lib/utils/request-today";
+import { getRequestTimeZone } from "@/lib/utils/request-today";
 
 /**
  * Topology matches the shadcn docs site: sticky full-width header on top,
@@ -38,11 +37,7 @@ export default async function PortalLayout({
     redirect("/login");
   }
 
-  // Admins only, and only once the key's date has been entered in Settings.
-  const [keyExpiry, disabledModules] = await Promise.all([
-    ctx.realRole === "admin" ? aiKeyExpiry() : null,
-    getDisabledModules(ctx.effectiveUserId),
-  ]);
+  const disabledModules = await getDisabledModules(ctx.effectiveUserId);
 
   const greetingName = firstName(
     ctx.impersonatedUser ? ctx.impersonatedUser.fullName : (ctx.realUser.user_metadata.full_name as string | undefined)
@@ -117,16 +112,13 @@ export default async function PortalLayout({
             disabledModules={disabledModules}
           />
           <DevToolsDrawer />
-          {keyExpiry && <AiKeyExpiryNotice {...keyExpiry} />}
+          {ctx.realRole === "admin" && (
+            <Suspense fallback={null}>
+              <AiKeyExpiryGate />
+            </Suspense>
+          )}
         </DevToolsProvider>
       </SidebarProvider>
     </ReaderTimeZoneProvider>
   );
-}
-
-/** The reminder an admin is due, if any. */
-async function aiKeyExpiry(): Promise<{ warning: KeyExpiryWarning; expiresOn: string } | null> {
-  const [{ apiKeyExpiresOn }, today] = await Promise.all([getAiSettingsCached(), getRequestTodayIso()]);
-  const warning = keyExpiryWarning(apiKeyExpiresOn, today);
-  return warning && apiKeyExpiresOn ? { warning, expiresOn: apiKeyExpiresOn } : null;
 }

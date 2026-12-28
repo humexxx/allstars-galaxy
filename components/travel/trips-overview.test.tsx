@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { fireEvent, render, screen } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 
 const getTravelMapAction = vi.fn(async () => ({ success: true, data: { trips: {}, countries: {}, regions: {}, unplaced: [] } }));
@@ -202,6 +202,24 @@ describe("TripsOverview", () => {
     open("Map");
     expect(await screen.findByText("the map")).toBeInTheDocument();
     expect(actions()).toEqual(["Log a visit"]);
+  });
+
+  it("opens Log a visit on the first press, from the empty page and from the map", async () => {
+    const { unmount } = render(<TripsOverview trips={[]} today={today} />);
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Log a visit" }));
+    expect(await screen.findByRole("dialog")).toBeInTheDocument();
+    unmount();
+
+    render(<TripsOverview trips={[CHARLOTTE]} today={today} />);
+    fireEvent.mouseDown(screen.getByRole("tab", { name: "Map" }), { button: 0 });
+    const button = screen.getByRole("button", { name: "Log a visit" });
+    fireEvent.click(button);
+    const dialog = await screen.findByRole("dialog");
+    fireEvent.keyDown(dialog, { key: "Escape" });
+    await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+    fireEvent.click(button);
+    expect(screen.getByRole("dialog")).toBeInTheDocument();
   });
 
   it("offers New trip once when there are no trips yet", () => {

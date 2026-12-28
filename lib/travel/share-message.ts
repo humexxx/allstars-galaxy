@@ -153,24 +153,7 @@ function itemEmoji(category: TripItemCategory, title: string): string {
 
 /** The trip's split and what each traveller has handed over: every figure in a message comes from here. */
 function moneyOf(trip: MessageTrip): { shares: ReturnType<typeof splitTrip>; paidBy: Map<string, number> } {
-  const shares = splitTrip(
-    trip.items.map((i) => ({
-      id: i.id,
-      title: i.title,
-      price: i.price,
-      priceMax: i.priceMax,
-      priceUnit: i.priceUnit,
-      currency: i.currency,
-      exchangeRate: i.exchangeRate,
-      tentative: i.tentative,
-      scheduledOn: i.scheduledOn,
-      endsOn: i.endsOn,
-      payerIds: i.payerIds,
-      attendeeIds: i.attendeeIds,
-      discounts: i.discounts,
-    })),
-    trip.members.map((m) => ({ id: m.id, name: m.name, sharePercent: m.sharePercent, discountPercent: m.discountPercent }))
-  );
+  const shares = splitTrip(trip.items, trip.members);
   const paidBy = new Map<string, number>();
   for (const c of trip.contributions) paidBy.set(c.memberId, (paidBy.get(c.memberId) ?? 0) + paidAmount(c));
   return { shares, paidBy };

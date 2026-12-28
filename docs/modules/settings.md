@@ -1,7 +1,7 @@
 # Settings
 
 > **Status:** Active
-> **Last reviewed:** 2026-12-21
+> **Last reviewed:** 2026-12-24
 
 ## Overview
 Personal portal preferences: the Finance category's net-worth milestones, and
@@ -36,7 +36,7 @@ for admins the AI category.
 `components/settings/` — `milestones-form.tsx` (`FinanceSettings`: the milestone chips, the field that adds one, a reset behind `ConfirmAction`); `ai-settings.tsx` (`AiSettingsPane`: one popover holding the model list and an effort `Slider`, a dialog for a model per feature, spend with a `Progress` against the credit, earlier months, key status and an expiry `DateField`); `settings-shell.tsx` takes `ai` and adds the category only when it is present. `components/portal/ai-key-expiry-notice.tsx` is the admins' reminder dialog, mounted by `app/portal/layout.tsx`.
 
 ## DB tables — `db/schema.ts`
-- `user_preferences` — one row per user, created lazily on first write; absence of a row means "all defaults" (the service layer owns the default values). Two retired columns sit beside `finance_milestones` (see their comment in `db/schema.ts`): the app no longer reads or writes them, inserts leave them to their defaults, and a later migration drops them once the release that retired them is live
+- `user_preferences` — one row per user, created lazily on first write; absence of a row means "all defaults" (the service layer owns the default values). Migration 0087 drops the two retired mascot columns; apply it once the release that carries it is live, because code up to v0.39.0 names them in every query
 - `ai_settings` — app-wide, at most one row (`id = 1`, checked), created on the first save: `model`, `effort`, `feature_models` (feature id → model id, `effort:<feature id>` → effort), `api_key_expires_on`, `updated_by`
 - `ai_usage` — one row per Claude API call: feature, model, token counts (fresh, cache write, cache read, output) and `cost_usd`
 

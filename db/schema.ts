@@ -1628,11 +1628,6 @@ export const userPreferences = pgTable("user_preferences", {
     .notNull()
     .references(() => users.id, { onDelete: "cascade" })
     .unique(),
-  // No longer used by the app: the module mascots were removed. Kept, and
-  // left to their defaults on insert, because production reads them until the
-  // release that removes the mascots is live; a later migration drops both.
-  showContextAvatar: boolean("show_context_avatar").notNull().default(true),
-  mascotCharacter: text("mascot_character").notNull().default("explorer"),
   // Net-worth milestones annotated on the projection charts. Global (not
   // per-plan) and editable from /portal/settings. NULL means "never touched
   // it" and falls back to the built-in list in code — a default here would
@@ -1888,6 +1883,10 @@ export const integrationRequests = pgTable(
   (t) => [
     index("integration_requests_created_idx").on(t.createdAt),
     index("integration_requests_user_created_idx").on(t.userId, t.createdAt),
+    check(
+      "integration_requests_status_chk",
+      sql`${t.status} IN ('new', 'planned', 'done', 'declined')`
+    ),
   ]
 ).enableRLS();
 

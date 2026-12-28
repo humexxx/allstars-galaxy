@@ -34,6 +34,7 @@ import { Spinner } from "@/components/ui/spinner";
 import { Switch } from "@/components/ui/switch";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { OptionRow } from "@/components/travel/message-option-row";
+import { PaymentBreakdownRow } from "@/components/travel/payment-breakdown-row";
 import { Text } from "@/components/ui/typography";
 import { bundleTitle, partialTravellers, sharedTravellers, type SharedTraveller } from "@/lib/travel/share-bundle";
 import { defaultShareExpiry, shareExpiryLabel, type ShareExpiryDraft } from "@/lib/travel/share-expiry";
@@ -421,6 +422,7 @@ function BundleMessage({
   );
   const [prices, setPrices] = useState(true);
   const [subtotals, setSubtotals] = useState(false);
+  const [breakdown, setBreakdown] = useState(false);
   const [withLink, setWithLink] = useState(true);
   const [copied, setCopied] = useState(false);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -433,8 +435,8 @@ function BundleMessage({
 
   const message = useMemo(
     () =>
-      tripsMessage(trips, { person: scope, language, prices, subtotals, link: withLink ? link : null }),
-    [trips, scope, language, prices, subtotals, withLink, link]
+      tripsMessage(trips, { person: scope, language, prices, subtotals, payments: breakdown, link: withLink ? link : null }),
+    [trips, scope, language, prices, subtotals, breakdown, withLink, link]
   );
 
   const copy = async (): Promise<void> => {
@@ -491,6 +493,14 @@ function BundleMessage({
           >
             <Switch id="trips-message-subtotals" checked={subtotals} onCheckedChange={setSubtotals} />
           </OptionRow>
+        )}
+        {prices && (
+          <PaymentBreakdownRow
+            id="trips-message-payments"
+            readers={trips.map((trip) => ({ trip, memberId: scope?.memberIds[trip.id] ?? null }))}
+            checked={breakdown}
+            onCheckedChange={setBreakdown}
+          />
         )}
         <OptionRow
           id="trips-message-link"

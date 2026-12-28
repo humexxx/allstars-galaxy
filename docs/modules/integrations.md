@@ -1,7 +1,7 @@
 # Integrations
 
 > **Status:** Active
-> **Last reviewed:** 2026-12-22
+> **Last reviewed:** 2026-12-24
 
 ## Overview
 Per-account integrations with outside services the owner uses on a routine,
@@ -40,7 +40,7 @@ that shows the total.
 
 ## DB tables — `db/schema.ts`
 - `user_integrations` — one row per account and integration; the provider email and the AES-256-GCM-sealed password, `settings` (jsonb, per provider: the usual food order)
-- `integration_requests` — a service an account asked for (migration 0086): name, purpose, url, `status` `new` / `planned` / `done` / `declined`
+- `integration_requests` — a service an account asked for (migration 0086): name, purpose, url, `status` `new` / `planned` / `done` / `declined` (checked by the database since migration 0087)
 
 ## Notes
 - Conventional Commits scope: `integrations`

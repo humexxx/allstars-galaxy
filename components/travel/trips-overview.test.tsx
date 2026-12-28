@@ -292,6 +292,27 @@ describe("picking trips to share together", () => {
     expect(boxes[0].getAttribute("aria-checked")).toBe("false");
   });
 
+  it("keeps each card in place, so its bar does not fill again", () => {
+    render(
+      <TripsOverview
+        trips={[CHARLOTTE, ORLANDO]}
+        today="2027-01-05"
+        progress={{ c: { paid: 100, low: 200, high: 300 } }}
+      />
+    );
+    const bar = screen.getByRole("progressbar", { name: "Paid so far" });
+    fireEvent.click(screen.getByRole("button", { name: "Share trips" }));
+    expect(bar).toBeInTheDocument();
+    const box = screen.getByRole("checkbox", { name: /Charlotte/ });
+    fireEvent.keyDown(box, { key: " " });
+    expect(box).toHaveAttribute("aria-checked", "true");
+    // Picking never follows the link underneath.
+    expect(fireEvent.click(box)).toBe(false);
+    expect(box).toHaveAttribute("aria-checked", "false");
+    fireEvent.keyDown(document, { key: "Escape" });
+    expect(bar).toBeInTheDocument();
+  });
+
   it("goes back to the list on Cancel and on Escape", () => {
     render(<TripsOverview trips={TRIPS} today={today} />);
     fireEvent.click(screen.getByRole("button", { name: "Share trips" }));

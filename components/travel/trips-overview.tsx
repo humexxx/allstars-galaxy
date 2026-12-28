@@ -571,8 +571,7 @@ function TripCard({
           </div>
           {proposed && <PendingBadge mark="add" className="absolute left-3 top-3 bg-card shadow-sm" />}
           {/* The box a checkbox is, on a photograph: solid either way, so it
-              reads over snow and over night alike. The card is another
-              element in and out of picking, so the mark arrives and leaves by
+              reads over snow and over night alike. It arrives and leaves by
               an animation of its own; before any picking there is none. */}
           {(picking || leaving) && (
             <span
@@ -648,27 +647,35 @@ function TripCard({
       </Link>
     );
   }
-  if (picking) {
-    return (
-      <button
-        type="button"
-        role="checkbox"
-        aria-checked={picked}
-        // Still focusable when the set is full: what it says is why it will not take another.
-        aria-disabled={full && !picked}
-        aria-label={`${trip.title}, ${formatDayRange(trip.startDate, trip.endDate)}`}
-        onClick={() => onPick?.(trip.id)}
-        className={cn(
-          "group block h-full w-full rounded-xl text-left outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background",
-          full && !picked && "cursor-not-allowed opacity-60"
-        )}
-      >
-        {body}
-      </button>
-    );
-  }
+  // One element in and out of picking: swapping the link for a button remounted
+  // the card, so its bar filled again and its photo reloaded on every press.
+  const blocked = full && !picked;
+  const pick = (event: React.SyntheticEvent): void => {
+    event.preventDefault();
+    onPick?.(trip.id);
+  };
   return (
-    <Link href={tripPath(trip.id)} className="group block h-full">
+    <Link
+      href={tripPath(trip.id)}
+      {...(picking && {
+        role: "checkbox",
+        "aria-checked": picked,
+        // Still focusable when the set is full: what it says is why it will not take another.
+        "aria-disabled": blocked,
+        "aria-label": `${trip.title}, ${formatDayRange(trip.startDate, trip.endDate)}`,
+        onClick: pick,
+        // A link answers Enter by itself; a checkbox answers Space.
+        onKeyDown: (event: React.KeyboardEvent) => {
+          if (event.key === " ") pick(event);
+        },
+      })}
+      className={cn(
+        "group block h-full",
+        picking &&
+          "rounded-xl outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background",
+        picking && blocked && "cursor-not-allowed opacity-60"
+      )}
+    >
       {body}
     </Link>
   );

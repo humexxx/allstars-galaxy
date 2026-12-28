@@ -1,5 +1,14 @@
 # Changelog
 
+## [0.40.0](https://github.com/humexxx/allstars-galaxy/compare/v0.39.0...v0.40.0) (2026-12-28)
+
+
+### Features
+
+* **travel:** keep the payment breakdown to one dated list without notes ([76a5a1f](https://github.com/humexxx/allstars-galaxy/commit/76a5a1fb4ca99adac67c1592b54d55e167c22860))
+* **travel:** list each payment in the share messages when asked ([0452eaa](https://github.com/humexxx/allstars-galaxy/commit/0452eaa943312fb6a11f941b17480b3e3c977908))
+* **travel:** list each payment in the share messages when asked ([63436a7](https://github.com/humexxx/allstars-galaxy/commit/63436a7e1e31e4ba80652ef9f4da9068aec38b4d))
+
 ## [0.39.0](https://github.com/humexxx/allstars-galaxy/compare/v0.38.1...v0.39.0) (2026-12-23)
 
 

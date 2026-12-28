@@ -37,7 +37,7 @@ import { OptionRow } from "@/components/travel/message-option-row";
 import { Text } from "@/components/ui/typography";
 import { bundleTitle, partialTravellers, sharedTravellers, type SharedTraveller } from "@/lib/travel/share-bundle";
 import { defaultShareExpiry, shareExpiryLabel, type ShareExpiryDraft } from "@/lib/travel/share-expiry";
-import { tripsBill, tripsMessage, type MessageLanguage } from "@/lib/travel/share-message";
+import { messagePayments, tripsBill, tripsMessage, type MessageLanguage } from "@/lib/travel/share-message";
 import type { TripShareBundle } from "@/types/travel";
 
 import { ShareExpiryField, expiryToSave, type ShareExpiryContext } from "./share-expiry";
@@ -421,6 +421,7 @@ function BundleMessage({
   );
   const [prices, setPrices] = useState(true);
   const [subtotals, setSubtotals] = useState(false);
+  const [breakdown, setBreakdown] = useState(false);
   const [withLink, setWithLink] = useState(true);
   const [copied, setCopied] = useState(false);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -429,12 +430,16 @@ function BundleMessage({
   // One total is the default; with no single figure to give (two currencies)
   // each trip keeps its own, and there is nothing to switch.
   const oneTotal = useMemo(() => tripsBill(trips, scope) !== null, [trips, scope]);
+  const hasPayments = useMemo(
+    () => trips.some((trip) => messagePayments(trip, scope?.memberIds[trip.id] ?? null).length > 0),
+    [trips, scope]
+  );
   const [canShare] = useState(() => typeof navigator !== "undefined" && typeof navigator.share === "function");
 
   const message = useMemo(
     () =>
-      tripsMessage(trips, { person: scope, language, prices, subtotals, link: withLink ? link : null }),
-    [trips, scope, language, prices, subtotals, withLink, link]
+      tripsMessage(trips, { person: scope, language, prices, subtotals, payments: breakdown, link: withLink ? link : null }),
+    [trips, scope, language, prices, subtotals, breakdown, withLink, link]
   );
 
   const copy = async (): Promise<void> => {
@@ -490,6 +495,20 @@ function BundleMessage({
             hint="Besides the one total at the end"
           >
             <Switch id="trips-message-subtotals" checked={subtotals} onCheckedChange={setSubtotals} />
+          </OptionRow>
+        )}
+        {prices && (
+          <OptionRow
+            id="trips-message-payments"
+            label="Payment breakdown"
+            hint={hasPayments ? "Each payment's day, amount and note" : "No payments recorded yet"}
+          >
+            <Switch
+              id="trips-message-payments"
+              checked={hasPayments && breakdown}
+              onCheckedChange={setBreakdown}
+              disabled={!hasPayments}
+            />
           </OptionRow>
         )}
         <OptionRow

@@ -95,6 +95,22 @@ describe("TripShareMessage", () => {
     expect(message()).not.toContain("$");
   });
 
+  it("lists each payment when asked, and offers it only with the money in", () => {
+    render(<TripShareMessage trip={TRIP} baseUrl="https://x.test/" />);
+    expect(message()).not.toContain("🧾");
+    fireEvent.click(screen.getByRole("switch", { name: "Payment breakdown" }));
+    expect(message()).toContain("🧾 Payments\n• $100");
+    fireEvent.click(screen.getByRole("switch", { name: "Prices and payments" }));
+    expect(screen.queryByRole("switch", { name: "Payment breakdown" })).not.toBeInTheDocument();
+    expect(message()).not.toContain("🧾");
+  });
+
+  it("switches the breakdown off when nobody has paid", () => {
+    render(<TripShareMessage trip={{ ...TRIP, contributions: [] }} baseUrl="https://x.test/" />);
+    expect(screen.getByRole("switch", { name: "Payment breakdown" })).toBeDisabled();
+    expect(screen.getByText("No payments recorded yet")).toBeInTheDocument();
+  });
+
   it("does not close a message without the money with a link that shows it", () => {
     const priced = {
       ...TRIP,

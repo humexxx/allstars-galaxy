@@ -18,7 +18,7 @@ import { Switch } from "@/components/ui/switch";
 import { recordTripMessageCopyAction } from "@/app/actions/travel";
 import { useReaderTimeZone } from "@/components/reader-time-zone";
 import { OptionRow } from "@/components/travel/message-option-row";
-import { messageChanges, messageDays, tripMessage, type MessageLanguage } from "@/lib/travel/share-message";
+import { messageChanges, messageDays, messagePayments, tripMessage, type MessageLanguage } from "@/lib/travel/share-message";
 import { calendarDayInTimeZone } from "@/lib/utils/date";
 import type { TripMessageCopy, TripWithRelations } from "@/types/travel";
 
@@ -49,6 +49,7 @@ export function TripShareMessage({
     typeof navigator !== "undefined" && navigator.language.toLowerCase().startsWith("es") ? "es" : "en"
   );
   const [prices, setPrices] = useState(true);
+  const [breakdown, setBreakdown] = useState(false);
   const [withLink, setWithLink] = useState(true);
   const [withChanges, setWithChanges] = useState(true);
   const timeZone = useReaderTimeZone();
@@ -61,6 +62,7 @@ export function TripShareMessage({
 
   const memberId = scopeId === EVERYONE ? null : scopeId;
   const who = trip.members.find((m) => m.id === memberId)?.name ?? null;
+  const hasPayments = useMemo(() => messagePayments(trip, memberId).length > 0, [trip, memberId]);
   // A live link made for the same reader: the message can close with it.
   const link = useMemo(() => {
     const live = trip.shares.filter(
@@ -89,10 +91,11 @@ export function TripShareMessage({
         memberId,
         language,
         prices,
+        payments: breakdown,
         link: withLink ? link : null,
         since: withChanges && last && sinceDay ? { day: sinceDay, items: last.items } : null,
       }),
-    [trip, memberId, language, prices, withLink, link, withChanges, last, sinceDay]
+    [trip, memberId, language, prices, breakdown, withLink, link, withChanges, last, sinceDay]
   );
 
   // Best effort: a message that was copied is copied whether or not it was remembered.
@@ -170,6 +173,20 @@ export function TripShareMessage({
         >
           <Switch id="message-prices" checked={prices} onCheckedChange={setPrices} />
         </OptionRow>
+        {prices && (
+          <OptionRow
+            id="message-payments"
+            label="Payment breakdown"
+            hint={hasPayments ? "Each payment's day, amount and note" : "No payments recorded yet"}
+          >
+            <Switch
+              id="message-payments"
+              checked={hasPayments && breakdown}
+              onCheckedChange={setBreakdown}
+              disabled={!hasPayments}
+            />
+          </OptionRow>
+        )}
         <OptionRow
           id="message-link"
           label="End with the link"

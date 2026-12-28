@@ -71,6 +71,32 @@ function TwoOpeners(): React.ReactElement {
   );
 }
 
+describe("deferred", () => {
+  it("draws at once, without fetching again, when its code is already here", async () => {
+    const load = vi.fn(async () => function Here() { return <p>Here</p>; });
+    const Late = deferred(load);
+    const first = render(<Late />);
+    await screen.findByText("Here");
+    first.unmount();
+
+    render(<Late />);
+    expect(screen.getByText("Here")).toBeInTheDocument();
+    expect(load).toHaveBeenCalledTimes(1);
+  });
+
+  it("leaves the page standing when the fetch fails", async () => {
+    const Late = deferred(() => Promise.reject(new Error("offline")));
+    render(
+      <>
+        <p>The page</p>
+        <Late />
+      </>
+    );
+    await act(async () => undefined);
+    expect(screen.getByText("The page")).toBeInTheDocument();
+  });
+});
+
 describe("useReturnFocus", () => {
   it("gives the focus back to the button that opened the dialog this time", async () => {
     render(<TwoOpeners />);

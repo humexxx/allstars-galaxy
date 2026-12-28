@@ -1,6 +1,7 @@
 "use client";
 
 import dynamic from "next/dynamic";
+import { Suspense, type ComponentProps } from "react";
 
 import { GitBranch, Star, Unlink, Zap } from "lucide-react";
 
@@ -29,9 +30,19 @@ import { settle, type PlanMutations } from "./use-plan-mutations";
 // The Settings form carries zod, react-hook-form and the form itself, and the
 // page opens on Overview.
 export const loadPlanForm = (): Promise<typeof import("./plan-form")> => import("./plan-form");
-const PlanForm = dynamic(() => loadPlanForm().then((mod) => mod.PlanForm), {
-  loading: () => <PlanFormSkeleton />,
-});
+
+function PlanFormFailed(): React.ReactElement {
+  return (
+    <Text role="alert" variant="small">
+      Couldn&apos;t load the plan&apos;s settings. Reload the page and try again.
+    </Text>
+  );
+}
+
+// Drawn on the server too: coming back from Google opens the page on Settings.
+const PlanForm = dynamic<ComponentProps<typeof import("./plan-form").PlanForm>>(() =>
+  loadPlanForm().then((mod) => mod.PlanForm, () => PlanFormFailed)
+);
 
 type PlanSettingsTabProps = {
   plan: FinancePlanWithLines;
@@ -111,26 +122,28 @@ export function PlanSettingsTab({
           given changes on the server (a save, the assistant, the strategy),
           a form left as it was would save the old
           figures back over the new ones. */}
-      <PlanForm
-        key={planFormSeed(plan)}
-        plan={plan}
-        current={prefill}
-        investmentMethods={investmentMethods}
-        hasDebts={plan.debts.length > 0}
-        debtStrategy={
-          debtComparison && (
-            <StrategyPicker
-              comparison={debtComparison}
-              currentStrategy={currentStrategy}
-              onChange={mutations.changeStrategy}
-              pending={isPending}
-              hadDebt={hadDebt}
-              anchorDay={anchorDay}
-              today={now}
-            />
-          )
-        }
-      />
+      <Suspense fallback={<PlanFormSkeleton hasDebts={plan.debts.length > 0} />}>
+        <PlanForm
+          key={planFormSeed(plan)}
+          plan={plan}
+          current={prefill}
+          investmentMethods={investmentMethods}
+          hasDebts={plan.debts.length > 0}
+          debtStrategy={
+            debtComparison && (
+              <StrategyPicker
+                comparison={debtComparison}
+                currentStrategy={currentStrategy}
+                onChange={mutations.changeStrategy}
+                pending={isPending}
+                hadDebt={hadDebt}
+                anchorDay={anchorDay}
+                today={now}
+              />
+            )
+          }
+        />
+      </Suspense>
     </>
   );
 }

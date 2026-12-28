@@ -46,7 +46,7 @@ function SliderBars(): React.ReactElement {
 }
 
 /** The plan's Settings form while its code arrives: the same three cards. */
-export function PlanFormSkeleton(): React.ReactElement {
+export function PlanFormSkeleton({ hasDebts }: { hasDebts: boolean }): React.ReactElement {
   return (
     <div className="flex w-full max-w-3xl flex-col gap-6">
       <span role="status" className="sr-only">
@@ -73,10 +73,12 @@ export function PlanFormSkeleton(): React.ReactElement {
           <Skeleton className="h-6 w-40" />
           <Skeleton className="h-4 w-full max-w-lg" />
         </CardHeader>
-        <CardContent className="flex flex-col gap-6">
-          <SwitchTile />
-          <SliderBars />
-        </CardContent>
+        {hasDebts && (
+          <CardContent className="flex flex-col gap-6">
+            <SwitchTile />
+            <SliderBars />
+          </CardContent>
+        )}
       </Card>
       <Card>
         <CardHeader>

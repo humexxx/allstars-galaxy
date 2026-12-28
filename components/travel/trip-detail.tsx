@@ -3,7 +3,7 @@
 import dynamic from "next/dynamic";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { Suspense, useEffect, useMemo, useState, useTransition } from "react";
+import { Suspense, useEffect, useMemo, useState, useTransition, type ComponentProps } from "react";
 import {
   ArrowLeft,
   CalendarDays,
@@ -29,6 +29,7 @@ import { Card, CardAction, CardContent, CardHeader } from "@/components/ui/card"
 import { ConfirmAction } from "@/components/ui/confirm-action";
 import { useWarm } from "@/components/ui/deferred";
 import { Skeleton } from "@/components/ui/skeleton";
+import { Text } from "@/components/ui/typography";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 
 import { deleteTripAction } from "@/app/actions/travel";
@@ -63,6 +64,7 @@ import {
   useTripPreview,
 } from "./assistant/pending-preview";
 import { tripCost } from "@/lib/travel/pricing";
+import { splitTrip } from "@/lib/travel/split";
 import { PhoneHeader } from "@/components/portal/phone-header";
 import {
   DropdownMenu,
@@ -112,10 +114,21 @@ function CalendarSkeleton(): React.ReactElement {
   );
 }
 
+function CalendarFailed(): React.ReactElement {
+  return (
+    <Text role="alert" variant="small">
+      Couldn&apos;t load the calendar. Reload the page and try again.
+    </Text>
+  );
+}
+
 // The page opens on the list: the month is fetched once the page is idle, or
 // as its button is reached for.
 const loadCalendar = (): Promise<typeof import("./trip-calendar")> => import("./trip-calendar");
-const TripCalendar = dynamic(() => loadCalendar().then((m) => m.TripCalendar), { loading: CalendarSkeleton });
+const TripCalendar = dynamic<ComponentProps<typeof import("./trip-calendar").TripCalendar>>(
+  () => loadCalendar().then((m) => m.TripCalendar, () => CalendarFailed),
+  { loading: CalendarSkeleton }
+);
 const preloadCalendar = (): void => void loadCalendar().catch(() => undefined);
 
 const BannerPhotosDialog = dynamic(() =>
@@ -127,7 +140,6 @@ const MembersForm = dynamic(
     default: m.MembersForm,
   }))
 );
-import { splitTrip } from "@/lib/travel/split";
 
 type TripDetailProps = {
   trip: TripWithRelations;

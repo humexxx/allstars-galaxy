@@ -1,6 +1,5 @@
 "use client";
 
-import dynamic from "next/dynamic";
 import { useCallback, useEffect, useRef, useState, type ComponentType } from "react";
 import { toast } from "sonner";
 
@@ -15,11 +14,37 @@ function LoadFailed(): null {
  * A dialog fetched when it is first rendered. A failed fetch says so and
  * leaves the page standing: thrown from here it would replace the whole page
  * with its error boundary, and stay thrown until a reload.
+ *
+ * Not `next/dynamic`: React holds a suspended component's first appearance
+ * back about 300ms, even when its code is already here.
  */
 export function deferred<P extends object>(
   load: () => Promise<ComponentType<P>>
 ): ComponentType<P> {
-  return dynamic<P>(() => load().catch(() => LoadFailed as ComponentType<P>), { ssr: false });
+  let ready: ComponentType<P> | null = null;
+
+  return function Deferred(props: P): React.ReactElement | null {
+    const [Loaded, setLoaded] = useState<ComponentType<P> | null>(() => ready);
+
+    useEffect(() => {
+      if (Loaded) return;
+      let live = true;
+      void load().then(
+        (component) => {
+          ready = component;
+          if (live) setLoaded(() => component);
+        },
+        () => {
+          if (live) setLoaded(() => LoadFailed as ComponentType<P>);
+        }
+      );
+      return () => {
+        live = false;
+      };
+    }, [Loaded]);
+
+    return Loaded ? <Loaded {...props} /> : null;
+  };
 }
 
 /** Fetches deferred code once the page is idle, so its first use does not wait. */
@@ -35,8 +60,7 @@ export function useWarm(load: () => Promise<unknown>, enabled = true): void {
  * When a `deferred()` dialog is in the page: from the moment its code is here
  * (fetched once idle, or on the first sign of use through `warm`), or from its
  * first open, whichever comes first — then always, so its close animation
- * plays. Mounted closed ahead of the click because React holds a lazy
- * component's first appearance back about 300ms.
+ * plays.
  */
 export function useDeferredMount(
   load: () => Promise<unknown>,

@@ -1,5 +1,25 @@
 # Changelog
 
+## [0.40.1](https://github.com/humexxx/allstars-galaxy/compare/v0.40.0...v0.40.1) (2026-12-30)
+
+
+### Bug Fixes
+
+* **travel:** keep the trip cards in place when picking trips to share ([bfb3c4d](https://github.com/humexxx/allstars-galaxy/commit/bfb3c4de64cbf4a7796ed57b69dd8b996e818911))
+* **ui:** keep an empty chat's suggestions beside the message box ([11bc982](https://github.com/humexxx/allstars-galaxy/commit/11bc98270b8c8863e2f2bb3824ffa1d267cda817))
+
+
+### Performance
+
+* **portal:** load forms and uploads on use, size remote pictures, read in fewer trips ([4236b87](https://github.com/humexxx/allstars-galaxy/commit/4236b87342a03518063e5071925fd2a23f2947df))
+* **portal:** load less, read in fewer trips, and split the largest files ([041b71d](https://github.com/humexxx/allstars-galaxy/commit/041b71dc28806ce4a731dd151bd863e3aa46bbb6))
+* **ui:** open late-loaded dialogs at once and keep the page up when one fails to load ([ecfb28a](https://github.com/humexxx/allstars-galaxy/commit/ecfb28a83cfa6d3c2d32a4d7b00d60a13707ee7b))
+
+
+### Refactor
+
+* **portal:** split the largest files, share repeated code and drop what nothing uses ([ebaa504](https://github.com/humexxx/allstars-galaxy/commit/ebaa504e7efa576cbeb4637f26903885e83e7b39))
+
 ## [0.40.0](https://github.com/humexxx/allstars-galaxy/compare/v0.39.0...v0.40.0) (2026-12-28)
 
 

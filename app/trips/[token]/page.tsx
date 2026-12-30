@@ -5,7 +5,7 @@ import { ArrowLeft } from "lucide-react";
 
 import { PublicTripViewRenderer } from "@/components/travel/public-trip-view";
 import { getBaseUrl } from "@/lib/env";
-import { getPublicTripByToken } from "@/lib/services/travel-service";
+import { getPublicTripByToken } from "@/lib/services/travel-public-service";
 import { formatDayRange } from "@/lib/utils/date";
 
 export const dynamic = "force-dynamic";

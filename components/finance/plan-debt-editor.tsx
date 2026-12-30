@@ -5,6 +5,7 @@ import { Pencil, Plus, Trash2 } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 import { ConfirmAction } from "@/components/ui/confirm-action";
+import { deferred, useDeferredMount, useReturnFocus } from "@/components/ui/deferred";
 import { Spinner } from "@/components/ui/spinner";
 import { Heading, Text } from "@/components/ui/typography";
 import {
@@ -20,7 +21,11 @@ import { describeRecurrence } from "@/lib/finance/recurrence-label";
 
 import type { FinancePlanDebt } from "@/types/finance";
 
-import { DebtFormDialog, type DebtFormValues } from "./debt-form-dialog";
+import type { DebtFormValues } from "./debt-form-dialog";
+
+const loadDebtForm = (): Promise<typeof import("./debt-form-dialog")> =>
+  import("./debt-form-dialog");
+const DebtFormDialog = deferred(() => loadDebtForm().then((mod) => mod.DebtFormDialog));
 
 type DebtInput = DebtFormValues;
 
@@ -63,10 +68,16 @@ export function PlanDebtEditor({ debts, onAdd, onUpdate, onDelete, adder }: Plan
   const [dialogState, setDialogState] = useState<
     { open: false } | { open: true; mode: "add" } | { open: true; mode: "edit"; debt: FinancePlanDebt }
   >({ open: false });
+  const form = useDeferredMount(loadDebtForm, dialogState.open);
+  const { rememberOpener, onCloseAutoFocus } = useReturnFocus();
   // A deleted row takes its focused button with it; focus lands here instead
   // of on <body>.
   const addButtonRef = useRef<HTMLButtonElement>(null);
-  useImperativeHandle(adder, () => () => setDialogState({ open: true, mode: "add" }), []);
+  const openAdd = (): void => {
+    rememberOpener(addButtonRef.current);
+    setDialogState({ open: true, mode: "add" });
+  };
+  useImperativeHandle(adder, () => openAdd);
 
   // Failures propagate so the dialog stays open; the caller already toasted.
   const handleSubmit = async (values: DebtFormValues): Promise<void> => {
@@ -78,7 +89,7 @@ export function PlanDebtEditor({ debts, onAdd, onUpdate, onDelete, adder }: Plan
   const editing = dialogState.open && dialogState.mode === "edit" ? dialogState.debt : null;
 
   return (
-    <div className="flex flex-col gap-3">
+    <div className="flex flex-col gap-3" onPointerEnter={form.warm} onFocus={form.warm}>
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="max-w-prose">
           <Heading level="h5" as="h2">Debts</Heading>
@@ -92,7 +103,7 @@ export function PlanDebtEditor({ debts, onAdd, onUpdate, onDelete, adder }: Plan
           ref={addButtonRef}
           size="sm"
           variant="outline"
-          onClick={() => setDialogState({ open: true, mode: "add" })}
+          onClick={openAdd}
         >
           <Plus />
           Add debt
@@ -128,7 +139,10 @@ export function PlanDebtEditor({ debts, onAdd, onUpdate, onDelete, adder }: Plan
               <DebtRow
                 key={debt.id}
                 debt={debt}
-                onEdit={() => setDialogState({ open: true, mode: "edit", debt })}
+                onEdit={(opener) => {
+                  rememberOpener(opener);
+                  setDialogState({ open: true, mode: "edit", debt });
+                }}
                 onDelete={onDelete}
                 onDeleted={() => addButtonRef.current?.focus()}
               />
@@ -137,31 +151,34 @@ export function PlanDebtEditor({ debts, onAdd, onUpdate, onDelete, adder }: Plan
         </Table>
       </div>
 
-      <DebtFormDialog
-        open={dialogState.open}
-        onOpenChange={(o) => (o ? null : setDialogState({ open: false }))}
-        initial={
-          editing
-            ? {
-                id: editing.id,
-                name: editing.name,
-                initialBalance: editing.initialBalance,
-                monthlyInterestRate: editing.monthlyInterestRate,
-                monthlyPayment: editing.monthlyPayment,
-                paymentType: editing.paymentType,
-                minPaymentPercent: editing.minPaymentPercent,
-                minPaymentFloor: editing.minPaymentFloor,
-                dayOfMonth: editing.dayOfMonth,
-                recurrenceType: editing.recurrenceType,
-                weekOfMonth: editing.weekOfMonth,
-                dayOfWeek: editing.dayOfWeek,
-                intervalMonths: editing.intervalMonths,
-                recurrenceStart: editing.recurrenceStart,
-              }
-            : undefined
-        }
-        onSubmit={handleSubmit}
-      />
+      {form.mounted && (
+        <DebtFormDialog
+          open={dialogState.open}
+          onOpenChange={(o) => (o ? null : setDialogState({ open: false }))}
+          initial={
+            editing
+              ? {
+                  id: editing.id,
+                  name: editing.name,
+                  initialBalance: editing.initialBalance,
+                  monthlyInterestRate: editing.monthlyInterestRate,
+                  monthlyPayment: editing.monthlyPayment,
+                  paymentType: editing.paymentType,
+                  minPaymentPercent: editing.minPaymentPercent,
+                  minPaymentFloor: editing.minPaymentFloor,
+                  dayOfMonth: editing.dayOfMonth,
+                  recurrenceType: editing.recurrenceType,
+                  weekOfMonth: editing.weekOfMonth,
+                  dayOfWeek: editing.dayOfWeek,
+                  intervalMonths: editing.intervalMonths,
+                  recurrenceStart: editing.recurrenceStart,
+                }
+              : undefined
+          }
+          onSubmit={handleSubmit}
+          onCloseAutoFocus={onCloseAutoFocus}
+        />
+      )}
     </div>
   );
 }
@@ -173,7 +190,7 @@ function DebtRow({
   onDeleted,
 }: {
   debt: FinancePlanDebt;
-  onEdit: () => void;
+  onEdit: (opener: HTMLElement) => void;
   onDelete: PlanDebtEditorProps["onDelete"];
   onDeleted: () => void;
 }) {
@@ -207,7 +224,7 @@ function DebtRow({
       </TableCell>
       <TableCell className="text-right">
         <div className="flex justify-end gap-1">
-          <Button variant="ghost" size="icon-sm" onClick={onEdit} aria-label={`Edit ${debt.name}`}>
+          <Button variant="ghost" size="icon-sm" onClick={(e) => onEdit(e.currentTarget)} aria-label={`Edit ${debt.name}`}>
             <Pencil />
           </Button>
           <ConfirmAction

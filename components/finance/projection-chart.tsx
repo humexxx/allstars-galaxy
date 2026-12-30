@@ -19,7 +19,7 @@ import {
 import { DEFAULT_FINANCE_MILESTONES } from "@/lib/finance/milestones";
 
 import { ChartContainer, ChartTooltip } from "@/components/ui/chart";
-import { useDrawOnView } from "@/components/ui/use-draw-on-view";
+import { STAGGER_MS, SWEEP_MS, sweepReachMs } from "@/components/ui/motion-clock";
 import {
   Tooltip,
   TooltipContent,
@@ -39,13 +39,7 @@ import type { ChartConfig } from "@/types/chart";
 import { usePrefersReducedMotion } from "@/hooks/use-prefers-reduced-motion";
 
 import { dashboardSeries } from "./dashboard-finance-series";
-import {
-  CHART_START_EVENT,
-  drawDelay,
-  STAGGER_MS,
-  sweepReachMs,
-  SWEEP_MS,
-} from "./dashboard-motion";
+import { CHART_START_EVENT, drawDelay } from "./dashboard-motion";
 import {
   ChartPlaceholder,
   DEBT,
@@ -61,6 +55,7 @@ import {
   fadeStart,
   formatMoneyTick,
   sweepFrom,
+  useMeasuredChart,
 } from "./projection-chart-parts";
 
 /**
@@ -336,10 +331,6 @@ type ProjectionChartProps = {
   /** Tailwind height class(es) for the chart container. Defaults to `h-80`;
    *  the detail page passes a taller class so the chart reads as the hero. */
   heightClass?: string;
-  /** Fires with the hovered point's index (into `points`) while the pointer
-   *  moves over the chart, and `null` when it leaves. Lets the page preview
-   *  that period's figures elsewhere (e.g. the sidebar cards). */
-  onHoverIndex?: (idx: number | null) => void;
   /** Fires with the clicked point's index: the page shows that period. Omit to
    *  leave the chart read-only (no pointer cursor). */
   onSelectIndex?: (idx: number) => void;
@@ -369,16 +360,15 @@ type ProjectionChartProps = {
 };
 
 /**
- * Memoised: the plan editor re-renders on every hovered point (the sidebar
- * previews that period), and the chart's props are stable across those
- * renders, so recharts is spared a full re-render per mouse move.
+ * Memoised: the plan editor re-renders for state of its own (a pending save,
+ * a dialog, the tab), and the chart's props are stable across those renders,
+ * so recharts is spared a full re-render each time.
  */
 export const ProjectionChart = memo(function ProjectionChart({
   points,
   pastCount = 0,
   color,
   heightClass = "h-80",
-  onHoverIndex,
   onSelectIndex,
   selectedIndex = null,
   ghostValues,
@@ -389,15 +379,6 @@ export const ProjectionChart = memo(function ProjectionChart({
   todayLabel,
   markToday = true,
 }: ProjectionChartProps) {
-  // Only notify the parent when the hovered index actually changes — recharts
-  // fires onMouseMove continuously, and re-setting parent state every frame
-  // would re-render the whole sidebar per mouse move.
-  const lastHoverRef = useRef<number | null>(null);
-  const emitHover = (idx: number | null) => {
-    if (lastHoverRef.current === idx) return;
-    lastHoverRef.current = idx;
-    onHoverIndex?.(idx);
-  };
   // Net worth is green on a plan's own page, as on the dashboard; a plan's
   // colour (its identity among plans) is for the list and compare charts.
   const lineColor = color || NET_WORTH;
@@ -512,18 +493,7 @@ export const ProjectionChart = memo(function ProjectionChart({
   // real pixels (labels have a fixed px width; crossings are in axis units).
   // The same element tells when the chart is on screen: below the fold it
   // holds its arrival until it is seen.
-  const { ref: containerRef, waiting } = useDrawOnView<HTMLDivElement>();
-  const [containerWidth, setContainerWidth] = useState<number | null>(null);
-  useEffect(() => {
-    const el = containerRef.current;
-    if (!el) return;
-    const observer = new ResizeObserver((entries) => {
-      const w = entries[0]?.contentRect.width;
-      if (w) setContainerWidth(w);
-    });
-    observer.observe(el);
-    return () => observer.disconnect();
-  }, [containerRef]);
+  const { ref: containerRef, waiting, width: containerWidth } = useMeasuredChart();
 
   const isNarrow = containerWidth !== null && containerWidth < NARROW_CONTAINER;
   const labelWidthPx = isNarrow ? LABEL_WIDTH_NARROW : LABEL_WIDTH;
@@ -640,19 +610,9 @@ export const ProjectionChart = memo(function ProjectionChart({
           data={data}
           margin={chartMargin}
           className={onSelectIndex ? "cursor-pointer" : undefined}
-          onMouseMove={(state) => {
-            const raw = state?.activeTooltipIndex;
-            const idx =
-              typeof raw === "number" && raw >= 0 && raw < data.length
-                ? raw
-                : null;
-            emitHover(idx);
-          }}
-          onMouseLeave={() => emitHover(null)}
           onClick={(state) => {
             if (!onSelectIndex) return;
-            // Same index source as the hover handler — recharts resolves the
-            // nearest point for us, so a click anywhere in its column counts
+            // Recharts resolves the nearest point for us, so a click anywhere in its column counts
             // (the 4px dots would be a brutal target otherwise).
             const raw = (state as { activeTooltipIndex?: number } | undefined)
               ?.activeTooltipIndex;

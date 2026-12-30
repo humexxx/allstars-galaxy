@@ -3,15 +3,9 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 
+import { ChatLog } from "@/components/assistant/chat-log";
 import { AssistantButton, ChatHeader, ChatWindow } from "@/components/assistant/chat-window";
 import { Composer } from "@/components/assistant/composer";
-import {
-  AssistantBubble,
-  AssistantError,
-  AssistantStatus,
-  Suggestions,
-  UserBubble,
-} from "@/components/assistant/messages";
 import { useIsMobile } from "@/hooks/use-mobile";
 import { useAssistantChat } from "@/components/assistant/use-assistant-chat";
 import type { SportsAssistantEvent } from "@/types/sports-assistant";
@@ -63,7 +57,7 @@ export function SportsAssistant(): React.ReactElement {
       }
     },
   });
-  const { entries, draft, setDraft, busy, status, input, scroller } = chat;
+  const { entries, draft, setDraft, busy, input } = chat;
   const send = chat.send;
   const reset = chat.reset;
 
@@ -79,30 +73,14 @@ export function SportsAssistant(): React.ReactElement {
           busy={busy}
         />
 
-        <div ref={scroller} className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto p-4">
-          {entries.length === 0 && (
-            <Suggestions
-              items={SUGGESTIONS}
-              onPick={(text) => {
-                setDraft(text);
-                input.current?.focus();
-              }}
-            />
-          )}
-
-          {entries.map((entry) => {
-            switch (entry.kind) {
-              case "user":
-                return <UserBubble key={entry.id} text={entry.text} />;
-              case "assistant":
-                return <AssistantBubble key={entry.id} text={entry.text} streaming={entry.id === chat.streamingId} />;
-              case "error":
-                return <AssistantError key={entry.id} message={entry.message} />;
-            }
-          })}
-
-          {busy && <AssistantStatus label={status} />}
-        </div>
+        <ChatLog
+          chat={chat}
+          suggestions={SUGGESTIONS}
+          onPick={(text) => {
+            setDraft(text);
+            input.current?.focus();
+          }}
+        />
 
         <Composer
           draft={draft}

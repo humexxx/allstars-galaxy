@@ -3,7 +3,7 @@
 import { useMemo, useState } from "react";
 import { Check, ChevronLeft, ChevronRight } from "lucide-react";
 
-import { STAGGER_MS } from "@/components/finance/dashboard-motion";
+import { STAGGER_MS } from "@/components/ui/motion-clock";
 import { Button } from "@/components/ui/button";
 import { CountUp } from "@/components/ui/count-up";
 import { Eyebrow, Mono, Text } from "@/components/ui/typography";

@@ -34,7 +34,7 @@ import { ensureDefaultPlanLogged } from "@/lib/services/finance-default-plan";
 import {
   getRecentMonthlySnapshots,
   loadCalibratedView,
-  preloadRecentSnapshots,
+  preloadPlanInputs,
 } from "@/lib/services/finance-snapshot-service";
 import {
   alignTodayPoint,
@@ -46,9 +46,8 @@ import {
 import { buildDashboardFigures, changeBaseline, dashboardGoal } from "@/lib/finance/dashboard";
 import { getPortfolioPerformanceData } from "@/lib/services/chart-service";
 import { getUserPortfolio } from "@/lib/services/portfolio-service";
-import { getLastConfirmedDay, getLatestConfirmation } from "@/lib/services/finance-confirmation-service";
+import { getLastConfirmedDay } from "@/lib/services/finance-confirmation-service";
 import { getManagedAssets } from "@/lib/services/margin-service";
-import { getTradingJournal } from "@/lib/services/trading-journal-service";
 import { isModuleEnabled } from "@/lib/services/module-access-service";
 import { getUserPreferences } from "@/lib/services/user-preferences-service";
 import type { FinancePlan } from "@/types/finance";
@@ -72,14 +71,6 @@ async function portfolioHistoryOf(userId: string): Promise<{ date: Date; value: 
   return points.map((p) => ({ date: new Date(p.date), value: p.value }));
 }
 
-/**
- * Starts a request-cached read without waiting on its answer: whoever asks
- * next gets the same promise. A failure is theirs to see, not this one's.
- */
-function preload(read: Promise<unknown>): void {
-  read.catch(() => undefined);
-}
-
 type DashboardFinanceCardProps = {
   userId: string;
 };
@@ -96,10 +87,8 @@ export async function DashboardFinanceCard({ userId }: DashboardFinanceCardProps
   // One round trip: the plans arrive with their lines, and what the card
   // reads next that does not depend on the plan leaves with them (each is
   // request-cached, so the reads below find it already on its way).
-  preloadRecentSnapshots(userId, HISTORY_MONTHS, now);
-  preload(getLatestConfirmation(userId));
-  preload(getUserPreferences(userId));
-  if (tradingOn) preload(getTradingJournal(userId, null));
+  preloadPlanInputs(userId, { portfolioOn, tradingOn, historyMonths: HISTORY_MONTHS, today: now });
+  getUserPreferences(userId).catch(() => undefined);
   const [listed, lastConfirmedDay] = await Promise.all([
     listUserPlansWithLines(userId),
     getLastConfirmedDay(userId),

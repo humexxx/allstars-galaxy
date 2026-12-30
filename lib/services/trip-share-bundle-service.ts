@@ -10,7 +10,8 @@ import { tripMembers, trips, tripShares } from "@/db/schema";
 import type { CreateTripShareBundleData } from "@/schemas/travel";
 import type { PublicTripBundle, TripShare, TripShareBundle, TripWithRelations } from "@/types/travel";
 
-import { getPublicTripByToken, getTripWithRelations } from "./travel-service";
+import { getPublicTripByToken } from "./travel-public-service";
+import { getTripWithRelations } from "./travel-service";
 
 const newToken = (): string => randomBytes(24).toString("base64url");
 

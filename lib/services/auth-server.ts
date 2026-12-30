@@ -113,9 +113,3 @@ export async function requireProvider(): Promise<SessionUser> {
 
   return user;
 }
-
-/** Non-throwing form, for deciding whether to render an affordance. */
-export async function isProvider(userId: string): Promise<boolean> {
-  const role = await getUserRole(userId);
-  return role === "provider" || role === "admin";
-}

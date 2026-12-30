@@ -127,4 +127,15 @@ describe("PlansAssistant", () => {
     expect(screen.getByText("Nothing was saved: Invalid input")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Apply" })).toBeEnabled();
   });
+
+  it("gives the card back when the connection drops during Apply", async () => {
+    stream([{ type: "proposal", proposal: PROPOSAL }]);
+    await say("Paga la tarjeta");
+    vi.mocked(applyPlanChangesAction).mockRejectedValueOnce(new TypeError("Failed to fetch"));
+    await act(async () => {
+      fireEvent.click(screen.getByRole("button", { name: "Apply" }));
+    });
+    expect(screen.getByRole("alert")).toHaveTextContent("Could not reach the server");
+    expect(screen.getByRole("button", { name: "Apply" })).toBeEnabled();
+  });
 });

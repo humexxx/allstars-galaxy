@@ -1,10 +1,7 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState } from "react";
-import { Check, Copy, Share2 } from "lucide-react";
-import { toast } from "sonner";
+import { useMemo, useState } from "react";
 
-import { Button } from "@/components/ui/button";
 import { Field, FieldLabel } from "@/components/ui/field";
 import {
   Select,
@@ -18,6 +15,7 @@ import { Switch } from "@/components/ui/switch";
 import { recordTripMessageCopyAction } from "@/app/actions/travel";
 import { useReaderTimeZone } from "@/components/reader-time-zone";
 import { OptionRow } from "@/components/travel/message-option-row";
+import { MessagePreview, useMessageLanguage } from "@/components/travel/message-preview";
 import { PaymentBreakdownRow } from "@/components/travel/payment-breakdown-row";
 import { messageChanges, messageDays, tripMessage, type MessageLanguage } from "@/lib/travel/share-message";
 import { calendarDayInTimeZone } from "@/lib/utils/date";
@@ -46,20 +44,13 @@ export function TripShareMessage({
   scopeToMemberId?: string | null;
 }): React.ReactElement {
   const [scopeId, setScopeId] = useState<string>(scopeToMemberId ?? EVERYONE);
-  const [language, setLanguage] = useState<MessageLanguage>(() =>
-    typeof navigator !== "undefined" && navigator.language.toLowerCase().startsWith("es") ? "es" : "en"
-  );
+  const [language, setLanguage] = useMessageLanguage();
   const [prices, setPrices] = useState(true);
   const [breakdown, setBreakdown] = useState(false);
   const [withLink, setWithLink] = useState(true);
   const [withChanges, setWithChanges] = useState(true);
   const timeZone = useReaderTimeZone();
-  const [copied, setCopied] = useState(false);
-  const copiedTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
-  useEffect(() => () => void (copiedTimer.current && clearTimeout(copiedTimer.current)), []);
   const [now] = useState(() => Date.now());
-  // Read once: the dialog only ever renders in a browser, and mostly a phone has a share sheet.
-  const [canShare] = useState(() => typeof navigator !== "undefined" && typeof navigator.share === "function");
 
   const memberId = scopeId === EVERYONE ? null : scopeId;
   const who = trip.members.find((m) => m.id === memberId)?.name ?? null;
@@ -103,28 +94,6 @@ export function TripShareMessage({
   const remember = (): void => {
     if (changeCount > 0 && !withChanges) return;
     void recordTripMessageCopyAction({ tripId: trip.id, memberId }).catch(() => undefined);
-  };
-
-  const copy = async (): Promise<void> => {
-    try {
-      await navigator.clipboard.writeText(message);
-      setCopied(true);
-      remember();
-      toast.success("Message copied");
-      if (copiedTimer.current) clearTimeout(copiedTimer.current);
-      copiedTimer.current = setTimeout(() => setCopied(false), 1500);
-    } catch {
-      toast.error("Could not copy the message. Select it and copy it by hand.");
-    }
-  };
-
-  const share = async (): Promise<void> => {
-    try {
-      await navigator.share({ text: message });
-      remember();
-    } catch {
-      // Closing the share sheet is not an error worth a toast.
-    }
   };
 
   return (
@@ -203,27 +172,7 @@ export function TripShareMessage({
         </OptionRow>
       </div>
 
-      <pre
-        role="group"
-        aria-label="The message"
-        tabIndex={0}
-        className="max-h-64 overflow-y-auto rounded-lg border bg-muted/30 p-3 font-sans text-sm whitespace-pre-wrap outline-none focus-visible:ring-2 focus-visible:ring-ring"
-      >
-        {message}
-      </pre>
-
-      <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
-        {canShare && (
-          <Button type="button" variant="outline" onClick={() => void share()}>
-            <Share2 />
-            Send with…
-          </Button>
-        )}
-        <Button type="button" onClick={() => void copy()}>
-          {copied ? <Check /> : <Copy />}
-          {copied ? "Copied" : "Copy message"}
-        </Button>
-      </div>
+      <MessagePreview message={message} onSent={remember} />
     </div>
   );
 }

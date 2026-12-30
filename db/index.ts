@@ -43,8 +43,14 @@ if (process.env.NODE_ENV === "development") {
 // with pipelining off every `db.transaction` threw after `begin` had gone out
 // and handed the connection back mid-transaction. `db/wire.test.ts` fails
 // without the patch; a driver upgrade has to carry it or drop this option.
+//
+// `fetch_types: false` — the driver otherwise reads pg_type on every new
+// connection before the query that opened it, a round trip each. All it buys
+// is array parsing, which drizzle's array columns do themselves; an array out
+// of a raw `sql` expression arrives as Postgres' text, "{a,b}".
 export const client = postgres(url, {
   prepare: false,
+  fetch_types: false,
   // Read by the driver, missing from its typings.
   ...({ max_pipeline: 0 } as object),
   // The dashboard asks about 25 things at once. With the driver's default of

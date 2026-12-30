@@ -41,6 +41,14 @@ describe("NflView", () => {
     expect(screen.getByRole("table", { name: "NFC standings" })).toBeInTheDocument();
   });
 
+  it("prints each team's wins, losses and ties in that order", () => {
+    const [first, ...rest] = NFL_DATA.standings;
+    const tied = { ...first, position: 1, wins: 9, losses: 6, ties: 2 };
+    render(<NflView data={{ ...NFL_DATA, standings: [tied, ...rest.map((s) => ({ ...s, position: s.position + 1 }))], playoffs: [] }} />);
+    const row = within(screen.getByRole("table", { name: `${first.conference.toUpperCase()} standings` })).getAllByRole("row")[1];
+    expect(within(row).getAllByRole("cell").map((cell) => cell.textContent)).toEqual(["1", "9", "6", "2"]);
+  });
+
   it("has no Playoffs tab while the bracket has nobody in it, and opens on it once it has", () => {
     const [home, away] = NFL_DATA.teams;
     const round = (homeTeamId: string | null, awayTeamId: string | null): NflData["playoffs"] => [

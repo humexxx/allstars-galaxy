@@ -7,8 +7,7 @@ import { cn } from "@/lib/utils";
 import { formatCurrency } from "@/lib/utils/format";
 import { periodHealthBand, type PeriodHealthBand } from "@/lib/finance/period-health";
 
-import { COUNT_MS, countEasing, sweepEasing } from "@/components/finance/dashboard-motion";
-import { MORPH_MS } from "@/components/ui/chart-motion";
+import { COUNT_MS, MORPH_MS, countEasing, sweepEasing } from "@/components/ui/motion-clock";
 import { usePrefersReducedMotion } from "@/hooks/use-prefers-reduced-motion";
 
 type FinancialHealthDonutProps = {

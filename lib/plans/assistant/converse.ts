@@ -7,6 +7,7 @@ import { converse as converseWith } from "@/lib/ai/assistant/converse";
 import { defineTool, ToolError, toolbox } from "@/lib/ai/assistant/tools";
 import type { AiEffort, AiModel, AiTokenUsage } from "@/lib/ai/models";
 import type { PlanOperationContext } from "@/lib/services/finance-plan-operations";
+import { listUserPlans } from "@/lib/services/finance-plan-service";
 import {
   compareAssistantStrategies,
   getAssistantPlan,
@@ -62,9 +63,7 @@ const plansTools = toolbox<PlanOperationContext, PlansAssistantEvent>(
         "Open a plan's page for the user. Do it first whenever the conversation turns to a plan that is not the one they have open.",
       input: planIdInputSchema,
       run: async ({ planId }, c, { send }) => {
-        const plan = (await listAssistantPlans(c)).find((p) => (p as { id: string }).id === planId) as
-          | { id: string; name: string }
-          | undefined;
+        const plan = (await listUserPlans(c.userId)).find((p) => p.id === planId);
         if (!plan) throw new ToolError("No plan of the user's has that id");
         send({ type: "navigate", href: `${PLANS_PATH}/${plan.id}` });
         return `The user now has "${plan.name}" open.`;

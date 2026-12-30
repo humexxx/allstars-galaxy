@@ -1,7 +1,6 @@
 import "server-only";
 
-import { cache } from "react";
-import { and, asc, desc, eq, inArray, ne, notInArray, or, sql } from "drizzle-orm";
+import { and, asc, desc, eq, inArray, isNotNull, isNull, ne, or, sql, type SQL } from "drizzle-orm";
 
 import { db } from "@/db";
 import { users, videoPackChannels, videoPacks, videoPackSubscriptions, videoPackVideos } from "@/db/schema";
@@ -77,88 +76,98 @@ async function subscribersOf(packIds: string[]): Promise<Map<string, number>> {
   return new Map(rows.map((row) => [row.packId, row.count]));
 }
 
-async function ownerNames(rows: PackRow[], userId: string): Promise<Map<string, string>> {
-  const others = [...new Set(rows.map((row) => row.ownerUserId).filter((id) => id !== userId))];
-  if (others.length === 0) return new Map();
-  const found = await db
-    .select({ id: users.id, fullName: users.fullName })
-    .from(users)
-    .where(inArray(users.id, others));
-  // A name, never an address: the pack is seen by accounts its owner never met.
-  return new Map(found.map((user) => [user.id, user.fullName?.trim() || "Another member"]));
-}
+type ListedPack = Pick<PackRow, "id" | "name" | "description" | "isShared"> & {
+  role: VideoPackRole;
+  ownerName: string | null;
+};
 
-async function shape(rows: PackRow[], userId: string, subscribed: ReadonlySet<string>): Promise<VideoPack[]> {
-  const ids = rows.map((row) => row.id);
-  const [channels, saved, subscribers, owners] = await Promise.all([
-    channelsOf(ids),
-    savedVideosOf(ids),
-    subscribersOf(ids),
-    ownerNames(rows, userId),
-  ]);
-  return rows.map((row) => {
-    const role: VideoPackRole = row.ownerUserId === userId ? "owner" : subscribed.has(row.id) ? "subscriber" : "none";
+/**
+ * The packs `which` picks, by name. The reader's subscription and the owner's
+ * name are joined on, so `which` can ask about the subscription and nothing
+ * has to be read before or after.
+ */
+async function packsWhere(userId: string, which: SQL | undefined): Promise<ListedPack[]> {
+  const rows = await db
+    .select({
+      id: videoPacks.id,
+      name: videoPacks.name,
+      description: videoPacks.description,
+      isShared: videoPacks.isShared,
+      ownerUserId: videoPacks.ownerUserId,
+      // A name, never an address: the pack is seen by accounts its owner never met.
+      ownerFullName: users.fullName,
+      subscription: videoPackSubscriptions.packId,
+    })
+    .from(videoPacks)
+    .leftJoin(
+      videoPackSubscriptions,
+      and(eq(videoPackSubscriptions.packId, videoPacks.id), eq(videoPackSubscriptions.userId, userId))
+    )
+    .leftJoin(users, eq(users.id, videoPacks.ownerUserId))
+    .where(which)
+    .orderBy(asc(videoPacks.name));
+  return rows.map(({ ownerUserId, ownerFullName, subscription, ...pack }) => {
+    const isOwner = ownerUserId === userId;
     return {
-      id: row.id,
-      name: row.name,
-      description: row.description,
-      isShared: row.isShared,
-      role,
-      ownerName: role === "owner" ? null : (owners.get(row.ownerUserId) ?? "Another member"),
-      subscribers: subscribers.get(row.id) ?? 0,
-      channels: channels.get(row.id) ?? [],
-      videos: saved.get(row.id) ?? [],
+      ...pack,
+      role: isOwner ? "owner" : subscription ? "subscriber" : "none",
+      ownerName: isOwner ? null : ownerFullName?.trim() || "Another member",
     };
   });
 }
-
-/** Once per request: the overview reads the reader's packs and the shared ones together. */
-const subscribedPackIds = cache(async (userId: string): Promise<string[]> => {
-  const rows = await db
-    .select({ packId: videoPackSubscriptions.packId })
-    .from(videoPackSubscriptions)
-    .where(eq(videoPackSubscriptions.userId, userId));
-  return rows.map((row) => row.packId);
-});
 
 /**
  * The reader's packs: the ones they own, then the shared ones they subscribed
  * to. A pack its owner stopped sharing drops out of its subscribers' lists
  * without their subscription being deleted, so sharing it again brings it back.
  */
-export async function listMyVideoPacks(userId: string): Promise<VideoPack[]> {
-  const subscribed = await subscribedPackIds(userId);
-  const rows = await db
-    .select()
-    .from(videoPacks)
-    .where(
-      or(
-        eq(videoPacks.ownerUserId, userId),
-        subscribed.length > 0
-          ? and(inArray(videoPacks.id, subscribed), eq(videoPacks.isShared, true), ne(videoPacks.ownerUserId, userId))
-          : undefined
-      )
+async function myPacks(userId: string): Promise<ListedPack[]> {
+  const packs = await packsWhere(
+    userId,
+    or(
+      eq(videoPacks.ownerUserId, userId),
+      and(eq(videoPacks.isShared, true), isNotNull(videoPackSubscriptions.packId))
     )
-    .orderBy(asc(videoPacks.name));
-  const shaped = await shape(rows, userId, new Set(subscribed));
-  return [...shaped.filter((pack) => pack.role === "owner"), ...shaped.filter((pack) => pack.role !== "owner")];
+  );
+  return [...packs.filter((pack) => pack.role === "owner"), ...packs.filter((pack) => pack.role !== "owner")];
+}
+
+/** What a pack holds: all its videos need, without the subscriber counts a pack's card shows. */
+type PackContents = Pick<VideoPack, "id" | "channels" | "videos">;
+
+async function withContents<T extends { id: string }>(packs: T[]): Promise<(T & PackContents)[]> {
+  const ids = packs.map((pack) => pack.id);
+  const [channels, saved] = await Promise.all([channelsOf(ids), savedVideosOf(ids)]);
+  return packs.map((pack) => ({
+    ...pack,
+    channels: channels.get(pack.id) ?? [],
+    videos: saved.get(pack.id) ?? [],
+  }));
+}
+
+async function shape(packs: ListedPack[]): Promise<VideoPack[]> {
+  const [filled, subscribers] = await Promise.all([
+    withContents(packs),
+    subscribersOf(packs.map((pack) => pack.id)),
+  ]);
+  return filled.map((pack) => ({ ...pack, subscribers: subscribers.get(pack.id) ?? 0 }));
+}
+
+export async function listMyVideoPacks(userId: string): Promise<VideoPack[]> {
+  return shape(await myPacks(userId));
 }
 
 /** Packs others share that the reader has not subscribed to, with something in them. */
 export async function listSharedVideoPacks(userId: string): Promise<VideoPack[]> {
-  const subscribed = await subscribedPackIds(userId);
-  const rows = await db
-    .select()
-    .from(videoPacks)
-    .where(
-      and(
-        eq(videoPacks.isShared, true),
-        ne(videoPacks.ownerUserId, userId),
-        subscribed.length > 0 ? notInArray(videoPacks.id, subscribed) : undefined
-      )
+  const packs = await packsWhere(
+    userId,
+    and(
+      eq(videoPacks.isShared, true),
+      ne(videoPacks.ownerUserId, userId),
+      isNull(videoPackSubscriptions.packId)
     )
-    .orderBy(asc(videoPacks.name));
-  return (await shape(rows, userId, new Set())).filter((pack) => pack.channels.length > 0 || pack.videos.length > 0);
+  );
+  return (await shape(packs)).filter((pack) => pack.channels.length > 0 || pack.videos.length > 0);
 }
 
 /**
@@ -167,7 +176,9 @@ export async function listSharedVideoPacks(userId: string): Promise<VideoPack[]>
  * hand is dated the day it was added, also when a channel's feed has it too:
  * putting it in a pack is what the reader did last.
  */
-export async function videosOfPacks(packs: VideoPack[]): Promise<Pick<VideosOverview, "videos" | "unavailable">> {
+export async function videosOfPacks(
+  packs: readonly PackContents[]
+): Promise<Pick<VideosOverview, "videos" | "unavailable">> {
   const packsOfChannel = new Map<string, { title: string; packIds: string[] }>();
   for (const pack of packs) {
     for (const channel of pack.channels) {
@@ -215,7 +226,7 @@ export async function videosOfPacks(packs: VideoPack[]): Promise<Pick<VideosOver
 
 /** The dashboard card's videos; empty when the reader follows no channel. */
 export async function getDashboardVideos(userId: string, today: string, timeZone: string): Promise<DashboardVideos> {
-  const { videos } = await videosOfPacks(await listMyVideoPacks(userId));
+  const { videos } = await videosOfPacks(await withContents(await myPacks(userId)));
   return dashboardVideos(videos, today, timeZone);
 }
 

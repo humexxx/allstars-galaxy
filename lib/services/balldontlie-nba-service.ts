@@ -2,42 +2,37 @@ import "server-only";
 
 import { NBA_DATA } from "@/lib/data/sports/nba";
 import { headerBroadcasts } from "@/lib/sports/espn-broadcasts";
-import { espnImage } from "@/lib/sports/espn-images";
-import { calendarDayInTimeZone } from "@/lib/utils/date";
 import type {
-  BracketMatch,
-  BracketRound,
-  BracketRoundId,
   Match,
   MatchStatus,
   NbaChampion,
   NbaConference,
-  NbaCup,
-  NbaCupGroup,
-  NbaCupGroupRow,
   NbaData,
   NbaStanding,
   Team,
 } from "@/types/sports";
-import {
-  fetchHeader,
-  headerNote,
-  headerScore,
-  headerStatus,
-  isoDay,
-  shiftDay,
-  weekChunks,
-  type HeaderCompetitor,
-  type HeaderEvent,
-  type HeaderLeague,
-} from "./espn-scoreboard";
+import { headerScore, headerStatus, shiftDay } from "./espn-scoreboard";
 import { fetchEspnJson, standingStatOrType, type EspnStandingEntry, type EspnStandings } from "./espn-site";
 import { flagHighlights } from "./espn-highlights-service";
+import { getNbaCupFeed, inCupWindow, withCupLabels } from "./nba-cup-service";
+import { playoffsFrom, WINS_TO_ADVANCE, type NbaPlayoffs } from "./nba-playoffs";
+import {
+  CHANNEL_MATCH_MS,
+  currentSeason,
+  ESPN_TO_BDL,
+  fetchNbaHeader,
+  headerTeam,
+  iso,
+  logoFor,
+  playoffTeamId,
+  shift,
+  TEAM_COLORS,
+  type EspnHeaderEvent,
+} from "./nba-teams";
 import { cachedFeed, upstreamSignal } from "./upstream";
 
 const BASE_URL = "https://api.balldontlie.io/v1";
 const ESPN_STANDINGS_URL = "https://site.api.espn.com/apis/v2/sports/basketball/nba/standings";
-const ESPN_NBA: HeaderLeague = { sport: "basketball", league: "nba" };
 const REVALIDATE_SECONDS = 300;
 /**
  * The free tier allows five requests a minute, shared by everyone looking at
@@ -94,27 +89,8 @@ type BdlGame = {
   visitor_team: BdlTeam;
 };
 
-/**
- * The NBA labels a season by the year it starts in, so "2026" is 2026–27.
- * Before October the season under way (or just finished) is the previous one;
- * it flips on Oct 1, the day ESPN's own season starts.
- */
-function currentSeason(today: Date): number {
-  return today.getUTCMonth() >= 9 ? today.getUTCFullYear() : today.getUTCFullYear() - 1;
-}
-
 function seasonLabel(season: number): string {
   return `${season}–${String((season + 1) % 100).padStart(2, "0")}`;
-}
-
-function iso(date: Date): string {
-  return date.toISOString().slice(0, 10);
-}
-
-function shift(from: Date, days: number): Date {
-  const d = new Date(from);
-  d.setUTCDate(d.getUTCDate() + days);
-  return d;
 }
 
 /**
@@ -175,28 +151,6 @@ async function fetchBdl<T>(path: string): Promise<T> {
   if (!res.ok) throw new Error(`balldontlie ${res.status} on ${path}`);
   return (await res.json()) as T;
 }
-
-/**
- * Team colours, the badge behind each logo and the whole badge for a team
- * without one.
- *
- * Without them every badge is the same grey monogram and a scoreboard reads as
- * twelve identical circles. Keyed by the abbreviation the API returns.
- *
- * Houston, Toronto, Utah and New Orleans draw their mark in the club colour
- * itself — red on red, purple on navy, navy on navy — and on that disc it
- * vanished. Theirs is white, the surface ESPN draws its logos for.
- */
-const TEAM_COLORS: Record<string, string> = {
-  ATL: "#E03A3E", BOS: "#007A33", BKN: "#000000", CHA: "#1D1160",
-  CHI: "#CE1141", CLE: "#860038", DAL: "#00538C", DEN: "#0E2240",
-  DET: "#C8102E", GSW: "#1D428A", HOU: "#FFFFFF", IND: "#002D62",
-  LAC: "#C8102E", LAL: "#552583", MEM: "#5D76A9", MIA: "#98002E",
-  MIL: "#00471B", MIN: "#0C2340", NOP: "#FFFFFF", NYK: "#006BB6",
-  OKC: "#007AC1", ORL: "#0077C0", PHI: "#006BB6", PHX: "#1D1160",
-  POR: "#E03A3E", SAC: "#5A2D81", SAS: "#C4CED4", TOR: "#FFFFFF",
-  UTA: "#FFFFFF", WAS: "#002B5C",
-};
 
 /**
  * Teams are keyed by abbreviation, not balldontlie's numeric id, so the ESPN
@@ -348,31 +302,6 @@ function championFrom(page: BdlGame[], season: number): { champion: NbaChampion;
   };
 }
 
-/** Where ESPN's abbreviation is not the one balldontlie uses. */
-export const ESPN_TO_BDL: Record<string, string> = {
-  GS: "GSW", NO: "NOP", NY: "NYK", SA: "SAS", UTAH: "UTA", WSH: "WAS",
-};
-
-export const BDL_TO_ESPN: Record<string, string> = Object.fromEntries(
-  Object.entries(ESPN_TO_BDL).map(([espn, bdl]) => [bdl, espn])
-);
-
-/**
- * ESPN's logo for a team, by balldontlie's abbreviation — for the games and
- * the table alike.
- *
- * balldontlie serves no logos. ESPN's files are named after ESPN's own
- * abbreviation, so the six teams it spells its own way ("gs", "no", "ny",
- * "sa", "utah", "wsh") go through `BDL_TO_ESPN`; they are the very files
- * ESPN's standings carry, and all thirty answer. Only for a team in
- * `TEAM_COLORS`: for anybody else, an exhibition side, the guess would 404.
- */
-function logoFor(code: string): string | undefined {
-  if (!TEAM_COLORS[code]) return undefined;
-  const slug = (BDL_TO_ESPN[code] ?? code).toLowerCase();
-  return espnImage(`https://a.espncdn.com/i/teamlogos/nba/500/${slug}.png`);
-}
-
 const NO_STAT = { value: 0, display: "" };
 
 function espnStat(entry: EspnStandingEntry, key: string): { value: number; display: string } {
@@ -456,28 +385,7 @@ async function fetchStandings(season: number): Promise<EspnStandings> {
   );
 }
 
-/** The scores bar's side, with what only the NBA's postseason carries. */
-type EspnHeaderCompetitor = HeaderCompetitor & {
-  /** This team's series record once the game is over, "3-1". */
-  seriesRecord?: string;
-  recordStats?: { playoffSeed?: { value?: number } };
-};
-
-/**
- * `seasonType` "5" is the play-in; `note` reads "East 1st Round - Game 1",
- * "West Semifinals - Game 4", "NBA Finals - Game 7".
- */
-type EspnHeaderEvent = Omit<HeaderEvent, "competitors"> & { competitors?: EspnHeaderCompetitor[] };
-
-async function fetchNbaHeader(from: string, to: string): Promise<EspnHeaderEvent[]> {
-  return fetchHeader(ESPN_NBA, from, to);
-}
-
-type NbaPlayoffs = { rounds: BracketRound[]; teams: Team[] };
-
 const PRESEASON = "1";
-const POSTSEASON = "3";
-const WINS_TO_ADVANCE = 4;
 /**
  * The postseason's dates, wider than any finals: the regular season's last
  * nights and the play-in come back too and are dropped by season type. Two
@@ -488,31 +396,6 @@ const PLAYOFF_SPANS = [
   { from: "04-10", to: "06-10" },
   { from: "06-11", to: "07-31" },
 ] as const;
-
-/** A side of ESPN's scoreboard as a team, by balldontlie's abbreviation. */
-function headerTeam(c: EspnHeaderCompetitor | undefined, code: string): Team {
-  return {
-    id: code,
-    name: c?.displayName ?? code,
-    shortName: c?.name ?? code,
-    code,
-    logoUrl: logoFor(code),
-    primaryColor: TEAM_COLORS[code],
-  };
-}
-
-const PLAYOFF_ROUNDS: ReadonlyArray<{ id: BracketRoundId; label: string; size: number }> = [
-  { id: "round-of-16", label: "First Round", size: 8 },
-  { id: "quarter-final", label: "Conference Semifinals", size: 4 },
-  { id: "semi-final", label: "Conference Finals", size: 2 },
-  { id: "final", label: "NBA Finals", size: 1 },
-];
-
-const PLAYOFF_NOTE = /^(?:(East|West) (1st Round|Semifinals|Finals)|NBA Finals)\b/;
-const ROUND_BY_NOTE: Record<string, number> = { "1st Round": 0, Semifinals: 1, Finals: 2 };
-
-/** A conference's first round top to bottom, by its higher seed: 1v8, 4v5, 3v6, 2v7. */
-const FIRST_ROUND_SLOT: Record<number, number> = { 1: 0, 4: 1, 3: 2, 2: 3 };
 
 /**
  * The year whose postseason to read, or null when there cannot be one — and
@@ -592,277 +475,6 @@ function preseasonFrom(events: EspnHeaderEvent[]): NbaPreseason {
   return { games, teams: [...teams.values()] };
 }
 
-type PlayoffSide = {
-  teamId: string | null;
-  seed: number | null;
-  won: boolean;
-  seriesWins: number | null;
-  /** This side's points in the game; null before it is played. */
-  points: number | null;
-};
-
-type PlayoffGame = {
-  round: number;
-  conference: NbaConference | null;
-  date: string;
-  played: boolean;
-  canceled: boolean;
-  /** Home, then away. */
-  sides: [PlayoffSide, PlayoffSide];
-};
-
-type Series = {
-  round: number;
-  conference: NbaConference | null;
-  /** In the order they first appear: game one's home side first. */
-  teamIds: string[];
-  seeds: Map<string, number>;
-  games: PlayoffGame[];
-};
-
-type Slot = {
-  series?: Series;
-  /** Its winner may be written into the next round before ESPN draws it. */
-  trusted: boolean;
-};
-
-type Tie = {
-  match: BracketMatch;
-  /** Everyone in the tie, to find which later tie its winner went on to. */
-  teamIds: string[];
-  trusted: boolean;
-};
-
-function stageOf(note: string | undefined): Pick<PlayoffGame, "round" | "conference"> | null {
-  const m = note?.match(PLAYOFF_NOTE);
-  if (!m) return null;
-  if (!m[1]) return { round: 3, conference: null };
-  return { round: ROUND_BY_NOTE[m[2]], conference: m[1] === "East" ? "east" : "west" };
-}
-
-/** An undecided slot comes back as a "TBD" team. */
-function playoffTeamId(c: EspnHeaderCompetitor | undefined): string | null {
-  const code = c?.abbreviation;
-  if (!code || code === "TBD") return null;
-  return ESPN_TO_BDL[code] ?? code;
-}
-
-function sideFrom(c: EspnHeaderCompetitor | undefined): PlayoffSide {
-  const seed = c?.recordStats?.playoffSeed?.value;
-  const record = c?.seriesRecord?.match(/^(\d+)-\d+$/);
-  return {
-    teamId: playoffTeamId(c),
-    seed: typeof seed === "number" && seed > 0 ? seed : null,
-    won: c?.winner === true,
-    seriesWins: record ? Number(record[1]) : null,
-    points: headerScore(c),
-  };
-}
-
-/**
- * One game per series it belongs to: a team plays one series a round, so a
- * game joins whichever series of its round already has either team in it.
- */
-function seriesFrom(games: PlayoffGame[]): Series[] {
-  const all: Series[] = [];
-  for (const game of [...games].sort((a, b) => a.date.localeCompare(b.date))) {
-    const known = game.sides.flatMap((s) => (s.teamId ? [s.teamId] : []));
-    if (known.length === 0) continue;
-    let series = all.find(
-      (s) =>
-        s.round === game.round &&
-        s.conference === game.conference &&
-        known.some((id) => s.teamIds.includes(id))
-    );
-    if (!series) {
-      series = { round: game.round, conference: game.conference, teamIds: [], seeds: new Map(), games: [] };
-      all.push(series);
-    }
-    series.games.push(game);
-    for (const side of game.sides) {
-      if (!side.teamId) continue;
-      if (!series.teamIds.includes(side.teamId)) series.teamIds.push(side.teamId);
-      if (side.seed !== null) series.seeds.set(side.teamId, side.seed);
-    }
-  }
-  return all;
-}
-
-/** ESPN's own count, off the last game played — it already includes that game. */
-function recordedWins(game: PlayoffGame | undefined): Map<string, number> | null {
-  if (!game) return null;
-  const wins = new Map<string, number>();
-  for (const side of game.sides) {
-    if (!side.teamId || side.seriesWins === null) return null;
-    wins.set(side.teamId, side.seriesWins);
-  }
-  return wins;
-}
-
-function countedWins(teamIds: string[], played: PlayoffGame[]): Map<string, number> {
-  const wins = new Map(teamIds.map((id) => [id, 0]));
-  for (const game of played) {
-    const winner = game.sides.find((s) => s.won)?.teamId;
-    if (winner) wins.set(winner, (wins.get(winner) ?? 0) + 1);
-  }
-  return wins;
-}
-
-/** "nba-round-of-16-east-0" … "nba-final": a slot keeps its id while its tie fills in. */
-function tieId(round: number, k: number): string {
-  const { id, size } = PLAYOFF_ROUNDS[round];
-  if (size === 1) return `nba-${id}`;
-  const half = size / 2;
-  return `nba-${id}-${k < half ? "east" : "west"}-${k % half}`;
-}
-
-/**
- * Where each series of a round sits. The first round goes by its higher seed;
- * every later one by the earlier ties its teams came out of. A series that
- * fits neither way takes the first free slot of its half.
- *
- * Only a first-round series placed by its seed is trusted to carry its winner
- * on: placed blind, it may sit beside the wrong neighbour. Later on that
- * cannot happen — a conference has two semifinals and one final.
- */
-function placeSeries(round: number, list: Series[], previous: Tie[]): Slot[] {
-  const { size } = PLAYOFF_ROUNDS[round];
-  const slots: Slot[] = Array.from({ length: size }, () => ({ trusted: round > 0 }));
-  const half = (conference: NbaConference | null): number[] => {
-    if (size === 1) return [0];
-    const start = conference === "west" ? size / 2 : 0;
-    return Array.from({ length: size / 2 }, (_, i) => start + i);
-  };
-  const preferred = (series: Series): number | undefined => {
-    const own = half(series.conference);
-    if (round === 0) {
-      const seed = Math.min(...series.teamIds.map((id) => series.seeds.get(id) ?? Infinity));
-      const k = FIRST_ROUND_SLOT[seed];
-      return k === undefined ? undefined : own[k];
-    }
-    return own.find((k) =>
-      [previous[2 * k], previous[2 * k + 1]].some((feeder) =>
-        feeder?.teamIds.some((id) => series.teamIds.includes(id))
-      )
-    );
-  };
-
-  const loose: Series[] = [];
-  for (const series of list) {
-    const k = preferred(series);
-    if (k !== undefined && !slots[k].series) slots[k] = { series, trusted: true };
-    else loose.push(series);
-  }
-  for (const series of loose) {
-    const k = half(series.conference).find((i) => !slots[i].series);
-    if (k !== undefined) slots[k] = { series, trusted: round > 0 };
-  }
-  return slots;
-}
-
-/**
- * One series as a tie, its score in wins.
- *
- * The team that came out of the upper feeder is "home", so the tree keeps
- * its shape — East above West, 1v8 above 4v5 — and a tie ESPN has not drawn
- * yet already names the winners it is waiting for. In the first round, with
- * no feeders, that is the higher seed.
- */
-function tieFrom(id: string, slot: Slot, upper: Tie | undefined, lower: Tie | undefined): Tie {
-  const { series } = slot;
-  const teamIds = [...(series?.teamIds ?? [])].sort(
-    (a, b) => (series?.seeds.get(a) ?? Infinity) - (series?.seeds.get(b) ?? Infinity)
-  );
-  const carried = (feeder: Tie | undefined): string | null =>
-    feeder?.trusted ? (feeder.match.winnerTeamId ?? null) : null;
-  const fromUpper = teamIds.find((t) => upper?.teamIds.includes(t));
-  const fromLower = teamIds.find((t) => lower?.teamIds.includes(t));
-  const rest = teamIds.filter((t) => t !== fromUpper && t !== fromLower);
-  const home = fromUpper ?? rest.shift() ?? carried(upper);
-  const away = fromLower ?? rest.shift() ?? carried(lower);
-
-  const games = series?.games ?? [];
-  const played = games.filter((g) => g.played && !g.canceled);
-  const last = played[played.length - 1];
-  const wins = recordedWins(last) ?? countedWins(teamIds, played);
-  const winner = [...wins].find(([, n]) => n >= WINS_TO_ADVANCE)?.[0] ?? null;
-  const next = games.find((g) => !g.played && !g.canceled);
-  const date = winner ? last?.date : (next ?? last)?.date;
-  const score = (team: string | null): number | null =>
-    played.length > 0 && team ? (wins.get(team) ?? 0) : null;
-
-  return {
-    match: {
-      id,
-      homeTeamId: home,
-      awayTeamId: away,
-      homeScore: score(home),
-      awayScore: score(away),
-      winnerTeamId: winner,
-      ...(date ? { date } : {}),
-      bestOf: 7,
-      games: games
-        .filter((g) => !g.canceled)
-        .map((g) => {
-          const points = (team: string | null): number | null =>
-            g.played ? (g.sides.find((s) => s.teamId === team)?.points ?? null) : null;
-          return { date: g.date, homeScore: points(home), awayScore: points(away) };
-        }),
-    },
-    teamIds: teamIds.length > 0 ? teamIds : [home, away].filter((t): t is string => t !== null),
-    trusted: slot.trusted,
-  };
-}
-
-/**
- * The postseason as a bracket of best-of-seven series, plus every team in it.
- *
- * Each round is ordered the way `KnockoutBracket` pairs them: the East half
- * then the West, the two ties feeding a later one side by side. Once the
- * first round is known so is the rest of the tree, so the later rounds are
- * there from the start, TBD until their teams are. No postseason game, no
- * rounds. The play-in is a season type of its own and never part of it.
- */
-function playoffsFrom(events: EspnHeaderEvent[]): NbaPlayoffs {
-  const games: PlayoffGame[] = [];
-  const teams = new Map<string, Team>();
-  for (const event of events) {
-    if (String(event.seasonType) !== POSTSEASON || !event.date) continue;
-    const stage = stageOf(event.note);
-    if (!stage) continue;
-    const home = event.competitors?.find((c) => c.homeAway === "home");
-    const away = event.competitors?.find((c) => c.homeAway === "away");
-    for (const c of [home, away]) {
-      const code = playoffTeamId(c);
-      if (code && !teams.has(code)) teams.set(code, headerTeam(c, code));
-    }
-    const status = event.fullStatus?.type;
-    games.push({
-      ...stage,
-      date: event.date,
-      played: status?.state === "post",
-      canceled: status?.name === "STATUS_CANCELED",
-      sides: [sideFrom(home), sideFrom(away)],
-    });
-  }
-
-  const series = seriesFrom(games);
-  if (series.length === 0) return { rounds: [], teams: [] };
-
-  const first = Math.min(...series.map((s) => s.round));
-  const rounds: BracketRound[] = [];
-  let previous: Tie[] = [];
-  PLAYOFF_ROUNDS.forEach((round, r) => {
-    if (r < first) return;
-    const ties = placeSeries(r, series.filter((s) => s.round === r), previous).map((slot, k) =>
-      tieFrom(tieId(r, k), slot, previous[2 * k], previous[2 * k + 1])
-    );
-    rounds.push({ id: round.id, label: round.label, matches: ties.map((t) => t.match) });
-    previous = ties;
-  });
-  return { rounds, teams: [...teams.values()] };
-}
-
 /** A game's national channels on ESPN, to join onto balldontlie's game. */
 type NbaChannels = {
   homeTeamId: string;
@@ -873,12 +485,6 @@ type NbaChannels = {
 
 /** Yesterday (a late tip-off is tomorrow in UTC) through the week of fixtures listed. */
 const CHANNEL_DAYS = { behind: 1, ahead: FIXTURE_DAYS + 1 };
-/**
- * balldontlie's tip-off is a bare date at noon UTC when it has no time yet,
- * up to half a day off ESPN's; a playoff pair plays again two nights later.
- */
-const CHANNEL_MATCH_MS = 36 * 3_600_000;
-
 /**
  * The national channels of the games in the days around `from`, from the
  * scores bar's feed: balldontlie has none. One request for the whole range.
@@ -1055,328 +661,6 @@ const getNbaFeed = cachedFeed(
   { revalidate: REVALIDATE_SECONDS, tags: ["sports:nba"] }
 );
 
-// ---------- NBA Cup ----------
-
-type CupStage = "group" | "quarter-final" | "semi-final" | "final";
-
-/** One NBA Cup game as ESPN's scores bar lists it; a knockout slot is TBD until drawn. */
-type CupGame = {
-  id: string;
-  stage: CupStage;
-  startsAt: string;
-  homeTeamId: string | null;
-  awayTeamId: string | null;
-  homeScore: number | null;
-  awayScore: number | null;
-  played: boolean;
-};
-
-type NbaCupFeed = { games: CupGame[]; teams: Team[] };
-
-/** The note on each Cup game: "NBA Cup - Group Play", "NBA Cup - Quarterfinals", "NBA Cup Championship". */
-function cupStage(note: string | undefined): CupStage | null {
-  if (!note || !/^NBA Cup\b/i.test(note)) return null;
-  if (/group/i.test(note)) return "group";
-  if (/quarter/i.test(note)) return "quarter-final";
-  if (/semi/i.test(note)) return "semi-final";
-  if (/championship|final/i.test(note)) return "final";
-  return null;
-}
-
-/** What a Cup game says in the match list, over the night's other games. */
-const CUP_STAGE_LABEL: Record<CupStage, string> = {
-  group: "NBA Cup · Group play",
-  "quarter-final": "NBA Cup · Quarterfinal",
-  "semi-final": "NBA Cup · Semifinal",
-  final: "NBA Cup · Final",
-};
-
-const CUP_ROUNDS: ReadonlyArray<{ id: BracketRoundId; stage: CupStage; label: string; size: number }> = [
-  { id: "quarter-final", stage: "quarter-final", label: "Quarterfinals", size: 4 },
-  { id: "semi-final", stage: "semi-final", label: "Semifinals", size: 2 },
-  { id: "final", stage: "final", label: "Championship", size: 1 },
-];
-
-/**
- * The Cup's span: the group nights start in November and the final is played
- * by mid-December. The tab stays to the end of the year with its champion.
- */
-function cupWindow(season: number): { from: string; to: string; showUntil: string } {
-  return { from: `${season}-11-01`, to: `${season}-12-21`, showUntil: `${season}-12-31` };
-}
-
-function inCupWindow(today: Date, season: number): boolean {
-  const day = iso(today);
-  const { from, showUntil } = cupWindow(season);
-  return day >= from && day <= showUntil;
-}
-
-/**
- * Every Cup game of the season, a week a request: a request answers ~200 games
- * at most and November alone has more. All weeks or none — a group read with a
- * week missing would be cached with the wrong table.
- */
-async function fetchCup(season: number): Promise<EspnHeaderEvent[]> {
-  const { from, to } = cupWindow(season);
-  const weeks = await Promise.all(weekChunks(from, to).map((w) => fetchNbaHeader(w.from, w.to)));
-  return weeks.flat();
-}
-
-function cupFeedFrom(events: EspnHeaderEvent[]): NbaCupFeed {
-  const games: CupGame[] = [];
-  const teams = new Map<string, Team>();
-  for (const event of events) {
-    const stage = cupStage(headerNote(event));
-    if (!stage || !event.date) continue;
-    const home = event.competitors?.find((c) => c.homeAway === "home");
-    const away = event.competitors?.find((c) => c.homeAway === "away");
-    for (const c of [home, away]) {
-      const code = playoffTeamId(c);
-      if (code && !teams.has(code)) teams.set(code, headerTeam(c, code));
-    }
-    const status = event.fullStatus?.type;
-    if (status?.name === "STATUS_CANCELED") continue;
-    games.push({
-      id: event.id ?? `${stage}-${event.date}-${games.length}`,
-      stage,
-      startsAt: event.date,
-      homeTeamId: playoffTeamId(home),
-      awayTeamId: playoffTeamId(away),
-      homeScore: headerScore(home),
-      awayScore: headerScore(away),
-      played: status?.state === "post",
-    });
-  }
-  if (games.length === 0) throw new Error("espn scoreboard: no NBA Cup games");
-  games.sort((a, b) => a.startsAt.localeCompare(b.startsAt));
-  return { games, teams: [...teams.values()] };
-}
-
-/** The groups as sets of teams: whoever meets on a group night shares a group. */
-function cupGroupsOf(games: CupGame[]): string[][] {
-  const parent = new Map<string, string>();
-  const find = (id: string): string => {
-    const up = parent.get(id) ?? id;
-    if (up === id) return id;
-    const root = find(up);
-    parent.set(id, root);
-    return root;
-  };
-  for (const g of games) {
-    if (g.stage !== "group" || !g.homeTeamId || !g.awayTeamId) continue;
-    for (const id of [g.homeTeamId, g.awayTeamId]) if (!parent.has(id)) parent.set(id, id);
-    parent.set(find(g.homeTeamId), find(g.awayTeamId));
-  }
-  const groups = new Map<string, string[]>();
-  for (const id of parent.keys()) {
-    const root = find(id);
-    groups.set(root, [...(groups.get(root) ?? []), id]);
-  }
-  return [...groups.values()].map((ids) => ids.sort());
-}
-
-/** Share of games won, nothing played reading as none won. */
-function winShare(r: { won: number; lost: number }): number {
-  return r.won + r.lost === 0 ? 0 : r.won / (r.won + r.lost);
-}
-
-/**
- * A group's table, best first: by record (the share won, as teams level on
- * nights can be a game apart mid-group), then — for two level — the game
- * between them, then point difference, then points scored, as the NBA breaks
- * a tie in its groups.
- */
-function cupGroupRows(teamIds: string[], games: CupGame[]): NbaCupGroupRow[] {
-  const line = new Map(teamIds.map((id) => [id, { teamId: id, won: 0, lost: 0, pointDiff: 0, scored: 0 }]));
-  const beat = new Set<string>();
-  for (const g of games) {
-    if (g.stage !== "group" || !g.played || !g.homeTeamId || !g.awayTeamId) continue;
-    const home = line.get(g.homeTeamId);
-    const away = line.get(g.awayTeamId);
-    if (!home || !away || g.homeScore === null || g.awayScore === null) continue;
-    const homeWon = g.homeScore > g.awayScore;
-    (homeWon ? home : away).won++;
-    (homeWon ? away : home).lost++;
-    home.pointDiff += g.homeScore - g.awayScore;
-    away.pointDiff += g.awayScore - g.homeScore;
-    home.scored += g.homeScore;
-    away.scored += g.awayScore;
-    beat.add(homeWon ? `${g.homeTeamId}>${g.awayTeamId}` : `${g.awayTeamId}>${g.homeTeamId}`);
-  }
-  const rows = [...line.values()];
-  const level = (row: { won: number; lost: number }): number =>
-    rows.filter((r) => winShare(r) === winShare(row)).length;
-  rows.sort((a, b) => {
-    if (winShare(a) !== winShare(b)) return winShare(b) - winShare(a);
-    if (level(a) === 2) {
-      if (beat.has(`${a.teamId}>${b.teamId}`)) return -1;
-      if (beat.has(`${b.teamId}>${a.teamId}`)) return 1;
-    }
-    return b.pointDiff - a.pointDiff || b.scored - a.scored || a.teamId.localeCompare(b.teamId);
-  });
-  return rows.map(({ teamId, won, lost, pointDiff }) => ({ teamId, won, lost, pointDiff }));
-}
-
-/** A knockout tie's slot id, kept while its teams fill in. */
-function cupTieId(round: number, k: number): string {
-  const { id, size } = CUP_ROUNDS[round];
-  if (size === 1) return `nba-cup-${id}`;
-  const half = size / 2;
-  return `nba-cup-${id}-${k < half ? "east" : "west"}-${k % half}`;
-}
-
-function cupTie(id: string, game: CupGame | undefined): BracketMatch {
-  if (!game) return { id, homeTeamId: null, awayTeamId: null };
-  const decided = game.played && game.homeScore !== null && game.awayScore !== null;
-  const winner = decided
-    ? (game.homeScore! > game.awayScore! ? game.homeTeamId : game.awayTeamId)
-    : null;
-  return {
-    id,
-    homeTeamId: game.homeTeamId,
-    awayTeamId: game.awayTeamId,
-    homeScore: game.played ? game.homeScore : null,
-    awayScore: game.played ? game.awayScore : null,
-    winnerTeamId: winner,
-    date: game.startsAt,
-    bestOf: 1,
-  };
-}
-
-/**
- * The knockout, East half then West, each tie in the slot of the conference
- * its teams play in (`conferenceOf`), and the semifinals placed by the
- * quarterfinals their teams came out of. Undrawn ties stay TBD.
- */
-function cupKnockout(games: CupGame[], conferenceOf: (id: string) => NbaConference | undefined): BracketRound[] {
-  const rounds: BracketRound[] = [];
-  let previous: BracketMatch[] = [];
-  CUP_ROUNDS.forEach((round, r) => {
-    const own = games.filter((g) => g.stage === round.stage);
-    const slots: Array<CupGame | undefined> = Array.from({ length: round.size }, () => undefined);
-    const drawn = own.filter((g) => g.homeTeamId || g.awayTeamId);
-    for (const game of drawn) {
-      const teams = [game.homeTeamId, game.awayTeamId].filter((t): t is string => t !== null);
-      let k: number | undefined;
-      if (round.size === 1) k = 0;
-      else if (r > 0) {
-        k = slots.findIndex(
-          (slot, i) =>
-            !slot &&
-            [previous[2 * i], previous[2 * i + 1]].some((p) => teams.some((t) => t === p?.homeTeamId || t === p?.awayTeamId))
-        );
-        if (k < 0) k = undefined;
-      }
-      if (k === undefined) {
-        const conference = teams.map(conferenceOf).find(Boolean);
-        const start = conference === "west" ? round.size / 2 : 0;
-        const found = Array.from({ length: round.size / 2 }, (_, i) => start + i).find((i) => !slots[i]);
-        k = found;
-      }
-      if (k !== undefined) slots[k] = game;
-    }
-    const matches = slots.map((game, k) => cupTie(cupTieId(r, k), game));
-    rounds.push({ id: round.id, label: round.label, matches });
-    previous = matches;
-  });
-  return rounds;
-}
-
-/**
- * The Cup as the view shows it: the groups (each with its conference, taken
- * from the table, and who goes through as things stand) and the knockout.
- * Null when there are no groups to show.
- */
-function cupFrom(feed: NbaCupFeed, standings: NbaStanding[]): NbaCup | null {
-  const conferences = new Map(standings.map((s) => [s.teamId, s.conference]));
-  const conferenceOf = (id: string): NbaConference | undefined => conferences.get(id);
-  const groups: NbaCupGroup[] = [];
-  for (const teamIds of cupGroupsOf(feed.games)) {
-    const conference = teamIds.map(conferenceOf).find(Boolean);
-    if (!conference) continue;
-    groups.push({ id: `${conference}-${teamIds[0]}`, conference, rows: cupGroupRows(teamIds, feed.games) });
-  }
-  if (groups.length === 0) return null;
-
-  for (const conference of ["east", "west"] as const) {
-    const own = groups.filter((g) => g.conference === conference);
-    for (const g of own) if (g.rows[0]) g.rows[0].advancing = "winner";
-    const runnersUp = own
-      .map((g) => g.rows[1])
-      .filter((r): r is NbaCupGroupRow => r !== undefined)
-      .sort((a, b) => winShare(b) - winShare(a) || b.pointDiff - a.pointDiff);
-    if (runnersUp[0]) runnersUp[0].advancing = "wildcard";
-  }
-  // East first, then by their first team alphabetically: an order that holds from one night to the next.
-  groups.sort(
-    (a, b) =>
-      (a.conference === b.conference ? 0 : a.conference === "east" ? -1 : 1) ||
-      a.id.localeCompare(b.id)
-  );
-
-  // An undrawn tie is listed at midnight Eastern, its time still to come: its
-  // day is the one in New York, not the reader's evening before.
-  const knockoutDates = CUP_ROUNDS.flatMap((round) => {
-    const days = feed.games
-      .filter((g) => g.stage === round.stage)
-      .map((g) => isoDay(calendarDayInTimeZone(new Date(g.startsAt), "America/New_York")))
-      .sort();
-    return days.length > 0 ? [{ label: round.label, from: days[0], to: days[days.length - 1] }] : [];
-  });
-  const groupNights = new Set(
-    // By the US night, as the knockout dates are: a 7:30pm ET tip is the next UTC day.
-    feed.games
-      .filter((g) => g.stage === "group" && !g.played)
-      .map((g) => isoDay(calendarDayInTimeZone(new Date(g.startsAt), "America/New_York")))
-  );
-  return {
-    groups,
-    knockout: cupKnockout(feed.games, conferenceOf),
-    knockoutDates,
-    groupNightsLeft: groupNights.size,
-  };
-}
-
-/** Each listed game that is a Cup game, labelled so: the same sides within a day and a half. */
-function withCupLabels(games: Match[], cup: NbaCupFeed | null): Match[] {
-  if (!cup) return games;
-  return games.map((game) => {
-    if (game.stageLabel) return game;
-    const at = Date.parse(game.kickoff);
-    const hit = cup.games.find(
-      (c) =>
-        c.homeTeamId === game.homeTeamId &&
-        c.awayTeamId === game.awayTeamId &&
-        Math.abs(Date.parse(c.startsAt) - at) <= CHANNEL_MATCH_MS
-    );
-    return hit ? { ...game, stageLabel: CUP_STAGE_LABEL[hit.stage] } : game;
-  });
-}
-
-/**
- * The Cup's games, keyed by season, a quarter of an hour: eight weeks of the
- * scores bar is eight requests, and the groups change on a Cup night only.
- */
-const getNbaCupFeed = cachedFeed(
-  "ESPN NBA Cup",
-  async (season: number): Promise<NbaCupFeed | null> => cupFeedFrom(await fetchCup(season)),
-  (): NbaCupFeed | null => null,
-  ["nba-cup"],
-  { revalidate: 900, tags: ["sports:nba"] }
-);
-
-/**
- * The NBA Cup of the season shown, from November to the end of December;
- * null the rest of the year or without ESPN. The table names each group's
- * conference, so it takes the standings `getNbaData` read.
- */
-export async function getNbaCup(standings: NbaStanding[], today: Date = new Date()): Promise<NbaCup | null> {
-  const season = currentSeason(today);
-  if (!inCupWindow(today, season)) return null;
-  const feed = await getNbaCupFeed(season);
-  return feed ? cupFrom(feed, standings) : null;
-}
-
 /**
  * Live NBA games, falling back to the mock fixture when there is no last good
  * answer to serve.
@@ -1414,7 +698,6 @@ export const __testing = {
   fetchBdl,
   noteBudget,
   budget,
-  currentSeason,
   seasonLabel,
   recentAndNext,
   statusFrom,
@@ -1422,15 +705,10 @@ export const __testing = {
   gameWindow,
   standingsFrom,
   teamFrom,
-  logoFor,
   playoffYear,
-  playoffsFrom,
   tipOffFrom,
   championFrom,
   preseasonFrom,
   channelsFrom,
   withChannels,
-  cupFeedFrom,
-  cupFrom,
-  withCupLabels,
 };

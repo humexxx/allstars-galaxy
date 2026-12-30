@@ -5,14 +5,23 @@ vi.mock("@/lib/services/plans-assistant-service", () => {
   class PlanChangeError extends Error {}
   return {
     PlanChangeError,
-    listAssistantPlans: vi.fn(async () => [{ id: PLAN, name: "Main" }]),
+    listAssistantPlans: vi.fn(),
     getAssistantPlan: vi.fn(async () => null),
     compareAssistantStrategies: vi.fn(),
     previewPlanChanges: vi.fn(async () => ({ lines: [{ title: "Card" }], effects: [] })),
   };
 });
 
-import { getAssistantPlan, PlanChangeError, previewPlanChanges } from "@/lib/services/plans-assistant-service";
+vi.mock("@/lib/services/finance-plan-service", () => ({
+  listUserPlans: vi.fn(async () => [{ id: PLAN, name: "Main" }]),
+}));
+
+import {
+  getAssistantPlan,
+  listAssistantPlans,
+  PlanChangeError,
+  previewPlanChanges,
+} from "@/lib/services/plans-assistant-service";
 import type { PlansAssistantEvent } from "@/types/plans-assistant";
 
 import { PLANS_ASSISTANT_TOOLS, runPlansTool } from "./converse";
@@ -46,10 +55,17 @@ describe("plans assistant tools", () => {
     expect(result).toMatchObject({ is_error: true, content: "No plan of the user's has that id" });
   });
 
-  it("opens a plan's page", async () => {
+  it("opens a plan's page without projecting any plan", async () => {
     const { result, events } = await run("open_plan", { planId: PLAN });
     expect(events).toContainEqual({ type: "navigate", href: `/portal/finance/plans/${PLAN}` });
     expect(result.content).toBe('The user now has "Main" open.');
+    expect(listAssistantPlans).not.toHaveBeenCalled();
+  });
+
+  it("refuses to open a plan the user does not have", async () => {
+    const { result, events } = await run("open_plan", { planId: "33333333-3333-4333-8333-333333333333" });
+    expect(result).toMatchObject({ is_error: true, content: "No plan of the user's has that id" });
+    expect(events).toEqual([]);
   });
 
   it("streams a proposal card and saves nothing", async () => {

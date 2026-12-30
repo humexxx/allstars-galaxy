@@ -5,11 +5,8 @@ import { refresh, revalidatePath } from "next/cache";
 import { safe, type ActionResult } from "@/lib/actions/safe";
 import { logImpersonatedMutation } from "@/lib/services/impersonation";
 import { requireModuleContext } from "@/lib/services/module-access-service";
-import {
-  deleteLineOverride,
-  setPlanColor,
-  upsertLineOverride,
-} from "@/lib/services/finance-plan-service";
+import { deleteLineOverride, upsertLineOverride } from "@/lib/services/finance-plan-lines-service";
+import { setPlanColor } from "@/lib/services/finance-plan-service";
 import {
   addDebtOperation,
   addExpenseOperation,

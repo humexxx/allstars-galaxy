@@ -8,15 +8,9 @@ import {
   getInvestorTransactions,
 } from "@/lib/services/portfolio-service";
 import { getPortfolioPerformanceData } from "@/lib/services/chart-service";
-import { getManagedOverview } from "@/lib/services/margin-service";
-import { getAllocationsByTransaction } from "@/lib/services/allocation-service";
+import { getManagedOverview, type PricedAllocation } from "@/lib/services/margin-service";
 import { listAllInvestmentMethods } from "@/lib/services/investment-method-service";
-import {
-  getHeldAssets,
-  getLatestQuotes,
-  listPriceAssets,
-  priceCronSchedule,
-} from "@/lib/services/price-service";
+import { listPriceAssets, priceCronSchedule } from "@/lib/services/price-service";
 import { getAllUsers } from "@/lib/services/user-service";
 import { requireModulePage } from "@/lib/services/module-access-service";
 import type { ChartDataPoint } from "@/types/chart";
@@ -56,24 +50,11 @@ export default async function PortfolioPage() {
   // Only meaningful for someone who runs methods; everyone else gets [] and
   // never sees the tab.
   const investorsPromise = getMethodInvestors(userId);
-  // Everything the Managed tab needs in one call. It used to be three
-  // independent loaders that each re-queried the same methods, allocations and
-  // quotes — eleven round trips against a pooler where a connection costs
-  // ~850ms and a query ~86ms, which is what made this page take seconds.
+  // Everything the Managed tab needs in one call, and one round trip. The
+  // tables' allocations and the prices' freshness come from the same rows.
   const managedOverviewPromise = getManagedOverview(userId);
   const investorTxPromise = getInvestorTransactions(userId);
   const priceAssetsPromise = listPriceAssets();
-  // The quotes need only the assets, so they leave as soon as those are back
-  // instead of behind the two stages below. Awaited last; the empty catch
-  // keeps an earlier throw from leaving this one unhandled.
-  const latestQuotesPromise = priceAssetsPromise.then((assets) =>
-    getLatestQuotes(assets.map((a) => a.id))
-  );
-  latestQuotesPromise.catch(() => {});
-  // The assets behind the owner's margin; how old their prices are comes from
-  // the quotes above. Empty for anyone who runs no method: an investor's
-  // value is a fixed return.
-  const heldAssetsPromise = getHeldAssets(userId);
   // The viewer's own figures need only the portfolio's id, so they leave as
   // soon as it is back, not after everything the Managed tab reads.
   const portfolioPromise = getUserPortfolio(userId);
@@ -94,7 +75,6 @@ export default async function PortfolioPage() {
     managedOverview,
     priceAssets,
     investorTransactions,
-    heldAssets,
   ] = await Promise.all([
     portfolioPromise,
     // ALL methods, enabled or not: the Methods tab renders
@@ -107,7 +87,6 @@ export default async function PortfolioPage() {
     managedOverviewPromise,
     priceAssetsPromise,
     investorTxPromise,
-    heldAssetsPromise,
   ]);
 
   let stats = null;
@@ -139,29 +118,8 @@ export default async function PortfolioPage() {
   // runs — their own rows elsewhere carry none.
   const ownedMethodIds = new Set(methodInvestors.map((m) => m.methodId));
 
-  // Both tables render the same shape, so the allocation lookup is one query
-  // covering every transaction on the page — the owner's and their investors'.
-  const allTxIds = [
-    ...transactions
-      .filter((t) => ownedMethodIds.has(t.investmentMethod.id))
-      .map((t) => t.id),
-    ...investorTransactions.map((t) => t.id),
-  ];
-  const [allocationsByTx, latestQuotes] = await Promise.all([
-    getAllocationsByTransaction(allTxIds),
-    latestQuotesPromise,
-  ]);
-  const priceBySymbol = new Map(
-    priceAssets.map((a) => [a.symbol, latestQuotes.get(a.id)?.price ?? null])
-  );
-  const withPrices = (txId: string) =>
-    (allocationsByTx.get(txId) ?? []).map((a) => ({
-      symbol: a.symbol,
-      quantity: a.quantity,
-      invested: a.invested,
-      priceAtPurchase: a.priceAtPurchase,
-      price: priceBySymbol.get(a.symbol) ?? null,
-    }));
+  const allocationsOf = (txId: string): PricedAllocation[] =>
+    managedOverview.allocationsByTransaction.get(txId) ?? [];
 
   // A buy's stored value is net of what was withdrawn from it; the table adds
   // that back so a withdrawal does not read as the investment losing money.
@@ -215,7 +173,7 @@ export default async function PortfolioPage() {
       initialValue: t.initialValue,
       currentValue: t.currentValue,
       withdrawn: withdrawnFrom.get(t.id),
-      allocations: ownedMethodIds.has(t.investmentMethod.id) ? withPrices(t.id) : [],
+      allocations: ownedMethodIds.has(t.investmentMethod.id) ? allocationsOf(t.id) : [],
     })),
     investorTransactions: investorTransactions.map((t) => ({
       id: t.id,
@@ -229,7 +187,7 @@ export default async function PortfolioPage() {
       initialValue: t.initialValue,
       currentValue: t.currentValue,
       withdrawn: withdrawnFrom.get(t.id),
-      allocations: withPrices(t.id),
+      allocations: allocationsOf(t.id),
     })),
     priceAssets: priceAssets.map((a) => ({
       id: a.id,
@@ -238,10 +196,10 @@ export default async function PortfolioPage() {
       source: a.source,
     })),
     priceFreshness: {
-      quotes: heldAssets.map((a) => ({
-        symbol: a.symbol,
-        source: a.source,
-        fetchedAt: latestQuotes.get(a.id)?.fetchedAt.toISOString() ?? null,
+      quotes: managedOverview.heldQuotes.map((q) => ({
+        symbol: q.symbol,
+        source: q.source,
+        fetchedAt: q.fetchedAt?.toISOString() ?? null,
       })),
       schedule: priceCronSchedule(),
     },

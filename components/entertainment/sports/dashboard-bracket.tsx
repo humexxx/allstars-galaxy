@@ -1,4 +1,4 @@
-import { STAGGER_MS } from "@/components/finance/dashboard-motion";
+import { STAGGER_MS } from "@/components/ui/motion-clock";
 import { DrawOnView } from "@/components/landing/draw-on-view";
 import { Eyebrow } from "@/components/ui/typography";
 import type { DashboardBracket as DashboardBracketData } from "@/types/sports";

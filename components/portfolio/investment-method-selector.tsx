@@ -26,6 +26,7 @@ type InvestmentMethodSelectorProps = {
   onClose: () => void;
   onSelect: (method: InvestmentMethod) => void;
   methods: InvestmentMethod[];
+  onCloseAutoFocus?: (event: Event) => void;
 };
 
 export function InvestmentMethodSelector({
@@ -33,6 +34,7 @@ export function InvestmentMethodSelector({
   onClose,
   onSelect,
   methods,
+  onCloseAutoFocus,
 }: InvestmentMethodSelectorProps) {
   const [searchQuery, setSearchQuery] = useState("");
 
@@ -42,7 +44,7 @@ export function InvestmentMethodSelector({
 
   return (
     <Dialog open={open} onOpenChange={onClose}>
-      <DialogContent className="sm:max-w-lg">
+      <DialogContent className="sm:max-w-lg" onCloseAutoFocus={onCloseAutoFocus}>
         <DialogHeader>
           <DialogTitle>Select investment method</DialogTitle>
           <DialogDescription>

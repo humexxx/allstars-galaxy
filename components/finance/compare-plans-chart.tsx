@@ -6,7 +6,6 @@ import { Area, CartesianGrid, ComposedChart, XAxis, YAxis } from "recharts";
 import { buildCompareRows, calendarTicks, wholeSeries, type PlanTimeline } from "@/lib/finance/chart-series";
 
 import { ChartContainer, ChartLegend, ChartLegendContent, ChartTooltip } from "@/components/ui/chart";
-import { useDrawOnView } from "@/components/ui/use-draw-on-view";
 import { cn } from "@/lib/utils";
 import { niceTicks, yAxisWidth } from "@/lib/utils/chart-axis";
 import { formatCurrency, formatWholeCurrency } from "@/lib/utils/format";
@@ -15,7 +14,7 @@ import type { FinancePlan } from "@/types/finance";
 
 import { usePrefersReducedMotion } from "@/hooks/use-prefers-reduced-motion";
 
-import { STAGGER_MS, SWEEP_MS } from "./dashboard-motion";
+import { STAGGER_MS, SWEEP_MS } from "@/components/ui/motion-clock";
 import {
   ChartPlaceholder,
   DEBT,
@@ -30,6 +29,7 @@ import {
   fadeStart,
   formatMoneyTick,
   sweepFrom,
+  useMeasuredChart,
 } from "./projection-chart-parts";
 
 /**
@@ -190,18 +190,7 @@ export function ComparePlansChart({
   const fillId = `${useId().replace(/:/g, "")}-wash`;
   // Width drives how many month ticks fit (~72px per "May 27" label); the
   // same element tells when the chart is on screen.
-  const { ref: containerRef, waiting } = useDrawOnView<HTMLDivElement>();
-  const [containerWidth, setContainerWidth] = useState<number | null>(null);
-  useEffect(() => {
-    const el = containerRef.current;
-    if (!el) return;
-    const observer = new ResizeObserver((entries) => {
-      const w = entries[0]?.contentRect.width;
-      if (w) setContainerWidth(w);
-    });
-    observer.observe(el);
-    return () => observer.disconnect();
-  }, [containerRef]);
+  const { ref: containerRef, waiting, width: containerWidth } = useMeasuredChart();
 
   // Drawn once the width is known and it is on screen: the measurement
   // re-renders the chart, and a re-render mid-way through the draw-in ended

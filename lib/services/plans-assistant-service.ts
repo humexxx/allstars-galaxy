@@ -5,6 +5,7 @@ import { randomUUID } from "node:crypto";
 import { describeDebtFree, formatDebtFree } from "@/lib/finance/chart-series";
 import { compareDebtStrategies } from "@/lib/finance/projection";
 import { nextPlanColor } from "@/lib/finance/plan-colors";
+import { planUpdatePayload } from "@/lib/finance/plan-update-payload";
 import { formatCurrency, roundCents } from "@/lib/utils/format";
 import {
   createFinancePlanSchema,
@@ -50,7 +51,12 @@ import {
   updatePlanOperation,
   type PlanOperationContext,
 } from "./finance-plan-operations";
-import { loadCalibratedView, restateOpeningBalances } from "./finance-snapshot-service";
+import {
+  loadCalibratedView,
+  loadPlanViewInputs,
+  restateOpeningBalances,
+  type PlanViewInputs,
+} from "./finance-snapshot-service";
 import { listInvestmentMethods } from "./investment-method-service";
 
 /**
@@ -68,9 +74,16 @@ export class PlanChangeError extends Error {}
 /** What a plan comes to: today's position and where the projection takes it. */
 async function outlookOf(
   plan: FinancePlanWithLines,
-  c: PlanOperationContext
+  c: PlanOperationContext,
+  prefetched?: PlanViewInputs
 ): Promise<PlanOutlook> {
-  const { projection, today } = await loadCalibratedView(plan, c.userId, c.today, { timeZone: c.timeZone });
+  const { projection, today } = await loadCalibratedView(
+    plan,
+    c.userId,
+    c.today,
+    { timeZone: c.timeZone },
+    prefetched
+  );
   const anchor = plan.confirmationDayOfMonth > 0 ? plan.confirmationDayOfMonth : 1;
   const status = describeDebtFree(projection, anchor, c.today);
   const fromToday = today && today.status !== "before-start" ? today.periodIndex : -1;
@@ -95,6 +108,8 @@ async function outlookOf(
 /** Every plan of the user's: what it is and what it comes to. */
 export async function listAssistantPlans(c: PlanOperationContext): Promise<unknown[]> {
   const plans = await listUserPlansWithLines(c.userId);
+  if (plans.length === 0) return [];
+  const inputsOf = await loadPlanViewInputs(plans, c.userId);
   return Promise.all(
     plans.map(async (p) => ({
       id: p.id,
@@ -102,7 +117,7 @@ export async function listAssistantPlans(c: PlanOperationContext): Promise<unkno
       isMain: p.isMain,
       basedOnPlanId: p.basedOnPlanId,
       lines: { incomes: p.incomes.length, expenses: p.expenses.length, debts: p.debts.length },
-      outlook: await outlookOf(p, c),
+      outlook: await outlookOf(p, c, inputsOf(p)),
     }))
   );
 }
@@ -239,26 +254,6 @@ function formSettings(s: Record<string, unknown>): Record<string, unknown> {
   };
 }
 
-/** A stored plan's settings as the update form sends them (balances left out: not edits). */
-function planForm(p: FinancePlan): Record<string, unknown> {
-  return {
-    id: p.id,
-    name: p.name,
-    description: p.description,
-    startMonth: p.startMonth,
-    monthsAhead: p.monthsAhead,
-    monthlySavingsRate: p.monthlySavingsRate,
-    includePortfolio: p.includePortfolio,
-    surplusToDebtsPercent: p.surplusToDebtsPercent,
-    debtStrategy: p.debtStrategy,
-    autoInvestPercent: p.autoInvestPercent,
-    autoInvestMethodId: p.autoInvestMethodId,
-    autoInvestCustomRate: p.autoInvestCustomRate,
-    confirmationDayOfMonth: p.confirmationDayOfMonth,
-    color: p.color,
-  };
-}
-
 function checked<T>(
   schema: { safeParse: (v: unknown) => { success: true; data: T } | { success: false; error: { issues: { path: PropertyKey[]; message: string }[] } } },
   value: unknown,
@@ -312,11 +307,19 @@ function diff(before: Record<string, unknown>, patch: Record<string, unknown>): 
  * way a save would restate them. Throws `PlanChangeError` on the first change
  * that would be refused.
  */
-async function playProposal(c: PlanOperationContext, input: unknown): Promise<{ w: Working; set: { summary: string; changes: PlanChangeData[] } }> {
+async function playProposal(
+  c: PlanOperationContext,
+  input: unknown
+): Promise<{
+  w: Working;
+  set: { summary: string; changes: PlanChangeData[] };
+  /** The user's plans as stored, by id: the proposal was played on copies. */
+  stored: Map<string, FinancePlanWithLines>;
+}> {
   const set = checked(planChangeSetSchema, input, "The proposal is not valid");
-  const stored = await listUserPlansWithLines(c.userId);
+  const stored = new Map((await listUserPlansWithLines(c.userId)).map((p) => [p.id, p]));
   const w: Working = {
-    plans: new Map(stored.map((p) => [p.id, structuredClone(p)])),
+    plans: new Map([...stored].map(([id, p]) => [id, structuredClone(p)])),
     refs: new Map(),
     created: new Set(),
     copied: new Set(),
@@ -329,7 +332,7 @@ async function playProposal(c: PlanOperationContext, input: unknown): Promise<{ 
     const where = `changes.${i} (${change.op})`;
     await playChange(c, w, change, where);
   }
-  return { w, set };
+  return { w, set, stored };
 }
 
 async function playChange(c: PlanOperationContext, w: Working, change: PlanChangeData, where: string): Promise<void> {
@@ -413,7 +416,7 @@ async function playChange(c: PlanOperationContext, w: Working, change: PlanChang
       const id = targetId(w, change);
       const plan = w.plans.get(id)!;
       const patch = formSettings(change.settings);
-      const data = checked(updateFinancePlanSchema, { ...planForm(plan), ...patch }, where);
+      const data = checked(updateFinancePlanSchema, { ...planUpdatePayload(plan), ...patch }, where);
       const edits = {
         ...(data.initialSavings !== undefined ? { savings: data.initialSavings } : {}),
         ...(data.initialInvestments !== undefined ? { investments: data.initialInvestments } : {}),
@@ -612,23 +615,32 @@ async function restate(
 }
 
 /** Every touched plan's outlook before and after. */
-async function effectsOf(c: PlanOperationContext, w: Working): Promise<PlanEffect[]> {
-  const stored = new Map((await listUserPlansWithLines(c.userId)).map((p) => [p.id, p]));
+async function effectsOf(
+  c: PlanOperationContext,
+  w: Working,
+  stored: ReadonlyMap<string, FinancePlanWithLines>
+): Promise<PlanEffect[]> {
+  const touched = [...w.touched]
+    .filter((id) => !w.deleted.has(id))
+    .map((id) => ({ id, before: stored.get(id), after: w.plans.get(id)! }));
+  if (touched.length === 0) return [];
+  // Both sides of every plan: a change can turn the portfolio on or pick
+  // another auto-invest method.
+  const inputsOf = await loadPlanViewInputs(
+    touched.flatMap(({ before, after }) => (before ? [before, after] : [after])),
+    c.userId
+  );
   return Promise.all(
-    [...w.touched]
-      .filter((id) => !w.deleted.has(id))
-      .map(async (id) => {
-        const after = w.plans.get(id)!;
-        const before = stored.get(id);
-        const isNew = w.created.has(id) || w.copied.has(id);
-        return {
-          planId: isNew ? null : id,
-          planName: after.name,
-          isNew,
-          before: before ? await outlookOf(before, c) : null,
-          after: await outlookOf(after, c),
-        };
-      })
+    touched.map(async ({ id, before, after }) => {
+      const isNew = w.created.has(id) || w.copied.has(id);
+      return {
+        planId: isNew ? null : id,
+        planName: after.name,
+        isNew,
+        before: before ? await outlookOf(before, c, inputsOf(before)) : null,
+        after: await outlookOf(after, c, inputsOf(after)),
+      };
+    })
   );
 }
 
@@ -637,8 +649,8 @@ export async function previewPlanChanges(
   c: PlanOperationContext,
   input: PlanChangeSetInput
 ): Promise<{ lines: PlanChangeLine[]; effects: PlanEffect[] }> {
-  const { w } = await playProposal(c, input);
-  return { lines: w.lines, effects: await effectsOf(c, w) };
+  const { w, stored } = await playProposal(c, input);
+  return { lines: w.lines, effects: await effectsOf(c, w, stored) };
 }
 
 // ---------- apply ----------
@@ -653,8 +665,7 @@ export async function applyPlanChanges(
   c: PlanOperationContext,
   input: PlanChangeSetInput
 ): Promise<AppliedPlanChanges> {
-  const { w, set } = await playProposal(c, input);
-  const stored = new Map((await listUserPlansWithLines(c.userId)).map((p) => [p.id, p]));
+  const { w, set, stored } = await playProposal(c, input);
   const created = new Map<string, string>();
   const real = (change: { planId?: string; planRef?: string }): string =>
     change.planRef !== undefined ? created.get(change.planRef)! : change.planId!;
@@ -737,7 +748,7 @@ async function applyChange(
     }
     case "update_plan": {
       const id = real(change);
-      const plan = await updatePlanOperation(c, { ...planForm(current(id)), ...formSettings(change.settings) });
+      const plan = await updatePlanOperation(c, { ...planUpdatePayload(current(id)), ...formSettings(change.settings) });
       stored.set(id, { ...current(id), ...plan });
       return;
     }

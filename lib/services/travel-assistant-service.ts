@@ -17,9 +17,21 @@ import {
   tripShares,
   tripVisits,
 } from "@/db/schema";
+import {
+  CATEGORY_LABEL,
+  count,
+  itemDetail,
+  itemDiff,
+  itemSpan,
+  memberDetail,
+  paymentDetail,
+  tripDetail,
+  tripDiff,
+  tripSpan,
+} from "@/lib/travel/assistant/change-lines";
 import { readUndo, signUndo } from "@/lib/travel/assistant/undo-token";
 import { dayGroupLabel, moneyRange } from "@/lib/travel/format";
-import { allowsPriceUnit, deriveTitle, itemFields, spansDays } from "@/lib/travel/item-fields";
+import { allowsPriceUnit, deriveTitle, itemFields } from "@/lib/travel/item-fields";
 import { nextTripColor } from "@/lib/travel/trip-colors";
 import { formatDayRange } from "@/lib/utils/date";
 import {
@@ -36,10 +48,9 @@ import type { TravelChangeSetData } from "@/schemas/travel-assistant";
 import type {
   AppliedTravelChanges,
   TravelChangeLine,
-  TravelDaySpan,
   TripPreview,
 } from "@/types/travel-assistant";
-import type { TripItemCategory, VisitPlace } from "@/types/travel";
+import type { VisitPlace } from "@/types/travel";
 
 import {
   getTripWithRelations,
@@ -151,19 +162,6 @@ type MemberFields = Pick<MemberRow, "name" | "email" | "sharePercent">;
 type PaymentFields = Pick<ContributionRow, "amount" | "note" | "paidOn">;
 
 type RunResult = { lines: TravelChangeLine[]; undo: UndoOp[] };
-
-const CATEGORY_LABEL: Record<TripItemCategory, string> = {
-  lodging: "Hotel",
-  flight: "Flight",
-  cruise: "Cruise",
-  transport: "Transport",
-  food: "Food",
-  activity: "Activity",
-  shopping: "Shopping",
-  other: "Other",
-};
-
-const UNIT_SUFFIX = { total: "", per_night: " / night", per_person: " / person" } as const;
 
 // ---------- reads for the model ----------
 
@@ -1302,10 +1300,6 @@ async function paymentTitle(tx: Tx, p: ContributionRow, currency: string): Promi
   return `${member?.name ?? "Someone"} paid ${moneyRange(amount, amount, p.currency || currency)}`;
 }
 
-function paymentDetail(p: ContributionRow): string {
-  return [p.paidOn ? formatDayRange(p.paidOn) : null, p.note].filter(Boolean).join(" · ");
-}
-
 /** The columns that differ between two versions of one row, timestamps aside. */
 function changedFields<T extends object>(before: T, after: T): string[] {
   const skip = new Set(["updatedAt", "createdAt"]);
@@ -1337,23 +1331,6 @@ async function checkShares(
 
 function shareValue(share: number | null | undefined): string | null {
   return share === null || share === undefined ? null : String(share);
-}
-
-function memberDetail(m: MemberRow): string {
-  return [m.email, m.sharePercent !== null ? `${Number(m.sharePercent)}% of the cost` : null]
-    .filter(Boolean)
-    .join(" · ");
-}
-
-function tripSpan(t: Pick<TripRow, "startDate" | "endDate">): TravelDaySpan {
-  return { from: t.startDate, to: t.endDate ?? t.startDate };
-}
-
-/** What the item occupies on a calendar: a return flight is its day out. */
-function itemSpan(i: Pick<ItemRow, "scheduledOn" | "endsOn" | "category">): TravelDaySpan | null {
-  if (!i.scheduledOn) return null;
-  const to = i.endsOn && spansDays(i.category) ? i.endsOn : i.scheduledOn;
-  return { from: i.scheduledOn, to };
 }
 
 async function ownedTrip(tx: Tx, userId: string, tripId: string, where: string): Promise<TripRow> {
@@ -1474,64 +1451,4 @@ function itemInput(i: ItemRow): Record<string, unknown> {
     endsOn: i.endsOn,
     notes: i.notes,
   };
-}
-
-function count(n: number, noun: string): string {
-  return `${n} ${noun}${n === 1 ? "" : "s"}`;
-}
-
-function tripDetail(t: Pick<TripRow, "startDate" | "endDate" | "destination">): string {
-  const dates = formatDayRange(t.startDate, t.endDate);
-  return t.destination ? `${dates} · ${t.destination}` : dates;
-}
-
-function itemPrice(
-  i: Pick<ItemRow, "price" | "priceMax" | "priceUnit"> & { currency?: string | null },
-  tripCurrency: string
-): string | null {
-  const currency = i.currency || tripCurrency;
-  if (i.price === null) return null;
-  const low = Number(i.price);
-  const high = i.priceMax === null ? low : Number(i.priceMax);
-  return `${moneyRange(low, high, currency)}${UNIT_SUFFIX[i.priceUnit]}`;
-}
-
-function itemDates(i: Pick<ItemRow, "scheduledOn" | "endsOn">): string {
-  return i.scheduledOn ? formatDayRange(i.scheduledOn, i.endsOn) : "No date";
-}
-
-function itemDetail(i: ItemRow, currency: string): string {
-  return [itemDates(i), itemPrice(i, currency)].filter(Boolean).join(" · ");
-}
-
-function tripDiff(before: TripRow, after: TripRow): string {
-  const parts: string[] = [];
-  if (before.title !== after.title) parts.push(`Renamed from "${before.title}"`);
-  if (before.startDate !== after.startDate || before.endDate !== after.endDate) {
-    parts.push(`${formatDayRange(before.startDate, before.endDate)} → ${formatDayRange(after.startDate, after.endDate)}`);
-  }
-  if (before.destination !== after.destination) parts.push(`Destination ${after.destination ?? "cleared"}`);
-  if (before.currency !== after.currency) parts.push(`Currency ${before.currency} → ${after.currency}`);
-  if (before.description !== after.description) parts.push("Description");
-  if (before.coverPhotoUrl !== after.coverPhotoUrl) parts.push(after.coverPhotoUrl ? "New cover photo" : "Cover photo removed");
-  return parts.join(" · ") || "No visible change";
-}
-
-function itemDiff(before: ItemRow, after: ItemRow, currency: string): string {
-  const parts: string[] = [];
-  if (before.title !== after.title) parts.push(`Was "${before.title}"`);
-  if (before.category !== after.category) parts.push(`${CATEGORY_LABEL[before.category]} → ${CATEGORY_LABEL[after.category]}`);
-  if (before.scheduledOn !== after.scheduledOn || before.endsOn !== after.endsOn) {
-    parts.push(`${itemDates(before)} → ${itemDates(after)}`);
-  }
-  const was = itemPrice(before, currency);
-  const now = itemPrice(after, currency);
-  if (was !== now) parts.push(`${was ?? "No price"} → ${now ?? "no price"}`);
-  if (before.fromCode !== after.fromCode || before.toCode !== after.toCode || before.roundTrip !== after.roundTrip) {
-    parts.push("Route");
-  }
-  if (before.tentative !== after.tentative) parts.push(after.tentative ? "Now a maybe" : "Decided");
-  if (before.notes !== after.notes) parts.push("Notes");
-  if (before.link !== after.link) parts.push("Link");
-  return parts.join(" · ") || "Travellers";
 }

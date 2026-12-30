@@ -1,12 +1,19 @@
 // @vitest-environment jsdom
 import { useState } from "react";
-import { fireEvent, render, screen } from "@testing-library/react";
-import { describe, expect, it, vi } from "vitest";
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { beforeAll, describe, expect, it, vi } from "vitest";
 
 import { DateTimeField, toLocalDateTime } from "./date-time-field";
 
-function open(name: RegExp | string): void {
+// Compiled once here: the first import can outlast a findBy on a busy machine.
+beforeAll(async () => {
+  await import("@/components/ui/calendar");
+}, 30_000);
+
+/** Opens the popover and waits for the calendar, which is fetched on demand. */
+async function open(name: RegExp | string): Promise<void> {
   fireEvent.click(screen.getByRole("button", { name }));
+  await screen.findByRole("grid");
 }
 
 describe("toLocalDateTime", () => {
@@ -39,50 +46,50 @@ describe("DateTimeField", () => {
     expect(screen.getByRole("button", { name: "Still open" })).toBeInTheDocument();
   });
 
-  it("stays open on the first day picked, so its time can be set", () => {
+  it("stays open on the first day picked, so its time can be set", async () => {
     function Held(): React.ReactElement {
       const [value, setValue] = useState("");
       return <DateTimeField value={value} onChange={setValue} clearable min="2026-11-01" />;
     }
     render(<Held />);
-    open("Pick a day and time");
+    await open("Pick a day and time");
 
     fireEvent.click(screen.getByRole("button", { name: /November 12th, 2026/ }));
     expect(screen.getByRole("textbox", { name: "Hour" })).toBeEnabled();
   });
 
-  it("keeps the time when another day is picked", () => {
+  it("keeps the time when another day is picked", async () => {
     const onChange = vi.fn();
     render(<DateTimeField value="2026-11-10T14:31" onChange={onChange} />);
-    open(/10 Nov 2026/);
+    await open(/10 Nov 2026/);
 
     fireEvent.click(screen.getByRole("button", { name: /November 12th, 2026/ }));
     expect(onChange).toHaveBeenCalledWith("2026-11-12T14:31");
   });
 
-  it("gives a day picked first the time it is now", () => {
+  it("gives a day picked first the time it is now", async () => {
     vi.useFakeTimers({ now: new Date(2026, 10, 10, 8, 5), toFake: ["Date"] });
     const onChange = vi.fn();
     render(<DateTimeField value="" onChange={onChange} min="2026-11-01T00:00" />);
-    open("Pick a day and time");
+    await open("Pick a day and time");
 
     fireEvent.click(screen.getByRole("button", { name: /November 12th, 2026/ }));
     expect(onChange).toHaveBeenCalledWith("2026-11-12T08:05");
     vi.useRealTimers();
   });
 
-  it("has no time to set until a day is picked", () => {
+  it("has no time to set until a day is picked", async () => {
     render(<DateTimeField value="" onChange={vi.fn()} />);
-    open("Pick a day and time");
+    await open("Pick a day and time");
 
     expect(screen.getByRole("textbox", { name: "Hour" })).toBeDisabled();
     expect(screen.getByRole("textbox", { name: "Minute" })).toBeDisabled();
   });
 
-  it("reads a typed hour on the half of the day already chosen", () => {
+  it("reads a typed hour on the half of the day already chosen", async () => {
     const onChange = vi.fn();
     render(<DateTimeField value="2026-11-10T14:31" onChange={onChange} />);
-    open(/10 Nov 2026/);
+    await open(/10 Nov 2026/);
 
     fireEvent.change(screen.getByRole("textbox", { name: "Hour" }), { target: { value: "9" } });
     expect(onChange).toHaveBeenLastCalledWith("2026-11-10T21:31");
@@ -91,39 +98,60 @@ describe("DateTimeField", () => {
     expect(onChange).toHaveBeenLastCalledWith("2026-11-10T12:31");
   });
 
-  it("ignores what is not a time yet", () => {
+  it("ignores what is not a time yet", async () => {
     const onChange = vi.fn();
     render(<DateTimeField value="2026-11-10T14:31" onChange={onChange} />);
-    open(/10 Nov 2026/);
+    await open(/10 Nov 2026/);
 
     fireEvent.change(screen.getByRole("textbox", { name: "Hour" }), { target: { value: "0" } });
     fireEvent.change(screen.getByRole("textbox", { name: "Minute" }), { target: { value: "75" } });
     expect(onChange).not.toHaveBeenCalled();
   });
 
-  it("steps the minute with the arrow keys, wrapping inside the hour", () => {
+  it("steps the minute with the arrow keys, wrapping inside the hour", async () => {
     const onChange = vi.fn();
     render(<DateTimeField value="2026-11-10T14:59" onChange={onChange} />);
-    open(/10 Nov 2026/);
+    await open(/10 Nov 2026/);
 
     fireEvent.keyDown(screen.getByRole("textbox", { name: "Minute" }), { key: "ArrowUp" });
     expect(onChange).toHaveBeenLastCalledWith("2026-11-10T14:00");
   });
 
-  it("switches between morning and afternoon", () => {
+  it("switches between morning and afternoon", async () => {
     const onChange = vi.fn();
     render(<DateTimeField value="2026-11-10T14:31" onChange={onChange} />);
-    open(/10 Nov 2026/);
+    await open(/10 Nov 2026/);
 
     fireEvent.click(screen.getByRole("radio", { name: "AM" }));
     expect(onChange).toHaveBeenLastCalledWith("2026-11-10T02:31");
   });
 
-  it("refuses a day before the earliest one", () => {
+  it("refuses a day before the earliest one", async () => {
     render(<DateTimeField value="" onChange={vi.fn()} min="2026-11-10T14:31" />);
-    open("Pick a day and time");
+    await open("Pick a day and time");
 
     expect(screen.getByRole("button", { name: /November 9th, 2026/ })).toBeDisabled();
     expect(screen.getByRole("button", { name: /November 10th, 2026/ })).not.toBeDisabled();
+  });
+
+  it("lands on the chosen day, not on the hour, on the first opening and the next", async () => {
+    render(<DateTimeField value="2026-11-10T14:31" onChange={vi.fn()} />);
+    const focused: (string | null)[] = [];
+    const record = (e: FocusEvent): void => {
+      focused.push((e.target as HTMLElement).getAttribute("aria-label"));
+    };
+    document.addEventListener("focusin", record);
+    const chosenDay = (): HTMLElement => screen.getByRole("button", { name: /November 10th, 2026/ });
+
+    await open(/10 Nov 2026/);
+    await waitFor(() => expect(chosenDay()).toHaveFocus());
+    fireEvent.keyDown(chosenDay(), { key: "Escape" });
+    await waitFor(() => expect(screen.queryByRole("grid")).toBeNull());
+    expect(screen.getByRole("button", { name: /10 Nov 2026/ })).toHaveFocus();
+
+    await open(/10 Nov 2026/);
+    await waitFor(() => expect(chosenDay()).toHaveFocus());
+    document.removeEventListener("focusin", record);
+    expect(focused).not.toContain("Hour");
   });
 });

@@ -1,6 +1,12 @@
 import { describe, expect, it } from "vitest";
 
-import { bodyTooLarge, MAX_ASSISTANT_BODY_BYTES, readAssistantBody } from "./body";
+import {
+  assistantMessagesSchema,
+  bodyTooLarge,
+  MAX_ASSISTANT_BODY_BYTES,
+  readAssistantBody,
+  readAssistantRequest,
+} from "./body";
 
 const request = (body: BodyInit | null, headers: Record<string, string> = {}): Request =>
   new Request("http://localhost/api/sports/assistant", {
@@ -46,5 +52,25 @@ describe("readAssistantBody", () => {
 
   it("answers 413", () => {
     expect(bodyTooLarge().status).toBe(413);
+  });
+});
+
+describe("readAssistantRequest", () => {
+  const messages = [{ role: "user", content: "hola" }];
+
+  it("hands back what the schema read", async () => {
+    expect(await readAssistantRequest(request(JSON.stringify(messages)), assistantMessagesSchema)).toEqual({
+      ok: true,
+      data: messages,
+    });
+  });
+
+  it.each([
+    [413, request("{}", { "content-length": String(MAX_ASSISTANT_BODY_BYTES + 1) })],
+    [400, request("not json")],
+    [400, request("[]")],
+  ])("answers %i to a body it refuses", async (status, refused) => {
+    const read = await readAssistantRequest(refused, assistantMessagesSchema);
+    expect(read.ok ? null : read.response.status).toBe(status);
   });
 });

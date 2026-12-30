@@ -347,21 +347,6 @@ const LEAGUES: Record<FootballLeagueId, FootballLeagueData> = {
   "world-cup": WORLD_CUP_DATA,
 };
 
-// The World Cup is intentionally NOT part of the football hub's league list —
-// it has its own sport tab. It lives in LEAGUES only for mock fallback lookup.
-export const FOOTBALL_LEAGUE_IDS: FootballLeagueId[] = [
-  "uefa-champions-league",
-  "la-liga",
-  "premier-league",
-  "serie-a",
-  "ligue-1",
-  "bundesliga",
-  "mls",
-  "costa-rica",
-  "concacaf-champions-cup",
-  "concacaf-central-american-cup",
-];
-
 export function getFootballLeague(id: FootballLeagueId): FootballLeagueData {
   return LEAGUES[id];
 }

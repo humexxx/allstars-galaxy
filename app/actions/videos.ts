@@ -1,6 +1,6 @@
 "use server";
 
-import { revalidatePath } from "next/cache";
+import { refresh } from "next/cache";
 
 import { safe, type ActionResult } from "@/lib/actions/safe";
 import { requireModuleContext } from "@/lib/services/module-access-service";
@@ -30,7 +30,8 @@ import {
 } from "@/schemas/videos";
 import type { VideoChannel } from "@/types/videos";
 
-const PAGE = "/portal/entertainment/videos";
+// Every action ends in refresh(), never revalidatePath: the packs are uncached
+// rows, and revalidating the page expires the YouTube feeds it reads.
 const NOT_FOUND = "Pack not found";
 
 export async function createVideoPackAction(input: VideoPackInput): Promise<ActionResult<{ id: string }>> {
@@ -39,7 +40,7 @@ export async function createVideoPackAction(input: VideoPackInput): Promise<Acti
     const parsed = videoPackSchema.safeParse(input);
     if (!parsed.success) return { success: false, error: parsed.error.issues[0].message };
     const pack = await createVideoPack(ctx.effectiveUserId, parsed.data);
-    revalidatePath(PAGE);
+    refresh();
     return { success: true, data: pack };
   });
 }
@@ -51,7 +52,7 @@ export async function updateVideoPackAction(id: string, input: VideoPackInput): 
     const parsed = videoPackSchema.safeParse(input);
     if (!parsed.success) return { success: false, error: parsed.error.issues[0].message };
     await updateVideoPack(id, ctx.effectiveUserId, parsed.data);
-    revalidatePath(PAGE);
+    refresh();
     return { success: true };
   });
 }
@@ -61,7 +62,7 @@ export async function deleteVideoPackAction(id: string): Promise<ActionResult> {
     const ctx = await requireModuleContext("videos");
     if (!idSchema.safeParse(id).success) return { success: false, error: NOT_FOUND };
     await deleteVideoPack(id, ctx.effectiveUserId);
-    revalidatePath(PAGE);
+    refresh();
     return { success: true };
   });
 }
@@ -72,7 +73,7 @@ export async function addVideoChannelAction(input: AddVideoChannelData): Promise
     const parsed = addVideoChannelSchema.safeParse(input);
     if (!parsed.success) return { success: false, error: parsed.error.issues[0].message };
     const channel = await addVideoPackChannel(parsed.data.packId, ctx.effectiveUserId, parsed.data.channel);
-    revalidatePath(PAGE);
+    refresh();
     return { success: true, data: channel };
   });
 }
@@ -83,7 +84,7 @@ export async function removeVideoChannelAction(input: RemoveVideoChannelData): P
     const parsed = removeVideoChannelSchema.safeParse(input);
     if (!parsed.success) return { success: false, error: parsed.error.issues[0].message };
     await removeVideoPackChannel(parsed.data.packId, ctx.effectiveUserId, parsed.data.channelId);
-    revalidatePath(PAGE);
+    refresh();
     return { success: true };
   });
 }
@@ -94,7 +95,7 @@ export async function addPackVideoAction(input: AddPackVideoData): Promise<Actio
     const parsed = addPackVideoSchema.safeParse(input);
     if (!parsed.success) return { success: false, error: parsed.error.issues[0].message };
     const video = await addVideoPackVideo(parsed.data.packId, ctx.effectiveUserId, parsed.data.video);
-    revalidatePath(PAGE);
+    refresh();
     return { success: true, data: video };
   });
 }
@@ -105,7 +106,7 @@ export async function removePackVideoAction(input: RemovePackVideoData): Promise
     const parsed = removePackVideoSchema.safeParse(input);
     if (!parsed.success) return { success: false, error: parsed.error.issues[0].message };
     await removeVideoPackVideo(parsed.data.packId, ctx.effectiveUserId, parsed.data.videoId);
-    revalidatePath(PAGE);
+    refresh();
     return { success: true };
   });
 }
@@ -115,7 +116,7 @@ export async function subscribeToVideoPackAction(id: string): Promise<ActionResu
     const ctx = await requireModuleContext("videos");
     if (!idSchema.safeParse(id).success) return { success: false, error: NOT_FOUND };
     await subscribeToVideoPack(id, ctx.effectiveUserId);
-    revalidatePath(PAGE);
+    refresh();
     return { success: true };
   });
 }
@@ -125,7 +126,7 @@ export async function unsubscribeFromVideoPackAction(id: string): Promise<Action
     const ctx = await requireModuleContext("videos");
     if (!idSchema.safeParse(id).success) return { success: false, error: NOT_FOUND };
     await unsubscribeFromVideoPack(id, ctx.effectiveUserId);
-    revalidatePath(PAGE);
+    refresh();
     return { success: true };
   });
 }

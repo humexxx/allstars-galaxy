@@ -1,8 +1,7 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState, useTransition } from "react";
-import { Check, Copy, Link2, QrCode, Share2, Trash2 } from "lucide-react";
-import { QRCodeSVG } from "qrcode.react";
+import { useMemo, useState, useTransition } from "react";
+import { Link2, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 
 import {
@@ -34,6 +33,7 @@ import { Spinner } from "@/components/ui/spinner";
 import { Switch } from "@/components/ui/switch";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { OptionRow } from "@/components/travel/message-option-row";
+import { MessagePreview, useMessageLanguage } from "@/components/travel/message-preview";
 import { PaymentBreakdownRow } from "@/components/travel/payment-breakdown-row";
 import { Text } from "@/components/ui/typography";
 import { bundleTitle, partialTravellers, sharedTravellers, type SharedTraveller } from "@/lib/travel/share-bundle";
@@ -42,6 +42,7 @@ import { tripsBill, tripsMessage, type MessageLanguage } from "@/lib/travel/shar
 import type { TripShareBundle } from "@/types/travel";
 
 import { ShareExpiryField, expiryToSave, type ShareExpiryContext } from "./share-expiry";
+import { ShareLinkField } from "./share-link-field";
 
 const EVERYONE = "__everyone__";
 
@@ -296,22 +297,7 @@ function BundleRow({
   onBundles: (bundles: TripShareBundle[]) => void;
 }): React.ReactElement {
   const [busy, startRevoke] = useTransition();
-  const [showQr, setShowQr] = useState(false);
-  const [copied, setCopied] = useState(false);
-  const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
-  useEffect(() => () => void (timer.current && clearTimeout(timer.current)), []);
   const title = bundleTitle(bundle.trips.map((trip) => trip.title));
-
-  const copy = async (): Promise<void> => {
-    try {
-      await navigator.clipboard.writeText(url);
-      setCopied(true);
-      if (timer.current) clearTimeout(timer.current);
-      timer.current = setTimeout(() => setCopied(false), 1500);
-    } catch {
-      toast.error("Failed to copy the link");
-    }
-  };
 
   const revoke = (): void => {
     startRevoke(async () => {
@@ -354,56 +340,7 @@ function BundleRow({
         {bundle.inviteeEmail ? `${bundle.inviteeEmail} · ` : ""}
         {expires}
       </Text>
-      <span role="status" className="sr-only">
-        {copied ? "Link copied" : ""}
-      </span>
-      <InputGroup className="h-10 sm:h-8">
-        <InputGroupInput
-          readOnly
-          value={url}
-          aria-label={`Link to ${title}`}
-          className="font-mono text-xs md:pointer-fine:text-xs"
-        />
-        <InputGroupAddon align="inline-end">
-          <InputGroupButton
-            type="button"
-            size="icon-sm"
-            className="sm:size-6"
-            onClick={() => setShowQr((v) => !v)}
-            aria-label={showQr ? "Hide QR code" : "Show QR code"}
-            aria-expanded={showQr}
-          >
-            <QrCode />
-          </InputGroupButton>
-          <InputGroupButton
-            type="button"
-            size="icon-sm"
-            className="sm:size-6"
-            onClick={() => void copy()}
-            aria-label={copied ? "Copied" : "Copy link"}
-          >
-            {copied ? <Check /> : <Copy />}
-          </InputGroupButton>
-        </InputGroupAddon>
-      </InputGroup>
-      {showQr && (
-        <div className="flex flex-col items-center gap-2 rounded-md border bg-card p-3">
-          <a
-            href={url}
-            target="_blank"
-            rel="noopener noreferrer"
-            aria-label="Open this link"
-            // White behind the code whatever the theme: a dark surface
-            // inverts the quiet zone and most scanners give up.
-            className="rounded bg-white p-2 outline-none ring-offset-2 ring-offset-background focus-visible:ring-2 focus-visible:ring-ring"
-          >
-            <QRCodeSVG value={url} size={132} level="M" marginSize={0} />
-          </a>
-          <Text className="text-center text-2xs text-muted-foreground">
-            Point a camera at this — or hold it down to open it here
-          </Text>
-        </div>
-      )}
+      <ShareLinkField url={url} label={`Link to ${title}`} />
     </li>
   );
 }
@@ -417,47 +354,21 @@ function BundleMessage({
   person: SharedTraveller | null;
   link: string | null;
 }): React.ReactElement {
-  const [language, setLanguage] = useState<MessageLanguage>(() =>
-    typeof navigator !== "undefined" && navigator.language.toLowerCase().startsWith("es") ? "es" : "en"
-  );
+  const [language, setLanguage] = useMessageLanguage();
   const [prices, setPrices] = useState(true);
   const [subtotals, setSubtotals] = useState(false);
   const [breakdown, setBreakdown] = useState(false);
   const [withLink, setWithLink] = useState(true);
-  const [copied, setCopied] = useState(false);
-  const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
-  useEffect(() => () => void (timer.current && clearTimeout(timer.current)), []);
   const scope = useMemo(() => person && { name: person.name, memberIds: person.memberIds }, [person]);
   // One total is the default; with no single figure to give (two currencies)
   // each trip keeps its own, and there is nothing to switch.
   const oneTotal = useMemo(() => tripsBill(trips, scope) !== null, [trips, scope]);
-  const [canShare] = useState(() => typeof navigator !== "undefined" && typeof navigator.share === "function");
 
   const message = useMemo(
     () =>
       tripsMessage(trips, { person: scope, language, prices, subtotals, payments: breakdown, link: withLink ? link : null }),
     [trips, scope, language, prices, subtotals, breakdown, withLink, link]
   );
-
-  const copy = async (): Promise<void> => {
-    try {
-      await navigator.clipboard.writeText(message);
-      setCopied(true);
-      toast.success("Message copied");
-      if (timer.current) clearTimeout(timer.current);
-      timer.current = setTimeout(() => setCopied(false), 1500);
-    } catch {
-      toast.error("Could not copy the message. Select it and copy it by hand.");
-    }
-  };
-
-  const send = async (): Promise<void> => {
-    try {
-      await navigator.share({ text: message });
-    } catch {
-      // Closing the share sheet is not an error worth a toast.
-    }
-  };
 
   return (
     <div className="flex flex-col gap-4">
@@ -516,27 +427,7 @@ function BundleMessage({
         </OptionRow>
       </div>
 
-      <pre
-        role="group"
-        aria-label="The message"
-        tabIndex={0}
-        className="max-h-64 overflow-y-auto rounded-lg border bg-muted/30 p-3 font-sans text-sm whitespace-pre-wrap outline-none focus-visible:ring-2 focus-visible:ring-ring"
-      >
-        {message}
-      </pre>
-
-      <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
-        {canShare && (
-          <Button type="button" variant="outline" onClick={() => void send()}>
-            <Share2 />
-            Send with…
-          </Button>
-        )}
-        <Button type="button" onClick={() => void copy()}>
-          {copied ? <Check /> : <Copy />}
-          {copied ? "Copied" : "Copy message"}
-        </Button>
-      </div>
+      <MessagePreview message={message} />
     </div>
   );
 }

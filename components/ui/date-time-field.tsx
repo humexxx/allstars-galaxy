@@ -5,9 +5,9 @@ import { format } from "date-fns";
 import { CalendarClock, X } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
-import { Calendar } from "@/components/ui/calendar";
 import { Input } from "@/components/ui/input";
 import { InputGroup, InputGroupAddon, InputGroupButton } from "@/components/ui/input-group";
+import { LazyCalendar, preloadCalendar } from "@/components/ui/lazy-calendar";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { cn } from "@/lib/utils";
@@ -172,6 +172,9 @@ export function DateTimeField({
           aria-describedby={ariaDescribedBy}
           aria-label={ariaLabel}
           aria-labelledby={ariaLabelledBy}
+          onPointerEnter={preloadCalendar}
+          onPointerDown={preloadCalendar}
+          onFocus={preloadCalendar}
           className={cn(
             "min-w-0 flex-1 justify-start text-left font-normal",
             clearable && "rounded-md px-3 hover:bg-none active:bg-none",
@@ -182,8 +185,18 @@ export function DateTimeField({
           <span className="truncate">{selected ? format(selected, "d MMM yyyy, h:mm a") : placeholder}</span>
         </Button>
       </PopoverTrigger>
-      <PopoverContent className="w-auto p-0" align="start">
-        <Calendar
+      <PopoverContent
+        className="w-auto p-0"
+        align="start"
+        // Only while the calendar is still loading: with it there, its day
+        // already has the focus. Left alone, the hour took it and lost it
+        // again when the calendar arrived.
+        onOpenAutoFocus={(e) => {
+          e.preventDefault();
+          (e.currentTarget as HTMLElement).focus({ preventScroll: true });
+        }}
+      >
+        <LazyCalendar
           mode="single"
           selected={selected}
           defaultMonth={selected ?? floor}

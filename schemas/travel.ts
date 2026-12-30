@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { MAX_BUNDLE_TRIPS } from "@/lib/travel/limits";
 import { EXPIRY_IN_PAST } from "@/lib/travel/share-expiry";
 import { embeddedVideo } from "@/lib/travel/video";
 import { TRIP_ITEM_CATEGORIES, TRIP_PHOTO_SOURCES, TRIP_PRICE_UNITS } from "@/types/travel";
@@ -240,9 +241,6 @@ export const updateTripShareExpirySchema = z.object({
   shareId: idSchema,
   expiresAt: shareExpirySchema,
 });
-
-/** The most trips one link opens: a message with more is not one anybody reads. */
-export const MAX_BUNDLE_TRIPS = 8;
 
 /**
  * One link for several trips: a share per trip, made together. Each names its

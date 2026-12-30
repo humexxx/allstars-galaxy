@@ -40,7 +40,7 @@ type InvestmentMethodsViewProps = {
   ownedMethodIds?: string[];
   /** Allocation per owned method — never populated for anyone else. */
   allocations?: MethodAllocationSummary[];
-  onEditMethod?: (method: InvestmentMethod) => void;
+  onEditMethod?: (method: InvestmentMethod, opener: HTMLElement) => void;
   /** Money sitting in each method. Only supplied for methods you run — a
    *  client browsing the catalogue has no business seeing other people's
    *  capital. */
@@ -151,7 +151,7 @@ export function InvestmentMethodsView({
                 hideValues={hideValues}
                 onEdit={
                   owned.has(method.id) && onEditMethod
-                    ? () => onEditMethod(method)
+                    ? (opener) => onEditMethod(method, opener)
                     : undefined
                 }
               />
@@ -176,7 +176,7 @@ function MethodCard({
   hideValues?: boolean;
   /** Absent for methods this user does not run — no edit affordance, and no
    *  internal allocation shown. */
-  onEdit?: () => void;
+  onEdit?: (opener: HTMLElement) => void;
 }) {
   const risk = normaliseRisk(method.riskLevel);
   const badge = RISK_BADGE[risk];
@@ -198,7 +198,7 @@ function MethodCard({
               size="icon-sm"
               variant="ghost"
               aria-label={`Edit ${method.name}`}
-              onClick={onEdit}
+              onClick={(e) => onEdit(e.currentTarget)}
             >
               <Pencil />
             </Button>

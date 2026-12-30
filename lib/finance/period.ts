@@ -85,14 +85,6 @@ export function iteratePeriods(from: Date, day: number, count: number): Period[]
 }
 
 /**
- * ISO YYYY-MM-DD of the period start that contains `date`. Used as the
- * confirmation bucket key in the DB.
- */
-export function periodAnchorIso(date: Date, day: number): string {
-  return periodStartFor(date, day).toISOString().slice(0, 10);
-}
-
-/**
  * Index of the period containing `target` relative to the period containing
  * `from`, both anchored on `day` (0 normalises to 1). 0 = same period, 1 =
  * next, −1 = previous.

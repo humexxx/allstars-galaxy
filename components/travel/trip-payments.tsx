@@ -1,11 +1,9 @@
 "use client";
 
-import { useMemo, useRef, useState, useTransition } from "react";
-import { Check, Plus, Receipt, Trash2, Users } from "lucide-react";
-import { toast } from "sonner";
+import { useMemo, useRef, useState } from "react";
+import { Check, Plus, Receipt, Users } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
-import { ConfirmAction } from "@/components/ui/confirm-action";
 import {
   Card,
   CardAction,
@@ -13,50 +11,17 @@ import {
   CardHeader,
   CardTitle,
 } from "@/components/ui/card";
-import { Input } from "@/components/ui/input";
-import { DateField } from "@/components/ui/date-field";
-import { Field, FieldError, FieldLabel } from "@/components/ui/field";
-import { MoneyInput } from "@/components/ui/money-input";
+import { deferred, useWarm } from "@/components/ui/deferred";
 import { Badge } from "@/components/ui/badge";
-import {
-  Select,
-  SelectContent,
-  SelectGroup,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
 import { Mono, Text } from "@/components/ui/typography";
 import { EmptyState } from "@/components/ui/empty-state";
 import { Progress } from "@/components/ui/progress";
-import { STAGGER_MS } from "@/components/finance/dashboard-motion";
-import { Spinner } from "@/components/ui/spinner";
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from "@/components/ui/dialog";
+import { STAGGER_MS } from "@/components/ui/motion-clock";
 
-import {
-  addTripContributionAction,
-  deleteTripContributionAction,
-  updateTripContributionAction,
-} from "@/app/actions/travel";
-import { runAction } from "@/lib/actions/run";
 import type { TripContribution, TripWithRelations } from "@/types/travel";
 import { formatTripMoney } from "@/lib/travel/format";
 import { currencyOf, formatRate, isForeign, paidAmount } from "@/lib/travel/currency";
-import {
-  CurrencyFields,
-  initialMoneyChoice,
-  moneyPayload,
-  rateError,
-  useTripRates,
-} from "@/components/travel/currency-fields";
-import { isoDay } from "@/lib/travel/calendar";
+import { useTripRates } from "@/components/travel/currency-fields";
 import { formatDay } from "@/lib/utils/date";
 import { initialsOf } from "@/lib/utils/format";
 import { cn } from "@/lib/utils";
@@ -70,6 +35,11 @@ import {
   usePendingMark,
   usePendingTrip,
 } from "./assistant/pending-preview";
+
+// Its date field brings the day picker, which the card itself never draws.
+const loadPaymentDialog = (): Promise<typeof import("./payment-dialog")> => import("./payment-dialog");
+const PaymentDialog = deferred(() => loadPaymentDialog().then((mod) => mod.PaymentDialog));
+const preloadPaymentDialog = (): void => void loadPaymentDialog().catch(() => undefined);
 
 /** A traveller's bar grows a beat after the total's, and the one above it; past six rows they land together. */
 export function rowBeat(index: number): React.CSSProperties {
@@ -122,6 +92,7 @@ export function TripPayments({
 }) {
   const [openId, setOpenId] = useState<string | null>(null);
   const [adding, setAdding] = useState(false);
+  useWarm(loadPaymentDialog, travellers.length > 0);
   /** Where focus goes when the payment it was on is deleted out from under it. */
   const logButtonRef = useRef<HTMLButtonElement>(null);
 
@@ -193,6 +164,9 @@ export function TripPayments({
               size="sm"
               variant="outline"
               onClick={() => setAdding(true)}
+              onPointerEnter={preloadPaymentDialog}
+              onPointerDown={preloadPaymentDialog}
+              onFocus={preloadPaymentDialog}
               aria-label="Log payment"
             >
               {/* Icon only between `lg` and `xl`: there the sidebar leaves
@@ -382,6 +356,9 @@ function PaymentRow({
       <button
         type="button"
         onClick={onOpen}
+        onPointerEnter={preloadPaymentDialog}
+        onPointerDown={preloadPaymentDialog}
+        onFocus={preloadPaymentDialog}
         style={pending ? pendingDelay(index, settling) : undefined}
         data-pending-row={pending?.mark}
         className={cn(
@@ -414,245 +391,5 @@ function PaymentRow({
         </span>
       </button>
     </li>
-  );
-}
-
-/**
- * One payment, whether it exists yet or not.
- *
- * Logging and correcting ask for the same four things, so they are the same
- * form — separate ones made the two look like different work, and the second
- * had to be kept in step with the first by hand.
- *
- * Who paid is fixed once a payment exists: moving it to another person
- * rewrites two balances at once and only one of them is on screen. Delete it
- * and log it again, where both changes are visible as what they are.
- */
-function PaymentDialog({
-  tripId,
-  contribution,
-  currency,
-  travellers,
-  payerId,
-  onClose,
-  focusAfterDelete,
-}: {
-  tripId: string;
-  /** Absent when logging a new one. */
-  contribution?: TripContribution;
-  currency: string;
-  travellers: PaymentsTraveller[];
-  /**
-   * Fixed payer for a new payment — set when the card is already filtered to
-   * one traveller. Its presence IS the decision, so the form does not ask.
-   */
-  payerId?: string;
-  onClose: () => void;
-  /**
-   * The row that opened this dialog is gone once its payment is deleted, and
-   * Radix would hand focus back to it — i.e. to nothing, dropping a keyboard
-   * user at the top of the page.
-   */
-  focusAfterDelete?: React.RefObject<HTMLButtonElement | null>;
-}) {
-  const removed = useRef(false);
-  const [saving, startSave] = useTransition();
-  const [deleting, startDelete] = useTransition();
-  const [amount, setAmount] = useState(contribution?.amount ?? "");
-  const [note, setNote] = useState(contribution?.note ?? "");
-  const [paidOn, setPaidOn] = useState(
-    // The local day, not the UTC one: `toISOString()` west of Greenwich in
-    // the evening already reads as tomorrow, so a payment logged tonight was
-    // dated for a day that has not happened.
-    contribution?.paidOn ?? isoDay(new Date())
-  );
-  const [memberId, setMemberId] = useState(
-    contribution?.memberId ??
-      payerId ??
-      travellers.find((t) => t.isYou)?.id ??
-      travellers[0]?.id ??
-      ""
-  );
-
-  const [amountError, setAmountError] = useState<string | null>(null);
-  const [money, setMoney] = useState(() => initialMoneyChoice(contribution, currency));
-  const [moneyError, setMoneyError] = useState<string | null>(null);
-
-  const busy = saving || deleting;
-  const payer = travellers.find((t) => t.id === (contribution?.memberId ?? memberId));
-
-  const handleSave = (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!/^\d+(\.\d{1,2})?$/.test(amount) || parseFloat(amount) <= 0) {
-      setAmountError("Enter an amount above zero");
-      return;
-    }
-    setAmountError(null);
-    const badRate = rateError(money, currency);
-    setMoneyError(badRate);
-    if (badRate) return;
-    if (!contribution && !memberId) {
-      toast.error("Pick who paid");
-      return;
-    }
-    startSave(async () => {
-      const { ok } = await runAction(
-        contribution
-          ? updateTripContributionAction(tripId, {
-              id: contribution.id,
-              amount,
-              ...moneyPayload(money, currency),
-              note: note.trim() || null,
-              paidOn: paidOn || null,
-            })
-          : addTripContributionAction(tripId, {
-              memberId,
-              amount,
-              ...moneyPayload(money, currency),
-              note: note.trim() || null,
-              paidOn: paidOn || null,
-            }),
-        {
-          success: contribution ? "Payment updated" : "Payment logged",
-          failure: contribution ? "Could not update the payment" : "Could not log the payment",
-        }
-      );
-      if (ok) onClose();
-    });
-  };
-
-  return (
-    <Dialog open onOpenChange={(open) => !open && onClose()}>
-      <DialogContent
-        className="sm:max-w-sm"
-        onCloseAutoFocus={(e) => {
-          if (!removed.current || !focusAfterDelete?.current) return;
-          e.preventDefault();
-          focusAfterDelete.current.focus();
-        }}
-      >
-        <DialogHeader>
-          <DialogTitle>
-            {contribution ? `Payment from ${payer?.name ?? "somebody"}` : "Log a payment"}
-          </DialogTitle>
-          <DialogDescription>
-            {contribution
-              ? "Change what it was for, how much, or when. To move it to somebody else, remove it and log it again."
-              : "Money that has actually changed hands — not what is still owed."}
-          </DialogDescription>
-        </DialogHeader>
-
-        <form onSubmit={handleSave} className="flex flex-col gap-4">
-          {!contribution && !payerId && travellers.length > 1 && (
-            <Field className="gap-1.5">
-              <FieldLabel htmlFor="payment-payer" className="text-xs">
-                Who paid
-              </FieldLabel>
-              <Select value={memberId} onValueChange={setMemberId}>
-                <SelectTrigger id="payment-payer" className="w-full">
-                  <SelectValue placeholder="Pick a traveller" />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectGroup>
-                    {travellers.map((t) => (
-                      <SelectItem key={t.id} value={t.id}>
-                        {t.isYou ? `${t.name} (you)` : t.name}
-                      </SelectItem>
-                    ))}
-                  </SelectGroup>
-                </SelectContent>
-              </Select>
-            </Field>
-          )}
-
-          <div className="grid gap-3 sm:grid-cols-2">
-            <Field className="gap-1.5" data-invalid={!!amountError}>
-              <FieldLabel htmlFor="edit-amount" className="text-xs">Amount</FieldLabel>
-              <MoneyInput
-                id="edit-amount"
-                value={amount}
-                onChange={setAmount}
-                currency={money.currency}
-                placeholder="0.00"
-                aria-invalid={!!amountError}
-              />
-              <FieldError>{amountError}</FieldError>
-            </Field>
-            <Field className="gap-1.5">
-              <FieldLabel htmlFor="edit-date" className="text-xs">Paid on</FieldLabel>
-              <DateField
-                id="edit-date"
-                value={paidOn}
-                onChange={setPaidOn}
-                placeholder="Not recorded"
-                clearable
-              />
-            </Field>
-          </div>
-          <CurrencyFields
-            id="payment"
-            tripCurrency={currency}
-            value={money}
-            onChange={(next) => {
-              setMoney(next);
-              setMoneyError(null);
-            }}
-            error={moneyError}
-          />
-          <Field className="gap-1.5">
-            <FieldLabel htmlFor="edit-note" className="text-xs">
-              Note <span className="text-muted-foreground">(optional)</span>
-            </FieldLabel>
-            <Input
-              id="edit-note"
-              value={note}
-              onChange={(e) => setNote(e.target.value)}
-              placeholder="Bank transfer"
-            />
-          </Field>
-
-          <DialogFooter className="sm:justify-between">
-            {contribution ? (
-            <ConfirmAction
-              title="Delete this payment?"
-              description="It stops counting towards what has been paid for the trip. This cannot be undone."
-              onConfirm={() =>
-                startDelete(async () => {
-                  const { ok } = await runAction(deleteTripContributionAction(tripId, contribution.id), {
-                    success: "Payment removed",
-                    failure: "Could not remove the payment",
-                  });
-                  if (!ok) return;
-                  removed.current = true;
-                  onClose();
-                })
-              }
-            >
-              <Button
-                type="button"
-                variant="ghost"
-                className="text-destructive hover:text-destructive"
-                disabled={busy}
-              >
-                {deleting ? <Spinner /> : <Trash2 />}
-                {deleting ? "Removing…" : "Delete"}
-              </Button>
-            </ConfirmAction>
-            ) : (
-              <span />
-            )}
-            <div className="flex items-center gap-2">
-              <Button type="button" variant="outline" onClick={onClose} disabled={busy}>
-                Cancel
-              </Button>
-              <Button type="submit" disabled={busy}>
-                {saving && <Spinner />}
-                {saving ? "Saving…" : contribution ? "Save" : "Log payment"}
-              </Button>
-            </div>
-          </DialogFooter>
-        </form>
-      </DialogContent>
-    </Dialog>
   );
 }

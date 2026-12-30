@@ -1,7 +1,7 @@
 # Settings
 
 > **Status:** Active
-> **Last reviewed:** 2026-12-24
+> **Last reviewed:** 2026-12-28
 
 ## Overview
 Personal portal preferences: the Finance category's net-worth milestones, and
@@ -25,7 +25,7 @@ for admins the AI category.
 - `ai-service.ts` — `getAiSettings` (defaults when there is no row; a retired model reads as the default, `DEFAULT_AI_MODEL`: Claude Haiku 5.5 since 2026-12-09; a call answered by a model outside the list is priced at the dearest rates, `aiRates`), `updateAiSettings` (upsert of the one row), `recordAiUsage` (one Claude call's tokens and cost), `getAiSpendSince(userId, since)` (what an account has spent, for the daily limit), `getAiUsageSummary(timeZone, today)` (today and the last six calendar months, reader's zone)
 
 ## Schemas — `/schemas/`
-- `user-preferences.ts` — `setFinanceMilestonesSchema` / `SetFinanceMilestonesInput`, `MAX_MILESTONES`
+- `user-preferences.ts` — `setFinanceMilestonesSchema` / `SetFinanceMilestonesInput`; the cap, `MAX_MILESTONES`, is in `lib/finance/milestones.ts` so the form can read it without zod
 - `ai-settings.ts` — `updateAiSettingsSchema` / `UpdateAiSettingsData` (a model from `AI_MODEL_IDS`, an effort from `AI_EFFORT_IDS`, a date or null)
 
 ## Types — `/types/`
@@ -33,7 +33,7 @@ for admins the AI category.
 - `ai.ts` — `AiSettings`, `AiSpend`, `AiUsageSummary`
 
 ## Components
-`components/settings/` — `milestones-form.tsx` (`FinanceSettings`: the milestone chips, the field that adds one, a reset behind `ConfirmAction`); `ai-settings.tsx` (`AiSettingsPane`: one popover holding the model list and an effort `Slider`, a dialog for a model per feature, spend with a `Progress` against the credit, earlier months, key status and an expiry `DateField`); `settings-shell.tsx` takes `ai` and adds the category only when it is present. `components/portal/ai-key-expiry-notice.tsx` is the admins' reminder dialog, mounted by `app/portal/layout.tsx`.
+`components/settings/` — `milestones-form.tsx` (`FinanceSettings`: the milestone chips, the field that adds one, a reset behind `ConfirmAction`); `ai-settings.tsx` (`AiSettingsPane`: one popover holding the model list and an effort `Slider`, a dialog for a model per feature, spend with a `Progress` against the credit, earlier months, key status and an expiry `DateField`); `settings-shell.tsx` takes `ai`, adds the category only when it is present and fetches its pane then. `components/portal/ai-key-expiry-notice.tsx` is the admins' reminder dialog; `ai-key-expiry-gate.tsx` decides whether one is due, streamed by `app/portal/layout.tsx` behind the shell.
 
 ## DB tables — `db/schema.ts`
 - `user_preferences` — one row per user, created lazily on first write; absence of a row means "all defaults" (the service layer owns the default values). Migration 0087 drops the two retired mascot columns; apply it once the release that carries it is live, because code up to v0.39.0 names them in every query

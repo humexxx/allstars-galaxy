@@ -3,19 +3,19 @@
 import { CalendarIcon, X } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
-import { Calendar } from "@/components/ui/calendar";
 import {
   InputGroup,
   InputGroupAddon,
   InputGroupButton,
 } from "@/components/ui/input-group";
+import { LazyCalendar, preloadCalendar } from "@/components/ui/lazy-calendar";
 import {
   Popover,
   PopoverContent,
   PopoverTrigger,
 } from "@/components/ui/popover";
 import { cn } from "@/lib/utils";
-import { formatWeekdayDayYear, isCalendarDay } from "@/lib/utils/date";
+import { dateFromDay, formatWeekdayDayYear, localDayOf } from "@/lib/utils/date";
 
 /**
  * A day, chosen from a calendar rather than typed into a native date input.
@@ -56,18 +56,8 @@ export function DateField({
   disabled?: boolean;
   className?: string;
 }) {
-  const parse = (day: string): Date | undefined => {
-    if (!isCalendarDay(day)) return undefined;
-    const [y, m, d] = day.split("-").map(Number);
-    return new Date(y, m - 1, d);
-  };
-  const toDay = (d: Date): string =>
-    `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(
-      d.getDate()
-    ).padStart(2, "0")}`;
-
-  const selected = parse(value);
-  const floor = min ? parse(min) : undefined;
+  const selected = dateFromDay(value) ?? undefined;
+  const floor = dateFromDay(min) ?? undefined;
 
   const showClear = clearable && Boolean(value);
 
@@ -83,6 +73,9 @@ export function DateField({
           aria-describedby={ariaDescribedBy}
           aria-label={ariaLabel}
           aria-labelledby={ariaLabelledBy}
+          onPointerEnter={preloadCalendar}
+          onPointerDown={preloadCalendar}
+          onFocus={preloadCalendar}
           className={cn(
             // `min-w-0 flex-1`, never `w-full`: with a clear button beside it,
             // "100% of the row" is 100% plus a button, and the row overflowed
@@ -102,11 +95,11 @@ export function DateField({
         </Button>
       </PopoverTrigger>
       <PopoverContent className="w-auto p-0" align="start">
-        <Calendar
+        <LazyCalendar
           mode="single"
           selected={selected}
           defaultMonth={selected ?? floor}
-          onSelect={(d) => d && onChange(toDay(d))}
+          onSelect={(d) => d && onChange(localDayOf(d))}
           disabled={floor ? (d) => d < floor : undefined}
           autoFocus
         />

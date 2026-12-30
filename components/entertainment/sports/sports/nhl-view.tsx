@@ -1,17 +1,11 @@
 "use client";
 
-import { useState } from "react";
-
-import { Card, CardContent } from "@/components/ui/card";
-import { Table, TableBody, TableCell, TableHeader, TableRow } from "@/components/ui/table";
-import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { roundInPlay } from "@/lib/sports/bracket";
 import { splitSeasonLabel } from "@/lib/sports/season";
-import type { NewsStory, NhlConference, NhlData, Team } from "@/types/sports";
+import type { NewsStory, NhlConference, NhlData, NhlStanding } from "@/types/sports";
 
-import { LeagueView, StandingsTeamCell, useTeamsMap } from "../shared/league-view";
-import { ShowMoreRows, useShownRows } from "../shared/show-more";
-import { SportsTh, TableCellNum } from "../shared/table-primitives";
+import { ConferenceStandings } from "../shared/conference-standings";
+import { LeagueView, useTeamsMap } from "../shared/league-view";
 
 type NhlViewProps = {
   data: NhlData;
@@ -21,18 +15,18 @@ type NhlViewProps = {
   initialTab?: string;
 };
 
-const CONFERENCE_NAMES: Record<NhlConference, string> = {
-  east: "Eastern Conference",
-  west: "Western Conference",
-};
+const CONFERENCES: ReadonlyArray<{ id: NhlConference; label: string; tableLabel: string }> = [
+  { id: "east", label: "East", tableLabel: "Eastern Conference standings" },
+  { id: "west", label: "West", tableLabel: "Western Conference standings" },
+];
 
-/**
- * Five figures and a name in a third of the row: the figures keep tight
- * padding and the name gives way, cut short rather than pushing the table
- * past its card.
- */
-const NUM_TH = "px-1 text-center";
-const NUM_TD = "px-1";
+const COLUMNS: ReadonlyArray<{ label: string; short: string; value: (row: NhlStanding) => number | string }> = [
+  { label: "Games played", short: "GP", value: (row) => row.gamesPlayed },
+  { label: "Wins", short: "W", value: (row) => row.wins },
+  { label: "Losses in regulation", short: "L", value: (row) => row.losses },
+  { label: "Overtime losses", short: "OTL", value: (row) => row.otLosses },
+  { label: "Points", short: "PTS", value: (row) => row.points },
+];
 
 export function NhlView({ data, news = [], initialTab }: NhlViewProps): React.ReactElement {
   const teamsMap = useTeamsMap(data.teams);
@@ -53,82 +47,17 @@ export function NhlView({ data, news = [], initialTab }: NhlViewProps): React.Re
       news={news}
       initialTab={initialTab}
       emptyTitle="No games scheduled right now."
-      table={data.standings.length > 0 && <NhlStandings data={data} teamsMap={teamsMap} />}
+      table={
+        data.standings.length > 0 && (
+          <ConferenceStandings
+            rows={data.standings}
+            teams={teamsMap}
+            conferences={CONFERENCES}
+            columns={COLUMNS}
+            dense
+          />
+        )
+      }
     />
-  );
-}
-
-function NhlStandings({
-  data,
-  teamsMap,
-}: {
-  data: NhlData;
-  teamsMap: Map<string, Team>;
-}): React.ReactElement {
-  const [conference, setConference] = useState<NhlConference>("east");
-  const rows = data.standings
-    .filter((s) => s.conference === conference)
-    .sort((a, b) => a.position - b.position);
-  const shownRows = useShownRows(rows, conference);
-
-  return (
-    <Card size="sm">
-      <CardContent className="flex flex-col gap-3">
-        {/* A segmented control: both conferences share the one table below. */}
-        <ToggleGroup
-          type="single"
-          size="sm"
-          value={conference}
-          onValueChange={(v) => v && setConference(v as NhlConference)}
-          aria-label="Conference"
-        >
-          <ToggleGroupItem value="east">East</ToggleGroupItem>
-          <ToggleGroupItem value="west">West</ToggleGroupItem>
-        </ToggleGroup>
-        <Table aria-label={`${CONFERENCE_NAMES[conference]} standings`}>
-          <TableHeader>
-            <TableRow className="bg-muted/40 hover:bg-muted/40">
-              <SportsTh className="w-8" label="Seed">#</SportsTh>
-              <SportsTh>Team</SportsTh>
-              <SportsTh className={NUM_TH} label="Games played">
-                GP
-              </SportsTh>
-              <SportsTh className={NUM_TH} label="Wins">
-                W
-              </SportsTh>
-              <SportsTh className={NUM_TH} label="Losses in regulation">
-                L
-              </SportsTh>
-              <SportsTh className={NUM_TH} label="Overtime losses">
-                OTL
-              </SportsTh>
-              <SportsTh className={NUM_TH} label="Points">
-                PTS
-              </SportsTh>
-            </TableRow>
-          </TableHeader>
-          <TableBody>
-            {shownRows.shown.map((row) => {
-              const team = teamsMap.get(row.teamId);
-              const isLeader = row.position === 1;
-              return (
-                <TableRow key={row.teamId} className="hover:bg-transparent">
-                  <TableCell className="text-sm tabular-nums text-muted-foreground">
-                    {row.position}
-                  </TableCell>
-                  <StandingsTeamCell team={team} teamId={row.teamId} isLeader={isLeader} />
-                  <TableCellNum value={row.gamesPlayed} className={NUM_TD} />
-                  <TableCellNum value={row.wins} className={NUM_TD} />
-                  <TableCellNum value={row.losses} className={NUM_TD} />
-                  <TableCellNum value={row.otLosses} className={NUM_TD} />
-                  <TableCellNum value={row.points} className={NUM_TD} />
-                </TableRow>
-              );
-            })}
-          </TableBody>
-        </Table>
-        <ShowMoreRows rows={shownRows} />
-      </CardContent>
-    </Card>
   );
 }

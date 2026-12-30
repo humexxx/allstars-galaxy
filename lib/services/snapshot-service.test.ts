@@ -81,9 +81,7 @@ vi.mock("@/db", () => ({
 import {
   createApprovalSnapshot,
   createDailySnapshots,
-  createManualSnapshot,
   createManualSnapshotsForAllPortfolios,
-  deleteManualSnapshots,
   deleteManualSnapshotsForAllPortfolios,
 } from "./snapshot-service";
 
@@ -257,9 +255,8 @@ describe("createDailySnapshots", () => {
   });
 });
 
-// ---------- createApprovalSnapshot / createManualSnapshot ----------
+// ---------- createApprovalSnapshot ----------
 //
-// Both delegate to the same internal helper, which:
 //   1. select sum + count of matching approved buys
 //   2. (if total=0) select count of future approved buys
 //   3. (if total=0) db.query.portfolioSnapshots.findFirst for the last snapshot
@@ -292,32 +289,6 @@ describe("createApprovalSnapshot", () => {
 
     expect(insertMock).not.toHaveBeenCalled();
   });
-});
-
-describe("createManualSnapshot", () => {
-  it("returns { created: true, totalValue } and inserts on positive balance", async () => {
-    selectQueue = [[{ totalValue: "999.99", count: 1 }]];
-
-    const result = await createManualSnapshot(PORTFOLIO_A);
-
-    expect(result).toEqual({ created: true, totalValue: 999.99 });
-    expect(insertMock).toHaveBeenCalledOnce();
-    const payload = insertValues.mock.calls[0][0] as {
-      source: string;
-      totalValue: string;
-    };
-    expect(payload.source).toBe("manual");
-    expect(payload.totalValue).toBe("999.99");
-  });
-
-  it("returns { created: false } when no transactions match the date filter", async () => {
-    selectQueue = [[{ totalValue: "0", count: 0 }]];
-
-    const result = await createManualSnapshot(PORTFOLIO_A, new Date());
-
-    expect(result).toEqual({ created: false, totalValue: 0 });
-    expect(insertMock).not.toHaveBeenCalled();
-  });
 
   it("skips zero-value when there are future transactions (pre-history snapshot)", async () => {
     selectQueue = [
@@ -325,9 +296,8 @@ describe("createManualSnapshot", () => {
       [{ count: 5 }], // future buys exist → skip
     ];
 
-    const result = await createManualSnapshot(PORTFOLIO_A, new Date());
+    await createApprovalSnapshot(PORTFOLIO_A, new Date());
 
-    expect(result).toEqual({ created: false, totalValue: 0 });
     expect(insertMock).not.toHaveBeenCalled();
     // findFirst should never be reached because we bailed out earlier.
     expect(portfolioSnapshotsFindFirst).not.toHaveBeenCalled();
@@ -342,95 +312,37 @@ describe("createManualSnapshot", () => {
       totalValue: "1234.56",
     });
 
-    const result = await createManualSnapshot(PORTFOLIO_A, new Date());
+    await createApprovalSnapshot(PORTFOLIO_A, new Date());
 
-    expect(result.created).toBe(true);
-    expect(result.totalValue).toBe(0);
     expect(insertMock).toHaveBeenCalledOnce();
     const payload = insertValues.mock.calls[0][0] as { totalValue: string };
     expect(payload.totalValue).toBe("0.00");
   });
 
-  it("creates a zero-value snapshot for manual source when no prior snapshot exists", async () => {
-    selectQueue = [
-      [{ totalValue: "0", count: 1 }],
-      [{ count: 0 }],
-    ];
-    portfolioSnapshotsFindFirst.mockResolvedValueOnce(undefined);
+  it("does NOT create a zero-value snapshot without a prior non-zero snapshot", async () => {
+    for (const last of [undefined, { totalValue: "0" }]) {
+      selectQueue = [
+        [{ totalValue: "0", count: 1 }],
+        [{ count: 0 }],
+      ];
+      portfolioSnapshotsFindFirst.mockResolvedValueOnce(last);
 
-    const result = await createManualSnapshot(PORTFOLIO_A, new Date(), "manual");
+      await createApprovalSnapshot(PORTFOLIO_A, new Date());
+    }
 
-    expect(result.created).toBe(true);
-    expect(insertMock).toHaveBeenCalledOnce();
-  });
-
-  it("does NOT create a zero-value snapshot for non-manual sources without a prior non-zero snapshot", async () => {
-    selectQueue = [
-      [{ totalValue: "0", count: 1 }],
-      [{ count: 0 }],
-    ];
-    // No previous snapshot at all → no real transition, non-manual source.
-    portfolioSnapshotsFindFirst.mockResolvedValueOnce(undefined);
-
-    const result = await createManualSnapshot(
-      PORTFOLIO_A,
-      new Date(),
-      "admin_approval"
-    );
-
-    expect(result.created).toBe(false);
+    expect(portfolioSnapshotsFindFirst).toHaveBeenCalledTimes(2);
     expect(insertMock).not.toHaveBeenCalled();
   });
 
-  it("does NOT create when admin_enforce sees a previous zero snapshot (no transition)", async () => {
-    selectQueue = [
-      [{ totalValue: "0", count: 1 }],
-      [{ count: 0 }],
-    ];
-    portfolioSnapshotsFindFirst.mockResolvedValueOnce({ totalValue: "0" });
+  it("treats a missing sum string as 0", async () => {
+    // A result row without a totalValue key (e.g. raw empty aggregate).
+    selectQueue = [[{ count: 1 }], [{ count: 0 }]];
+    portfolioSnapshotsFindFirst.mockResolvedValueOnce({ totalValue: "10.00" });
 
-    const result = await createManualSnapshot(
-      PORTFOLIO_A,
-      new Date(),
-      "admin_enforce"
-    );
+    await createApprovalSnapshot(PORTFOLIO_A, new Date());
 
-    expect(result.created).toBe(false);
-    expect(insertMock).not.toHaveBeenCalled();
-  });
-
-  it("forwards the chosen source through to the inserted row", async () => {
-    selectQueue = [[{ totalValue: "100.00", count: 1 }]];
-
-    await createManualSnapshot(PORTFOLIO_A, new Date(), "admin_enforce");
-
-    const payload = insertValues.mock.calls[0][0] as { source: string };
-    expect(payload.source).toBe("admin_enforce");
-  });
-
-  it("treats missing/null sum string as 0", async () => {
-    // Simulate a result row without a totalValue key (e.g. raw empty aggregate).
-    selectQueue = [[{ count: 1 }]];
-    portfolioSnapshotsFindFirst.mockResolvedValueOnce(undefined);
-    // Need the second select (future tx) to also resolve.
-    selectQueue.push([{ count: 0 }]);
-
-    const result = await createManualSnapshot(PORTFOLIO_A, new Date(), "manual");
-
-    // 0 sum + manual + no prior → shouldCreate true.
-    expect(result.created).toBe(true);
-    expect(result.totalValue).toBe(0);
-  });
-});
-
-// ---------- deleteManualSnapshots ----------
-
-describe("deleteManualSnapshots", () => {
-  it("issues a delete scoped to the portfolio and source=manual", async () => {
-    await deleteManualSnapshots(PORTFOLIO_A);
-
-    expect(deleteMock).toHaveBeenCalledOnce();
-    expect(deleteWhere).toHaveBeenCalledOnce();
+    const payload = insertValues.mock.calls[0][0] as { totalValue: string };
+    expect(payload.totalValue).toBe("0.00");
   });
 });
 

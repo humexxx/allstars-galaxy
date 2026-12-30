@@ -1,7 +1,6 @@
 /**
  * The projection engine — pure, so the server pages, the dashboard and the
- * client editor all run the same maths. `finance-plan-service` re-exports it
- * for existing callers.
+ * client editor all run the same maths.
  *
  * A plan is walked one accounting PERIOD at a time (see `period.ts`). Money
  * moves on dated occurrences from `schedule.ts`; within a period:

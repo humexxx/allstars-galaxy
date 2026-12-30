@@ -1,12 +1,9 @@
+import { localDayOf } from "@/lib/utils/date";
+
 import { spansDays } from "./item-fields";
 import type { TripItemCategory } from "@/types/travel";
 
-/** Days are compared as YYYY-MM-DD strings — no timezone anywhere near them. */
-export function isoDay(d: Date): string {
-  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(
-    d.getDate()
-  ).padStart(2, "0")}`;
-}
+// Days are compared as YYYY-MM-DD strings — no timezone anywhere near them.
 
 export function parseDay(value: string): Date {
   const [y, m, d] = value.split("-").map(Number);
@@ -24,7 +21,7 @@ export function daysBetween(from: string, to: string): number {
 export function shiftDay(day: string, delta: number): string {
   const d = parseDay(day);
   d.setDate(d.getDate() + delta);
-  return isoDay(d);
+  return localDayOf(d);
 }
 
 export function addMonths(month: string, delta: number): string {
@@ -46,7 +43,7 @@ export function monthWeeks(month: string): string[][] {
   while (cursor <= end) {
     const week: string[] = [];
     for (let i = 0; i < 7; i++) {
-      week.push(isoDay(cursor));
+      week.push(localDayOf(cursor));
       cursor.setDate(cursor.getDate() + 1);
     }
     weeks.push(week);

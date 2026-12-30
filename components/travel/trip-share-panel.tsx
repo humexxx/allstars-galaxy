@@ -1,8 +1,7 @@
 "use client";
 
-import { useEffect, useRef, useState, useTransition } from "react";
-import { Check, Copy, Link2, QrCode, Trash2 } from "lucide-react";
-import { QRCodeSVG } from "qrcode.react";
+import { useRef, useState, useTransition } from "react";
+import { Link2, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
@@ -45,6 +44,7 @@ import {
   expiryToSave,
   type ShareExpiryContext,
 } from "./share-expiry";
+import { ShareLinkField } from "./share-link-field";
 
 type TripSharePanelProps = {
   trip: TripWithRelations;
@@ -67,8 +67,6 @@ export function TripSharePanel({
 }: TripSharePanelProps) {
   const [email, setEmail] = useState("");
   const [creating, startCreate] = useTransition();
-  const [copiedToken, setCopiedToken] = useState<string | null>(null);
-  const copiedTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   /**
    * Where focus lands when the row holding it is revoked or deleted: the row
    * unmounts, and without somewhere to go focus falls to the top of the page.
@@ -76,13 +74,6 @@ export function TripSharePanel({
   const labelInputRef = useRef<HTMLInputElement>(null);
   const refocus = (): void => labelInputRef.current?.focus();
 
-  // The "copied" tick outlives a closed dialog otherwise.
-  useEffect(
-    () => () => {
-      if (copiedTimer.current) clearTimeout(copiedTimer.current);
-    },
-    []
-  );
   // Who the link is for is asked here, not inherited from a click behind the
   // dialog. It starts on whoever is in focus, so the common case is still one
   // button — but changing your mind no longer means closing this first.
@@ -139,20 +130,6 @@ export function TripSharePanel({
       }
       setEmail("");
     });
-  };
-
-  const handleCopy = async (token: string) => {
-    try {
-      await navigator.clipboard.writeText(shareUrl(baseUrl, token));
-      setCopiedToken(token);
-      if (copiedTimer.current) clearTimeout(copiedTimer.current);
-      copiedTimer.current = setTimeout(
-        () => setCopiedToken((current) => (current === token ? null : current)),
-        1500
-      );
-    } catch {
-      toast.error("Failed to copy the link");
-    }
   };
 
   // Expired links are rejected by the public resolver exactly like revoked
@@ -267,10 +244,6 @@ export function TripSharePanel({
       {active.length > 0 && (
         <div className="flex flex-col gap-2">
           <Text variant="small" weight="medium">Active links</Text>
-          {/* Announced, because the copy button only swaps its own icon. */}
-          <span role="status" className="sr-only">
-            {copiedToken ? "Link copied" : ""}
-          </span>
           <ul className="flex flex-col gap-2">
             {active.map((share) => (
               <ShareRow
@@ -278,10 +251,8 @@ export function TripSharePanel({
                 tripId={trip.id}
                 share={share}
                 baseUrl={baseUrl}
-                copied={copiedToken === share.token}
                 memberName={memberNameOf(share)}
                 expiryContext={expiryContext}
-                onCopy={() => handleCopy(share.token)}
                 onRemoved={refocus}
               />
             ))}
@@ -343,24 +314,19 @@ function ShareRow({
   tripId,
   share,
   baseUrl,
-  copied,
   memberName,
   expiryContext,
-  onCopy,
   onRemoved,
 }: {
   tripId: string;
   share: TripShare;
   baseUrl: string;
-  copied: boolean;
   /** Traveller this link is scoped to, or null for the whole trip. */
   memberName: string | null;
   expiryContext: ShareExpiryContext;
-  onCopy: () => void;
   onRemoved: () => void;
 }) {
   const [busy, startTransition] = useTransition();
-  const [showQr, setShowQr] = useState(false);
   const url = shareUrl(baseUrl, share.token);
   const who = share.inviteeEmail ?? memberName ?? "anyone";
 
@@ -420,69 +386,7 @@ function ShareRow({
         expired={false}
         who={who}
       />
-      {/* One control instead of a box that looks like a field sitting next to
-          a button that is not part of it. The link stays selectable, and the
-          thing you actually want — copy — is inside it. */}
-      {/* 40px on a phone like every other control, so the copy and QR
-          buttons inside it are something a thumb can hit. */}
-      <InputGroup className="h-10 sm:h-8">
-        <InputGroupInput
-          readOnly
-          value={url}
-          aria-label="Share link"
-          // Both steps pinned: `Input` sets `md:pointer-fine:text-sm`, which
-          // outranks a bare size from `md` up and printed the link larger on
-          // a desktop than on a phone. Read-only, so iOS has nothing to zoom
-          // in on.
-          className="font-mono text-xs md:pointer-fine:text-xs"
-        />
-        <InputGroupAddon align="inline-end">
-          {/* A phone cannot be handed a URL. The code is the way this link
-              crosses to a device that is not this one. */}
-          <InputGroupButton
-            type="button"
-            size="icon-sm"
-            className="sm:size-6"
-            onClick={() => setShowQr((v) => !v)}
-            aria-label={showQr ? "Hide QR code" : "Show QR code"}
-            aria-expanded={showQr}
-          >
-            <QrCode />
-          </InputGroupButton>
-          <InputGroupButton
-            type="button"
-            size="icon-sm"
-            className="sm:size-6"
-            onClick={onCopy}
-            aria-label={copied ? "Copied" : "Copy link"}
-          >
-            {copied ? <Check /> : <Copy />}
-          </InputGroupButton>
-        </InputGroupAddon>
-      </InputGroup>
-
-      {showQr && (
-        <div className="flex flex-col items-center gap-2 rounded-md border bg-card p-3">
-          {/* The code is a link, not a picture of one. A phone cannot scan
-              its own screen, so on the device holding this the useful gesture
-              is a long press — which only offers "open" and "copy" when the
-              thing pressed is an anchor. */}
-          <a
-            href={url}
-            target="_blank"
-            rel="noopener noreferrer"
-            aria-label="Open this link"
-            // White behind the code whatever the theme: a dark surface
-            // inverts the quiet zone and most scanners give up.
-            className="rounded bg-white p-2 outline-none ring-offset-2 ring-offset-background focus-visible:ring-2 focus-visible:ring-ring"
-          >
-            <QRCodeSVG value={url} size={132} level="M" marginSize={0} />
-          </a>
-          <Text className="text-center text-2xs text-muted-foreground">
-            Point a camera at this — or hold it down to open it here
-          </Text>
-        </div>
-      )}
+      <ShareLinkField url={url} label="Share link" />
     </li>
   );
 }

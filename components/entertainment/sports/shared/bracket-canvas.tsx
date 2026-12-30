@@ -11,7 +11,7 @@ import {
   type Ref,
 } from "react";
 
-import { STAGGER_MS } from "@/components/finance/dashboard-motion";
+import { STAGGER_MS } from "@/components/ui/motion-clock";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Eyebrow, Mono } from "@/components/ui/typography";
 import { useDrawOnView } from "@/components/ui/use-draw-on-view";

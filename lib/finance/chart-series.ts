@@ -367,37 +367,6 @@ export function alignTimelineToday(
 }
 
 /**
- * Pure-projection window: ~25% past + ~75% future, anchored on today's
- * period (found with `periodIndexForDate`, so a non-1 anchor day lands on the
- * period that really contains today).
- */
-export function computeProjectionWindow(
-  projection: Projection,
-  totalMonths: number,
-  today: Date = new Date(),
-  anchorDay: number = 1,
-  /** Fixed number of past periods; omit for ~25% of the range. */
-  pastMonths?: number
-): {
-  startIndex: number;
-  count: number;
-  pastCount: number;
-  todayIndex: number;
-} {
-  const targetPast = Math.max(1, pastMonths ?? Math.round(totalMonths * 0.25));
-  const base = projection.months[0]?.date;
-  let projIdx = base ? periodIndexForDate(base, anchorDay, today) : 0;
-  if (projIdx < 0) projIdx = 0;
-  else if (projIdx > projection.months.length - 1) {
-    projIdx = Math.max(0, projection.months.length - 1);
-  }
-  const pastCount = Math.min(targetPast, projIdx);
-  const startIndex = Math.max(0, projIdx - pastCount);
-  const count = Math.min(totalMonths, projection.months.length - startIndex);
-  return { startIndex, count, pastCount, todayIndex: pastCount };
-}
-
-/**
  * Aligns a base plan's projection ("ghost") to a chart series by accounting
  * PERIOD, never by array index: each point reads the ghost's close of the
  * period that ends the day before it. Periods the ghost doesn't cover map to

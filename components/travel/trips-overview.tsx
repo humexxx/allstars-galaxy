@@ -19,14 +19,15 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { EmptyState } from "@/components/ui/empty-state";
 import { Progress } from "@/components/ui/progress";
-import { STAGGER_MS } from "@/components/finance/dashboard-motion";
+import { STAGGER_MS } from "@/components/ui/motion-clock";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Eyebrow, Heading, Mono, Text } from "@/components/ui/typography";
 import { daysBetween } from "@/lib/travel/calendar";
+import { deferred, preloadOn, useReturnFocus, useWarm } from "@/components/ui/deferred";
 import { cn } from "@/lib/utils";
 import { formatDayRange } from "@/lib/utils/date";
-import { MAX_BUNDLE_TRIPS } from "@/schemas/travel";
 import { formatTripMoney, moneyRange } from "@/lib/travel/format";
+import { MAX_BUNDLE_TRIPS } from "@/lib/travel/limits";
 import type { Trip, TripProgress } from "@/types/travel";
 
 import { estimateBand, paidMeter } from "./paid-meter";
@@ -35,10 +36,14 @@ import { NEW_TRIP_PATH, tripPath } from "./trip-paths";
 import { TripPhoto } from "./trip-photo";
 import { TripsShareDialog, preloadTripsShare } from "./trips-share-dialog";
 import { PendingBadge, reviveTrip, usePendingProposal } from "./assistant/pending-preview";
-import { LogVisitDialog } from "./map/log-visit-dialog";
 import { TravelMapView } from "./map/map-view";
 import { useTravelMap } from "./map/use-travel-map";
 import { ThumbBar } from "@/components/portal/thumb-bar";
+
+// The form behind one button of the Map view: it brings zod, react-hook-form
+// and the day picker, which nothing else on this page needs.
+const loadLogVisit = (): Promise<typeof import("./map/log-visit-dialog")> => import("./map/log-visit-dialog");
+const LogVisitDialog = deferred(() => loadLogVisit().then((mod) => mod.LogVisitDialog));
 
 type TripsOverviewProps = {
   trips: Trip[];
@@ -130,9 +135,14 @@ function NewTripButton({ className }: { className?: string }) {
  * "I have been somewhere": a place for the map from before the trips were
  * kept here. The Map view's one action, and the empty page's second.
  */
-function LogVisitButton({ onClick }: { onClick: () => void }) {
+function LogVisitButton({ onOpen }: { onOpen: (opener: HTMLElement) => void }) {
   return (
-    <Button variant="outline" onClick={onClick} title="Log a place you've been">
+    <Button
+      variant="outline"
+      onClick={(e) => onOpen(e.currentTarget)}
+      {...preloadOn(loadLogVisit)}
+      title="Log a place you've been"
+    >
       <MapPinPlus />
       Log a visit
     </Button>
@@ -212,6 +222,14 @@ function SelectionActions({
 export function TripsOverview({ trips, visitCount = 0, today, progress }: TripsOverviewProps) {
   const [view, setView] = useState("list");
   const [logging, setLogging] = useState(false);
+  // Mounted by its first opening and kept, so its way out is animated too.
+  const [logMounted, setLogMounted] = useState(false);
+  const { rememberOpener, onCloseAutoFocus } = useReturnFocus();
+  const openLogVisit = (opener: HTMLElement): void => {
+    rememberOpener(opener);
+    setLogging(true);
+    setLogMounted(true);
+  };
   // Bumped when a visit is logged or removed: the map on screen is out of date.
   const [mapVersion, setMapVersion] = useState(0);
   const [logged, setLogged] = useState(visitCount > 0);
@@ -274,10 +292,13 @@ export function TripsOverview({ trips, visitCount = 0, today, progress }: TripsO
   }, [selecting, sharing]);
 
   const refreshMap = (): void => setMapVersion((v) => v + 1);
-  const logVisit = (
+  const nothingYet = trips.length === 0 && !logged && visitCount === 0 && proposed.length === 0;
+  useWarm(loadLogVisit, view === "map" || nothingYet);
+  const logVisit = logMounted && (
     <LogVisitDialog
       open={logging}
       onOpenChange={setLogging}
+      onCloseAutoFocus={onCloseAutoFocus}
       onLogged={() => {
         setLogging(false);
         setLogged(true);
@@ -288,7 +309,7 @@ export function TripsOverview({ trips, visitCount = 0, today, progress }: TripsO
     />
   );
 
-  if (trips.length === 0 && !logged && visitCount === 0 && proposed.length === 0) {
+  if (nothingYet) {
     return (
       <>
         <PageHeader title={TITLE} />
@@ -300,7 +321,7 @@ export function TripsOverview({ trips, visitCount = 0, today, progress }: TripsO
           action={
             <div className="flex flex-wrap justify-center gap-2">
               <NewTripButton />
-              <LogVisitButton onClick={() => setLogging(true)} />
+              <LogVisitButton onOpen={openLogVisit} />
             </div>
           }
         />
@@ -361,7 +382,7 @@ export function TripsOverview({ trips, visitCount = 0, today, progress }: TripsO
                     }}
                   />
                 )}
-                <ThumbBar>{view === "map" ? <LogVisitButton onClick={() => setLogging(true)} /> : <NewTripButton />}</ThumbBar>
+                <ThumbBar>{view === "map" ? <LogVisitButton onOpen={openLogVisit} /> : <NewTripButton />}</ThumbBar>
               </div>
             )}
           </>
@@ -571,8 +592,7 @@ function TripCard({
           </div>
           {proposed && <PendingBadge mark="add" className="absolute left-3 top-3 bg-card shadow-sm" />}
           {/* The box a checkbox is, on a photograph: solid either way, so it
-              reads over snow and over night alike. The card is another
-              element in and out of picking, so the mark arrives and leaves by
+              reads over snow and over night alike. It arrives and leaves by
               an animation of its own; before any picking there is none. */}
           {(picking || leaving) && (
             <span
@@ -648,27 +668,35 @@ function TripCard({
       </Link>
     );
   }
-  if (picking) {
-    return (
-      <button
-        type="button"
-        role="checkbox"
-        aria-checked={picked}
-        // Still focusable when the set is full: what it says is why it will not take another.
-        aria-disabled={full && !picked}
-        aria-label={`${trip.title}, ${formatDayRange(trip.startDate, trip.endDate)}`}
-        onClick={() => onPick?.(trip.id)}
-        className={cn(
-          "group block h-full w-full rounded-xl text-left outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background",
-          full && !picked && "cursor-not-allowed opacity-60"
-        )}
-      >
-        {body}
-      </button>
-    );
-  }
+  // One element in and out of picking: swapping the link for a button remounted
+  // the card, so its bar filled again and its photo reloaded on every press.
+  const blocked = full && !picked;
+  const pick = (event: React.SyntheticEvent): void => {
+    event.preventDefault();
+    onPick?.(trip.id);
+  };
   return (
-    <Link href={tripPath(trip.id)} className="group block h-full">
+    <Link
+      href={tripPath(trip.id)}
+      {...(picking && {
+        role: "checkbox",
+        "aria-checked": picked,
+        // Still focusable when the set is full: what it says is why it will not take another.
+        "aria-disabled": blocked,
+        "aria-label": `${trip.title}, ${formatDayRange(trip.startDate, trip.endDate)}`,
+        onClick: pick,
+        // A link answers Enter by itself; a checkbox answers Space.
+        onKeyDown: (event: React.KeyboardEvent) => {
+          if (event.key === " ") pick(event);
+        },
+      })}
+      className={cn(
+        "group block h-full",
+        picking &&
+          "rounded-xl outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background",
+        picking && blocked && "cursor-not-allowed opacity-60"
+      )}
+    >
       {body}
     </Link>
   );

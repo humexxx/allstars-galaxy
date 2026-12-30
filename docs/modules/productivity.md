@@ -1,7 +1,7 @@
 # Productivity
 
 > **Status:** Active
-> **Last reviewed:** 2026-12-21
+> **Last reviewed:** 2026-12-28
 
 ## Overview
 Two surfaces: a *daily* kanban board — each day its own, with what was left
@@ -41,15 +41,16 @@ getter actions were deleted — pages read through the services.
 ## Components
 `components/productivity/` — board UI, task cards, road paths.
 - `zoned-date.ts` — day keys and labels in the reader's zone (`tz` cookie), plus `calendarDayKey` / `formatCalendarDay` for road-path days stored as UTC midnight
+- `board/lazy-dialogs.ts` — the task and column forms, fetched on first use; the board has one create form (`BoardView`), opened by the header and by each column
 - `board/due-date.ts` — `dueTone` (overdue / today / tomorrow)
-- `board/board-day-nav.tsx` — previous / next day links and "Back to today"; the board view sets the day's progress beside it (`DayProgress`) and gives every card a check that moves it to Done's end or back (`handleToggleDone`, the same optimistic move as a drag)
+- `board/board-day-nav.tsx` — previous / next day links and "Back to today"; the board view sets the day's progress beside it (`DayProgress`, `board/day-progress.tsx`) and gives every card a check that moves it to Done's end or back (`toggleDone` in `board/use-board.ts`, the same optimistic move as a drag)
 - `board/carry-over-dialog.tsx` — "You didn't finish some things. Move them to today?"; a task named like one already on today's board starts unticked
 - `dashboard-productivity-card.tsx` — the dashboard's card (between finance and travel): today's board and each scheduled habit with its week and streak
 - `dashboard-today.tsx` — the card's left panel, a client checklist: a ring of the day's share done, each task with a `TaskCheck`, and "Add a task for today"; a tick or an added task shows at once, is saved behind it, and `router.refresh()` brings the dashboard's own data back (the actions revalidate `/portal/productivity` only)
 - `dashboard-ticks.tsx` — the card's unconfirmed ticks, shared by its two panels (keyed on what the server last sent); `dashboard-habit-row.tsx` reads them, so a habit's task ticked in the checklist marks the habit's row, week and streak in the same frame. Today's habits keep the road paths' order whether due or done, so a tick does not move a row
 - `task-check.tsx` — the round check shared by the board's cards, the dashboard checklist and the habit check-in; its tick pops only when ticked there
 - `road-paths/habit-check-in.tsx` — where a habit stands today on its card and its detail page: "Due today" / "Done today" with the check, or "Next …" on a day off
-- `road-paths/road-path-dialog.tsx` — create and edit (title, description, weekday toggles, start date, completed); `road-path-menu.tsx` — edit / delete for the card and the detail header
+- `road-paths/road-path-dialog.tsx` — create and edit (title, description, weekday toggles, start date, completed), fetched on first use through `lazy-road-path-dialog.ts`; `create-road-path-button.tsx` opens it on the list; `road-path-menu.tsx` — edit / delete for the card and the detail header
 - `road-paths/road-paths-view.tsx` — the cards, sortable with dnd-kit (a drag starts after 8px, so a click still opens the card; space and the arrows move a focused one), over a faint grid in the charts' gridline tone that fades out downwards; the new order shows at once and is saved behind it
 - `road-paths/road-path-card.tsx` — no hover state (the card is dragged); the days badge, today's check-in, the week row, the streak and the share done; `road-path-detail.tsx` — streak and completion over the habit calendar
 - `road-paths/habit-days.tsx` — `HabitCalendar` (a month, paged back to the start) and `HabitWeek` (the card's row of seven: each mark its weekday's letter, a tick once done)

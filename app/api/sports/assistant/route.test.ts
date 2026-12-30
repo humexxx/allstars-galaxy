@@ -20,6 +20,7 @@ vi.mock("@/lib/ai/assistant/converse", async (importOriginal) => ({
 vi.mock("@/lib/services/ai-service", () => ({
   getAiSettings: vi.fn(async () => ({ model: "claude-sonnet-5-5", featureModels: {}, apiKeyExpiresOn: null })),
   recordAiUsage: vi.fn(async () => undefined),
+  getAiSpendSince: vi.fn(async () => 0),
 }));
 const afterCallbacks: (() => void)[] = [];
 vi.mock("next/server", async (importOriginal) => ({

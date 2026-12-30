@@ -4,7 +4,7 @@ import { cache } from "react";
 
 import { db } from "@/db";
 import { portfolios, transactions, investmentMethods, users } from "@/db/schema";
-import { eq, and, ne, desc, inArray } from "drizzle-orm";
+import { eq, and, ne, desc } from "drizzle-orm";
 import type { Portfolio, PortfolioTransaction, PortfolioStats, PortfolioAsset, MethodInvestors } from "@/types/portfolio";
 import type { TransactionStatus, TransactionType } from "@/types/transaction";
 
@@ -85,28 +85,6 @@ export function portfolioStatsOf(rows: readonly StatsRow[]): PortfolioStats {
     activeTransactions: open.length,
   };
 }
-
-export const getPortfolioStats = cache(async function getPortfolioStats(
-  portfolioId: string
-): Promise<PortfolioStats> {
-  const rows = await db
-    .select({
-      type: transactions.type,
-      status: transactions.status,
-      total: transactions.total,
-      initialValue: transactions.initialValue,
-      currentValue: transactions.currentValue,
-      investmentMethodId: transactions.investmentMethodId,
-    })
-    .from(transactions)
-    .where(
-      and(
-        eq(transactions.portfolioId, portfolioId),
-        inArray(transactions.status, ["approved", "closed"])
-      )
-    );
-  return portfolioStatsOf(rows);
-});
 
 export async function getPortfolioTransactions(portfolioId: string): Promise<PortfolioTransaction[]> {
   const allTransactions = await db

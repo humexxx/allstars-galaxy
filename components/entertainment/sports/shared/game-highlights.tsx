@@ -8,6 +8,7 @@ import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Eyebrow, Mono, Text } from "@/components/ui/typography";
+import { storyImageLoader } from "@/lib/sports/story-image";
 import { cn } from "@/lib/utils";
 import type { GameHighlight, GameHighlights, HighlightSource } from "@/types/sports";
 
@@ -21,6 +22,21 @@ export const HighlightsSport = createContext<HighlightSource | null>(null);
 export type WatchableGame = { eventId: string; kickoff: string; title: string };
 
 type Loaded = { status: "idle" | "loading" } | { status: "failed" } | { status: "ready"; highlights: GameHighlights };
+
+/** A play's still at three times its 56px, or the original if ESPN will not resize it. */
+function ClipThumb({ src }: { src: string }): React.ReactElement {
+  const [direct, setDirect] = useState(false);
+  return (
+    // eslint-disable-next-line @next/next/no-img-element -- ESPN's media CDN; an allowlist breaks the day it moves.
+    <img
+      src={direct ? src : storyImageLoader({ src, width: 168 })}
+      alt=""
+      loading="lazy"
+      onError={() => setDirect(true)}
+      className="aspect-video w-14 shrink-0 rounded-sm object-cover"
+    />
+  );
+}
 
 /** 74 → "1:14". */
 function clipLength(seconds: number): string {
@@ -238,8 +254,7 @@ export function GameHighlightsButton({
                           {i + 1}
                         </Mono>
                         {clip.thumbnailUrl ? (
-                          // eslint-disable-next-line @next/next/no-img-element -- ESPN's media CDN, as above.
-                          <img src={clip.thumbnailUrl} alt="" loading="lazy" className="aspect-video w-14 shrink-0 rounded-sm object-cover" />
+                          <ClipThumb src={clip.thumbnailUrl} />
                         ) : (
                           <span aria-hidden className="aspect-video w-14 shrink-0 rounded-sm bg-muted" />
                         )}

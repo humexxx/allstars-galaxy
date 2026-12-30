@@ -26,6 +26,9 @@ vi.mock("@/lib/services/finance-plan-service", () => ({
   updatePlan: vi.fn(),
   deletePlan: vi.fn(),
   clonePlanWithLineIds: vi.fn(),
+}));
+
+vi.mock("@/lib/services/finance-plan-lines-service", () => ({
   addIncome: vi.fn(),
   updateIncome: vi.fn(),
   deleteIncome: vi.fn(),
@@ -51,16 +54,18 @@ import {
 import {
   addDebt,
   addIncome,
+  deleteIncome,
+  deleteLineOverride,
+  updateDebt,
+  upsertLineOverride,
+} from "@/lib/services/finance-plan-lines-service";
+import {
   clonePlanWithLineIds,
   createPlan,
-  deleteIncome,
   getPlanWithLines,
-  deleteLineOverride,
   deletePlan,
   LastPlanError,
-  updateDebt,
   updatePlan,
-  upsertLineOverride,
 } from "@/lib/services/finance-plan-service";
 
 import {

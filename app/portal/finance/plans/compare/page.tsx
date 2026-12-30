@@ -8,9 +8,10 @@ import { PageHeader } from "@/components/portal/page-header";
 import { EmptyState } from "@/components/ui/empty-state";
 import { CompareView } from "@/components/finance/compare-view";
 
-import { requireModulePage } from "@/lib/services/module-access-service";
+import { isModuleEnabled, requireModulePage } from "@/lib/services/module-access-service";
+import { planRowOf } from "@/lib/finance/plan-row";
 import { listUserPlansWithLines } from "@/lib/services/finance-plan-service";
-import { loadPlanOverviews } from "@/lib/services/finance-snapshot-service";
+import { loadPlanOverviews, OVERVIEW_HISTORY_MONTHS, preloadPlanInputs } from "@/lib/services/finance-snapshot-service";
 import { getRequestTimeZone } from "@/lib/utils/request-today";
 import { todayInTimeZone } from "@/lib/utils/date";
 
@@ -24,6 +25,18 @@ const BACK = { href: "/portal/finance/plans", label: "Plans" };
 
 export default async function ComparePlansPage() {
   const ctx = await requireModulePage("plans");
+  const [timeZone, portfolioOn, tradingOn] = await Promise.all([
+    getRequestTimeZone(),
+    isModuleEnabled(ctx.effectiveUserId, "portfolio"),
+    isModuleEnabled(ctx.effectiveUserId, "trading"),
+  ]);
+  const today = todayInTimeZone(timeZone);
+  preloadPlanInputs(ctx.effectiveUserId, {
+    portfolioOn,
+    tradingOn,
+    historyMonths: OVERVIEW_HISTORY_MONTHS,
+    today,
+  });
   const plans = await listUserPlansWithLines(ctx.effectiveUserId);
 
   if (plans.length < 2) {
@@ -53,8 +66,6 @@ export default async function ComparePlansPage() {
 
   // Calibrated like every other surface (latest confirmation, fixed end
   // date, the reader's today) — the compare page used to show the raw plans.
-  const timeZone = await getRequestTimeZone();
-  const today = todayInTimeZone(timeZone);
   const overviews = await loadPlanOverviews(plans, ctx.effectiveUserId, today, timeZone);
 
   return (
@@ -68,10 +79,16 @@ export default async function ComparePlansPage() {
       />
       <CompareView
         plans={overviews.map((o) => ({
-          plan: o.plan,
-          projection: o.projection,
+          plan: planRowOf(o.plan),
           timeline: o.timeline,
           summary: o.summary,
+          ending: {
+            savings: o.projection.endingSavings,
+            investments: o.projection.endingInvestments,
+            portfolio: o.projection.months.at(-1)?.portfolioValue ?? 0,
+            debt: o.projection.endingDebt,
+            netWorth: o.projection.endingNetWorth,
+          },
         }))}
         today={today}
       />

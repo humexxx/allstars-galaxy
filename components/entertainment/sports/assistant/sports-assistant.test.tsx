@@ -87,6 +87,28 @@ describe("SportsAssistant", () => {
     expect(second.context).toBeUndefined();
   });
 
+  it("announces the conversation, once the answer is complete", async () => {
+    let finish = (): void => {};
+    const body = new ReadableStream<Uint8Array>({
+      start(controller) {
+        finish = () => {
+          controller.enqueue(new TextEncoder().encode(`${JSON.stringify({ type: "text", text: "El sábado." })}\n`));
+          controller.close();
+        };
+      },
+    });
+    vi.stubGlobal("fetch", vi.fn(async () => new Response(body, { status: 200 })));
+
+    await say("¿Cuándo juega?");
+    const log = screen.getByRole("log");
+    expect(log).toHaveAttribute("aria-live", "polite");
+    expect(log).toHaveAttribute("aria-busy", "true");
+
+    await act(async () => finish());
+    expect(await within(log).findByText("El sábado.")).toBeInTheDocument();
+    expect(log).toHaveAttribute("aria-busy", "false");
+  });
+
   it("follows the assistant to the page it opens", async () => {
     stream([
       { type: "navigate", href: `${HUB}?sport=football&league=uefa-champions-league&tab=knockout` },

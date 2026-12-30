@@ -122,32 +122,6 @@ export async function createApprovalSnapshot(portfolioId: string, transactionDat
 }
 
 /**
- * Create a manual snapshot for a portfolio
- * Used by users to take a manual snapshot
- */
-export async function createManualSnapshot(
-  portfolioId: string,
-  date: Date = new Date(),
-  source: SnapshotSource = "manual"
-): Promise<{ created: boolean; totalValue: number }> {
-  return await createSnapshotForPortfolio(portfolioId, source, date);
-}
-
-/**
- * Delete all manual snapshots for a portfolio
- */
-export async function deleteManualSnapshots(portfolioId: string): Promise<void> {
-  await db
-    .delete(portfolioSnapshots)
-    .where(
-      and(
-        eq(portfolioSnapshots.portfolioId, portfolioId),
-        eq(portfolioSnapshots.source, "manual")
-      )
-    );
-}
-
-/**
  * Admin-only: create a manual snapshot for EVERY portfolio in the system at
  * the given date / source. Used by the admin "take a snapshot for everyone"
  * tool when end-of-month interest is applied. Returns totals so the caller
@@ -286,8 +260,8 @@ export async function deleteManualSnapshotsForAllPortfolios(): Promise<{
 async function createSnapshotForPortfolio(
   portfolioId: string,
   source: SnapshotSource,
-  date: Date = new Date()
-): Promise<{ created: boolean; totalValue: number }> {
+  date: Date
+): Promise<void> {
   // Count and sum currentValue of all approved buy transactions with date <= snapshot date
   const result = await db
     .select({
@@ -309,7 +283,7 @@ async function createSnapshotForPortfolio(
 
   // Skip if no transactions match the criteria (date filter)
   if (transactionCount === 0) {
-    return { created: false, totalValue: 0 };
+    return;
   }
 
   // If totalValue is 0, check if there are transactions after this date
@@ -334,7 +308,7 @@ async function createSnapshotForPortfolio(
     // Skip snapshot if value is 0 and there are future transactions
     // (means we're creating a snapshot before any transactions existed)
     if (hasFutureTransactions) {
-      return { created: false, totalValue: 0 };
+      return;
     }
   }
 
@@ -350,8 +324,6 @@ async function createSnapshotForPortfolio(
 
     if (lastValue !== null && lastValue > 0) {
       shouldCreate = true;
-    } else if ((source === "manual" || source === "admin_enforce") && lastValue !== 0) {
-      shouldCreate = true;
     }
   }
 
@@ -362,9 +334,5 @@ async function createSnapshotForPortfolio(
       totalValue: totalValue.toFixed(2),
       source,
     });
-
-    return { created: true, totalValue };
   }
-
-  return { created: false, totalValue };
 }

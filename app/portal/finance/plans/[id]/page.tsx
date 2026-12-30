@@ -11,16 +11,14 @@ import { getPortfolioPerformanceData } from "@/lib/services/chart-service";
 import { listInvestmentMethods, ownsAnyMethod } from "@/lib/services/investment-method-service";
 import { getDisabledModules, requireModulePage } from "@/lib/services/module-access-service";
 import { getUserPreferences } from "@/lib/services/user-preferences-service";
-import {
-  compareDebtStrategies,
-  findUserPlanWithLines,
-  projectPlan,
-  projectionOptionsFor,
-} from "@/lib/services/finance-plan-service";
+import { compareDebtStrategies, projectPlan } from "@/lib/finance/projection";
+import { findUserPlanWithLines } from "@/lib/services/finance-plan-service";
+import { projectionOptionsFor } from "@/lib/services/finance-projection-inputs";
 import {
   calibratePlan,
   getRecentMonthlySnapshots,
   loadCalibratedView,
+  preloadPlanInputs,
   type CalibratedView,
 } from "@/lib/services/finance-snapshot-service";
 import {
@@ -35,6 +33,9 @@ import { parsePlanView } from "@/lib/finance/plan-view";
 import type { ProjectOptions } from "@/lib/finance/projection";
 
 export const dynamic = "force-dynamic";
+
+/** How far back the chart's past is read: the largest horizon's ~25% past budget. */
+const HISTORY_MONTHS = 36;
 
 type PageProps = {
   params: Promise<{ id: string }>;
@@ -121,17 +122,21 @@ export default async function PlanDetailPage({ params, searchParams }: PageProps
   if (!idSchema.safeParse(id).success) notFound();
   const ctx = await requireModulePage("plans");
   const userId = ctx.effectiveUserId;
-  const [plan, timeZone, off] = await Promise.all([
-    findUserPlanWithLines(id, userId),
-    getRequestTimeZone(),
-    getDisabledModules(userId),
-  ]);
-  if (!plan) notFound();
-
+  // A cookie and the access row the gate already read: no round trip.
+  const [timeZone, off] = await Promise.all([getRequestTimeZone(), getDisabledModules(userId)]);
   // One "today" for the whole render, in the READER'S time zone (the tz
   // cookie): the current period, the KPIs and the chart all derive from it.
   const now = todayInTimeZone(timeZone);
   const portfolioOn = !off.includes("portfolio");
+  // What projecting the plan needs does not depend on it, so it leaves with it.
+  preloadPlanInputs(userId, {
+    portfolioOn,
+    tradingOn: !off.includes("trading"),
+    historyMonths: HISTORY_MONTHS,
+    today: now,
+  });
+  const plan = await findUserPlanWithLines(id, userId);
+  if (!plan) notFound();
 
   // Everything below waits only on the plan, so it is one round of reads: the
   // base plan is the single extra hop, and only the projections sit behind it.
@@ -150,9 +155,8 @@ export default async function PlanDetailPage({ params, searchParams }: PageProps
     loadProjections(plan, userId, now, timeZone),
     getUserPreferences(userId),
     listInvestmentMethods({ includeDisabled: true }),
-    // Real recorded history for the chart's past. 36 months covers the
-    // largest horizon's ~25% past budget.
-    getRecentMonthlySnapshots(plan, userId, 36, now, plan.confirmationDayOfMonth),
+    // Real recorded history for the chart's past.
+    getRecentMonthlySnapshots(plan, userId, HISTORY_MONTHS, now, plan.confirmationDayOfMonth),
     // Only the main plan is confirmed; the warning beside its chart says when
     // the current period still waits for one.
     plan.isMain ? getConfirmationStatus(plan, userId, now).then((s) => s.isDue) : false,

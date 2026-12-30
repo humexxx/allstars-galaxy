@@ -1,13 +1,9 @@
 import { z } from "zod";
 
+import { MAX_MILESTONES } from "@/lib/finance/milestones";
+
 /** Upper bound on a single milestone — a trillion is well past any plan. */
 const MAX_MILESTONE = 1_000_000_000_000;
-/**
- * Cap on how many milestones render. Labels sit on ONE row and are never
- * dropped, so past a certain count they simply overlap — this is the guard
- * rail on that, not a layout constraint.
- */
-export const MAX_MILESTONES = 12;
 
 export const setFinanceMilestonesSchema = z.object({
   milestones: z

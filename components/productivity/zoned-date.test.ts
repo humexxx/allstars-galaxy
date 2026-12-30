@@ -5,7 +5,6 @@ import {
   dayKey,
   daysBetween,
   formatCalendarDay,
-  formatZonedDay,
   formatZonedShortDay,
 } from "./zoned-date";
 import { dueTone } from "./board/due-date";
@@ -18,7 +17,7 @@ describe("zoned dates", () => {
     expect(dayKey(midnightUtc, "America/Costa_Rica")).toBe("2026-09-24");
     expect(dayKey(midnightUtc, "Europe/Madrid")).toBe("2026-09-25");
     expect(formatZonedShortDay(midnightUtc, "America/Costa_Rica")).toBe("Sep 24");
-    expect(formatZonedDay(midnightUtc, "Europe/Madrid")).toBe("Sep 25, 2026");
+    expect(formatZonedShortDay(midnightUtc, "Europe/Madrid")).toBe("Sep 25");
   });
 
   it("falls back to UTC for a missing or bogus zone", () => {

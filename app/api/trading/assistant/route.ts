@@ -1,16 +1,13 @@
-import { NextResponse } from "next/server";
 import { z } from "zod";
 
-import { aiLimitReached, aiLimitResponse, canUseAssistant } from "@/lib/ai/assistant/access";
-import { assistantMessagesSchema, bodyTooLarge, readAssistantBody } from "@/lib/ai/assistant/body";
+import { assistantMessagesSchema, readAssistantRequest } from "@/lib/ai/assistant/body";
 import { assistantClient } from "@/lib/ai/assistant/converse";
+import { openAssistant } from "@/lib/ai/assistant/gate";
 import { streamAssistantTurn } from "@/lib/ai/assistant/respond";
 import { featureEffort, featureModel } from "@/lib/ai/models";
 import { converse } from "@/lib/trading/assistant/converse";
 import { tradingContextNote } from "@/lib/trading/assistant/prompt";
 import { getAiSettings, recordAiUsage } from "@/lib/services/ai-service";
-import { getEffectiveContext } from "@/lib/services/impersonation";
-import { isModuleEnabled } from "@/lib/services/module-access-service";
 import { getRequestTimeZone } from "@/lib/utils/request-today";
 import type { TradingAssistantEvent, TradingAssistantMessage } from "@/types/trading-assistant";
 
@@ -33,27 +30,17 @@ const bodySchema = z.object({
 });
 
 export async function POST(request: Request): Promise<Response> {
-  const ctx = await getEffectiveContext();
-  if (!ctx) return NextResponse.json({ error: "Sign in again" }, { status: 401 });
-  if (!(await isModuleEnabled(ctx.effectiveUserId, "trading"))) {
-    return NextResponse.json({ error: "This module is not enabled for your account" }, { status: 403 });
-  }
-  if (!(await canUseAssistant(ctx))) {
-    return NextResponse.json({ error: "The trading assistant is not available" }, { status: 403 });
-  }
-  if (await aiLimitReached(ctx)) return aiLimitResponse();
+  const gate = await openAssistant("trading", "trading assistant");
+  if (!gate.ok) return gate.response;
+  const { ctx } = gate;
+  const body = await readAssistantRequest(request, bodySchema);
+  if (!body.ok) return body.response;
 
-  const body = await readAssistantBody(request);
-  if (body.tooLarge) return bodyTooLarge();
-  const parsed = bodySchema.safeParse(body.json);
-  if (!parsed.success) return NextResponse.json({ error: "Invalid request" }, { status: 400 });
-
-  const timeZone = await getRequestTimeZone();
-  const settings = await getAiSettings();
+  const [timeZone, settings] = await Promise.all([getRequestTimeZone(), getAiSettings()]);
   const model = featureModel(settings, "trading-assistant");
-  const history = parsed.data.messages as TradingAssistantMessage[];
+  const history = body.data.messages as TradingAssistantMessage[];
   const added: TradingAssistantMessage[] = [];
-  if (parsed.data.context) added.push({ role: "system", content: tradingContextNote(timeZone, new Date()) });
+  if (body.data.context) added.push({ role: "system", content: tradingContextNote(timeZone, new Date()) });
 
   return streamAssistantTurn<TradingAssistantEvent>({
     added,

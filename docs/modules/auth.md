@@ -1,7 +1,7 @@
 # Auth
 
 > **Status:** Active
-> **Last reviewed:** 2026-12-15
+> **Last reviewed:** 2026-12-28
 
 ## Overview
 Supabase-backed authentication: email/password login, signup, password reset,
@@ -29,7 +29,8 @@ gates in `lib/services/auth-server.ts` / `lib/services/impersonation.ts`.
 
 ## Services
 - `lib/auth/auth-client.ts` — `AuthService`, the **browser** calls (password
-  and Google sign-in, sign-up, reset email, `updatePassword`). It lives outside
+  and Google sign-in, sign-up, reset email, `updatePassword`), which fetch the
+  Supabase client on demand (`preloadAuth` warms it from the forms). It lives outside
   `lib/services` because everything there is `server-only`.
 - `lib/services/auth-server.ts` — `requireAuth[Cached]`, `requireAdmin[Cached]`,
   `requireProvider`, `requireAdminOrRedirect` (redirects only on an
@@ -44,12 +45,15 @@ gates in `lib/services/auth-server.ts` / `lib/services/impersonation.ts`.
 - `user.ts`
 
 ## Components
-- `components/login-form.tsx`
-- `components/signup-form.tsx`
-- `components/forgot-password-form.tsx`
-- `components/update-password-form.tsx`
+- `app/(auth)/layout.tsx` — the frame the four pages share (brand link, centred column, `AuthAside`); the route group leaves the URLs as they are
+- `components/auth/login-form.tsx`
+- `components/auth/signup-form.tsx`
+- `components/auth/forgot-password-form.tsx`
+- `components/auth/update-password-form.tsx`
+- `components/auth/google-button.tsx` — `GoogleButton`, the Google sign-in of the login and sign-up forms
+- `components/auth/auth-aside.tsx` — `AuthAside`, the decorative right half from `lg` up
 
-All four use `Alert` for form-level errors and `Field` + `FieldError` with
+All four forms use `Alert` for form-level errors and `Field` + `FieldError` with
 `aria-invalid` for field errors.
 
 ## DB tables

@@ -12,8 +12,7 @@ import { Spinner } from "@/components/ui/spinner";
 import { Mono, Text } from "@/components/ui/typography";
 import { formatCurrencyCompact } from "@/lib/utils/format";
 import { SettingRow } from "@/components/settings/settings-shell";
-import { DEFAULT_FINANCE_MILESTONES } from "@/lib/finance/milestones";
-import { MAX_MILESTONES } from "@/schemas/user-preferences";
+import { DEFAULT_FINANCE_MILESTONES, MAX_MILESTONES } from "@/lib/finance/milestones";
 import { setFinanceMilestonesAction } from "@/app/actions/user-preferences";
 import { runAction } from "@/lib/actions/run";
 

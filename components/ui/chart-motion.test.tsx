@@ -2,9 +2,8 @@
 import { act, renderHook } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { STAGGER_MS, SWEEP_MS } from "@/components/finance/dashboard-motion";
-
-import { MORPH_MS, useChartDraw } from "./chart-motion";
+import { useChartDraw } from "./chart-motion";
+import { MORPH_MS, STAGGER_MS, SWEEP_MS } from "./motion-clock";
 
 describe("useChartDraw", () => {
   beforeEach(() => void vi.useFakeTimers());

@@ -1,6 +1,11 @@
 import { z } from "zod";
 
 import { colorSchema, idSchema, isoDateSchema, moneySchema } from "@/schemas/common";
+import {
+  FIXED_DEBT_NEEDS_PAYMENT,
+  MONTHLY_RATE_TOO_HIGH,
+  SHARE_TOO_HIGH,
+} from "@/lib/finance/debt-rules";
 import { RESCHEDULE_MARGIN_MONTHS, rescheduleWithinReach } from "@/lib/finance/schedule";
 import {
   DEBT_PAYMENT_TYPES,
@@ -10,6 +15,8 @@ import {
   OVERRIDE_SIDES,
   RECURRENCE_TYPES,
 } from "@/types/finance";
+
+export { FIXED_DEBT_NEEDS_PAYMENT, MONTHLY_RATE_TOO_HIGH, SHARE_TOO_HIGH };
 
 // Money is non-negative at every layer: the DB carries the same CHECK.
 const decimal = moneySchema;
@@ -23,13 +30,10 @@ const rate = z
 // an APR or a percentage ("24" for 24%) meant 2,400% a month and a projection
 // that exploded; anything above 1 (100% a month) is refused with a message
 // that says how to write it.
-export const MONTHLY_RATE_TOO_HIGH =
-  "Monthly rate is a decimal: 0.02 means 2% per month. Values above 1 (100% a month) aren't valid — divide an annual % by 1200.";
 const monthlyRate = rate.refine((v) => parseFloat(v) <= 1, MONTHLY_RATE_TOO_HIGH);
 
 // A share of something (0..1) — surplus to debts, auto-invest, minimum
 // payment percent.
-export const SHARE_TOO_HIGH = "Use a decimal between 0 and 1 (0.03 means 3%).";
 const share = rate.refine((v) => parseFloat(v) <= 1, SHARE_TOO_HIGH);
 
 const isoDate = isoDateSchema;
@@ -264,9 +268,6 @@ const debtShape = {
   ...recurrenceFields,
   sortOrder: z.number().optional(),
 };
-
-export const FIXED_DEBT_NEEDS_PAYMENT =
-  "Fixed-payment debt with interest needs a non-zero monthly payment.";
 
 function refineDebt(
   val: z.infer<z.ZodObject<typeof debtShape>>,

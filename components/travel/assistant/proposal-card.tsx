@@ -8,6 +8,7 @@ import { Button } from "@/components/ui/button";
 import { Spinner } from "@/components/ui/spinner";
 import { Text } from "@/components/ui/typography";
 import type { ProposalState } from "@/components/assistant/proposal";
+import { ProposalActions, ProposalError } from "@/components/assistant/proposal-parts";
 import { stagger } from "@/components/assistant/spark";
 import { cn } from "@/lib/utils";
 import type { TravelChangeLine, TravelProposal } from "@/types/travel-assistant";
@@ -134,25 +135,9 @@ export function ProposalCard({
         )}
       </ul>
 
-      {error && (
-        <Text variant="small" role="alert" className="text-destructive">
-          {error}
-        </Text>
-      )}
+      <ProposalError error={error} />
 
-      {(state === "open" || state === "applying") && (
-        <div className="flex justify-end gap-2">
-          {/* Outlined, as Cancel is beside every Save in the app: bare text
-              next to the filled Apply read as a label, not its other half. */}
-          <Button size="sm" variant="outline" onClick={onCancel} disabled={state === "applying"}>
-            Discard
-          </Button>
-          <Button size="sm" onClick={onApply} disabled={state === "applying"}>
-            {state === "applying" ? <Spinner /> : <Check />}
-            Apply
-          </Button>
-        </div>
-      )}
+      {waiting && <ProposalActions state={state} onApply={onApply} onCancel={onCancel} />}
 
       {(state === "applied" || state === "undoing") && canUndo && (
         <Button

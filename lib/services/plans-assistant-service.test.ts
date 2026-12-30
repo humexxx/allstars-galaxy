@@ -101,6 +101,7 @@ vi.mock("./finance-snapshot-service", async () => {
       projection: projectPlan(plan, plan.incomes, plan.expenses, plan.debts, {}),
       today: projectStateAt(plan, plan.incomes, plan.expenses, plan.debts, {}, today),
     })),
+    loadPlanViewInputs: vi.fn(async () => () => ({ latest: null, inputs: {}, autoInvestRate: 0 })),
     restateOpeningBalances: vi.fn(async () => null),
   };
 });
@@ -140,7 +141,8 @@ import {
   updateIncomeOperation,
   updatePlanOperation,
 } from "./finance-plan-operations";
-import { applyPlanChanges, PlanChangeError, previewPlanChanges } from "./plans-assistant-service";
+import { loadPlanViewInputs } from "./finance-snapshot-service";
+import { applyPlanChanges, listAssistantPlans, PlanChangeError, previewPlanChanges } from "./plans-assistant-service";
 
 const c = { userId: USER, today: U(2026, 11, 3), timeZone: "UTC" };
 
@@ -149,7 +151,34 @@ beforeEach(() => {
   vi.mocked(listUserPlansWithLines).mockImplementation(async () => [storedPlan()]);
 });
 
+describe("listAssistantPlans", () => {
+  it("loads what the projections share once for every plan", async () => {
+    const plans = [storedPlan(), { ...storedPlan(), id: COPY, isMain: false }];
+    vi.mocked(listUserPlansWithLines).mockResolvedValue(plans);
+    expect(await listAssistantPlans(c)).toHaveLength(2);
+    expect(loadPlanViewInputs).toHaveBeenCalledTimes(1);
+    expect(loadPlanViewInputs).toHaveBeenCalledWith(plans, USER);
+  });
+
+  it("reads nothing more for a user with no plans", async () => {
+    vi.mocked(listUserPlansWithLines).mockResolvedValue([]);
+    expect(await listAssistantPlans(c)).toEqual([]);
+    expect(loadPlanViewInputs).not.toHaveBeenCalled();
+  });
+});
+
 describe("previewPlanChanges", () => {
+  it("loads the shared reads once, for the plan before AND after: a change can turn the portfolio on", async () => {
+    await previewPlanChanges(c, {
+      summary: "Count the portfolio",
+      changes: [{ op: "update_plan", planId: PLAN, settings: { includePortfolio: true } }],
+    });
+    expect(listUserPlansWithLines).toHaveBeenCalledTimes(1);
+    expect(loadPlanViewInputs).toHaveBeenCalledTimes(1);
+    const [plans] = vi.mocked(loadPlanViewInputs).mock.calls[0];
+    expect(plans.map((p) => p.includePortfolio)).toEqual([false, true]);
+  });
+
   it("shows a payment raise and its effect on the debt-free date before anything is saved", async () => {
     // No surplus to debts, so the card is paid by its payment alone.
     vi.mocked(listUserPlansWithLines).mockImplementation(async () => [

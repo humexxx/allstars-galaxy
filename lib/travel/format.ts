@@ -1,6 +1,4 @@
-import { format } from "date-fns";
-
-import { formatDay, formatWeekdayDay, formatWeekdayDayYear, toDay } from "@/lib/utils/date";
+import { formatDay, formatLongWeekdayDay, formatWeekdayDay, formatWeekdayDayYear } from "@/lib/utils/date";
 
 import { spansDays } from "./item-fields";
 import type { TripItemCategory } from "@/types/travel";
@@ -13,12 +11,6 @@ import type { TripItemCategory } from "@/types/travel";
  * Keep this module free of "use client" so both RSC and client components can
  * call them.
  */
-
-/** Parse a date-only `YYYY-MM-DD` column value in LOCAL time. `new Date(str)`
- *  would parse as UTC midnight and shift a day in negative-offset timezones. */
-export function parseTripDate(value: string): Date {
-  return toDay(value);
-}
 
 /**
  * The trip's own dates, with weekdays: "Thu, Sep 3 – Thu, Sep 10, 2026".
@@ -88,9 +80,9 @@ export function moneyRange(low: number, high: number, currency: string): string 
  * heading says so.
  */
 export function dayGroupLabel(day: string, runsUntil: string | null): string {
-  const opens = format(parseTripDate(day), "EEEE, MMM d");
+  const opens = formatLongWeekdayDay(day);
   if (!runsUntil || runsUntil <= day) return opens;
-  return `${opens} – ${format(parseTripDate(runsUntil), "EEE, MMM d")}`;
+  return `${opens} – ${formatWeekdayDay(runsUntil)}`;
 }
 
 /**

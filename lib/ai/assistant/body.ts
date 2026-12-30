@@ -60,3 +60,19 @@ export function bodyTooLarge(): Response {
     { status: 413 }
   );
 }
+
+export type AssistantRequest<T> = { ok: false; response: Response } | { ok: true; data: T };
+
+/** A chat request's body under the ceiling and in its schema, or the 413 / 400 that refuses it. */
+export async function readAssistantRequest<T>(
+  request: Request,
+  schema: z.ZodType<T>
+): Promise<AssistantRequest<T>> {
+  const body = await readAssistantBody(request);
+  if (body.tooLarge) return { ok: false, response: bodyTooLarge() };
+  const parsed = schema.safeParse(body.json);
+  if (!parsed.success) {
+    return { ok: false, response: Response.json({ error: "Invalid request" }, { status: 400 }) };
+  }
+  return { ok: true, data: parsed.data };
+}

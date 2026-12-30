@@ -26,10 +26,10 @@ vi.mock("@/db", () => ({
 }));
 
 const getPublicTripByToken = vi.fn();
-vi.mock("./travel-service", () => ({
+vi.mock("./travel-public-service", () => ({
   getPublicTripByToken: (token: string) => getPublicTripByToken(token),
-  getTripWithRelations: vi.fn(),
 }));
+vi.mock("./travel-service", () => ({ getTripWithRelations: vi.fn() }));
 
 import {
   createTripShareBundle,

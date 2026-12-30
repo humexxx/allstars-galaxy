@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { fireEvent, render, screen } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 
 const getTravelMapAction = vi.fn(async () => ({ success: true, data: { trips: {}, countries: {}, regions: {}, unplaced: [] } }));
@@ -204,6 +204,25 @@ describe("TripsOverview", () => {
     expect(actions()).toEqual(["Log a visit"]);
   });
 
+  it("opens Log a visit on the first press, from the empty page and from the map", async () => {
+    const { unmount } = render(<TripsOverview trips={[]} today={today} />);
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Log a visit" }));
+    expect(await screen.findByRole("dialog")).toBeInTheDocument();
+    unmount();
+
+    render(<TripsOverview trips={[CHARLOTTE]} today={today} />);
+    fireEvent.mouseDown(screen.getByRole("tab", { name: "Map" }), { button: 0 });
+    const button = screen.getByRole("button", { name: "Log a visit" });
+    fireEvent.click(button);
+    const dialog = await screen.findByRole("dialog");
+    fireEvent.keyDown(dialog, { key: "Escape" });
+    await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+    await waitFor(() => expect(button).toHaveFocus());
+    fireEvent.click(button);
+    expect(screen.getByRole("dialog")).toBeInTheDocument();
+  });
+
   it("offers New trip once when there are no trips yet", () => {
     render(<TripsOverview trips={[]} today="2027-01-05" />);
     expect(screen.getByText("No trips yet")).toBeInTheDocument();
@@ -290,6 +309,27 @@ describe("picking trips to share together", () => {
     expect(screen.getByText("sharing a+b")).toBeTruthy();
     fireEvent.click(boxes[0]);
     expect(boxes[0].getAttribute("aria-checked")).toBe("false");
+  });
+
+  it("keeps each card in place, so its bar does not fill again", () => {
+    render(
+      <TripsOverview
+        trips={[CHARLOTTE, ORLANDO]}
+        today="2027-01-05"
+        progress={{ c: { paid: 100, low: 200, high: 300 } }}
+      />
+    );
+    const bar = screen.getByRole("progressbar", { name: "Paid so far" });
+    fireEvent.click(screen.getByRole("button", { name: "Share trips" }));
+    expect(bar).toBeInTheDocument();
+    const box = screen.getByRole("checkbox", { name: /Charlotte/ });
+    fireEvent.keyDown(box, { key: " " });
+    expect(box).toHaveAttribute("aria-checked", "true");
+    // Picking never follows the link underneath.
+    expect(fireEvent.click(box)).toBe(false);
+    expect(box).toHaveAttribute("aria-checked", "false");
+    fireEvent.keyDown(document, { key: "Escape" });
+    expect(bar).toBeInTheDocument();
   });
 
   it("goes back to the list on Cancel and on Escape", () => {

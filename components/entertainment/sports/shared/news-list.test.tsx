@@ -6,9 +6,19 @@ import { describe, expect, it, vi } from "vitest";
 import type { NewsStory } from "@/types/sports";
 
 vi.mock("next/image", () => ({
-  default: ({ src, alt, onError }: { src: string; alt: string; onError?: () => void }) => (
+  default: ({
+    src,
+    alt,
+    onError,
+    loader,
+  }: {
+    src: string;
+    alt: string;
+    onError?: () => void;
+    loader?: (p: { src: string; width: number }) => string;
+  }) => (
     // eslint-disable-next-line @next/next/no-img-element
-    <img src={src} alt={alt} onError={onError} />
+    <img src={loader ? loader({ src, width: 384 }) : src} alt={alt} onError={onError} />
   ),
 }));
 
@@ -36,6 +46,19 @@ const story = (id: string, headline: string, over: Partial<NewsStory> = {}): New
 });
 
 describe("NewsList", () => {
+  it("draws a picture at its size, then the original if that fails, then none", () => {
+    const url = "https://a.espncdn.com/photo/2026/1228/r1_1296x729_16-9.jpg";
+    const { container } = render(<NewsList lead={story("1", "Verstappen takes pole", { image: { url } })} items={[]} />);
+    const src = (): string | null | undefined => container.querySelector("img")?.getAttribute("src");
+
+    expect(src()).toContain("/combiner/i?img=/photo/2026/1228/r1_1296x729_16-9.jpg&w=384&h=216");
+    fireEvent.error(container.querySelector("img")!);
+    expect(src()).toBe(url);
+    fireEvent.error(container.querySelector("img")!);
+    expect(container.querySelector("img")).toBeNull();
+    expect(screen.getByRole("heading", { name: "Verstappen takes pole" })).toBeInTheDocument();
+  });
+
   it("leads with one story, sets two beside it and lists the rest under a heading of their own", () => {
     const image = { url: "https://cdn.example/a.jpg" };
     render(

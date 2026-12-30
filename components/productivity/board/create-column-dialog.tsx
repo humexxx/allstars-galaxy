@@ -1,6 +1,5 @@
 "use client";
 
-import { useState } from "react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { Button } from "@/components/ui/button";
@@ -11,22 +10,28 @@ import {
   DialogFooter,
   DialogHeader,
   DialogTitle,
-  DialogTrigger,
 } from "@/components/ui/dialog";
 import { Field, FieldError, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { Spinner } from "@/components/ui/spinner";
-import { Plus } from "lucide-react";
 import { createBoardColumnSchema, type CreateBoardColumnData } from "@/schemas/board";
 import { toast } from "sonner";
 
 type CreateColumnDialogProps = {
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+  onCloseAutoFocus?: (event: Event) => void;
   onCreate: (data: CreateBoardColumnData) => Promise<void>;
   nextOrder: number;
 };
 
-export function CreateColumnDialog({ onCreate, nextOrder }: CreateColumnDialogProps): React.ReactElement {
-  const [open, setOpen] = useState<boolean>(false);
+export function CreateColumnDialog({
+  open,
+  onOpenChange,
+  onCloseAutoFocus,
+  onCreate,
+  nextOrder,
+}: CreateColumnDialogProps): React.ReactElement {
   const {
     register,
     handleSubmit,
@@ -41,7 +46,7 @@ export function CreateColumnDialog({ onCreate, nextOrder }: CreateColumnDialogPr
     try {
       await onCreate({ ...data, order: nextOrder });
       toast.success("Column created");
-      setOpen(false);
+      onOpenChange(false);
       reset({ name: "", order: nextOrder + 1 });
     } catch {
       // parent already showed an error toast
@@ -49,14 +54,8 @@ export function CreateColumnDialog({ onCreate, nextOrder }: CreateColumnDialogPr
   };
 
   return (
-    <Dialog open={open} onOpenChange={setOpen}>
-      <DialogTrigger asChild>
-        <Button variant="outline">
-          <Plus />
-          Add column
-        </Button>
-      </DialogTrigger>
-      <DialogContent>
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      <DialogContent onCloseAutoFocus={onCloseAutoFocus}>
         <DialogHeader>
           <DialogTitle>Create new column</DialogTitle>
           <DialogDescription>Add a new column to your board.</DialogDescription>

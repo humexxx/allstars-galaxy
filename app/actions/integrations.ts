@@ -1,7 +1,6 @@
 "use server";
 
-import { getIntegrationDefinition } from "@/lib/integrations/catalog";
-import { revalidatePath } from "next/cache";
+import { refresh, revalidatePath } from "next/cache";
 
 import { safe, type ActionResult } from "@/lib/actions/safe";
 import { logImpersonatedMutation } from "@/lib/services/impersonation";
@@ -10,7 +9,6 @@ import {
   addIntegration,
   bookAppointment,
   cancelAppointment,
-  forgetAppointment,
   confirmIntegrationCode,
   connectIntegration,
   disconnectIntegration,
@@ -19,7 +17,6 @@ import {
   removeIntegration,
 } from "@/lib/services/integrations-service";
 import {
-  getFoodOrderSetup,
   placeFoodOrder,
   quoteFoodOrder,
   removeFoodFavorite,
@@ -59,12 +56,10 @@ import type {
   FoodOrderConfirmation,
   FoodOrderQuote,
   FoodOrderSettings,
-  FoodOrderSetup,
   UserIntegration,
 } from "@/types/integrations";
 
 const LABEL = "integrations";
-const PAGE = "/portal/integrations";
 
 /**
  * A credential and a booking are the account holder's own: an admin
@@ -73,15 +68,8 @@ const PAGE = "/portal/integrations";
  */
 const OWNER_ONLY = "Only the account owner can do this, not while impersonating";
 
-function revalidate(key: string): void {
-  revalidatePath(PAGE);
-  revalidatePath(`${PAGE}/${key}`);
-  // The dashboard's cards show the next haircut and a pizza under way.
-  revalidatePath("/portal");
-  // A shop of a group is shown on the group's page.
-  const group = getIntegrationDefinition(key)?.group;
-  if (group) revalidatePath(`${PAGE}/${group}`);
-}
+// A change ends in refresh(), never revalidatePath("/portal"): the rows are
+// uncached, and revalidating a path expires every cached feed it reads.
 
 export async function addIntegrationAction(key: string): Promise<ActionResult<UserIntegration>> {
   return safe(LABEL, async () => {
@@ -95,7 +83,7 @@ export async function addIntegrationAction(key: string): Promise<ActionResult<Us
       entityId: integration.id,
       metadata: { key: parsed.data },
     });
-    revalidate(parsed.data);
+    refresh();
     return { success: true, data: integration };
   });
 }
@@ -107,7 +95,7 @@ export async function removeIntegrationAction(key: string): Promise<ActionResult
     const parsed = integrationKeySchema.safeParse(key);
     if (!parsed.success) return { success: false, error: "That integration does not exist" };
     await removeIntegration(ctx.effectiveUserId, parsed.data);
-    revalidate(parsed.data);
+    refresh();
     return { success: true };
   });
 }
@@ -119,7 +107,7 @@ export async function connectIntegrationAction(input: ConnectIntegrationData): P
     const parsed = connectIntegrationSchema.safeParse(input);
     if (!parsed.success) return { success: false, error: parsed.error.issues[0].message };
     const integration = await connectIntegration(ctx.effectiveUserId, parsed.data);
-    revalidate(parsed.data.key);
+    refresh();
     return { success: true, data: integration };
   });
 }
@@ -145,7 +133,7 @@ export async function confirmIntegrationCodeAction(
     const parsed = confirmIntegrationCodeSchema.safeParse(input);
     if (!parsed.success) return { success: false, error: parsed.error.issues[0].message };
     const result = await confirmIntegrationCode(ctx.effectiveUserId, parsed.data);
-    if (result.status === "connected") revalidate(parsed.data.key);
+    if (result.status === "connected") refresh();
     return { success: true, data: result };
   });
 }
@@ -157,7 +145,7 @@ export async function disconnectIntegrationAction(key: string): Promise<ActionRe
     const parsed = integrationKeySchema.safeParse(key);
     if (!parsed.success) return { success: false, error: "That integration does not exist" };
     await disconnectIntegration(ctx.effectiveUserId, parsed.data);
-    revalidate(parsed.data);
+    refresh();
     return { success: true };
   });
 }
@@ -178,13 +166,13 @@ export async function bookAppointmentAction(input: BookAppointmentData): Promise
     const parsed = bookAppointmentSchema.safeParse(input);
     if (!parsed.success) return { success: false, error: parsed.error.issues[0].message };
     const confirmation = await bookAppointment(ctx.effectiveUserId, parsed.data);
-    revalidate(parsed.data.key);
+    refresh();
     if (confirmation.onBoard) revalidatePath("/portal/productivity/board");
     return { success: true, data: confirmation };
   });
 }
 
-/** Forgets a remembered booking here and on the board. Cancels nothing at the shop. */
+/** Cancels it at the shop, then forgets it here and on the board. */
 export async function cancelAppointmentAction(input: ForgetAppointmentData): Promise<ActionResult> {
   return safe(LABEL, async () => {
     const ctx = await requireModuleContext("integrations");
@@ -192,36 +180,8 @@ export async function cancelAppointmentAction(input: ForgetAppointmentData): Pro
     const parsed = forgetAppointmentSchema.safeParse(input);
     if (!parsed.success) return { success: false, error: parsed.error.issues[0].message };
     await cancelAppointment(ctx.effectiveUserId, parsed.data);
-    revalidate(parsed.data.key);
+    refresh();
     return { success: true };
-  });
-}
-
-export async function forgetAppointmentAction(input: ForgetAppointmentData): Promise<ActionResult> {
-  return safe(LABEL, async () => {
-    const ctx = await requireModuleContext("integrations");
-    const parsed = forgetAppointmentSchema.safeParse(input);
-    if (!parsed.success) return { success: false, error: parsed.error.issues[0].message };
-    await forgetAppointment(ctx.effectiveUserId, parsed.data);
-    await logImpersonatedMutation({
-      action: "integrations.forget-appointment",
-      entityTable: "user_integrations",
-      metadata: { key: parsed.data.key, day: parsed.data.day, hour: parsed.data.hour },
-    });
-    revalidate(parsed.data.key);
-    revalidatePath("/portal/productivity/board");
-    return { success: true };
-  });
-}
-
-/** Reads with the owner's own Papa John's account, so it is owner-only like every call that signs in. */
-export async function getFoodOrderSetupAction(key: string): Promise<ActionResult<FoodOrderSetup>> {
-  return safe(LABEL, async () => {
-    const ctx = await requireModuleContext("integrations");
-    if (ctx.isImpersonating) return { success: false, error: OWNER_ONLY };
-    const parsed = integrationKeySchema.safeParse(key);
-    if (!parsed.success) return { success: false, error: "That integration does not exist" };
-    return { success: true, data: await getFoodOrderSetup(ctx.effectiveUserId, parsed.data) };
   });
 }
 
@@ -234,7 +194,7 @@ export async function saveFoodOrderSettingsAction(
     const parsed = foodOrderSettingsSchema.safeParse(input);
     if (!parsed.success) return { success: false, error: parsed.error.issues[0].message };
     const settings = await saveFoodOrderSettings(ctx.effectiveUserId, parsed.data);
-    revalidate(parsed.data.key);
+    refresh();
     return { success: true, data: settings };
   });
 }
@@ -246,7 +206,7 @@ export async function saveFoodFavoriteAction(input: SaveFoodFavoriteData): Promi
     const parsed = saveFoodFavoriteSchema.safeParse(input);
     if (!parsed.success) return { success: false, error: parsed.error.issues[0].message };
     const favorites = await saveFoodFavorite(ctx.effectiveUserId, parsed.data);
-    revalidate(parsed.data.key);
+    refresh();
     return { success: true, data: favorites };
   });
 }
@@ -258,7 +218,7 @@ export async function removeFoodFavoriteAction(input: RemoveFoodFavoriteData): P
     const parsed = removeFoodFavoriteSchema.safeParse(input);
     if (!parsed.success) return { success: false, error: parsed.error.issues[0].message };
     const favorites = await removeFoodFavorite(ctx.effectiveUserId, parsed.data);
-    revalidate(parsed.data.key);
+    refresh();
     return { success: true, data: favorites };
   });
 }
@@ -280,7 +240,7 @@ export async function placeFoodOrderAction(input: PlaceFoodOrderInput): Promise<
     const parsed = placeFoodOrderSchema.safeParse(input);
     if (!parsed.success) return { success: false, error: parsed.error.issues[0].message };
     const confirmation = await placeFoodOrder(ctx.effectiveUserId, parsed.data);
-    revalidate(parsed.data.key);
+    refresh();
     return { success: true, data: confirmation };
   });
 }

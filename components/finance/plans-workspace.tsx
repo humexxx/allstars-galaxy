@@ -43,9 +43,10 @@ import {
   setMainPlanAction,
 } from "@/app/actions/finance-plans";
 import { CountUpCurrency } from "./count-up";
-import { STAGGER_MS } from "./dashboard-motion";
+import { STAGGER_MS } from "@/components/ui/motion-clock";
 import { DeltaChip } from "./delta-chip";
 import { PlanColorPicker } from "./plan-color-picker";
+import { usePlanSelection } from "./use-plan-selection";
 import { runAction } from "@/lib/actions/run";
 import { cn } from "@/lib/utils";
 import { formatCurrency, formatPercent, formatSignedCurrency, moneySign } from "@/lib/utils/format";
@@ -131,25 +132,7 @@ export function PlansWorkspace({
   const listHeadingRef = useRef<HTMLHeadingElement>(null);
   const deletedRef = useRef(false);
   const [pendingDelete, setPendingDelete] = useState<FinancePlan | null>(null);
-  const [selected, setSelected] = useState<Set<string>>(
-    new Set(plans.map((p) => p.id))
-  );
-  // A plan cloned or created after mount arrives through router.refresh(),
-  // which reconciles rather than remounts — so it has to be added to the
-  // selection here or the copy shows up unchecked, with no line on the chart.
-  const [knownIds, setKnownIds] = useState<string[]>(() => plans.map((p) => p.id));
-  const currentIds = plans.map((p) => p.id);
-  if (
-    currentIds.length !== knownIds.length ||
-    currentIds.some((id, i) => id !== knownIds[i])
-  ) {
-    const known = new Set(knownIds);
-    const added = currentIds.filter((id) => !known.has(id));
-    setKnownIds(currentIds);
-    if (added.length > 0) {
-      setSelected((prev) => new Set([...prev, ...added]));
-    }
-  }
+  const { selected, toggle } = usePlanSelection(plans.map((p) => p.id));
   const [range, setRange] = useState<string>(DEFAULT_RANGE);
   // The horizon runs ahead of today; the window also holds today's month and
   // the PAST_MONTHS before it.
@@ -210,15 +193,6 @@ export function PlansWorkspace({
         .map((p) => ({ plan: p, timeline: timelines[p.id] })),
     [plans, timelines, selected]
   );
-
-  const toggle = (id: string) => {
-    setSelected((prev) => {
-      const next = new Set(prev);
-      if (next.has(id)) next.delete(id);
-      else next.add(id);
-      return next;
-    });
-  };
 
   // The actions revalidate the plans segment, so the new props arrive with
   // their response — no router.refresh() needed.

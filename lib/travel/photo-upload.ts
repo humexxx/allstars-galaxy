@@ -1,5 +1,3 @@
-import { createClient } from "@/lib/supabase";
-
 /**
  * Bucket assumed to exist with these Supabase policies:
  *   - Public read (so /trips/[token] previews and OG crawlers can fetch images)
@@ -28,6 +26,11 @@ export async function uploadTripPhoto(file: File, folder: string): Promise<Uploa
   if (file.size > MAX_PHOTO_BYTES) throw new Error("File too large (max 10 MB)");
   if (!file.type.startsWith("image/")) throw new Error("Only image files are supported");
 
+  // The Supabase client is ~60 KB and the assistant puts this module on every
+  // travel page: it is fetched once there is a picture to send.
+  const { createClient } = await import("@/lib/supabase").catch(() => {
+    throw new Error("Could not start the upload. Try again.");
+  });
   const supabase = createClient();
   const { data: userRes } = await supabase.auth.getUser();
   if (!userRes.user) throw new Error("Sign in expired, please refresh");

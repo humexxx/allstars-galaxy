@@ -175,31 +175,31 @@ describe("TripPayments", () => {
     ).toBeNull();
   });
 
-  it("logs a payment through the same dialog that corrects one", () => {
+  it("logs a payment through the same dialog that corrects one", async () => {
     // Both ask for the same four things. Separate forms made them look like
     // different work and had to be kept in step by hand.
     renderCard("b");
 
     fireEvent.click(screen.getByRole("button", { name: /Log payment/i }));
-    const dialog = screen.getByRole("dialog");
+    const dialog = await screen.findByRole("dialog");
     expect(within(dialog).getByLabelText("Amount")).toBeInTheDocument();
     expect(within(dialog).getByLabelText("Paid on")).toBeInTheDocument();
     // Nothing to remove yet.
     expect(within(dialog).queryByRole("button", { name: /delete/i })).toBeNull();
   });
 
-  it("does not ask who paid when the card has already answered it", () => {
+  it("does not ask who paid when the card has already answered it", async () => {
     renderCard("b");
 
     fireEvent.click(screen.getByRole("button", { name: /Log payment/i }));
-    expect(within(screen.getByRole("dialog")).queryByText("Who paid")).toBeNull();
+    expect(within(await screen.findByRole("dialog")).queryByText("Who paid")).toBeNull();
   });
 
-  it("asks who paid when the list is everybody's", () => {
+  it("asks who paid when the list is everybody's", async () => {
     renderCard(null);
 
     fireEvent.click(screen.getByRole("button", { name: /Log payment/i }));
-    expect(within(screen.getByRole("dialog")).getByText("Who paid")).toBeInTheDocument();
+    expect(within(await screen.findByRole("dialog")).getByText("Who paid")).toBeInTheDocument();
   });
 
   it("says so plainly when a traveller has paid nothing", () => {
@@ -242,17 +242,17 @@ describe("TripPayments records", () => {
     expect(screen.getAllByRole("button", { name: /Bruno Fabián/ }).length).toBeGreaterThan(0);
   });
 
-  it("opens the record when it is tapped", () => {
+  it("opens the record when it is tapped", async () => {
     renderCard("b");
 
     fireEvent.click(within(screen.getByRole("list", { name: "Payments" })).getByRole("button", { name: /\$300/ }));
-    expect(screen.getByRole("dialog")).toBeInTheDocument();
+    expect(await screen.findByRole("dialog")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: /delete/i })).toBeInTheDocument();
   });
 });
 
 describe("the payment dialog's date", () => {
-  it("offers today in the reader's own timezone", () => {
+  it("offers today in the reader's own timezone", async () => {
     // `toISOString()` west of Greenwich in the evening already reads as
     // tomorrow, so a payment logged tonight was dated for a day that has not
     // happened yet.
@@ -262,16 +262,16 @@ describe("the payment dialog's date", () => {
     // The picker shows the day rather than holding a YYYY-MM-DD value, so
     // check the local day and year are what it reads.
     const now = new Date();
-    const field = within(screen.getByRole("dialog")).getByLabelText("Paid on");
+    const field = within(await screen.findByRole("dialog")).getByLabelText("Paid on");
     expect(field).toHaveTextContent(new RegExp(`\\b${now.getDate()}\\b`));
     expect(field).toHaveTextContent(String(now.getFullYear()));
   });
 
-  it("associates every label with its control", () => {
+  it("associates every label with its control", async () => {
     // getByLabel finding nothing is a screen reader finding nothing.
     renderCard(null);
     fireEvent.click(screen.getByRole("button", { name: /Log payment/i }));
-    const dialog = within(screen.getByRole("dialog"));
+    const dialog = within(await screen.findByRole("dialog"));
 
     expect(dialog.getByLabelText("Who paid")).toBeInTheDocument();
     expect(dialog.getByLabelText("Amount")).toBeInTheDocument();

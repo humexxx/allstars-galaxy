@@ -1,14 +1,11 @@
-import { NextResponse } from "next/server";
 import { z } from "zod";
 
-import { aiLimitReached, aiLimitResponse, canUseAssistant } from "@/lib/ai/assistant/access";
-import { assistantMessagesSchema, bodyTooLarge, readAssistantBody } from "@/lib/ai/assistant/body";
+import { assistantMessagesSchema, readAssistantRequest } from "@/lib/ai/assistant/body";
 import { assistantClient } from "@/lib/ai/assistant/converse";
+import { openAssistant } from "@/lib/ai/assistant/gate";
 import { streamAssistantTurn } from "@/lib/ai/assistant/respond";
 import { featureEffort, featureModel } from "@/lib/ai/models";
 import { getAiSettings, recordAiUsage } from "@/lib/services/ai-service";
-import { getEffectiveContext } from "@/lib/services/impersonation";
-import { isModuleEnabled } from "@/lib/services/module-access-service";
 import { listAssistantTrips } from "@/lib/services/travel-assistant-service";
 import { converse } from "@/lib/travel/assistant/converse";
 import { getRequestTodayIso } from "@/lib/utils/request-today";
@@ -35,30 +32,21 @@ const bodySchema = z.object({
 });
 
 export async function POST(request: Request): Promise<Response> {
-  const ctx = await getEffectiveContext();
-  if (!ctx) return NextResponse.json({ error: "Sign in again" }, { status: 401 });
-  if (!(await isModuleEnabled(ctx.effectiveUserId, "travel"))) {
-    return NextResponse.json({ error: "This module is not enabled for your account" }, { status: 403 });
-  }
-  if (!(await canUseAssistant(ctx))) {
-    return NextResponse.json({ error: "The travel assistant is not available" }, { status: 403 });
-  }
-  if (await aiLimitReached(ctx)) return aiLimitResponse();
-
-  const body = await readAssistantBody(request);
-  if (body.tooLarge) return bodyTooLarge();
-  const parsed = bodySchema.safeParse(body.json);
-  if (!parsed.success) return NextResponse.json({ error: "Invalid request" }, { status: 400 });
+  const gate = await openAssistant("travel", "travel assistant");
+  if (!gate.ok) return gate.response;
+  const { ctx } = gate;
+  const body = await readAssistantRequest(request, bodySchema);
+  if (!body.ok) return body.response;
 
   const userId = ctx.effectiveUserId;
   const settings = await getAiSettings();
   const model = featureModel(settings, "travel-assistant");
-  const history = parsed.data.messages as TravelAssistantMessage[];
+  const history = body.data.messages as TravelAssistantMessage[];
   const added: TravelAssistantMessage[] = [];
   // Read before the stream starts: the cookie is the request's.
   const today = await getRequestTodayIso();
-  if (parsed.data.context) {
-    added.push({ role: "system", content: await contextNote(userId, parsed.data.context.tripId, today) });
+  if (body.data.context) {
+    added.push({ role: "system", content: await contextNote(userId, body.data.context.tripId, today) });
   }
 
   return streamAssistantTurn<TravelAssistantEvent>({

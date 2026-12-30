@@ -64,6 +64,7 @@ export function localDayToUtc(date: Date): Date {
 const DAY = new Intl.DateTimeFormat("en-US", { month: "short", day: "numeric", year: "numeric" });
 const SHORT_DAY = new Intl.DateTimeFormat("en-US", { month: "short", day: "numeric" });
 const WEEKDAY_DAY = new Intl.DateTimeFormat("en-US", { weekday: "short", month: "short", day: "numeric" });
+const LONG_WEEKDAY_DAY = new Intl.DateTimeFormat("en-US", { weekday: "long", month: "short", day: "numeric" });
 const WEEKDAY_DAY_YEAR = new Intl.DateTimeFormat("en-US", {
   weekday: "short",
   month: "short",
@@ -145,6 +146,11 @@ export function formatShortDay(value: DateInput, timeZone?: string): string {
 /** "Thu, Sep 3" */
 export function formatWeekdayDay(value: DateInput): string {
   return WEEKDAY_DAY.format(toDay(value));
+}
+
+/** "Thursday, Sep 3" */
+export function formatLongWeekdayDay(value: DateInput): string {
+  return LONG_WEEKDAY_DAY.format(toDay(value));
 }
 
 /** "Thu, Sep 3, 2026" */

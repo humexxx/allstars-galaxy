@@ -31,10 +31,10 @@ import {
   FIXED_DEBT_NEEDS_PAYMENT,
   MONTHLY_RATE_TOO_HIGH,
   SHARE_TOO_HIGH,
-} from "@/schemas/finance";
+} from "@/lib/finance/debt-rules";
 import type { DebtPaymentType, RecurrenceType } from "@/types/finance";
 
-import { RecurrenceFields } from "./line-form-dialog";
+import { parseDayOfMonth, RecurrenceFields, useRecurrence } from "./recurrence-fields";
 
 // The server's rules (`moneySchema` / the rate regex), checked here so the
 // field that is wrong says so instead of the whole save failing as "Invalid
@@ -67,6 +67,7 @@ type DebtFormDialogProps = {
   /** Rejects when the save failed; the caller has already said so, and the
    *  dialog stays open with the input intact. */
   onSubmit: (values: DebtFormValues) => Promise<void>;
+  onCloseAutoFocus?: (event: Event) => void;
 };
 
 export function DebtFormDialog({
@@ -74,10 +75,11 @@ export function DebtFormDialog({
   onOpenChange,
   initial,
   onSubmit,
+  onCloseAutoFocus,
 }: DebtFormDialogProps) {
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="sm:max-w-md">
+      <DialogContent className="sm:max-w-md" onCloseAutoFocus={onCloseAutoFocus}>
         {open && (
           <DebtForm
             initial={initial}
@@ -115,25 +117,7 @@ function DebtForm({ initial, onSubmit, onCancel }: DebtFormProps) {
   const [payment, setPayment] = useState(initial?.monthlyPayment ?? "");
   const [minPercent, setMinPercent] = useState(initial?.minPaymentPercent ?? "");
   const [minFloor, setMinFloor] = useState(initial?.minPaymentFloor ?? "");
-  const [dayOfMonth, setDayOfMonth] = useState<string>(
-    initial?.dayOfMonth != null ? String(initial.dayOfMonth) : "1"
-  );
-  // B1/B2 recurrence model — exposed via RecurrenceFields below.
-  const [recurrenceType, setRecurrenceType] = useState<RecurrenceType>(
-    initial?.recurrenceType ?? "monthly_day"
-  );
-  const [weekOfMonth, setWeekOfMonth] = useState<number | null>(
-    initial?.weekOfMonth ?? null
-  );
-  const [dayOfWeek, setDayOfWeek] = useState<number | null>(
-    initial?.dayOfWeek ?? null
-  );
-  const [intervalMonths, setIntervalMonths] = useState<number | null>(
-    initial?.intervalMonths ?? null
-  );
-  const [recurrenceStart, setRecurrenceStart] = useState<string | null>(
-    initial?.recurrenceStart ?? null
-  );
+  const { value: recurrence, set: setRecurrence } = useRecurrence(initial);
   const [submitting, setSubmitting] = useState(false);
 
   const isPercent = paymentType === "percent_of_balance";
@@ -170,7 +154,7 @@ function DebtForm({ initial, onSubmit, onCancel }: DebtFormProps) {
     if (!canSubmit) return;
     setSubmitting(true);
     try {
-      const dom = parseInt(dayOfMonth, 10);
+      const { dayOfMonth, ...rule } = recurrence;
       await onSubmit({
         name: name.trim(),
         initialBalance: balance.trim() || "0",
@@ -179,13 +163,8 @@ function DebtForm({ initial, onSubmit, onCancel }: DebtFormProps) {
         paymentType,
         minPaymentPercent: minPercent.trim() || "0",
         minPaymentFloor: minFloor.trim() || "0",
-        dayOfMonth:
-          Number.isFinite(dom) && dom >= 1 && dom <= 31 ? dom : null,
-        recurrenceType,
-        weekOfMonth,
-        dayOfWeek,
-        intervalMonths,
-        recurrenceStart,
+        dayOfMonth: parseDayOfMonth(dayOfMonth),
+        ...rule,
       });
       onCancel();
     } catch {
@@ -289,18 +268,8 @@ function DebtForm({ initial, onSubmit, onCancel }: DebtFormProps) {
         <div className="flex flex-col gap-3 rounded-lg border bg-muted/20 p-3">
           <Eyebrow as="div">Schedule</Eyebrow>
           <RecurrenceFields
-            recurrenceType={recurrenceType}
-            setRecurrenceType={setRecurrenceType}
-            dayOfMonth={dayOfMonth}
-            setDayOfMonth={setDayOfMonth}
-            weekOfMonth={weekOfMonth}
-            setWeekOfMonth={setWeekOfMonth}
-            dayOfWeek={dayOfWeek}
-            setDayOfWeek={setDayOfWeek}
-            intervalMonths={intervalMonths}
-            setIntervalMonths={setIntervalMonths}
-            recurrenceStart={recurrenceStart}
-            setRecurrenceStart={setRecurrenceStart}
+            value={recurrence}
+            onChange={setRecurrence}
             domInputId={domInputId}
             noun="debt payment"
           />

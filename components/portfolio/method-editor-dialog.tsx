@@ -53,11 +53,13 @@ export function MethodEditorDialog({
   allocations,
   onEditAllocation,
   onClose,
+  onCloseAutoFocus,
 }: {
   method: InvestmentMethod;
   allocations: MethodAllocationSummary["allocations"];
   onEditAllocation: () => void;
   onClose: () => void;
+  onCloseAutoFocus?: (event: Event) => void;
 }) {
   const [isPending, startTransition] = useTransition();
 
@@ -90,7 +92,7 @@ export function MethodEditorDialog({
 
   return (
     <Dialog open onOpenChange={(o) => !o && onClose()}>
-      <DialogContent className="sm:max-w-lg">
+      <DialogContent className="sm:max-w-lg" onCloseAutoFocus={onCloseAutoFocus}>
         <DialogHeader>
           <DialogTitle>Edit method</DialogTitle>
           <DialogDescription>

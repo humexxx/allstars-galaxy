@@ -24,7 +24,7 @@ import { runAction } from "@/lib/actions/run";
 import type { ActionResult } from "@/lib/actions/safe";
 import type { DebtStrategy, FinancePlanWithLines } from "@/types/finance";
 
-import { planUpdatePayload } from "./plan-update-payload";
+import { planUpdatePayload } from "@/lib/finance/plan-update-payload";
 
 /** What a mutation hands to `wrap`: any server action's result. */
 export type Wrap = <T>(fn: () => Promise<ActionResult<T>>) => Promise<void>;

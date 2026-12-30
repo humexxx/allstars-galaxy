@@ -54,11 +54,6 @@ export function formatZonedShortDay(instant: Date | string, timeZone?: string): 
   return formatter(zoneOrUtc(timeZone), "short").format(toDate(instant));
 }
 
-/** "Sep 24, 2026" in the reader's zone. */
-export function formatZonedDay(instant: Date | string, timeZone?: string): string {
-  return formatter(zoneOrUtc(timeZone), "day").format(toDate(instant));
-}
-
 /** Whole calendar days from `fromKey` to `toKey` (both `YYYY-MM-DD`). */
 export function daysBetween(fromKey: string, toKey: string): number {
   const utc = (key: string): number => {

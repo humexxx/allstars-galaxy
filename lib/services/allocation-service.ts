@@ -316,12 +316,12 @@ export type DerivedHoldingRow = {
   pricedOn: Date;
   symbol: string;
   name: string;
+  /** Which provider quotes the asset. */
+  source: string;
 };
 
-/** Positions derived from every priced contribution, grouped by method. */
-export async function getDerivedHoldings(methodIds: string[]): Promise<DerivedHoldingRow[]> {
-  if (methodIds.length === 0) return [];
-
+/** Every settled, priced contribution to the methods `ownerUserId` runs. */
+export async function getDerivedHoldings(ownerUserId: string): Promise<DerivedHoldingRow[]> {
   return db
     .select({
       transactionId: transactionAllocations.transactionId,
@@ -333,13 +333,15 @@ export async function getDerivedHoldings(methodIds: string[]): Promise<DerivedHo
       pricedOn: transactionAllocations.pricedOn,
       symbol: priceAssets.symbol,
       name: priceAssets.name,
+      source: priceAssets.source,
     })
     .from(transactionAllocations)
     .innerJoin(transactions, eq(transactionAllocations.transactionId, transactions.id))
+    .innerJoin(investmentMethods, eq(transactions.investmentMethodId, investmentMethods.id))
     .innerJoin(priceAssets, eq(transactionAllocations.assetId, priceAssets.id))
     .where(
       and(
-        inArray(transactions.investmentMethodId, methodIds),
+        eq(investmentMethods.ownerUserId, ownerUserId),
         // A buy drained by withdrawals flips to "closed" but its units were
         // real; dropping them left the withdrawal's negative units unmatched.
         inArray(transactions.status, ["approved", "closed"])

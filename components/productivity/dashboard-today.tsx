@@ -8,8 +8,7 @@ import { Check, Plus, Repeat } from "lucide-react";
 import { toast } from "sonner";
 
 import { createBoardTaskAction, setBoardTaskDoneAction } from "@/app/actions/board";
-import { SWEEP_MS } from "@/components/finance/dashboard-motion";
-import { MORPH_MS } from "@/components/ui/chart-motion";
+import { MORPH_MS, SWEEP_MS } from "@/components/ui/motion-clock";
 import { CountUp } from "@/components/ui/count-up";
 import { Eyebrow, Mono, Text } from "@/components/ui/typography";
 import { useDrawOnView } from "@/components/ui/use-draw-on-view";

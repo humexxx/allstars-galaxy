@@ -1,4 +1,4 @@
-import { STAGGER_MS, SWEEP_MS } from "@/components/finance/dashboard-motion";
+import { STAGGER_MS, SWEEP_MS } from "@/components/ui/motion-clock";
 import type { AreaState } from "@/lib/travel/map";
 import { MAP_WIDTH } from "@/lib/travel/map-size";
 import { formatDayRange } from "@/lib/utils/date";

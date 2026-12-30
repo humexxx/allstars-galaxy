@@ -1,13 +1,11 @@
 "use client";
 
 import Link from "next/link";
-import { ArrowRight, Check, Minus, Pencil, Plus } from "lucide-react";
+import { Minus, Pencil, Plus } from "lucide-react";
 
 import type { ProposalState } from "@/components/assistant/proposal";
-import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
-import { Spinner } from "@/components/ui/spinner";
-import { Eyebrow, Mono, Text } from "@/components/ui/typography";
+import { OutlookRow, ProposalActions, ProposalBadge, ProposalError } from "@/components/assistant/proposal-parts";
+import { Eyebrow, Text } from "@/components/ui/typography";
 import { cn } from "@/lib/utils";
 import { formatCurrency } from "@/lib/utils/format";
 import type { PlanChangeLine, PlanEffect, PlanOutlook, PlanProposal } from "@/types/plans-assistant";
@@ -48,8 +46,7 @@ export function PlanProposalCard({
         <Text weight="medium" className="min-w-0">
           {proposal.set.summary}
         </Text>
-        {state === "applied" && <Badge variant="success">Applied</Badge>}
-        {state === "cancelled" && <Badge variant="outline">Discarded</Badge>}
+        <ProposalBadge state={state} />
       </div>
 
       {byPlan.map(([planName, lines]) => (
@@ -80,25 +77,9 @@ export function PlanProposalCard({
         </div>
       )}
 
-      {error && (
-        <Text variant="small" role="alert" className="text-destructive">
-          {error}
-        </Text>
-      )}
+      <ProposalError error={error} />
 
-      {(state === "open" || state === "applying") && (
-        <div className="flex justify-end gap-2">
-          {/* Outlined, as Cancel is beside every Save in the app: bare text
-              next to the filled Apply read as a label, not its other half. */}
-          <Button size="sm" variant="outline" onClick={onCancel} disabled={state === "applying"}>
-            Discard
-          </Button>
-          <Button size="sm" onClick={onApply} disabled={state === "applying"}>
-            {state === "applying" ? <Spinner /> : <Check />}
-            Apply
-          </Button>
-        </div>
-      )}
+      <ProposalActions state={state} onApply={onApply} onCancel={onCancel} />
     </div>
   );
 }
@@ -178,27 +159,14 @@ function EffectBlock({
         </Eyebrow>
       )}
       <dl className="flex flex-col gap-1">
-        {rows.map(({ label, pick }) => {
-          const after = pick(effect.after);
-          const before = effect.before ? pick(effect.before) : null;
-          const changed = before !== null && before !== after;
-          return (
-            <div key={label} className="flex items-baseline justify-between gap-3">
-              <Text asChild variant="small">
-                <dt>{label}</dt>
-              </Text>
-              <dd className="flex min-w-0 items-baseline gap-1 text-right">
-                {changed && (
-                  <>
-                    <Mono className="text-xs text-muted-foreground line-through">{before}</Mono>
-                    <ArrowRight className="size-3 shrink-0 text-muted-foreground" aria-label="becomes" />
-                  </>
-                )}
-                <Mono className={cn("text-xs", changed && "font-semibold")}>{after}</Mono>
-              </dd>
-            </div>
-          );
-        })}
+        {rows.map(({ label, pick }) => (
+          <OutlookRow
+            key={label}
+            label={label}
+            before={effect.before ? pick(effect.before) : null}
+            after={pick(effect.after)}
+          />
+        ))}
       </dl>
     </div>
   );

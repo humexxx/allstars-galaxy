@@ -1,13 +1,15 @@
 "use client";
 
-import { useId, useState, type ReactElement, type ReactNode } from "react";
+import dynamic from "next/dynamic";
+import { useId, useState, type ComponentType, type ReactElement, type ReactNode } from "react";
 import { Sparkles, Wallet, type LucideIcon } from "lucide-react";
 
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { useWarm } from "@/components/ui/deferred";
+import { Skeleton } from "@/components/ui/skeleton";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Text } from "@/components/ui/typography";
 import { FinanceSettings } from "@/components/settings/milestones-form";
-import { AiSettingsPane } from "@/components/settings/ai-settings";
 import type { AiSettings, AiUsageSummary } from "@/types/ai";
 import type { UserPreferences } from "@/types/preferences";
 import { useIsBelowLg } from "@/hooks/use-mobile";
@@ -30,6 +32,8 @@ type Category = {
   /** Tint for the icon chip. Apple leans on per-category colour here. */
   tint: string;
   render: (preferences: UserPreferences) => ReactNode;
+  /** Fetches a pane whose code is not in the page, as its tab is approached. */
+  preload?: () => void;
 };
 
 const CATEGORIES: Category[] = [
@@ -51,6 +55,67 @@ export type AiPaneData = {
   today: string;
 };
 
+const loadAiPane = () => import("@/components/settings/ai-settings");
+
+function preloadAiPane(): void {
+  void loadAiPane().catch(() => undefined);
+}
+
+/** The AI pane's rows — model, this month's spend, the key, its expiry — before its code arrives. */
+function AiPaneSkeleton(): ReactElement {
+  return (
+    <div role="status" aria-label="Loading the AI settings" className="flex flex-col gap-4">
+      <SkeletonRow control={<Skeleton className="h-9 w-56 rounded-md" />} />
+      <SkeletonRow>
+        <div className="mt-3 flex flex-col gap-2">
+          <div className="flex items-baseline justify-between gap-3">
+            <Skeleton className="h-7 w-24 sm:h-8" />
+            <Skeleton className="h-4 w-36" />
+          </div>
+          <Skeleton className="h-2 w-full rounded-full" />
+          <Skeleton className="h-4 w-64 max-w-full" />
+        </div>
+      </SkeletonRow>
+      <SkeletonRow control={<Skeleton className="h-5 w-12 rounded-full" />} />
+      <SkeletonRow control={<Skeleton className="h-9 w-44 rounded-md" />} />
+    </div>
+  );
+}
+
+function SkeletonRow({ control, children }: { control?: ReactNode; children?: ReactNode }): ReactElement {
+  return (
+    <div className="border-t pt-4 first:border-t-0 first:pt-0">
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+        <div className="flex min-w-0 max-w-prose flex-1 flex-col gap-0.5">
+          <Skeleton className="h-5 w-28" />
+          <Skeleton className="h-10 w-full sm:h-5" />
+        </div>
+        {control && <div className="shrink-0">{control}</div>}
+      </div>
+      {children}
+    </div>
+  );
+}
+
+function AiPaneFailed(): ReactElement {
+  return (
+    <Text role="alert" variant="muted">
+      Couldn&apos;t load the AI settings. Reload the page and try again.
+    </Text>
+  );
+}
+
+// Admins only, so nobody else downloads it. A failed fetch says so in the
+// pane; thrown, it would replace the whole page with its error boundary.
+const AiSettingsPane = dynamic<AiPaneData>(
+  () =>
+    loadAiPane().then(
+      (mod): ComponentType<AiPaneData> => mod.AiSettingsPane,
+      () => AiPaneFailed
+    ),
+  { ssr: false, loading: AiPaneSkeleton }
+);
+
 export function SettingsShell({
   preferences,
   ai,
@@ -60,6 +125,7 @@ export function SettingsShell({
   ai?: AiPaneData | null;
 }) {
   const [activeId, setActiveId] = useState(CATEGORIES[0].id);
+  useWarm(loadAiPane, Boolean(ai));
   const categories: Category[] = ai
     ? [
         ...CATEGORIES,
@@ -70,6 +136,7 @@ export function SettingsShell({
           icon: Sparkles,
           tint: "bg-warning/10 text-warning",
           render: () => <AiSettingsPane {...ai} />,
+          preload: preloadAiPane,
         },
       ]
     : CATEGORIES;
@@ -135,6 +202,9 @@ function SettingsFrame({
             <TabsTrigger
               key={c.id}
               value={c.id}
+              onPointerEnter={c.preload}
+              onPointerDown={c.preload}
+              onFocus={c.preload}
               className="h-auto w-auto! flex-none justify-start gap-2.5 rounded-full px-2.5 py-2 text-left font-medium data-active:font-medium lg:w-full!"
             >
               <span

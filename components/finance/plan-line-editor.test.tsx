@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { fireEvent, render, screen } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 
 import { PlanLineEditor, type EditorLine } from "./plan-line-editor";
@@ -66,5 +66,26 @@ describe("PlanLineEditor", () => {
     fireEvent.click(section);
     fireEvent.click(screen.getByRole("button", { name: /Padre/ }));
     expect(screen.getAllByRole("button", { name: /^Delete Padre \(/ })).toHaveLength(2);
+  });
+
+  it("opens the add form, and an entry's own values in the edit form", async () => {
+    renderEditor();
+    fireEvent.click(screen.getByRole("button", { name: "Add row" }));
+    expect(await screen.findByRole("dialog")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+
+    fireEvent.click(screen.getByRole("button", { name: "Edit Side gig" }));
+    expect(within(await screen.findByRole("dialog")).getByDisplayValue("Side gig")).toBeInTheDocument();
+  });
+
+  it("gives the focus back to the row's Edit button when its form closes", async () => {
+    renderEditor();
+    const edit = screen.getByRole("button", { name: "Edit Side gig" });
+
+    fireEvent.click(edit);
+    fireEvent.keyDown(await screen.findByRole("dialog"), { key: "Escape" });
+
+    await waitFor(() => expect(edit).toHaveFocus());
   });
 });

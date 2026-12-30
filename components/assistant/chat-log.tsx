@@ -1,5 +1,7 @@
 import { Fragment, type ReactNode } from "react";
 
+import { cn } from "@/lib/utils";
+
 import { AssistantBubble, AssistantError, AssistantStatus, Suggestions, UserBubble } from "./messages";
 import type { AssistantChat, BaseEntry } from "./use-assistant-chat";
 
@@ -29,7 +31,7 @@ export function ChatLog<Extra extends { kind: "proposal"; id: string } = never>(
   const { entries, busy, status, scroller, streamingId } = chat;
   return (
     <div ref={scroller} className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto p-4">
-      <div role="log" aria-live="polite" aria-busy={busy} className="flex flex-col gap-4 empty:hidden">
+      <div role="log" aria-live="polite" aria-busy={busy} className={cn("flex flex-col gap-4", entries.length === 0 && "flex-1")}>
         {entries.length === 0 && <Suggestions title={suggestionsTitle} items={suggestions} onPick={onPick} />}
 
         {entries.map((entry) => {

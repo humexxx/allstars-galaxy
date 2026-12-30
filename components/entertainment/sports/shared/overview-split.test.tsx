@@ -67,7 +67,7 @@ describe("OverviewSplit", () => {
     expect(tableSection()).not.toHaveClass("md:@2xl:top-12");
   });
 
-  it("opens the table on a heading set like a day heading, so the two cards start level", () => {
+  it("opens the table on a title as tall as a day heading, so the two cards start level", () => {
     const { container } = render(
       <ReaderTimeZoneProvider timeZone="UTC">
         <SportsTodayProvider today="2026-10-18">
@@ -87,10 +87,9 @@ describe("OverviewSplit", () => {
     expect(day.parentElement!.parentElement!.firstElementChild).toBe(day.parentElement);
     expect(tableSection().firstElementChild).toBe(label);
     expect(screen.getByRole("heading", { level: 2, name: "Standings" })).toBe(label);
-    for (const cls of ["text-xs", "py-1"]) {
-      expect(heading).toHaveClass(cls);
-      expect(label).toHaveClass(cls);
-    }
+    // A 24px line and 8px of padding, 28px and 8px from `sm`: the least a day's line takes.
+    expect(label).toHaveClass("text-base", "sm:text-lg", "py-1");
+    expect(heading).toHaveClass("min-h-8", "sm:min-h-9", "py-1");
     expect(day).toHaveClass("gap-2");
     expect(tableSection()).toHaveClass("gap-2");
   });

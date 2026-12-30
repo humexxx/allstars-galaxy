@@ -20,7 +20,7 @@ export default function ComparePlansLoading() {
       {/* Selector card — one chip per plan */}
       <Card>
         <CardHeader>
-          <Skeleton className="h-3 w-28" />
+          <Skeleton className="my-0.5 h-5 w-28 sm:h-6" />
         </CardHeader>
         <CardContent className="flex flex-wrap gap-3">
           {Array.from({ length: 4 }).map((_, i) => (

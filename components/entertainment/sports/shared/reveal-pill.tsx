@@ -9,9 +9,8 @@ import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip
 /**
  * "🕘 Earlier" at the end of a list's heading line: a tap brings in a few more
  * of what the list has. Its name and tooltip say what by `detail` ("Show
- * Oct 10 – Oct 14"). A 24px pill in a 22px line: the negative margins keep
- * the line, and anything set level with it, as they are. It speaks in the
- * heading's quieter voice rather than its capitals.
+ * Oct 10 – Oct 14"). The negative margins keep a line of text as tall as it
+ * is, and anything set level with it where it was.
  */
 export function RevealPill({
   icon: Icon,

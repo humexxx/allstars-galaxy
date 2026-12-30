@@ -72,6 +72,11 @@ function barsFor(week: string[], trades: readonly JournalTrade[], today: string)
   return { bars, hidden };
 }
 
+/** The trades of a day: opened, closed or held on it. An open one is held through today, not past it. */
+export function tradesOnDay(trades: readonly JournalTrade[], day: string, today: string): JournalTrade[] {
+  return trades.filter((t) => t.openedDay === day || (t.openedDay < day && (t.closedDay ?? today) >= day));
+}
+
 /** How big the day was against the month's biggest: none, then three steps. */
 export function tintStrength(pnl: number, scale: number): 0 | 1 | 2 | 3 {
   if (moneySign(pnl) === 0 || scale <= 0) return 0;
@@ -144,7 +149,7 @@ export function JournalCalendarControls({
       >
         <ChevronLeft />
       </Button>
-      <Heading level="h4" as="h2" className="min-w-36 text-center text-sm max-sm:flex-1" aria-live="polite">
+      <Heading level="h6" as="h2" className="min-w-36 text-center max-sm:flex-1 sm:text-sm" aria-live="polite">
         {MONTH_TITLE.format(dayDate(`${month}-01`))}
       </Heading>
       <Button
@@ -317,7 +322,9 @@ export function JournalCalendarGrid({
                   style={{ gridColumn: `${b.start + 1} / ${b.end + 2}`, gridRow: b.lane + 2 }}
                   title={`${b.trade.symbol}${isResultOnly(b.trade) ? "" : ` ${b.trade.side}`} · ${formatDay(b.trade.openedDay)} → ${b.trade.closedDay ? formatDay(b.trade.closedDay) : "open"}`}
                   className={cn(
-                    "relative flex h-5 min-w-0 cursor-pointer items-center justify-between gap-2 rounded px-1.5 text-2xs font-medium outline-none focus-visible:ring-2 focus-visible:ring-ring pointer-coarse:after:absolute pointer-coarse:after:inset-x-0 pointer-coarse:after:-inset-y-px",
+                    // Narrow, a bar is a mark: 20px under the days a thumb aims at. The
+                    // picked day lists the trade; a keyboard still reaches it here.
+                    "pointer-events-none relative flex h-5 min-w-0 cursor-pointer items-center justify-between gap-2 rounded px-1.5 text-2xs font-medium outline-none focus-visible:ring-2 focus-visible:ring-ring @xl:pointer-events-auto pointer-coarse:after:absolute pointer-coarse:after:inset-x-0 pointer-coarse:after:-inset-y-px",
                     b.trade.status === "open"
                       ? "border border-dashed border-primary/60 bg-primary/10 text-primary"
                       : (b.trade.pnl ?? 0) >= 0
@@ -374,19 +381,15 @@ export function JournalCalendarSide({
   const lossDays = inMonth.filter((d) => d.pnl < 0).length;
   const best = inMonth.reduce<JournalDay | null>((b, d) => (!b || d.pnl > b.pnl ? d : b), null);
   const worst = inMonth.reduce<JournalDay | null>((w, d) => (!w || d.pnl < w.pnl ? d : w), null);
-  const pickedTrades = picked
-    ? trades.filter(
-        (t) => t.openedDay === picked || t.closedDay === picked || (t.openedDay < picked && (t.closedDay ?? today) > picked)
-      )
-    : [];
+  const pickedTrades = picked ? tradesOnDay(trades, picked, today) : [];
 
   return (
     <>
       <Card className="gap-3">
         <CardHeader>
-          <Eyebrow size="sm" asChild>
-            <h3>{MONTH_TITLE.format(dayDate(`${month}-01`))}</h3>
-          </Eyebrow>
+          <Heading level="h6" as="h3">
+            {MONTH_TITLE.format(dayDate(`${month}-01`))}
+          </Heading>
         </CardHeader>
         <CardContent className="flex flex-col gap-2 text-sm">
           <SummaryRow label="Net P&L" value={formatSignedCurrency(monthPnl)} tone={toneText(monthPnl)} />
@@ -423,9 +426,9 @@ export function JournalCalendarSide({
           picked from; the month's figures follow. */}
       <Card className="gap-3 max-md:order-first xl:min-h-0 xl:flex-1">
         <CardHeader>
-          <Eyebrow size="sm" asChild>
-            <h3 aria-live="polite">{picked ? formatDay(picked) : "Pick a day"}</h3>
-          </Eyebrow>
+          <Heading level="h6" as="h3" aria-live="polite">
+            {picked ? formatDay(picked) : "Pick a day"}
+          </Heading>
         </CardHeader>
         <CardContent className="flex flex-col gap-2 xl:min-h-0 xl:overflow-y-auto">
           {pickedAdjustments.map((a) => (

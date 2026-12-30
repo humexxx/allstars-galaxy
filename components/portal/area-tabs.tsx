@@ -21,7 +21,8 @@ export function AreaTabs({ sections, className }: { sections: NavSection[]; clas
   if (!area) return null;
 
   return (
-    <nav aria-label={area.label} className={cn("flex min-w-0 items-center gap-1 overflow-x-auto", className)}>
+    // `lg:-ml-1`: the first word, not its pill, meets the page's 48px gutter.
+    <nav aria-label={area.label} className={cn("flex min-w-0 items-center gap-1 overflow-x-auto lg:-ml-1", className)}>
       {area.items.map((item) => {
         const active = isNavLeafActive(pathname, item.url);
         if (item.disabled) {

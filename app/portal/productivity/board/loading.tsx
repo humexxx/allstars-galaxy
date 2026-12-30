@@ -21,11 +21,11 @@ export default function BoardLoading(): React.ReactElement {
             <Button variant="ghost" size="icon" className="hidden lg:inline-flex" disabled tabIndex={-1} aria-label="Expand board">
               <Maximize2 />
             </Button>
-            <Button disabled tabIndex={-1}>
+            <Button className="hidden md:inline-flex" disabled tabIndex={-1}>
               <Plus />
               Add task
             </Button>
-            <Button variant="outline" disabled tabIndex={-1}>
+            <Button variant="outline" className="hidden md:inline-flex" disabled tabIndex={-1}>
               <Plus />
               Add column
             </Button>
@@ -46,7 +46,7 @@ export default function BoardLoading(): React.ReactElement {
           <Skeleton className="h-4 w-20" />
         </div>
       </div>
-      <div className="-mx-1 flex min-h-0 flex-1 gap-3 overflow-hidden px-1 pb-2" aria-hidden="true">
+      <div className="-mx-1 flex min-h-0 flex-1 gap-3 overflow-hidden px-1 pb-2 max-sm:-mx-4 max-sm:px-4" aria-hidden="true">
         {Array.from({ length: 3 }).map((_, col) => (
           <div key={col} className="flex min-w-72 flex-1 flex-col rounded-xl border bg-muted/30 md:min-w-56">
             {/* The height of the real header row: py-3 around 32px buttons. */}

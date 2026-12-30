@@ -137,7 +137,7 @@ export function FinanceSettings({ milestones }: { milestones: number[] }) {
               aria-invalid={error !== null}
               aria-describedby={error ? "milestone-error" : undefined}
               inputMode="decimal"
-              className="w-40"
+              className="min-w-24 flex-1 sm:w-40 sm:flex-none"
             />
             <Button
               type="button"

@@ -51,12 +51,12 @@ export function LandingFooter({ signupsOpen }: { signupsOpen: boolean }) {
           {footerColumns(signupsOpen).map((col) => (
             <div key={col.title}>
               <Eyebrow as="div">{col.title}</Eyebrow>
-              <ul className="mt-4 space-y-3">
+              <ul className="mt-4 space-y-3 max-sm:mt-2 max-sm:space-y-0">
                 {col.links.map((link) => (
                   <li key={link.label}>
                     <Link
                       href={link.href}
-                      className="text-sm text-muted-foreground transition hover:text-foreground"
+                      className="text-sm text-muted-foreground transition hover:text-foreground max-sm:flex max-sm:min-h-10 max-sm:items-center"
                     >
                       {link.label}
                     </Link>

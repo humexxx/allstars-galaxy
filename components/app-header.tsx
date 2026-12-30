@@ -113,19 +113,23 @@ export function AppHeader({
       {/* The way back to the sidebar where it is away: a sheet under `lg`, and
           from `lg` only once the reader has folded it. The brand rides with
           it, since the sidebar that carries it is gone. */}
-      <div className={cn("flex shrink-0 items-center gap-2", !sidebarAway && "lg:hidden")}>
+      <div
+        className={cn(
+          "flex shrink-0 items-center gap-2",
+          !sidebarAway && "lg:hidden",
+          // On a phone the page's name, or the dashboard's greeting, takes this
+          // room. The whole box goes: left empty, it still cost the row's gap
+          // and pushed the name 8px past the page's edge.
+          "max-md:group-has-[[data-phone-header]:not(:empty)]/header:hidden",
+          showGreeting && "max-md:hidden"
+        )}
+      >
         {/* A phone gets around from the dock at its bottom edge. */}
         <SidebarTrigger className="size-9 shrink-0 max-md:hidden" />
         <Link
           href="/portal"
           aria-label="Allstars Galaxy"
-          // On the dashboard the greeting takes this room on a phone: the
-          // brand is the page you are already on.
-          className={cn(
-            "flex shrink-0 items-center gap-2 rounded-md p-2 transition-opacity hover:opacity-80 md:hidden",
-            "group-has-[[data-phone-header]:not(:empty)]/header:hidden",
-            showGreeting && "hidden"
-          )}
+          className="flex shrink-0 items-center gap-2 rounded-md p-2 transition-opacity hover:opacity-80 md:hidden"
         >
           <Logo className="size-5" decorative />
         </Link>

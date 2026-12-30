@@ -9,6 +9,7 @@ import { MobileDock } from "@/components/portal/mobile-dock";
 import { DevToolsProvider } from "@/components/dev-tools/dev-tools-context";
 import { DevToolsDrawer } from "@/components/dev-tools/dev-tools-drawer";
 import { ReaderTimeZoneProvider } from "@/components/reader-time-zone";
+import { ReaderRoleProvider } from "@/components/portal/reader-role";
 import { AiKeyExpiryGate } from "@/components/portal/ai-key-expiry-gate";
 import { getEffectiveContext } from "@/lib/services/impersonation";
 import { getDisabledModules } from "@/lib/services/module-access-service";
@@ -93,7 +94,7 @@ export default async function PortalLayout({
                   className="relative flex min-h-0 min-w-0 flex-1 flex-col outline-none md:overflow-auto"
                 >
                   <div className="flex flex-1 flex-col max-md:pb-dock">
-                    {children}
+                    <ReaderRoleProvider role={ctx.realRole ?? "user"}>{children}</ReaderRoleProvider>
                   </div>
                 </main>
               </SidebarInset>

@@ -50,7 +50,7 @@ export function NewsRailTrack({
   });
 
   return (
-    <div ref={region} role="region" aria-roledescription="carousel" aria-label={label} className="flex flex-col gap-1.5">
+    <div ref={region} role="region" aria-roledescription="carousel" aria-label={label} className="flex flex-col gap-2">
       <div className="flex items-center justify-between gap-2">
         {heading}
         <RotationButton rotation={rotation} what="news" className="-my-1.5" />
@@ -58,7 +58,7 @@ export function NewsRailTrack({
       <div
         ref={track}
         aria-live={rotation.rotating ? "off" : "polite"}
-        className="relative -mx-1 flex snap-x snap-mandatory gap-2 overflow-x-auto px-1 pb-1"
+        className="relative flex snap-x snap-mandatory gap-4 overflow-x-auto pb-1"
       >
         {children}
       </div>

@@ -17,6 +17,7 @@ vi.mock("@/app/actions/allocations", () => ({
 }));
 vi.mock("@/app/actions/price-refresh", () => ({ refreshPricesAction: vi.fn() }));
 
+import { PHONE_HEADER_SLOT } from "@/components/portal/phone-header";
 import { holdingsOf } from "@/components/portfolio/holdings";
 import type { PortfolioTransaction } from "@/types/portfolio";
 
@@ -80,6 +81,13 @@ const base: Data = {
   currentUserId: "me",
 };
 
+/** A figure's own card: a narrow grid also draws it as a row, one of the two hidden by CSS. */
+const inCards = (text: string): HTMLElement => {
+  const cards = screen.getAllByText(text).filter((el) => !el.closest("dl"));
+  expect(cards).toHaveLength(1);
+  return cards[0];
+};
+
 describe("PortfolioClientPage — an empty book is the same page at zero", () => {
   it("an owner whose methods hold no money gets the owner figures at $0.00", () => {
     render(
@@ -108,7 +116,7 @@ describe("PortfolioClientPage — an empty book is the same page at zero", () =>
     render(<PortfolioClientPage data={base} />);
 
     expect(screen.getByText("Balance")).toBeInTheDocument();
-    expect(screen.getByText("Nothing is earning yet")).toBeInTheDocument();
+    expect(screen.getAllByText("Nothing is earning yet").length).toBeGreaterThan(0);
     expect(screen.queryByText("Your portfolio is empty")).not.toBeInTheDocument();
   });
 
@@ -123,11 +131,42 @@ describe("PortfolioClientPage — an empty book is the same page at zero", () =>
       />
     );
 
-    expect(screen.getByText("Last 30 days")).toBeInTheDocument();
-    expect(screen.getByText("+$52.39")).toBeInTheDocument();
+    expect(inCards("Last 30 days")).toBeInTheDocument();
+    expect(inCards("+$52.39")).toBeInTheDocument();
     expect(screen.getByText("$6,700.00 put in")).toBeInTheDocument();
-    expect(screen.getByText("Earned in total")).toBeInTheDocument();
+    expect(inCards("Earned in total")).toBeInTheDocument();
     expect(screen.getAllByText("$7,536.17")).toHaveLength(1);
+  });
+
+  it("leads with the balance, and lists the other figures as rows of one card", () => {
+    render(<PortfolioClientPage data={{ ...base, stats: { ...EMPTY_STATS, totalValue: 7536.17 } }} />);
+
+    expect(screen.getByText("$7,536.17")).toHaveClass("text-3xl");
+    const rows = screen.getAllByRole("term").map((term) => term.firstElementChild?.textContent);
+    expect(rows).toEqual(["Last 30 days", "Earned in total", "Next interest"]);
+  });
+
+  it("puts hide values and the export in the bar on a phone", () => {
+    vi.stubGlobal("matchMedia", (query: string) => ({
+      matches: query.includes("max-width"),
+      media: query,
+      addEventListener: () => {},
+      removeEventListener: () => {},
+    }));
+    const bar = document.createElement("div");
+    bar.id = PHONE_HEADER_SLOT;
+    document.body.append(bar);
+    try {
+      render(<PortfolioClientPage data={{ ...base, stats: { ...EMPTY_STATS, totalValue: 7536.17 } }} />);
+
+      fireEvent.click(within(bar).getByRole("button", { name: "Hide values" }));
+      expect(screen.queryByText("$7,536.17")).not.toBeInTheDocument();
+      expect(within(bar).getByRole("button", { name: "Show values" })).toBeInTheDocument();
+      expect(within(bar).getByRole("button", { name: "More portfolio actions" })).toBeInTheDocument();
+    } finally {
+      bar.remove();
+      vi.unstubAllGlobals();
+    }
   });
 
   it("says what the 1st will credit, and at which rate", () => {
@@ -145,8 +184,8 @@ describe("PortfolioClientPage — an empty book is the same page at zero", () =>
       />
     );
 
-    expect(screen.getByText("+$52.75")).toBeInTheDocument();
-    expect(screen.getByText("On Jan 1 · 0.70% a month in Steady Income")).toBeInTheDocument();
+    expect(inCards("+$52.75")).toBeInTheDocument();
+    expect(inCards("On Jan 1 · 0.70% a month in Steady Income")).toBeInTheDocument();
   });
 
   it("hiding values masks the money and keeps the percentages", () => {
@@ -165,8 +204,8 @@ describe("PortfolioClientPage — an empty book is the same page at zero", () =>
 
     expect(screen.queryByText("$7,536.17")).not.toBeInTheDocument();
     expect(screen.queryByText("+$52.75")).not.toBeInTheDocument();
-    expect(screen.getByText("+0.70%")).toBeInTheDocument();
-    expect(screen.getByText("+12.48%")).toBeInTheDocument();
+    expect(inCards("+0.70%")).toBeInTheDocument();
+    expect(inCards("+12.48%")).toBeInTheDocument();
   });
 
   it("keeps what is held on its own tab, apart from the movements", () => {

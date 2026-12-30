@@ -22,4 +22,10 @@ describe("Button", () => {
     expect(screen.getByRole("button").className).toContain("disabled:pointer-events-none");
     expect(screen.getByRole("button").className).not.toContain("cursor-not-allowed");
   });
+
+  it("fills its whole box, so it is as large as the outlined one beside it", () => {
+    render(<Button>Save</Button>);
+    expect(screen.getByRole("button")).toHaveClass("bg-origin-border");
+    expect(screen.getByRole("button")).not.toHaveClass("bg-clip-padding");
+  });
 });

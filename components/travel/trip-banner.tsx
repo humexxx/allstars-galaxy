@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo } from "react";
+import { useMemo, type RefObject } from "react";
 import { CalendarDays, Images, MapPin, Pencil, Share2, Trash2 } from "lucide-react";
 
 import { TravellerBar } from "@/components/travel/traveller-bar";
@@ -25,6 +25,8 @@ import { BannerDots, BannerSlides, useBannerCarousel } from "./banner-photos";
 const ON_PHOTO = "bg-black/60 text-white ring-1 ring-white/20 backdrop-blur-sm hover:bg-black/75 hover:text-white dark:hover:bg-black/75";
 
 type TripBannerProps = {
+  /** The trip's name, watched by the phone's top bar (`TripBarName`). */
+  titleRef: RefObject<HTMLHeadingElement | null>;
   /** The trip as drawn: with the open proposal applied, when there is one. */
   trip: TripWithRelations;
   preview: TripPreview | null;
@@ -54,6 +56,7 @@ type TripBannerProps = {
  * and held on the page it re-rendered the whole itinerary every five seconds.
  */
 export function TripBanner({
+  titleRef,
   trip,
   preview,
   settling,
@@ -249,9 +252,10 @@ export function TripBanner({
             )}
             <Heading
               level="hero"
+              asChild
               className={cn("text-white text-shadow-sm", deleting && "line-through")}
             >
-              {trip.title}
+              <h1 ref={titleRef}>{trip.title}</h1>
             </Heading>
             {tripFields.includes("title") && preview?.before && (
               <span className="assistant-was mt-2 block text-sm text-white/70 line-through">{preview.before.title}</span>

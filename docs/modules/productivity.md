@@ -1,7 +1,7 @@
 # Productivity
 
 > **Status:** Active
-> **Last reviewed:** 2026-12-28
+> **Last reviewed:** 2026-12-30
 
 ## Overview
 Two surfaces: a *daily* kanban board — each day its own, with what was left
@@ -112,6 +112,9 @@ getter actions were deleted — pages read through the services.
   `<Suspense>` with `road-path-detail-skeleton`; there is no client fetch and
   no `router.refresh()`. Cards are keyboard-reachable: the title is a `Link`
   whose hit area covers the card.
+- **On a phone the board has no header row.** "Add task" is by the thumb and
+  "Add column" is after the last column, at the end of the rail; from `md` both
+  are in the header. The rail runs to both edges of the screen.
 - **The board drags from a grip button** with a `KeyboardSensor`, and a failed
   mutation rolls back only that change, not a whole-board snapshot.
 - `board/loading.tsx` and `road-paths/loading.tsx` draw their own page;

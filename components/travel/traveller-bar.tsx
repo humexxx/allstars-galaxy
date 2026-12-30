@@ -116,7 +116,7 @@ export function TravellerBar({
       </div>
 
       {travellers.length > 0 && (
-        <div className="flex flex-wrap items-center gap-1">
+        <div className="flex flex-wrap items-center gap-1 max-sm:gap-2">
           {/* An explicit way back to the total — clicking the selected face
               again also works, but nothing on screen said so. */}
           <Tooltip>
@@ -126,7 +126,7 @@ export function TravellerBar({
                 aria-pressed={selected === null}
                 onClick={() => onSelect(null)}
                 className={cn(
-                  "grid h-8 cursor-pointer place-items-center rounded-full px-2.5 text-2xs font-semibold transition",
+                  "grid h-8 cursor-pointer place-items-center rounded-full px-2.5 text-2xs font-semibold transition max-sm:h-10 max-sm:min-w-10",
                   selected === null
                     ? "bg-white text-black"
                     : "bg-black/60 text-white ring-1 ring-white/20 hover:bg-black/75"
@@ -151,7 +151,7 @@ export function TravellerBar({
                   aria-label={`${t.name}${t.isYou ? " (you)" : ""}`}
                   onClick={() => onSelect(selected === t.id ? null : t.id)}
                   className={cn(
-                    "grid size-8 cursor-pointer place-items-center rounded-full text-2xs font-semibold transition",
+                    "grid size-8 cursor-pointer place-items-center rounded-full text-2xs font-semibold transition max-sm:size-10",
                     selected === t.id
                       ? "bg-white text-black"
                       : "bg-black/60 text-white ring-1 ring-white/20 hover:bg-black/75",
@@ -185,7 +185,7 @@ export function TravellerBar({
               key={g.id}
               role="img"
               aria-label={`${g.name} (leaving the trip)`}
-              className="assistant-ghost grid size-8 animate-in fade-in place-items-center rounded-full bg-destructive/70 text-2xs font-semibold text-white line-through ring-2 ring-destructive"
+              className="assistant-ghost grid size-8 max-sm:size-10 animate-in fade-in place-items-center rounded-full bg-destructive/70 text-2xs font-semibold text-white line-through ring-2 ring-destructive"
             >
               {initialsOf(g.name)}
             </span>

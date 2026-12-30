@@ -61,7 +61,7 @@ export function PhoneHeader({
         </Title>
       ) : (
         <Heading level="title" asChild>
-          <Title aria-hidden={decorative || undefined} className="min-w-0 flex-1 truncate pl-1">
+          <Title aria-hidden={decorative || undefined} className="min-w-0 flex-1 truncate pl-1 sm:pl-2">
             {title}
           </Title>
         </Heading>

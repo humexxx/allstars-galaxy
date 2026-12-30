@@ -3,7 +3,7 @@ import type { ReactNode } from "react";
 import { Card, CardAction, CardContent, CardHeader } from "@/components/ui/card";
 import { Eyebrow, Mono, Text } from "@/components/ui/typography";
 import { cn } from "@/lib/utils";
-import { formatCurrency } from "@/lib/utils/format";
+import { formatCurrency, moneySign } from "@/lib/utils/format";
 
 type StatCardTone = "positive" | "negative" | "neutral";
 
@@ -22,6 +22,9 @@ type StatCardProps = {
    *  on it. Keep it decorative: anything the reader must be able to read
    *  precisely belongs in `sublabel`. */
   chart?: ReactNode;
+  /** The figure the rest of the grid is read against: one step larger, where its
+   *  column has room for seven figures. One per grid. */
+  lead?: boolean;
   className?: string;
 };
 
@@ -49,6 +52,12 @@ export function statToneClass(tone?: StatCardTone): string {
   return "";
 }
 
+/** An amount's tone by its sign. A zero is neutral, never green. */
+export function moneyTone(amount: number): "positive" | "negative" | undefined {
+  const sign = moneySign(amount);
+  return sign > 0 ? "positive" : sign < 0 ? "negative" : undefined;
+}
+
 export function StatCard({
   label,
   value,
@@ -57,6 +66,7 @@ export function StatCard({
   percent,
   action,
   chart,
+  lead = false,
   className,
 }: StatCardProps) {
   return (
@@ -73,7 +83,8 @@ export function StatCard({
         <div className="flex items-baseline gap-x-2 whitespace-nowrap">
           <Mono
             className={cn(
-              "text-xl font-semibold tabular-nums sm:text-2xl",
+              "font-semibold tabular-nums",
+              lead ? "text-3xl @md:text-2xl @5xl:text-3xl" : "text-xl sm:text-2xl",
               statToneClass(tone)
             )}
           >

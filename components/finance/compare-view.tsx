@@ -21,7 +21,7 @@ import { ChartStandIn } from "@/components/portal/dashboard-card-skeleton";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Badge } from "@/components/ui/badge";
 import { EmptyState } from "@/components/ui/empty-state";
-import { Eyebrow, Heading, Mono } from "@/components/ui/typography";
+import { Heading, Mono } from "@/components/ui/typography";
 
 import { formatCurrency, moneySign } from "@/lib/utils/format";
 import type { FinancePlan, PlanSummary } from "@/types/finance";
@@ -80,9 +80,7 @@ export function CompareView({ plans: entries, today }: CompareViewProps): React.
     <div className="flex flex-col gap-6">
       <Card>
         <CardHeader>
-          <Eyebrow asChild>
-            <h2>Plans in chart</h2>
-          </Eyebrow>
+          <CardTitle as="h2">Plans in chart</CardTitle>
         </CardHeader>
         <CardContent>
           <div className="flex flex-wrap gap-3">

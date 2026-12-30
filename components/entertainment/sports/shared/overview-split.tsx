@@ -2,17 +2,17 @@
 
 import { useEffect, useRef, useState, type ReactNode, type RefObject } from "react";
 
-import { Eyebrow } from "@/components/ui/typography";
 import { cn } from "@/lib/utils";
 
 import { scrollParent, scrollportHeight } from "./scroll";
+import { SectionHeading } from "./tile-section";
 
 type OverviewSplitProps = {
   /** The day-by-day list (`MatchesByDate`), or F1's races. */
   matches: ReactNode;
   /** The table beside it. Without one the matches fill the row. */
   table?: ReactNode;
-  /** The table's heading, set as an eyebrow: "Table", "Standings". */
+  /** The table's heading: "Table", "Standings". */
   tableLabel?: string;
 };
 
@@ -23,7 +23,7 @@ type OverviewSplitProps = {
  * under every match, a phone's three columns stretched across the screen),
  * a third of the row from `@4xl`. Stacked below that.
  *
- * The table opens on a label set like a day heading, so its card starts level
+ * The table opens on a title as tall as a day heading, so its card starts level
  * with the first match card and the two columns read as one layout.
  *
  * Beside the matches the table rides along with the page, just under the
@@ -51,10 +51,7 @@ export function OverviewSplit({
             tall ? "@2xl:bottom-6 @2xl:self-end" : "@2xl:top-12"
           )}
         >
-          {/* The size, padding and gap of a day heading in MatchesByDate. */}
-          <Eyebrow size="sm" asChild>
-            <h2 className="py-1">{tableLabel}</h2>
-          </Eyebrow>
+          <SectionHeading>{tableLabel}</SectionHeading>
           {table}
         </section>
       ) : null}

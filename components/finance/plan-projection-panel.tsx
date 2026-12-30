@@ -6,7 +6,7 @@ import { useCallback, useMemo, useState } from "react";
 import { ChartStandIn } from "@/components/portal/dashboard-card-skeleton";
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
-import { statToneClass } from "@/components/ui/stat-card";
+import { moneyTone, statToneClass } from "@/components/ui/stat-card";
 import { Toggle } from "@/components/ui/toggle";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { Eyebrow, Mono, Text } from "@/components/ui/typography";
@@ -25,7 +25,7 @@ import { hrefWithPlanView, type PlanView } from "@/lib/finance/plan-view";
 import { rowStepFor } from "@/lib/finance/table-rows";
 import { cn } from "@/lib/utils";
 import { UTC_MONTH_YEAR, UTC_SHORT_DAY } from "@/lib/utils/date";
-import { formatCurrency, moneySign } from "@/lib/utils/format";
+import { formatCurrency } from "@/lib/utils/format";
 import type { FinancePlanWithLines, Projection, TodayState } from "@/types/finance";
 
 import { ConfirmationWarningButton } from "./confirmation-due";
@@ -317,7 +317,7 @@ export function ProjectionPanel({
             as="p"
             className={cn(
               "text-3xl font-semibold sm:text-4xl",
-              statToneClass(moneySign(today) >= 0 ? "positive" : "negative")
+              statToneClass(moneyTone(today))
             )}
           >
             <CountUpCurrency value={today} />

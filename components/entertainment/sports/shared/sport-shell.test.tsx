@@ -251,6 +251,17 @@ describe("SportShell", () => {
     vi.unstubAllGlobals();
   });
 
+  it("starts the first tab's word on the page's edge, except beside the small name", () => {
+    const report = stubScrolledAway();
+    renderShell();
+    const scroller = screen.getByRole("tablist").parentElement!;
+    expect(scroller).toHaveClass("-ml-4");
+
+    act(() => report([{ isIntersecting: false, boundingClientRect: rect(-80, -10) }]));
+    expect(scroller).not.toHaveClass("-ml-4");
+    vi.unstubAllGlobals();
+  });
+
   it("shows only the emoji in the stuck bar on a phone, the name too from @xl", () => {
     const report = stubScrolledAway();
     renderShell();

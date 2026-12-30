@@ -16,7 +16,7 @@ export function JournalAnalyticsMainSkeleton(): React.ReactElement {
     <div data-skeleton-wave aria-hidden="true" className="flex flex-col gap-6 xl:min-h-0 xl:flex-1">
       <div className="flex flex-col gap-3 xl:min-h-0 xl:flex-1">
         <div className="flex flex-wrap items-baseline justify-between gap-2">
-          <Skeleton className="h-3 w-28" />
+          <Skeleton className="my-0.5 h-4 w-28 sm:h-5" />
           <div className="flex items-center gap-3">
             <Skeleton className="h-3 w-16" />
             <Skeleton className="h-3 w-24" />
@@ -27,7 +27,7 @@ export function JournalAnalyticsMainSkeleton(): React.ReactElement {
       <div className="grid gap-6 lg:grid-cols-2">
         {[0, 1].map((chart) => (
           <div key={chart} className="flex flex-col gap-3">
-            <Skeleton className="h-3 w-24" />
+            <Skeleton className="my-0.5 h-4 w-24 sm:h-5" />
             <div className="relative flex h-40 items-center gap-2 px-2">
               <div className="absolute inset-x-0 top-1/2 h-px bg-border/60" />
               {BARS.map((share, i) => (
@@ -54,7 +54,7 @@ export function JournalAnalyticsSideSkeleton(): React.ReactElement {
     <div data-skeleton-wave aria-hidden="true" className="contents">
       <Card className="gap-3">
         <CardHeader>
-          <Skeleton className="h-3 w-12" />
+          <Skeleton className="my-0.5 h-4 w-12 sm:h-5" />
         </CardHeader>
         <CardContent className="flex flex-col gap-2">
           {Array.from({ length: 8 }).map((_, i) => (
@@ -70,7 +70,7 @@ export function JournalAnalyticsSideSkeleton(): React.ReactElement {
       </Card>
       <Card className="gap-3 xl:min-h-0 xl:flex-1">
         <CardHeader>
-          <Skeleton className="h-3 w-24" />
+          <Skeleton className="my-0.5 h-4 w-24 sm:h-5" />
         </CardHeader>
         <CardContent className="flex flex-col gap-2">
           {BREAKDOWN.map((width, i) => (

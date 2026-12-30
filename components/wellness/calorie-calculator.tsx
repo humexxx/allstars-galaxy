@@ -1,11 +1,13 @@
 "use client";
 
-import { useEffect, useMemo } from "react";
+import { useEffect, useMemo, useRef, useState, type RefObject } from "react";
 import { Controller, useForm, useWatch, type Control } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
-import { Flame, ShieldAlert } from "lucide-react";
+import { ArrowDown, Flame, ShieldAlert } from "lucide-react";
 
+import { ThumbBar } from "@/components/portal/thumb-bar";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
+import { Button } from "@/components/ui/button";
 import { Card, CardAction, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Field, FieldError, FieldLabel, FieldLegend, FieldSet } from "@/components/ui/field";
 import { InputGroup, InputGroupAddon, InputGroupInput, InputGroupText } from "@/components/ui/input-group";
@@ -35,6 +37,7 @@ import {
 import { calorieFormSchema, type CalorieFormData, type CalorieFormInput } from "@/schemas/wellness";
 
 const STORAGE_KEY = "wellness:calories:v1";
+const RESULT_ID = "calories-result";
 
 const DEFAULTS: CalorieFormInput = {
   units: "metric",
@@ -116,6 +119,7 @@ export function CalorieCalculator(): React.ReactElement {
     const saved = readSaved();
     if (saved) reset(restore(saved));
   }, [reset]);
+  const resultRef = useRef<HTMLDivElement>(null);
 
   const input = useMemo(() => {
     const parsed = calorieFormSchema.safeParse(values);
@@ -164,7 +168,7 @@ export function CalorieCalculator(): React.ReactElement {
             <CardDescription>Nothing leaves this device: it is remembered here for next time.</CardDescription>
             {/* On a phone the switch beside the title squeezed the description
                 onto three lines: it takes its own row under it instead. */}
-            <CardAction className="max-sm:col-start-1 max-sm:row-span-1 max-sm:row-start-3 max-sm:justify-self-start">
+            <CardAction className="max-sm:mt-3 max-sm:col-start-1 max-sm:row-span-1 max-sm:row-start-3 max-sm:justify-self-start">
               <Controller
                 control={control}
                 name="units"
@@ -183,7 +187,7 @@ export function CalorieCalculator(): React.ReactElement {
             </CardAction>
           </CardHeader>
           <CardContent className="flex flex-col gap-6">
-            <div className="grid grid-cols-1 gap-4 @md:grid-cols-2">
+            <div className="grid grid-cols-1 gap-4 @md:grid-cols-2 @md:gap-y-6">
               <Field data-invalid={!!errors.sex || undefined}>
                 <FieldLabel id="calories-sex-label">Sex</FieldLabel>
                 <Controller
@@ -212,54 +216,53 @@ export function CalorieCalculator(): React.ReactElement {
                 error={errors.age?.message}
                 {...register("age")}
               />
+              {metric ? (
+                <>
+                  <NumberField
+                    id="calories-height-cm"
+                    label="Height"
+                    unit="cm"
+                    inputMode="decimal"
+                    error={errors.heightCm?.message}
+                    {...register("heightCm")}
+                  />
+                  <NumberField
+                    id="calories-weight-kg"
+                    label="Weight"
+                    unit="kg"
+                    inputMode="decimal"
+                    error={errors.weightKg?.message}
+                    {...register("weightKg")}
+                  />
+                </>
+              ) : (
+                <>
+                  <Field data-invalid={!!(errors.heightFt || errors.heightIn) || undefined}>
+                    <FieldLabel htmlFor="calories-height-ft">Height</FieldLabel>
+                    <div className="grid grid-cols-2 gap-2">
+                      <UnitInput id="calories-height-ft" unit="ft" inputMode="numeric" invalid={!!errors.heightFt} {...register("heightFt")} />
+                      <UnitInput
+                        id="calories-height-in"
+                        unit="in"
+                        inputMode="decimal"
+                        aria-label="Inches"
+                        invalid={!!errors.heightIn}
+                        {...register("heightIn")}
+                      />
+                    </div>
+                    <FieldError errors={[errors.heightFt, errors.heightIn]} />
+                  </Field>
+                  <NumberField
+                    id="calories-weight-lb"
+                    label="Weight"
+                    unit="lb"
+                    inputMode="decimal"
+                    error={errors.weightLb?.message}
+                    {...register("weightLb")}
+                  />
+                </>
+              )}
             </div>
-
-            {metric ? (
-              <div className="grid grid-cols-1 gap-4 @md:grid-cols-2">
-                <NumberField
-                  id="calories-height-cm"
-                  label="Height"
-                  unit="cm"
-                  inputMode="decimal"
-                  error={errors.heightCm?.message}
-                  {...register("heightCm")}
-                />
-                <NumberField
-                  id="calories-weight-kg"
-                  label="Weight"
-                  unit="kg"
-                  inputMode="decimal"
-                  error={errors.weightKg?.message}
-                  {...register("weightKg")}
-                />
-              </div>
-            ) : (
-              <div className="grid grid-cols-1 gap-4 @md:grid-cols-2">
-                <Field data-invalid={!!(errors.heightFt || errors.heightIn) || undefined}>
-                  <FieldLabel htmlFor="calories-height-ft">Height</FieldLabel>
-                  <div className="grid grid-cols-2 gap-2">
-                    <UnitInput id="calories-height-ft" unit="ft" inputMode="numeric" invalid={!!errors.heightFt} {...register("heightFt")} />
-                    <UnitInput
-                      id="calories-height-in"
-                      unit="in"
-                      inputMode="decimal"
-                      aria-label="Inches"
-                      invalid={!!errors.heightIn}
-                      {...register("heightIn")}
-                    />
-                  </div>
-                  <FieldError errors={[errors.heightFt, errors.heightIn]} />
-                </Field>
-                <NumberField
-                  id="calories-weight-lb"
-                  label="Weight"
-                  unit="lb"
-                  inputMode="decimal"
-                  error={errors.weightLb?.message}
-                  {...register("weightLb")}
-                />
-              </div>
-            )}
 
             <FieldSet className="gap-3">
               <FieldLegend variant="label">How active are you?</FieldLegend>
@@ -339,7 +342,7 @@ export function CalorieCalculator(): React.ReactElement {
           </CardContent>
         </Card>
 
-        <div className="@4xl:col-span-2">
+        <div ref={resultRef} id={RESULT_ID} tabIndex={-1} className="scroll-mt-6 outline-hidden @4xl:col-span-2">
           <div className="flex flex-col gap-6 @4xl:sticky @4xl:top-6">
             {result && input ? (
               <ResultCard input={input} result={result} metric={metric} />
@@ -349,7 +352,43 @@ export function CalorieCalculator(): React.ReactElement {
           </div>
         </div>
       </div>
+      {result && <TargetPill target={result.target} resultRef={resultRef} />}
     </div>
+  );
+}
+
+/**
+ * The answer within sight while a phone shows the form above it. It floats, so
+ * neither the restored answers nor a half-typed number moves the fields.
+ */
+function TargetPill({
+  target,
+  resultRef,
+}: {
+  target: number;
+  resultRef: RefObject<HTMLDivElement | null>;
+}): React.ReactElement | null {
+  const [below, setBelow] = useState(false);
+  useEffect(() => {
+    const el = resultRef.current;
+    if (!el) return;
+    const observer = new IntersectionObserver(([entry]) =>
+      setBelow(!entry.isIntersecting && entry.boundingClientRect.top > 0)
+    );
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, [resultRef]);
+
+  if (!below) return null;
+  return (
+    <ThumbBar phoneOnly>
+      <Button asChild>
+        <a href={`#${RESULT_ID}`} aria-label={`Daily target: ${kcal(target)} kcal a day, go to the result`}>
+          <span className="tabular-nums">{kcal(target)} kcal a day</span>
+          <ArrowDown aria-hidden="true" />
+        </a>
+      </Button>
+    </ThumbBar>
   );
 }
 

@@ -79,23 +79,24 @@ export function IntegrationsCatalog({
             </InputGroupAddon>
           )}
         </InputGroup>
-        <ToggleGroup
-          type="single"
-          size="sm"
-          value={filter}
-          onValueChange={(v) => v && setFilter(v as Filter)}
-          aria-label="Show"
-          className="sm:ml-auto"
-        >
-          <ToggleGroupItem value="all">All</ToggleGroupItem>
-          <ToggleGroupItem value="added">Yours · {added.length}</ToggleGroupItem>
-        </ToggleGroup>
-        {suggestions && (
-          <Button variant="outline" size="sm" onClick={() => setSuggesting({ name: "" })}>
-            <Lightbulb data-icon="inline-start" />
-            Suggest an integration
-          </Button>
-        )}
+        <div className="flex flex-wrap items-center justify-between gap-3 sm:ml-auto sm:shrink-0">
+          <ToggleGroup
+            type="single"
+            size="sm"
+            value={filter}
+            onValueChange={(v) => v && setFilter(v as Filter)}
+            aria-label="Show"
+          >
+            <ToggleGroupItem value="all">All</ToggleGroupItem>
+            <ToggleGroupItem value="added">Yours · {added.length}</ToggleGroupItem>
+          </ToggleGroup>
+          {suggestions && (
+            <Button variant="outline" size="sm" onClick={() => setSuggesting({ name: "" })}>
+              <Lightbulb data-icon="inline-start" />
+              Suggest an integration
+            </Button>
+          )}
+        </div>
       </div>
 
       {results.length > 0 ? (
@@ -253,7 +254,7 @@ function IntegrationCard({
         </CardContent>
         <CardFooter className="mt-auto justify-end">
           {integration ? (
-            <Button asChild size="sm" variant={integration.connected ? "default" : "outline"}>
+            <Button asChild size="sm" variant={integration.connected ? "secondary" : "outline"}>
               <Link href={href}>
                 {integration.connected ? (food ? "Order" : "Book") : "Connect"}
                 <ArrowRight data-icon="inline-end" />

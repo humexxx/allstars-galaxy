@@ -319,7 +319,7 @@ describe("MatchesByDate", () => {
       staged(match("a", "2026-10-18T18:00:00Z", "scheduled"), "Matchday 9"),
       staged(match("b", "2026-10-18T20:00:00Z", "scheduled", "atm", "sev"), "Matchday 9"),
     ]);
-    expect(screen.getByRole("heading", { level: 2 })).toHaveTextContent(/^Today · .+ · Matchday 9$/);
+    expect(screen.getByRole("heading", { level: 2 })).toHaveTextContent(/^Today · Oct 18.+ · Matchday 9$/);
     expect(within(container.querySelector("ul")!).queryByText("Matchday 9")).toBeNull();
   });
 
@@ -352,7 +352,7 @@ describe("MatchesByDate", () => {
     expect(earlierButton()).toHaveAccessibleName("Earlier: Show Oct 10 – Oct 17");
     expect(earlierButton()).toHaveTextContent(/^Earlier$/);
     expect(earlierButton()!.querySelector("svg")).not.toBeNull();
-    expect(screen.getByText(/^Today · /)).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: /^Today · / })).toBeInTheDocument();
   });
 
   it("puts the team filter and Earlier on the first day's heading line, not on a row of their own", () => {
@@ -361,8 +361,17 @@ describe("MatchesByDate", () => {
     expect(line).toContainElement(teamFilter());
     expect(line).toContainElement(earlierButton());
     // The day, then the teams, then the days before: nothing else.
-    expect(line).toHaveTextContent(/^Today · Sunday, October 18, 2026All teamsEarlier$/);
+    expect(line).toHaveTextContent(/^Today · Oct 18Sunday, October 18, 2026All teamsEarlier$/);
     expect(within(headingLine(container, "2026-10-21")).queryByRole("button")).toBeNull();
+  });
+
+  it("writes the day short in a narrow list and whole in a wide one, today's marked", () => {
+    const { container } = renderList(season);
+    const today = within(headingLine(container, "2026-10-18"));
+    expect(today.getByText("Oct 18")).toHaveClass("@xl:hidden");
+    expect(today.getByText("Sunday, October 18, 2026")).toHaveClass("hidden", "@xl:inline");
+    expect(today.getByText("Today")).toHaveClass("text-primary");
+    expect(within(headingLine(container, "2026-10-21")).queryByText("Today")).toBeNull();
   });
 
   it("takes the filter up to the new first day as Earlier brings days in", () => {
@@ -371,7 +380,7 @@ describe("MatchesByDate", () => {
     fireEvent.click(earlierButton()!);
 
     // Nothing earlier is left, so the filter has the line to itself.
-    expect(headingLine(container, "2026-10-10")).toHaveTextContent(/^Saturday, October 10, 2026All teams$/);
+    expect(headingLine(container, "2026-10-10")).toHaveTextContent(/^Sat, Oct 10Saturday, October 10, 2026All teams$/);
     expect(within(headingLine(container, "2026-10-17")).queryByRole("button")).toBeNull();
     expect(screen.getAllByRole("button", { name: /^Filter by team/ })).toHaveLength(1);
   });
@@ -380,7 +389,7 @@ describe("MatchesByDate", () => {
     // A final whose other side is still to be decided.
     const { container } = renderList([match("final", "2026-10-21T20:00:00Z", "scheduled", "rma", "tbd")]);
     expect(teamFilter()).toBeNull();
-    expect(headingLine(container, "2026-10-21")).toHaveTextContent(/^Wednesday, October 21, 2026$/);
+    expect(headingLine(container, "2026-10-21")).toHaveTextContent(/^Wed, Oct 21Wednesday, October 21, 2026$/);
   });
 
   it("opens on a day heading: no label row above the first day", () => {
@@ -627,8 +636,8 @@ describe("MatchesByDate", () => {
     renderList(season);
     const headings = screen.getAllByRole("heading", { level: 2 });
     expect(headings.map((h) => h.textContent)).toEqual([
-      "Today · Sunday, October 18, 2026",
-      "Wednesday, October 21, 2026",
+      "Today · Oct 18Sunday, October 18, 2026",
+      "Wed, Oct 21Wednesday, October 21, 2026",
     ]);
     expect(headings[0]).not.toContainElement(teamFilter());
     expect(headings[0]).not.toContainElement(earlierButton());
@@ -814,7 +823,7 @@ describe("MatchesByDate", () => {
     const result = container.querySelector<HTMLElement>('[data-day="2026-10-17"]')!;
     const fixture = container.querySelector<HTMLElement>('[data-day="2026-10-18"]')!;
     expect(within(result).queryByText("Oct 17")).toBeNull();
-    expect(within(fixture).queryByText("Oct 18")).toBeNull();
+    expect(within(within(fixture).getByRole("list")).queryByText("Oct 18")).toBeNull();
     expect(within(fixture).getByText("2:00 PM")).toBeInTheDocument();
   });
 });

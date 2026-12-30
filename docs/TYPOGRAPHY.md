@@ -87,6 +87,17 @@ title; a sub-heading is 16px medium (`h6`); a label is `Eyebrow` (12px medium,
 muted, sentence case — table headers included); body is 14px. `h1`–`h3` are the
 landing's sizes and are not used inside the portal.
 
+**Section titles.** What names a group of content is a heading in the full text
+colour, never an `Eyebrow`, which made "Upcoming" smaller than the trips under
+it:
+
+| Where the title sits | Use |
+| --- | --- |
+| Directly on a page, over a list or a grid | `<Heading level="h5" as="h2">` (`as` keeps the outline's own level) |
+| At the head of a card | `CardTitle` |
+| At the head of a narrow side card | `<Heading level="h6">` with the same `as` |
+| Over one figure, or beside a row's value | `<Eyebrow>`: a label, not a title |
+
 Weights: rank comes from size. The page title, a dialog's and a sheet's are
 regular, every other level `font-medium`, and no heading is bold. `font-semibold`
 is for a figure that leads its card.
@@ -132,8 +143,9 @@ import { Text } from "@/components/ui/typography";
 
 ### Eyebrows — use `<Eyebrow>`
 
-Small muted labels above a section or a figure (the "Finance", "Productivity"
-labels on the landing page, "Net worth" over a KPI). Sentence case, as the
+Small muted labels over a figure or a row ("Net worth" over a KPI), and the
+line above a heading on the landing ("The modules"). Never a section's own
+title in the portal: see **Section titles** above. Sentence case, as the
 flat tonal look reads: no uppercase, no letter-spacing.
 
 ```tsx
@@ -150,7 +162,8 @@ not read at 10px.
 ### Page headers — use `<PageHeader>`
 
 Every portal page opens with `PageHeader` (`components/portal/page-header.tsx`):
-`title`, `description`, `eyebrow`, `badge`, `meta`, `actions`, and `back`
+`title`, `description`, `eyebrow`, `badge`, `meta`, `actions`, `phoneActions`
+(see [`SPACING.md`](./SPACING.md)), and `back`
 (`{ href, label }` or `{ onClick, label }`) — a ghost "‹ Label" button above
 the title, never an absolutely positioned arrow that overflows on a phone.
 A page two levels under the sports hub (a tournament or a race) has no

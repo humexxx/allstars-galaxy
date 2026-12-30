@@ -14,7 +14,7 @@ import {
   CardTitle,
 } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
-import { statToneClass } from "@/components/ui/stat-card";
+import { moneyTone, statToneClass } from "@/components/ui/stat-card";
 import { Eyebrow, Mono } from "@/components/ui/typography";
 import { cn } from "@/lib/utils";
 
@@ -25,7 +25,7 @@ import { SeriesSwatch } from "./series-swatch";
 import { DashboardProjectionChart } from "./dashboard-projection-chart";
 import { drawDelay } from "./dashboard-motion";
 import { dashboardSeries, type DashboardSeries } from "./dashboard-finance-series";
-import { formatCurrency, formatSignedPercent, moneySign } from "@/lib/utils/format";
+import { formatCurrency, formatSignedPercent } from "@/lib/utils/format";
 import {
   getPlanWithLines,
   listUserPlansWithLines,
@@ -229,7 +229,7 @@ export async function DashboardFinanceCard({ userId }: DashboardFinanceCardProps
             // The goal while there is debt: when it is gone.
             note:
               goal?.kind === "debt-free" ? (
-                <Mono className="block text-2xs text-muted-foreground">{goal.text}</Mono>
+                <Mono className="block text-xs text-muted-foreground">{goal.text}</Mono>
               ) : undefined,
           },
         ]
@@ -278,7 +278,7 @@ export async function DashboardFinanceCard({ userId }: DashboardFinanceCardProps
                 <Mono
                   className={cn(
                     "text-3xl font-semibold sm:text-4xl",
-                    statToneClass(moneySign(fig.netWorth) >= 0 ? "positive" : "negative")
+                    statToneClass(moneyTone(fig.netWorth))
                   )}
                 >
                   <CountUpCurrency value={fig.netWorth} delay={drawDelay("netWorth")} awaitChart />
@@ -288,7 +288,7 @@ export async function DashboardFinanceCard({ userId }: DashboardFinanceCardProps
                 )}
               </div>
               {goal?.kind === "milestone" && (
-                <Mono className="block text-2xs text-muted-foreground">{goal.text}</Mono>
+                <Mono className="block text-xs text-muted-foreground">{goal.text}</Mono>
               )}
             </div>
             {rail && (

@@ -1,5 +1,15 @@
 # Changelog
 
+## [0.41.0](https://github.com/humexxx/allstars-galaxy/compare/v0.40.1...v0.41.0) (2026-12-31)
+
+
+### Features
+
+* **portal:** list Préstamos in More apps and refresh Padel's description ([5e6c607](https://github.com/humexxx/allstars-galaxy/commit/5e6c607bd4a7bd3e3470bee1b308f0da8119df56))
+* **portal:** show each app's landing on its More apps card ([a6b01a3](https://github.com/humexxx/allstars-galaxy/commit/a6b01a30f7808e3cdb0ac596f0b855a0d03a46cf))
+* **ui:** give every screen a clear reading order ([1067b66](https://github.com/humexxx/allstars-galaxy/commit/1067b66e221b48fd3f25aedbe723dfa056523aa4))
+* **ui:** give every screen a clear reading order ([a2f97f9](https://github.com/humexxx/allstars-galaxy/commit/a2f97f90eac260d4f6feb7b2f8d795b7311fc62d))
+
 ## [0.40.1](https://github.com/humexxx/allstars-galaxy/compare/v0.40.0...v0.40.1) (2026-12-30)
 
 

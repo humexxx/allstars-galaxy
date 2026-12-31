@@ -1,7 +1,7 @@
 # Integrations
 
 > **Status:** Active
-> **Last reviewed:** 2026-12-28
+> **Last reviewed:** 2026-12-30
 
 ## Overview
 Per-account integrations with outside services the owner uses on a routine,

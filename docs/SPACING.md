@@ -75,7 +75,9 @@ is the single source of truth for page-level padding and width:
 mx-auto flex w-full max-w-7xl flex-1 flex-col gap-6 px-4 pt-2 pb-6 sm:px-8 sm:py-8 lg:px-12
 ```
 
-- **Horizontal:** `px-4 sm:px-8 lg:px-12` (16 → 32 → 48px gutters).
+- **Horizontal:** `px-4 sm:px-8 lg:px-12` (16 → 32 → 48px gutters). What the
+  app header draws at its left (a phone's page title, the greeting, the first
+  area tab's word) starts on the same edge.
 - **Vertical:** `pt-2 pb-6 sm:py-8`. On a phone the app bar above already names
   the page (`PhoneHeader`), so the content starts 8px under it; a caller with
   no such bar (the shared trip) adds `max-sm:pt-6`.
@@ -152,7 +154,7 @@ scrollers:
 | --- | --- | --- |
 | Sport bar (the tabs row; the name row above it scrolls away) | `h-12` (48px) at `top-0`, `z-20`, opaque `bg-background` + `border-b` | [`sport-shell.tsx`](../components/entertainment/sports/shared/sport-shell.tsx) |
 | Scroll margin (focus and `scrollIntoView` land below the bar) | `scroll-margin-top` of `--spacing(12)` (48px, the bar), on everything after `[data-sport-tabs]` (`[data-sport-tabs] ~ * *`). A margin on the content, not padding on the scroller, which would count the stuck bar as hidden and scroll each time a tab took focus | [`globals.css`](../app/globals.css) |
-| Day headings | `top-12` (the bar), `z-10`; no `scroll-mt-*` of their own, the rule above clears the bar | [`matches-by-date.tsx`](../components/entertainment/sports/shared/matches-by-date.tsx) |
+| Day headings | `top-12` (the bar), `z-10`, at least `min-h-8 sm:min-h-9` (a `SectionHeading`'s height, so the table beside them starts level); no `scroll-mt-*` of their own, the rule above clears the bar | [`matches-by-date.tsx`](../components/entertainment/sports/shared/matches-by-date.tsx) |
 | Overview side table (from `@2xl`) | `top-12` (the bar, its label level with a stuck day heading); `bottom-6 self-end` once taller than the room below the bar | [`overview-split.tsx`](../components/entertainment/sports/shared/overview-split.tsx) |
 
 Change the bar's height and move the two rows under it, and the scroll
@@ -305,7 +307,13 @@ to another offset.
   rides above the dock, and the page ends with `pb-dock`. A page's main
   action goes in `ThumbBar` (`components/portal/thumb-bar.tsx`): in place
   from `md` up, floating above the dock's corner on a phone, one copy either
-  way. One action per page; secondary actions stay in the header. A sheet's
+  way. One action per page. Secondary actions go in a phone's top bar, beside
+  the title, not on a row of their own above the content: `PageHeader`'s
+  `phoneActions` takes them as icon buttons (`size="icon"`, 40px, each with an
+  accessible name), with a rare one, or one that needs words, in a "..." menu.
+  Their copies in `actions` are `hidden md:inline-flex`; that literal `hidden`
+  is what lets the empty header row fold away on a phone. A page with a way
+  back fills the bar through its own `PhoneHeader` instead. A sheet's
   submit row that can scroll away is `max-sm:sticky max-sm:bottom-0`
   (`sheetFooter` from `components/ui/dialog.tsx` is that row). A confirmation
   (`AlertDialog`) is a bottom sheet on a phone too.
@@ -316,7 +324,8 @@ to another offset.
   entry a full-width row with its actions (`DayAgenda` in
   `components/finance/plan-calendar-cell.tsx`, the day list in
   `components/travel/trip-calendar.tsx`, the day card first in the trading
-  journal). The wide calendar keeps its chips and bars.
+  journal). The wide calendar keeps its chips and bars; the journal's
+  narrow one keeps its bars as marks that ignore a finger.
 - **A chart's readout does not sit under the finger.** `ChartTooltip`
   (`components/ui/chart.tsx`) pins itself to the top of the chart on a coarse
   pointer; under a mouse it follows the cursor as before. Use it for every
@@ -330,7 +339,9 @@ to another offset.
   (`size="sm"` → `h-8` from `sm`). `Tabs` only when each option owns a `TabsContent`
   panel; a `TabsList` with no panels points `aria-controls` at nothing. Chip
   filters are `ToggleGroup type="multiple" variant="outline"`: 10px corners,
-  and a chosen one is tonal and ticked.
+  and a chosen one is tonal and ticked. Chips sit 8px apart, and on a touch
+  screen each answers 4px above and below what is drawn, so a 32px chip is a
+  40px target; a smaller one widens that itself (`-inset-y-2` on an `h-6`).
 - **Empty and status surfaces.** "Nothing here yet" inside a card or list is
   `EmptyState` (a quiet tonal panel, its icon in a tonal circle; dashes are for
   a drop target or a draft); a whole-page empty or not-found state is

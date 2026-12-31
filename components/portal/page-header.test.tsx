@@ -58,4 +58,40 @@ describe("PageHeader on a phone", () => {
     render(<PageHeader title="Plans" />);
     expect(bar).toBeEmptyDOMElement();
   });
+
+  it("puts the secondary actions in the bar beside the badge", () => {
+    const bar = slot();
+    render(
+      <PageHeader
+        title="Portfolio"
+        badge={<span>Default</span>}
+        phoneActions={<button type="button">Hide values</button>}
+      />
+    );
+    expect(bar).toContainElement(screen.getByRole("button", { name: "Hide values" }));
+    expect(bar).toHaveTextContent("Default");
+  });
+
+  it("draws no phone actions from md up", () => {
+    phone.value = false;
+    slot();
+    render(<PageHeader title="Portfolio" phoneActions={<button type="button">Hide values</button>} />);
+    expect(screen.queryByRole("button", { name: "Hide values" })).toBeNull();
+  });
+
+  it("folds its own row away when all it has left is hidden on a phone", () => {
+    slot();
+    const { container } = render(
+      <PageHeader
+        title="Portfolio"
+        badge={<button type="button">About</button>}
+        actions={<button type="button" className="hidden md:inline-flex">Export CSV</button>}
+      />
+    );
+    const header = container.querySelector("header")!;
+    const rule = header.className.match(/max-md:\[&(\S+)\]:sr-only/)![1].replaceAll("_", " ");
+    expect(header.matches(rule)).toBe(true);
+    header.querySelector("button.hidden")!.className = "";
+    expect(header.matches(rule)).toBe(false);
+  });
 });

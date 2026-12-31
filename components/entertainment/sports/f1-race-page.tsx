@@ -33,6 +33,7 @@ import { SportShell } from "./shared/sport-shell";
 import { useMatchTime } from "./shared/time-zone-context";
 import { StatusPill } from "./shared/status-pill";
 import { SportsTh } from "./shared/table-primitives";
+import { SectionHeading } from "./shared/tile-section";
 import { SportPageControls } from "./sport-page-controls";
 import { useNow } from "./use-now";
 
@@ -271,11 +272,7 @@ function Section({
 }): React.ReactElement {
   return (
     <section className="flex flex-col gap-2">
-      <Eyebrow asChild>
-        <h2 ref={headingRef} tabIndex={headingRef ? -1 : undefined} className="outline-none">
-          {title}
-        </h2>
-      </Eyebrow>
+      <SectionHeading focusRef={headingRef}>{title}</SectionHeading>
       {children}
     </section>
   );

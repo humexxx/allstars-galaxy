@@ -99,7 +99,7 @@ export function F1View({ data, news = [], initialTab, weekend, justRunRound }: F
               <TableCard className="@container">
                 {/* A segmented control, not two more tabs: both championships
                     are the one table with its rows swapped. */}
-                <div className="border-b px-4 py-3">
+                <div className="border-b px-3 py-2">
                   <ToggleGroup
                     type="single"
                     size="sm"

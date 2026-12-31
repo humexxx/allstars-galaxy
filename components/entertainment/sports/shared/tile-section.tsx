@@ -8,18 +8,19 @@ import {
   useRef,
   useState,
   type ReactNode,
+  type Ref,
   type RefObject,
 } from "react";
 
 import { Button } from "@/components/ui/button";
-import { Eyebrow } from "@/components/ui/typography";
+import { Heading } from "@/components/ui/typography";
 
 import { fadeIn, holdScrollStill } from "./reveal";
 import { RevealPill } from "./reveal-pill";
 
 /**
  * The parts F1's races and padel's and tennis's tournaments share on their
- * Overview: a section under a heading set like a day heading, tiles that are
+ * Overview: a section under its title (`SectionHeading`), tiles that are
  * links whose border firms on hover rather than greying, the events already
  * played brought in a few at a time, and the featured card's "View details".
  */
@@ -39,12 +40,27 @@ export function showNames(list: readonly { name: string }[]): string {
   return list.length > 1 ? `Show ${list[0].name} – ${list[list.length - 1].name}` : `Show ${list[0]?.name ?? ""}`;
 }
 
-/** The size, padding and gap of a day heading in `MatchesByDate`. */
-export function SectionHeading({ children }: { children: ReactNode }): React.ReactElement {
+/**
+ * A section's title on a sport's page. Its line is 32px on a phone and 36px
+ * from `sm`, the least a day heading in `MatchesByDate` takes, so what sits
+ * under the two starts level; `HeadingLine` is its skeleton.
+ */
+export function SectionHeading({
+  id,
+  focusRef,
+  children,
+}: {
+  id?: string;
+  /** A heading focus can be sent to. */
+  focusRef?: Ref<HTMLHeadingElement>;
+  children: ReactNode;
+}): React.ReactElement {
   return (
-    <Eyebrow size="sm" asChild>
-      <h2 className="py-1">{children}</h2>
-    </Eyebrow>
+    <Heading level="h5" asChild>
+      <h2 id={id} ref={focusRef} tabIndex={focusRef ? -1 : undefined} className="py-1 outline-none">
+        {children}
+      </h2>
+    </Heading>
   );
 }
 

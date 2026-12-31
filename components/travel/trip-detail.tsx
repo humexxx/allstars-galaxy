@@ -3,7 +3,7 @@
 import dynamic from "next/dynamic";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { Suspense, useEffect, useMemo, useState, useTransition, type ComponentProps } from "react";
+import { Suspense, useEffect, useMemo, useRef, useState, useTransition, type ComponentProps } from "react";
 import {
   ArrowLeft,
   CalendarDays,
@@ -51,6 +51,7 @@ const TripForm = dynamic(
 import { AddItemButton, TripItinerary } from "./trip-itinerary";
 import type { ItineraryViewer } from "@/lib/travel/viewer";
 import { TripBanner } from "./trip-banner";
+import { TripBarName } from "./trip-bar-name";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 
 /** Which reading of the plan is on screen. */
@@ -232,6 +233,7 @@ export function TripDetail({
     );
   }, [shares, trip.items]);
 
+  const titleRef = useRef<HTMLHeadingElement>(null);
   // Which tab of Edit is open, or null while it is closed.
   const [editTab, setEditTab] = useState<EditTab | null>(null);
   const [confirmDelete, setConfirmDelete] = useState(false);
@@ -296,7 +298,11 @@ export function TripDetail({
     <PendingMarks preview={preview}>
     <TripRatesProvider rates={rates}>
     <section className="flex flex-col gap-6">
-      <PhoneHeader back={{ href: "/portal/entertainment/travel-planner", label: "All trips" }} title={trip.title}>
+      <PhoneHeader
+        back={{ href: "/portal/entertainment/travel-planner", label: "All trips" }}
+        title={<TripBarName titleRef={titleRef}>{trip.title}</TripBarName>}
+        decorative
+      >
         <Button variant="ghost" size="icon" disabled={locked} onClick={() => setShareOpen(true)} aria-label="Share this trip">
           <Share2 />
         </Button>
@@ -343,6 +349,7 @@ export function TripDetail({
           edit underneath would be decided against a picture about to change.
           The review bar is the way forward. */}
       <TripBanner
+        titleRef={titleRef}
         trip={trip}
         preview={preview}
         settling={settling}

@@ -73,7 +73,7 @@ export function PerformanceChart({
       {/* Inline legend strip — no card chrome, sits on page bg. */}
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div className="flex flex-col gap-1">
-          <Heading level="h5" as="h2" className="text-muted-foreground">
+          <Heading level="h5" as="h2">
             Balance over time
           </Heading>
           {filteredData.length > 1 && (

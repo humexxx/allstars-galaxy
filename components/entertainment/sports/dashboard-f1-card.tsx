@@ -20,7 +20,6 @@ import {
 import { F1NextRace } from "@/components/entertainment/sports/f1-next-race";
 import { F1StandingsTabs } from "@/components/entertainment/sports/f1-standings-tabs";
 import {
-  SPORT_CARD_HEADER,
   SPORT_CARD_ROWS,
   SPORT_CARD_SECTION,
 } from "@/components/entertainment/sports/shared/dashboard-card-rows";
@@ -97,7 +96,7 @@ export async function DashboardF1Card({ userId }: { userId: string }): Promise<R
     // Half the row: one sport among several, its rows lined up with the
     // card beside it (`dashboard-card-rows.ts`).
     <Card className={SPORT_CARD_ROWS}>
-      <CardHeader className={SPORT_CARD_HEADER}>
+      <CardHeader>
         {/* The hub's emoji, like the other sport cards. */}
         <CardTitle as="h2" className="flex items-center gap-2">
           <span aria-hidden className="text-lg leading-none">

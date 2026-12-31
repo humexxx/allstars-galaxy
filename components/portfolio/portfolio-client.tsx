@@ -9,6 +9,7 @@ import {
   Download,
   Eye,
   EyeOff,
+  MoreHorizontal,
   Plus,
   RefreshCw,
   Search,
@@ -21,6 +22,12 @@ import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
 import { EmptyState } from "@/components/ui/empty-state";
 import {
   InputGroup,
@@ -36,8 +43,8 @@ import type { NextInterest } from "@/components/portfolio/next-interest";
 import { OwnerKpiGrid } from "@/components/portfolio/owner-kpi-grid";
 import { PageHeader } from "@/components/portal/page-header";
 
-import { StatCard, maskValue, statToneClass, maskedCurrency } from "@/components/ui/stat-card";
-import { Heading, Text } from "@/components/ui/typography";
+import { StatCard, maskValue, maskedCurrency, moneyTone, statToneClass } from "@/components/ui/stat-card";
+import { Heading, Mono, Text } from "@/components/ui/typography";
 import {
   Tabs,
   TabsContent,
@@ -52,7 +59,6 @@ import {
   formatPercent,
   formatSignedCurrency,
   formatSignedPercent,
-  moneySign,
 } from "@/lib/utils/format";
 import { formatShortDay } from "@/lib/utils/date";
 
@@ -441,7 +447,40 @@ export default function PortfolioClientPage({ data }: { data: PortfolioData }) {
         <PageHeader
           size="compact"
           title={data.portfolio?.name ?? "Portfolio"}
-          badge={data.portfolio && <Badge variant="secondary">Default</Badge>}
+          badge={data.portfolio && <Badge variant="secondary" className="max-md:hidden">Default</Badge>}
+          phoneActions={
+            <>
+              <Button
+                variant="ghost"
+                size="icon"
+                aria-label={hideValues ? "Show values" : "Hide values"}
+                aria-pressed={hideValues}
+                onClick={() => setHideValues((v) => !v)}
+              >
+                {hideValues ? <EyeOff /> : <Eye />}
+              </Button>
+              <DropdownMenu>
+                <DropdownMenuTrigger asChild>
+                  <Button variant="ghost" size="icon" aria-label="More portfolio actions">
+                    <MoreHorizontal />
+                  </Button>
+                </DropdownMenuTrigger>
+                <DropdownMenuContent align="end">
+                  {hasTransactions ? (
+                    <DropdownMenuItem asChild>
+                      <a href="/api/portfolio/export" download>
+                        {exportLabel}
+                      </a>
+                    </DropdownMenuItem>
+                  ) : (
+                    <DropdownMenuItem disabled>
+                      <Download /> No transactions to export yet
+                    </DropdownMenuItem>
+                  )}
+                </DropdownMenuContent>
+              </DropdownMenu>
+            </>
+          }
           actions={
             <>
               <Tooltip>
@@ -449,6 +488,7 @@ export default function PortfolioClientPage({ data }: { data: PortfolioData }) {
                   <Button
                     variant="outline"
                     size="icon"
+                    className="hidden md:inline-flex"
                     aria-label={hideValues ? "Show values" : "Hide values"}
                     aria-pressed={hideValues}
                     onClick={() => setHideValues((v) => !v)}
@@ -465,7 +505,7 @@ export default function PortfolioClientPage({ data }: { data: PortfolioData }) {
                   header-only CSV — wrapped in a focusable span so the reason
                   still shows on hover and focus. */}
               {hasTransactions ? (
-                <Button asChild variant="outline">
+                <Button asChild variant="outline" className="hidden md:inline-flex">
                   <a href="/api/portfolio/export" download>
                     {exportLabel}
                   </a>
@@ -473,8 +513,8 @@ export default function PortfolioClientPage({ data }: { data: PortfolioData }) {
               ) : (
                 <Tooltip>
                   <TooltipTrigger asChild>
-                    <span tabIndex={0}>
-                      <Button variant="outline" disabled>
+                    <span tabIndex={0} className="hidden md:inline-flex">
+                      <Button variant="outline" disabled className="hidden md:inline-flex">
                         {exportLabel}
                       </Button>
                     </span>
@@ -608,7 +648,7 @@ export default function PortfolioClientPage({ data }: { data: PortfolioData }) {
           <TabsContent value="transactions" className="flex flex-col gap-6">
             <div className="flex flex-col gap-3">
               {ownsMethods && (
-                <Heading level="h5" as="h2" className="text-muted-foreground">
+                <Heading level="h5" as="h2">
                   Yours
                 </Heading>
               )}
@@ -630,7 +670,7 @@ export default function PortfolioClientPage({ data }: { data: PortfolioData }) {
               <div className="flex flex-col gap-3">
                 <div className="flex flex-wrap items-end justify-between gap-3">
                   <div className="flex flex-col gap-1">
-                    <Heading level="h5" as="h2" className="text-muted-foreground">
+                    <Heading level="h5" as="h2">
                       Investors
                     </Heading>
                     <Text variant="small">
@@ -815,17 +855,61 @@ function PortfolioKpiGrid({
   nextInterest: NextInterest | null;
 }): React.ReactElement {
   const money = (v: number): string => maskedCurrency(v, hideValues);
-  const toneOf = (n: number): "positive" | "negative" | undefined =>
-    moneySign(n) > 0 ? "positive" : moneySign(n) < 0 ? "negative" : undefined;
-  const direction = (n: number, percent: number, tone: ReturnType<typeof toneOf>): React.ReactElement => (
+  const direction = (n: number, percent: number, tone: ReturnType<typeof moneyTone>): React.ReactElement => (
     <span className={cn("font-medium", statToneClass(tone))}>
       {n >= 0 ? "up" : "down"} {formatPercent(Math.abs(percent))}
     </span>
   );
-  const recentTone = toneOf(recentGain.gain);
+  const recentTone = moneyTone(recentGain.gain);
   // Nothing gained is not green: an empty book reads neutral, not as a win.
-  const profitTone = toneOf(stats.allTimeProfit);
+  const profitTone = moneyTone(stats.allTimeProfit);
   const paying = nextInterest?.methods ?? [];
+
+  const rest: { label: string; value: string; tone?: ReturnType<typeof moneyTone>; sublabel: React.ReactNode }[] = [
+    {
+      label: "Last 30 days",
+      value: hideValues ? formatSignedPercent(recentGain.percent) : formatSignedCurrency(recentGain.gain),
+      tone: recentTone,
+      sublabel: hideValues ? (
+        "Earned in the last 30 days"
+      ) : recentTone === undefined ? (
+        "Nothing earned yet"
+      ) : (
+        <>{direction(recentGain.gain, recentGain.percent, recentTone)} on your balance</>
+      ),
+    },
+    {
+      label: "Earned in total",
+      value: hideValues
+        ? formatSignedPercent(stats.allTimeProfitPercentage)
+        : formatSignedCurrency(stats.allTimeProfit),
+      tone: profitTone,
+      sublabel: hideValues ? (
+        "On what you put in"
+      ) : profitTone === undefined ? (
+        "Nothing earned yet"
+      ) : (
+        <>{direction(stats.allTimeProfit, stats.allTimeProfitPercentage, profitTone)} on what you put in</>
+      ),
+    },
+    {
+      label: "Next interest",
+      value:
+        nextInterest === null
+          ? "—"
+          : hideValues
+            ? maskValue(formatCurrency(nextInterest.amount))
+            : formatSignedCurrency(nextInterest.amount),
+      sublabel:
+        nextInterest === null
+          ? "Nothing is earning yet"
+          : `On ${formatShortDay(nextInterest.day)} · ${
+              paying.length === 1
+                ? `${formatPercent(paying[0].monthlyRoi)} a month in ${paying[0].name}`
+                : `across ${paying.length} methods`
+            }`,
+    },
+  ];
 
   return (
     <div className="@container">
@@ -834,6 +918,7 @@ function PortfolioKpiGrid({
          figure mid-number. */}
       <div className="grid gap-4 @md:grid-cols-2 @4xl:grid-cols-4">
         <StatCard
+          lead
           label="Balance"
           value={money(stats.totalValue)}
           sublabel={
@@ -843,53 +928,30 @@ function PortfolioKpiGrid({
             </>
           }
         />
-        <StatCard
-          label="Last 30 days"
-          value={hideValues ? formatSignedPercent(recentGain.percent) : formatSignedCurrency(recentGain.gain)}
-          tone={recentTone}
-          sublabel={
-            hideValues
-              ? "Earned in the last 30 days"
-              : recentTone === undefined
-                ? "Nothing earned yet"
-                : <>{direction(recentGain.gain, recentGain.percent, recentTone)} on your balance</>
-          }
-        />
-        <StatCard
-          label="Earned in total"
-          value={
-            hideValues
-              ? formatSignedPercent(stats.allTimeProfitPercentage)
-              : formatSignedCurrency(stats.allTimeProfit)
-          }
-          tone={profitTone}
-          sublabel={
-            hideValues
-              ? "On what you put in"
-              : profitTone === undefined
-                ? "Nothing earned yet"
-                : <>{direction(stats.allTimeProfit, stats.allTimeProfitPercentage, profitTone)} on what you put in</>
-          }
-        />
-        <StatCard
-          label="Next interest"
-          value={
-            nextInterest === null
-              ? "—"
-              : hideValues
-                ? maskValue(formatCurrency(nextInterest.amount))
-                : formatSignedCurrency(nextInterest.amount)
-          }
-          sublabel={
-            nextInterest === null
-              ? "Nothing is earning yet"
-              : `On ${formatShortDay(nextInterest.day)} · ${
-                  paying.length === 1
-                    ? `${formatPercent(paying[0].monthlyRoi)} a month in ${paying[0].name}`
-                    : `across ${paying.length} methods`
-                }`
-          }
-        />
+        {/* One column: the other three are rows of one card, so the balance
+            leads and the chart starts within the first screen. */}
+        <Card size="sm" className="@md:hidden">
+          <CardContent>
+            <dl className="flex flex-col gap-3">
+              {rest.map((figure) => (
+                <div key={figure.label} className="flex items-baseline justify-between gap-3">
+                  <dt className="flex min-w-0 flex-col">
+                    <span className="font-medium">{figure.label}</span>
+                    <Text variant="small" as="span">
+                      {figure.sublabel}
+                    </Text>
+                  </dt>
+                  <dd className="shrink-0">
+                    <Mono className={cn("text-base font-semibold", statToneClass(figure.tone))}>{figure.value}</Mono>
+                  </dd>
+                </div>
+              ))}
+            </dl>
+          </CardContent>
+        </Card>
+        {rest.map((figure) => (
+          <StatCard key={figure.label} {...figure} className="hidden @md:flex" />
+        ))}
       </div>
     </div>
   );

@@ -5,7 +5,6 @@ import { useMemo, type ReactNode } from "react";
 import { Card, CardContent } from "@/components/ui/card";
 import { EmptyState } from "@/components/ui/empty-state";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { Eyebrow } from "@/components/ui/typography";
 import type { FootballLeagueData, NewsStory, Team } from "@/types/sports";
 
 import { ChampionCard } from "../shared/champion-card";
@@ -14,6 +13,7 @@ import { NewsTab } from "../shared/news-list";
 import { SportShell } from "../shared/sport-shell";
 import { StandingsTable } from "../shared/standings-table";
 import { TableCard } from "../shared/table-primitives";
+import { SectionHeading } from "../shared/tile-section";
 
 type WorldCupViewProps = {
   data: FootballLeagueData;
@@ -96,9 +96,7 @@ export function WorldCupView({
               <div className="grid gap-4 @2xl:grid-cols-2">
                 {data.groups.map((group) => (
                   <div key={group.label} className="flex min-w-0 flex-col gap-2">
-                    <Eyebrow size="sm" asChild>
-                      <h2>{group.label}</h2>
-                    </Eyebrow>
+                    <SectionHeading>{group.label}</SectionHeading>
                     <TableCard>
                       <StandingsTable
                         standings={group.standings}

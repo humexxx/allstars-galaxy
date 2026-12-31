@@ -2,11 +2,7 @@ import { Card, CardAction, CardHeader } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
 import { cn } from "@/lib/utils";
 
-import {
-  SPORT_CARD_HEADER,
-  SPORT_CARD_ROWS,
-  SPORT_CARD_SECTION,
-} from "./shared/dashboard-card-rows";
+import { SPORT_CARD_ROWS, SPORT_CARD_SECTION } from "./shared/dashboard-card-rows";
 
 /**
  * A sport card's stand-in, cut into the same four rows (header, lead box,
@@ -18,7 +14,7 @@ import {
 export function DashboardSportCardSkeleton(): React.ReactElement {
   return (
     <Card className={SPORT_CARD_ROWS} aria-hidden="true" data-skeleton-wave>
-      <CardHeader className={SPORT_CARD_HEADER}>
+      <CardHeader>
         <Skeleton className="h-6 w-32 sm:h-7" />
         {/* The competition picker's trigger, 2px taller than a text line. */}
         <Skeleton className="h-5.5 w-44" />
@@ -28,7 +24,7 @@ export function DashboardSportCardSkeleton(): React.ReactElement {
       </CardHeader>
       <div className={SPORT_CARD_SECTION}>
         {/* The lead box: a label over two sides, each a crest, a name and a score. */}
-        <div className="flex h-30 flex-col justify-between rounded-lg border p-3">
+        <div className="flex h-30 flex-col justify-between rounded-xl bg-muted/40 p-2.5">
           <Skeleton className="h-3.5 w-24" />
           {["w-28", "w-24"].map((width) => (
             <div key={width} className="flex items-center gap-2">
@@ -52,7 +48,7 @@ export function DashboardSportCardSkeleton(): React.ReactElement {
 /** An eyebrow over rows of match lines or table rows. */
 function SkeletonList({ rows }: { rows: number }): React.ReactElement {
   return (
-    <div className="flex flex-col gap-1.5">
+    <div className="flex flex-col gap-2">
       <Skeleton className="h-3 w-16" />
       <div className="flex flex-col gap-1">
         {Array.from({ length: rows }).map((_, i) => (

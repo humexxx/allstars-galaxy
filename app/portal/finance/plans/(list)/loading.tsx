@@ -51,7 +51,7 @@ export default function PlansLoading() {
         {/* Your plans rail */}
         <Card className="min-w-0">
           <CardHeader>
-            <Skeleton className="my-0.5 h-3 w-24" />
+            <Skeleton className="my-0.5 h-5 w-24 sm:h-6" />
             {/* The hint takes two lines in a narrow rail: a phone, and from lg */}
             <div className="flex flex-col">
               <Skeleton className="my-0.5 h-4 w-full" />

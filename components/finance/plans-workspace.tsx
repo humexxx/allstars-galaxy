@@ -27,7 +27,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { statToneClass } from "@/components/ui/stat-card";
+import { moneyTone, statToneClass } from "@/components/ui/stat-card";
 import { Eyebrow, Mono, Text } from "@/components/ui/typography";
 import {
   DropdownMenu,
@@ -267,8 +267,7 @@ export function PlansWorkspace({
                   <Mono
                     className={cn(
                       "text-3xl font-semibold sm:text-4xl",
-                      moneySign(hero.netWorth) !== 0 &&
-                        statToneClass(moneySign(hero.netWorth) > 0 ? "positive" : "negative")
+                      statToneClass(moneyTone(hero.netWorth))
                     )}
                   >
                     <CountUpCurrency value={hero.netWorth} />
@@ -333,11 +332,9 @@ export function PlansWorkspace({
             scrolls inside it instead. */}
         <Card className="min-w-0 xl:h-0 xl:min-h-full">
           <CardHeader>
-            <Eyebrow asChild>
-              <h2 ref={listHeadingRef} tabIndex={-1} className="outline-none">
-                Your plans
-              </h2>
-            </Eyebrow>
+            <CardTitle as="h2" ref={listHeadingRef} tabIndex={-1} className="outline-none">
+              Your plans
+            </CardTitle>
             {/* With several plans the rows explain themselves: a tick box, a
                 colour, a name. The sentence that said so was the loudest thing
                 in the card. */}
@@ -472,7 +469,7 @@ export function PlansWorkspace({
                                 // The row's link is stretched over it; the bar must not take its clicks.
                                 className="pointer-events-none h-1 flex-1 bg-foreground/10"
                               />
-                              <span className="shrink-0 text-2xs text-muted-foreground">
+                              <span className="shrink-0 text-xs text-muted-foreground">
                                 <Mono>{formatPercent(paidDown, 0)}</Mono> paid down
                               </span>
                             </div>

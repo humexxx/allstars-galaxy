@@ -10,7 +10,7 @@ import { runAction } from "@/lib/actions/run";
 import { Button } from "@/components/ui/button";
 import { ConfirmAction } from "@/components/ui/confirm-action";
 import { Skeleton } from "@/components/ui/skeleton";
-import { Eyebrow, Heading, Mono, Text } from "@/components/ui/typography";
+import { Heading, Mono, Text } from "@/components/ui/typography";
 import { countryFlag } from "@/lib/travel/airports";
 import type { MapShape } from "@/lib/travel/map-geometry";
 import { formatDayRange } from "@/lib/utils/date";
@@ -45,7 +45,7 @@ export function WorldPanel({
   if (loading) {
     return (
       <div role="status" aria-label="Placing your trips on the map" className="flex flex-col gap-3">
-        <Skeleton className="h-4 w-16" />
+        <Skeleton className="my-1 h-4 w-16 sm:h-5" />
         <div className={COUNTRY_GRID}>
           {Array.from({ length: 6 }, (_, n) => (
             <Skeleton key={n} className="h-11 rounded-lg" />
@@ -72,9 +72,9 @@ export function WorldPanel({
       )}
       {groups.map(({ state, countries: list }) => (
         <section key={state} className="flex flex-col gap-3">
-          <Eyebrow asChild>
-            <h2>{STATE_LABEL[state]}</h2>
-          </Eyebrow>
+          <Heading level="h5" as="h2">
+            {STATE_LABEL[state]}
+          </Heading>
           {/* Columns, not a cloud of chips: names of every length line up and the counts share an edge. */}
           <ul className={COUNTRY_GRID}>
             {list.map(([code, area]) => (

@@ -5,7 +5,7 @@ import { ArrowLeft, Minus, Plus, RotateCcw } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 import { stagger } from "@/components/assistant/spark";
-import { Eyebrow, Text } from "@/components/ui/typography";
+import { Heading, Text } from "@/components/ui/typography";
 import { countryFlag } from "@/lib/travel/airports";
 import { areaState } from "@/lib/travel/map";
 import {
@@ -440,9 +440,9 @@ export function TripsMap({
 function ProposedVisits({ visits, settling }: { visits: PendingVisit[]; settling: boolean }): React.ReactElement {
   return (
     <section aria-label="Places the assistant proposes" className="flex flex-col gap-3">
-      <Eyebrow asChild>
-        <h2>{settling ? "Added to your map" : "Proposed by the assistant"}</h2>
-      </Eyebrow>
+      <Heading level="h5" as="h2">
+        {settling ? "Added to your map" : "Proposed by the assistant"}
+      </Heading>
       <ul className="flex flex-wrap gap-2">
         {visits.map((visit, n) => (
           <li

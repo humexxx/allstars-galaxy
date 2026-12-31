@@ -22,7 +22,7 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
-import { Eyebrow, Mono, Text } from "@/components/ui/typography";
+import { Heading, Mono, Text } from "@/components/ui/typography";
 import { positionLabel } from "@/lib/finance/trading";
 import { cn } from "@/lib/utils";
 import { formatDay } from "@/lib/utils/date";
@@ -247,9 +247,9 @@ export function JournalCashCard({
   return (
     <Card className="gap-3 xl:min-h-0 xl:flex-1">
       <CardHeader>
-        <Eyebrow size="sm" asChild>
-          <h2>Deposits, withdrawals &amp; adjustments</h2>
-        </Eyebrow>
+        <Heading level="h6" as="h2">
+          Deposits, withdrawals &amp; adjustments
+        </Heading>
       </CardHeader>
       <CardContent className="flex flex-col gap-2 xl:min-h-0 xl:overflow-y-auto">
         {movements.length === 0 && <Text variant="small">No money moved yet.</Text>}

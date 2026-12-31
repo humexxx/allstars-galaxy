@@ -5,8 +5,10 @@ import type { MatchTimeFormat } from "./match-time";
 import { NewsRailTrack } from "./news-rail-track";
 import { StoryFoot, StoryImage, StoryLink } from "./story-parts";
 
+// The focus ring is an overlay: an inset ring on the card is painted under its
+// picture, and the rail would clip an outer one.
 const CARD =
-  "flex w-44 shrink-0 snap-start flex-col gap-2 rounded-xl bg-card p-2 transition-colors focus-visible:outline-hidden hover:bg-muted/40 focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset";
+  "group relative flex w-44 shrink-0 snap-start flex-col gap-2 rounded-md focus-visible:outline-hidden focus-visible:after:pointer-events-none focus-visible:after:absolute focus-visible:after:inset-0 focus-visible:after:rounded-md focus-visible:after:ring-2 focus-visible:after:ring-ring focus-visible:after:ring-inset";
 
 /** What a card draws: the parts below are client components, so anything more is sent for nothing. */
 function drawn(story: NewsStory): NewsStory {
@@ -43,7 +45,7 @@ export function NewsRail({
       {stories.map(drawn).map((story) => (
         <StoryLink key={story.id} story={story} className={CARD}>
           <StoryImage story={story} sizes="176px" className="aspect-video w-full rounded-md" />
-          <Text as="span" variant="small" weight="medium" className="line-clamp-3 leading-snug text-foreground">
+          <Text as="span" variant="small" weight="medium" className="line-clamp-3 leading-snug text-foreground group-hover:underline">
             {story.headline}
           </Text>
           <StoryFoot story={story} day={format.shortDay(story.at)} />

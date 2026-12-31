@@ -31,4 +31,16 @@ describe("ToggleGroup", () => {
     fireEvent.click(screen.getByRole("radio", { name: "Month" }));
     expect(onValueChange).toHaveBeenCalledWith("month");
   });
+
+  it("gives a chip a taller touch area, which a caller's own replaces", () => {
+    render(
+      <ToggleGroup type="multiple" variant="outline" size="sm" aria-label="Who">
+        <ToggleGroupItem value="a">Ana</ToggleGroupItem>
+        <ToggleGroupItem value="b" className="pointer-coarse:after:-inset-y-2">Ben</ToggleGroupItem>
+      </ToggleGroup>
+    );
+    expect(screen.getByRole("button", { name: "Ana" })).toHaveClass("relative", "pointer-coarse:after:-inset-y-1");
+    expect(screen.getByRole("button", { name: "Ben" })).toHaveClass("pointer-coarse:after:-inset-y-2");
+    expect(screen.getByRole("button", { name: "Ben" })).not.toHaveClass("pointer-coarse:after:-inset-y-1");
+  });
 });

@@ -15,7 +15,7 @@ import {
 } from "@/components/ui/command";
 import { EmptyState } from "@/components/ui/empty-state";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
-import { Eyebrow } from "@/components/ui/typography";
+import { Eyebrow, Heading } from "@/components/ui/typography";
 import { matchDays, type MatchDay } from "@/lib/sports/match-days";
 import { cn } from "@/lib/utils";
 import type { Match, MatchStatus, Team } from "@/types/sports";
@@ -267,12 +267,6 @@ export function MatchesByDate({
   const laterLabel = `Show ${dateRange(laterBatch, format.shortDay)}`;
   const daysLeft = days.length - end;
 
-  const heading = (day: string): string => {
-    const name = format.longDay(day);
-    if (day === today) return `Today · ${name}`;
-    return name;
-  };
-
   return (
     // Its own container, so the columns follow the list's width: beside a
     // table it is two-thirds of the row, alone it is all of it.
@@ -289,24 +283,29 @@ export function MatchesByDate({
                 // app header above it), as the scroller's scroll padding does
                 // for a day scrolled to: SPACING.md.
                 <div key={day} data-day={day} tabIndex={-1} className="flex flex-col gap-2 outline-none">
-                  <Eyebrow
-                    size="sm"
-                    as="div"
-                    className={cn(
-                      "sticky top-12 z-10 flex items-center justify-between gap-2 bg-background py-1 md:bg-background/75 md:backdrop-blur",
-                      day === today && "text-foreground"
-                    )}
-                  >
+                  {/* At least as tall as a `SectionHeading`, the table's beside it. */}
+                  <div className="sticky top-12 z-10 flex min-h-8 items-center justify-between gap-2 bg-background py-1 sm:min-h-9 md:bg-background/75 md:backdrop-blur">
                     {/* The day alone: the controls beside it stay out of its name. */}
-                    <h2 className="min-w-0">
-                      {heading(day)}
+                    <Heading level="h6" as="h2" className="min-w-0">
+                      {day === today && (
+                        <>
+                          <span className="text-primary">Today</span>
+                          {" · "}
+                        </>
+                      )}
+                      {/* Short in a narrow list, so the day, its stage and the
+                          pills beside them keep to one line on a phone. */}
+                      <span className="@xl:hidden">
+                        {day === today ? format.shortDay(day) : format.weekdayDay(day)}
+                      </span>
+                      <span className="hidden @xl:inline">{format.longDay(day)}</span>
                       {stage && (
                         <>
                           {" · "}
                           <span className="whitespace-nowrap">{stage}</span>
                         </>
                       )}
-                    </h2>
+                    </Heading>
                     {/* On the first day's line: the teams, then the days before. */}
                     {i === 0 && (filtering || earlier > 0) && (
                       <span className="flex items-center gap-1.5">
@@ -322,7 +321,7 @@ export function MatchesByDate({
                         )}
                       </span>
                     )}
-                  </Eyebrow>
+                  </div>
                   <ul role="list" className="grid gap-2 @xl:grid-cols-2 @5xl:grid-cols-3">
                     {list.map((match) => (
                       <ScoreCard key={match.id} as="li" match={match} teams={teams} hideDay hideStage={stage !== null} />
@@ -332,8 +331,7 @@ export function MatchesByDate({
               );
             })}
             {daysLeft > 0 && (
-              // Set as a day's heading line is, the pill at its end: what is
-              // left, then the tap that brings the next few in.
+              // What is left, then the tap that brings the next few in.
               <Eyebrow size="sm" as="div" className="flex items-center justify-between gap-2 py-1">
                 <span className="min-w-0">
                   {daysLeft} more match {daysLeft === 1 ? "day" : "days"}

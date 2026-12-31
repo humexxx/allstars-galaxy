@@ -39,7 +39,7 @@ function ToggleGroup({
       className={cn(
         "group/toggle-group inline-flex w-fit items-center",
         variant === "outline"
-          ? "flex-wrap gap-1.5"
+          ? "flex-wrap gap-2"
           : cn(
               // Same track as TabsList: grey rail, tonal selected segment.
               "rounded-full bg-muted p-0.75",
@@ -86,7 +86,9 @@ function ToggleGroupItem({
         // padding above and below it, so the whole 40px rail is the target.
         (context.variant ?? variant ?? "default") === "default"
           ? "relative h-full min-w-fit flex-1 max-sm:h-full max-sm:min-w-fit pointer-coarse:after:absolute pointer-coarse:after:inset-x-0 pointer-coarse:after:-inset-y-0.75"
-          : "group/chip flex-none",
+          : // A chip keeps its drawn size and answers 4px above and below it on a
+            // touch screen: wrapped rows, 8px apart, meet without overlapping.
+            "group/chip relative flex-none pointer-coarse:after:absolute pointer-coarse:after:inset-x-0 pointer-coarse:after:-inset-y-1",
         className
       )}
       {...props}

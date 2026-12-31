@@ -1,6 +1,6 @@
 import { Card } from "@/components/ui/card";
 import { TableCell, TableHead } from "@/components/ui/table";
-import { Eyebrow, Mono } from "@/components/ui/typography";
+import { Heading, Mono } from "@/components/ui/typography";
 import { cn } from "@/lib/utils";
 
 /** Standard sports table header cell: the muted micro-label used by
@@ -64,7 +64,9 @@ export function TableCard({
     <Card className={cn("gap-0 py-0", className)}>
       {title && (
         <div className="border-b px-4 py-3">
-          <Eyebrow as="div">{title}</Eyebrow>
+          <Heading level="h6" as="div">
+            {title}
+          </Heading>
         </div>
       )}
       {children}

@@ -5,9 +5,8 @@ import { Skeleton } from "@/components/ui/skeleton"
 const MILESTONE_CHIPS = 5
 
 /**
- * The settings page while it loads. The category rail and the Finance pane's
- * heading never depend on the reader, so they are there from the first paint;
- * only what is read from the account waits: the milestones, the field that
+ * The settings page while it loads. The category rail (an admin's only) and the
+ * Finance pane's heading are there from the first paint; only what is read from the account waits: the milestones, the field that
  * adds one and the note under it.
  */
 export default function SettingsLoading(): React.ReactElement {
@@ -26,8 +25,8 @@ export default function SettingsLoading(): React.ReactElement {
               ))}
             </div>
             <div className="flex flex-wrap items-center gap-2">
-              <Skeleton className="h-9 w-40 rounded-md" />
-              <Skeleton className="h-9 w-18 rounded-md" />
+              <Skeleton className="h-10 min-w-24 flex-1 rounded-md sm:w-40 sm:flex-none" />
+              <Skeleton className="h-10 w-24 rounded-full" />
             </div>
             <Skeleton className="h-10 w-full max-w-lg sm:h-5" />
           </div>

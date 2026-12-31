@@ -102,7 +102,7 @@ export function LandingNav({ signupsOpen }: { signupsOpen: boolean }) {
                 key={link.label}
                 href={link.href}
                 onClick={() => setOpen(false)}
-                className="rounded-md px-3 py-2 text-sm font-medium text-foreground hover:bg-muted"
+                className="rounded-md px-3 py-2.5 text-sm font-medium text-foreground hover:bg-muted"
               >
                 {link.label}
               </Link>
@@ -111,7 +111,7 @@ export function LandingNav({ signupsOpen }: { signupsOpen: boolean }) {
               {signupsOpen && (
                 <Link
                   href="/login"
-                  className="flex-1 rounded-full border px-4 py-2 text-center text-sm font-medium text-foreground"
+                  className="flex-1 rounded-full border px-4 py-2.5 text-center text-sm font-medium text-foreground"
                 >
                   Log in
                 </Link>

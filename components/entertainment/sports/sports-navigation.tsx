@@ -111,7 +111,7 @@ export function sportShape(sport: SportId | undefined, tab?: string | null, now:
 /**
  * One sport's page while it loads, laid out as `SportShell` is — the name
  * row, the tabs over their rule — then what the sport opens on (`sportShape`),
- * each part under a line set like a day heading, and beside it the table's
+ * each part under a heading's line, and beside it the table's
  * label and card as that sport draws it (`TABLES`). Inside the hub the name
  * row ends on the hub's own favourites and sport picker, usable while the
  * sport loads; the route's `loading.tsx` has no hub, and draws their places.
@@ -151,11 +151,11 @@ export function SportSkeleton({ sport, tab }: { sport?: SportId; tab?: string | 
   );
 }
 
-/** A day heading's line: 22px, as `Eyebrow size="sm"` with `py-1`. */
-function HeadingLine({ className }: { className?: string }): React.ReactElement {
+/** A section title's or a day heading's line, as tall as `SectionHeading`. */
+export function HeadingLine({ className }: { className?: string }): React.ReactElement {
   return (
-    <div className="flex h-5.5 items-center">
-      <Skeleton className={cn("h-3 w-40", className)} />
+    <div className="flex h-8 items-center sm:h-9">
+      <Skeleton className={cn("h-4 w-40", className)} />
     </div>
   );
 }
@@ -367,8 +367,8 @@ function TableSkeleton({ rows, toggle, withKey, rowCount = 10 }: TableShape): Re
   return (
     <Card className="gap-0 py-0">
       {toggle === "band" && (
-        <div className="flex h-14 items-center border-b px-4">
-          <Skeleton className="h-8 w-44" />
+        <div className="flex h-14 items-center border-b px-3 sm:h-12">
+          <Skeleton className="h-10 w-44 sm:h-8" />
         </div>
       )}
       {body}

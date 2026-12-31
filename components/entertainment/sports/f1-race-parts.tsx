@@ -142,7 +142,7 @@ export function ResultsLine({ race }: { race: F1Race }): React.ReactElement {
   return (
     <span className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs">
       <span className="flex items-center gap-1">
-        <Trophy aria-hidden className="size-3.5 text-warning" />
+        <Trophy aria-hidden className="size-3.5 text-muted-foreground" />
         <span className="sr-only">Winner</span>
         <Mono className="font-semibold">{winner}</Mono>
       </span>

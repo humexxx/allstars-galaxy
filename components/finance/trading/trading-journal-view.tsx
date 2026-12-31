@@ -145,47 +145,51 @@ export function TradingJournalView({
             </TooltipContent>
           </Tooltip>
         }
+        phoneActions={
+          <DropdownMenu>
+            <DropdownMenuTrigger asChild>
+              <Button variant="ghost" size="icon" aria-label="Deposit, withdraw or adjust the balance">
+                <MoreHorizontal />
+              </Button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="end">
+              <DropdownMenuItem onSelect={() => setCashKind("deposit")}>
+                <ArrowDownLeft />
+                Deposit
+              </DropdownMenuItem>
+              <DropdownMenuItem disabled={journal.balance <= 0} onSelect={() => setCashKind("withdrawal")}>
+                <ArrowUpRight />
+                Withdraw
+              </DropdownMenuItem>
+              <DropdownMenuItem onSelect={() => setAdjusting(true)}>
+                <Scale />
+                Adjust balance
+              </DropdownMenuItem>
+            </DropdownMenuContent>
+          </DropdownMenu>
+        }
         actions={
           <>
-            <div className="contents max-md:hidden">
-            <Button variant="outline" onClick={() => setCashKind("deposit")}>
+            <Button variant="outline" className="hidden md:inline-flex" onClick={() => setCashKind("deposit")}>
               <ArrowDownLeft />
               Deposit
             </Button>
-            <Button variant="outline" onClick={() => setCashKind("withdrawal")} disabled={journal.balance <= 0}>
+            <Button
+              variant="outline"
+              className="hidden md:inline-flex"
+              onClick={() => setCashKind("withdrawal")}
+              disabled={journal.balance <= 0}
+            >
               <ArrowUpRight />
               Withdraw
             </Button>
-            <Button variant="outline" onClick={() => setAdjusting(true)}>
+            <Button variant="outline" className="hidden md:inline-flex" onClick={() => setAdjusting(true)}>
               <Scale />
               {/* The whole label left a tablet's title 14px short, and it wrapped. */}
               <span className="relative">
                 Adjust<span className="max-lg:sr-only"> balance</span>
               </span>
             </Button>
-            </div>
-            {/* Three labelled buttons took two rows above the balance on a phone. */}
-            <DropdownMenu>
-              <DropdownMenuTrigger asChild>
-                <Button variant="outline" size="icon" aria-label="Deposit, withdraw or adjust the balance" className="md:hidden">
-                  <MoreHorizontal />
-                </Button>
-              </DropdownMenuTrigger>
-              <DropdownMenuContent align="end">
-                <DropdownMenuItem onSelect={() => setCashKind("deposit")}>
-                  <ArrowDownLeft />
-                  Deposit
-                </DropdownMenuItem>
-                <DropdownMenuItem disabled={journal.balance <= 0} onSelect={() => setCashKind("withdrawal")}>
-                  <ArrowUpRight />
-                  Withdraw
-                </DropdownMenuItem>
-                <DropdownMenuItem onSelect={() => setAdjusting(true)}>
-                  <Scale />
-                  Adjust balance
-                </DropdownMenuItem>
-              </DropdownMenuContent>
-            </DropdownMenu>
             <ThumbBar>
               <Button onClick={newTrade}>
                 <Plus />
@@ -236,7 +240,7 @@ export function TradingJournalView({
                   {journal.openExposure > 0 && ` (${formatCurrency(journal.openExposure)})`}
                 </Text>
               </div>
-              <div className="flex flex-col items-start gap-2 max-sm:w-full max-sm:items-stretch xl:items-end">
+              <div className="flex flex-col items-start gap-2 max-sm:w-full max-sm:items-stretch">
                 <ToggleGroup
                   className="max-sm:w-full"
                   type="single"

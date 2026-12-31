@@ -78,7 +78,9 @@ export function LiveGreeting({ initial, name }: { initial: string; name: string 
   useRegisterDevTool(playTool);
 
   return (
-    <p className="relative min-w-0 truncate text-xl font-normal tracking-tight sm:text-2xl">
+    // The margins bring it to the page's own gutter (`PortalPageContainer`);
+    // from `md` to `lg` it follows the menu button instead.
+    <p className="relative min-w-0 truncate max-sm:ml-1 sm:max-md:ml-2 lg:ml-2 text-xl font-normal tracking-tight sm:text-2xl">
       {shown.previous !== null && (
         <span
           key={`was-${shown.previous}`}

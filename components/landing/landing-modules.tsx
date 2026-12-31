@@ -28,7 +28,7 @@ export const MODULE_TILES: Record<string, { span: string; vignette: React.ReactE
   Portfolio: { span: "lg:col-span-2", vignette: <PortfolioVignette /> },
   Plans: { span: "lg:col-span-4", vignette: <NetWorthVignette className="h-32" /> },
   "Trading Journal": { span: "lg:col-span-2", vignette: <TradingVignette /> },
-  Board: { span: "lg:col-span-4", vignette: <BoardVignette /> },
+  Board: { span: "lg:col-span-4", vignette: <BoardVignette fuller /> },
   "Road Paths": { span: "lg:col-span-3", vignette: <HabitVignette /> },
   "Travel Planner": { span: "lg:col-span-3", vignette: <TripVignette /> },
   Sports: { span: "lg:col-span-4", vignette: <BracketVignette /> },

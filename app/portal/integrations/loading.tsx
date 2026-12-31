@@ -11,8 +11,10 @@ export default function IntegrationsLoading(): React.ReactElement {
       <div className="flex flex-col gap-4" aria-hidden="true">
         <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
           <Skeleton className="h-10 w-full sm:max-w-md" />
-          <Skeleton className="h-8 w-36 sm:ml-auto" />
-          <Skeleton className="h-8 w-48" />
+          <div className="flex flex-wrap items-center justify-between gap-3 sm:ml-auto sm:shrink-0">
+            <Skeleton className="h-8 w-28 rounded-full max-sm:h-10" />
+            <Skeleton className="h-8 w-48 rounded-full max-sm:h-9" />
+          </div>
         </div>
         <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3">
           {Array.from({ length: 2 }).map((_, i) => (

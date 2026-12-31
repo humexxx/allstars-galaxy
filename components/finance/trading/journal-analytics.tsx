@@ -8,7 +8,7 @@ import { ChartContainer, ChartTooltip } from "@/components/ui/chart";
 import { useChartDraw } from "@/components/ui/chart-motion";
 import { useDrawOnView } from "@/components/ui/use-draw-on-view";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
-import { Eyebrow, Mono, Text } from "@/components/ui/typography";
+import { Heading, Mono, Text } from "@/components/ui/typography";
 import { cn } from "@/lib/utils";
 import { niceTicks, yAxisWidth } from "@/lib/utils/chart-axis";
 import { formatDay, formatProjectionMonth, formatShortDay } from "@/lib/utils/date";
@@ -109,9 +109,9 @@ export function JournalAnalyticsSide({ journal }: { journal: TradingJournal }): 
     <>
       <Card className="gap-3">
         <CardHeader>
-          <Eyebrow size="sm" asChild>
-            <h2>Stats</h2>
-          </Eyebrow>
+          <Heading level="h6" as="h2">
+            Stats
+          </Heading>
         </CardHeader>
         <CardContent>
           <dl className="flex flex-col gap-2">
@@ -138,9 +138,9 @@ export function JournalAnalyticsSide({ journal }: { journal: TradingJournal }): 
 
       <Card className="gap-3 xl:min-h-0 xl:flex-1">
         <CardHeader className="flex items-center justify-between gap-2">
-          <Eyebrow size="sm" asChild>
-            <h2>{hasSetups ? "P&L by" : "P&L by symbol"}</h2>
-          </Eyebrow>
+          <Heading level="h6" as="h2">
+            {hasSetups ? "P&L by" : "P&L by symbol"}
+          </Heading>
           {hasSetups && (
             <ToggleGroup
               type="single"
@@ -185,9 +185,9 @@ function EquityChart({ journal }: { journal: TradingJournal }): React.ReactEleme
   return (
     <section className="flex flex-col gap-3 xl:min-h-0 xl:flex-1">
       <div className="flex flex-wrap items-baseline justify-between gap-2">
-        <Eyebrow size="sm" asChild>
-          <h2>Balance over time</h2>
-        </Eyebrow>
+        <Heading level="h6" as="h2">
+          Balance over time
+        </Heading>
         <div className="flex items-center gap-3 text-2xs text-muted-foreground">
           <span className="flex items-center gap-1.5">
             <span aria-hidden className="inline-block h-0.5 w-3 rounded-full" style={{ background: EQUITY }} />
@@ -295,9 +295,9 @@ function BarsChart({
   const draw = useChartDraw(order + 1, !waiting);
   return (
     <section className="flex flex-col gap-3">
-      <Eyebrow size="sm" asChild>
-        <h2>{title}</h2>
-      </Eyebrow>
+      <Heading level="h6" as="h2">
+        {title}
+      </Heading>
       <ChartContainer
         ref={ref}
         waiting={waiting}

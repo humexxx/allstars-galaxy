@@ -9,9 +9,10 @@
  *    descriptions or other fields for specific Vercel projects, and
  *    `VERCEL_EXCLUDE` to hide ones you don't want listed.
  *
- * Screenshots: if `screenshot` is null and `url` is set, the page falls
- * back to a microlink-generated preview (24h cached). Set `screenshot`
- * to a path like `/apps/<slug>.png` to use a manual asset from /public.
+ * Screenshots: `screenshot` is our own capture in /public/apps, taken by
+ * `pnpm apps:capture` (`scripts/capture-apps.ts`): run it again when an app's
+ * landing changes. With `screenshot` null the page asks microlink for one,
+ * whose free quota is often spent, and then draws the gradient.
  */
 
 import type { AppListing } from "@/types/apps";
@@ -24,7 +25,7 @@ export const MANUAL_APPS: AppListing[] = [
     description: "Padel pozos with a live clock and rankings, plus a class schedule.",
     url: "https://padel-galaxy-1c7a2.web.app/",
     provider: "firebase",
-    screenshot: null,
+    screenshot: "/apps/padel-galaxy.jpg",
     updatedAt: null,
     status: "live",
   },
@@ -34,7 +35,7 @@ export const MANUAL_APPS: AppListing[] = [
     description: "Loans from several investors: dues, late payers and returns.",
     url: "https://lending-galaxy.web.app",
     provider: "firebase",
-    screenshot: null,
+    screenshot: "/apps/lending-galaxy.jpg",
     updatedAt: null,
     status: "live",
   },
@@ -44,7 +45,7 @@ export const MANUAL_APPS: AppListing[] = [
     description: "Inventory and sales analytics workspace.",
     url: "https://trim-success.web.app",
     provider: "firebase",
-    screenshot: null,
+    screenshot: "/apps/trim-success.jpg",
     updatedAt: null,
     status: "live",
   },
@@ -67,6 +68,7 @@ export const VERCEL_OVERRIDES: Record<string, Partial<AppListing>> = {
   "cv-galaxy": {
     name: "CV Galaxy",
     description: "Personal CV / portfolio site.",
+    screenshot: "/apps/cv-galaxy.jpg",
   },
 };
 

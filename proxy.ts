@@ -21,6 +21,7 @@ export async function proxy(request: NextRequest): Promise<NextResponse> {
     path.startsWith("/images/") ||
     path.startsWith("/f1/teams/") ||
     path.startsWith("/geo/") ||
+    path.startsWith("/apps/") ||
     path.startsWith("/favicon") ||
     path.startsWith("/_next/image")
   ) {

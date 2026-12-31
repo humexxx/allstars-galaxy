@@ -40,6 +40,7 @@ describe("IntegrationsCatalog", () => {
     expect(screen.getAllByRole("button", { name: "Add" })).toHaveLength(1);
     expect(screen.getByText("Connected")).toBeInTheDocument();
     expect(screen.getByRole("link", { name: /Book/ })).toHaveAttribute("href", "/portal/integrations/barbershop");
+    expect(screen.getByRole("link", { name: /Book/ })).toHaveAttribute("data-variant", "secondary");
     expect(screen.getByText(/Last booked Dec 11, 2026/)).toBeInTheDocument();
   });
 

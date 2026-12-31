@@ -27,7 +27,7 @@ export function AuthAside() {
       <div className="relative flex max-w-md flex-col gap-8">
         <Logo className="size-10" decorative />
         <div className="flex flex-col gap-3">
-          <Heading level="h2" as="p">
+          <Heading level="h4" as="p">
             Money and time, in one orbit.
           </Heading>
           <Text variant="muted">

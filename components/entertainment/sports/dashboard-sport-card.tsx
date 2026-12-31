@@ -32,7 +32,7 @@ import { EventFace, type FaceKind } from "./dashboard-event-face";
 import { DashboardSportTables } from "./dashboard-sport-tables";
 import { DashboardSwiss } from "./dashboard-swiss";
 import { CardPendingProvider, PendingArea } from "./shared/card-pending";
-import { SPORT_CARD_HEADER, SPORT_CARD_ROWS, SPORT_CARD_SECTION } from "./shared/dashboard-card-rows";
+import { SPORT_CARD_ROWS, SPORT_CARD_SECTION } from "./shared/dashboard-card-rows";
 import { FeatureBox } from "./shared/feature-box";
 import { GameHighlightsButton } from "./shared/game-highlights";
 import { LeadCarousel } from "./shared/lead-carousel";
@@ -85,7 +85,7 @@ export async function DashboardSportCard({
   const list =
     groups.length > 0 &&
     groups.map((group) => (
-      <div key={group.label} className="flex flex-col gap-1.5">
+      <div key={group.label} className="flex flex-col gap-2">
         <Eyebrow size="sm" asChild>
           <h3>{group.label}</h3>
         </Eyebrow>
@@ -148,7 +148,7 @@ export async function DashboardSportCard({
       part === news ? (
         <Fragment key={i}>{part}</Fragment>
       ) : (
-        <PendingArea key={i} skeleton="list">
+        <PendingArea key={i} skeleton="list" className="flex min-w-0 flex-col gap-6">
           {part}
         </PendingArea>
       )
@@ -158,7 +158,7 @@ export async function DashboardSportCard({
   return (
     <Card className={SPORT_CARD_ROWS}>
       <CardPendingProvider>
-        <CardHeader className={SPORT_CARD_HEADER}>
+        <CardHeader>
           {/* The hub's emoji: lucide has no ball for most of these sports. */}
           <CardTitle as="h2" className="flex items-center gap-2">
             <span aria-hidden className="text-lg leading-none">
@@ -188,7 +188,11 @@ export async function DashboardSportCard({
 
         {/* Three rows, always all three: a fourth would put this card's out of
             line with the one beside it. */}
-        <PendingArea skeleton="box" className={SPORT_CARD_SECTION} overlayClassName="inset-x-6">
+        <PendingArea
+          skeleton="box"
+          className={cn(SPORT_CARD_SECTION, !card.featured && !card.event && "hidden @xl:flex")}
+          overlayClassName="inset-x-(--card-pad)"
+        >
           {card.featured &&
             (card.following ? (
               // Keyed by the game it leads with: another championship's games

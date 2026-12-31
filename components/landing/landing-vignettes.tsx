@@ -99,22 +99,55 @@ export function PortfolioVignette({ className }: { className?: string }): React.
   );
 }
 
-/** Today's board: what is to do, what is under way, what is done. */
-export function BoardVignette({ className }: { className?: string }): React.ReactElement {
-  const columns = [
-    { name: "Todo", tasks: [{ title: "Renew the car registration", tone: "bg-destructive" }, { title: "Call the bank", tone: "bg-warning" }] },
-    { name: "Working", tasks: [{ title: "Travel budget", tone: "bg-warning" }] },
-    { name: "Done", tasks: [{ title: "Book the padel court", tone: "bg-success", done: true }] },
+type BoardTask = { title: string; tone: string; done?: boolean; /** Only in the `fuller` board, from `lg`. */ extra?: boolean };
+
+/**
+ * Today's board: what is to do, what is under way, what is done. `fuller` adds
+ * tasks from `lg` up, for a wide tile that shares its row with a tall one.
+ */
+export function BoardVignette({ className, fuller = false }: { className?: string; fuller?: boolean }): React.ReactElement {
+  const columns: { name: string; tasks: BoardTask[] }[] = [
+    {
+      name: "Todo",
+      tasks: [
+        { title: "Renew the car registration", tone: "bg-destructive" },
+        { title: "Call the bank", tone: "bg-warning" },
+        { title: "Pay the electricity bill", tone: "bg-destructive", extra: true },
+        { title: "Order new running shoes", tone: "bg-success", extra: true },
+        { title: "Reply to the landlord", tone: "bg-warning", extra: true },
+        { title: "Plan the week's meals", tone: "bg-success", extra: true },
+      ],
+    },
+    {
+      name: "Working",
+      tasks: [
+        { title: "Travel budget", tone: "bg-warning" },
+        { title: "Tax paperwork", tone: "bg-destructive", extra: true },
+        { title: "Read two chapters", tone: "bg-success", extra: true },
+      ],
+    },
+    {
+      name: "Done",
+      tasks: [
+        { title: "Book the padel court", tone: "bg-success", done: true },
+        { title: "Gym", tone: "bg-success", done: true, extra: true },
+        { title: "Send the invoice", tone: "bg-destructive", done: true, extra: true },
+        { title: "Water the plants", tone: "bg-success", done: true, extra: true },
+      ],
+    },
   ];
   return (
     <div aria-hidden className={cn(frame, "grid grid-cols-3 gap-2", className)}>
       {columns.map((column) => (
         <div key={column.name} className="flex min-w-0 flex-col gap-1.5">
           <span className="text-xs text-muted-foreground">{column.name}</span>
-          {column.tasks.map((task) => (
-            <div key={task.title} className="flex min-w-0 items-center gap-1.5 rounded-md border bg-card px-2 py-1.5">
+          {column.tasks.filter((task) => fuller || !task.extra).map((task) => (
+            <div
+              key={task.title}
+              className={cn("flex min-w-0 items-center gap-1.5 rounded-md border bg-card px-2 py-1.5", task.extra && "max-lg:hidden")}
+            >
               <span className={cn("h-3 w-0.5 shrink-0 rounded-full", task.tone)} />
-              <span className={cn("truncate text-xs", "done" in task && "text-muted-foreground line-through")}>{task.title}</span>
+              <span className={cn("truncate text-xs", task.done && "text-muted-foreground line-through")}>{task.title}</span>
             </div>
           ))}
         </div>

@@ -26,7 +26,7 @@ export default function TradingJournalLoading(): React.ReactElement {
       <span role="status" className="sr-only">
         Loading the journal…
       </span>
-      <PageHeaderSkeleton size="compact" actions={4} description={false} />
+      <PageHeaderSkeleton size="compact" actions={4} description={false} actionsInThumbBar />
       <div className="grid gap-4 xl:grid-cols-4 xl:items-start">
         <Card className="min-w-0 xl:col-span-3 xl:h-[max(40rem,calc(100svh-11.5rem))]">
           <CardHeader>
@@ -40,7 +40,7 @@ export default function TradingJournalLoading(): React.ReactElement {
                 <Skeleton className="h-3.5 w-66 max-w-full max-sm:h-8" />
                 <Skeleton className="h-3.5 w-56 max-sm:h-4" />
               </div>
-              <div className="flex flex-col gap-2 max-sm:w-full sm:items-end">
+              <div className="flex flex-col gap-2 max-sm:w-full">
                 <Skeleton className="h-10 w-full sm:h-8 sm:w-66" />
                 <Skeleton className="h-9 w-full sm:h-8 sm:w-70" />
               </div>
@@ -54,8 +54,8 @@ export default function TradingJournalLoading(): React.ReactElement {
           </CardContent>
         </Card>
         <div className="grid min-w-0 items-start gap-4 md:grid-cols-2 xl:flex xl:h-[max(40rem,calc(100svh-11.5rem))] xl:flex-col xl:items-stretch">
-          <Skeleton className="h-59 rounded-xl sm:h-58.5" />
-          <Skeleton className="h-23 rounded-xl sm:h-22.5 xl:h-auto xl:flex-1" />
+          <Skeleton className="h-56 rounded-xl sm:h-61" />
+          <Skeleton className="h-20 rounded-xl sm:h-25 xl:h-auto xl:flex-1" />
         </div>
       </div>
     </section>

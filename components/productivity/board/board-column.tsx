@@ -124,7 +124,7 @@ export function BoardColumn({
               aria-label="Rename column"
             />
           ) : (
-            <Heading level="h6" as="h2" className="min-w-0">
+            <Heading level="h6" as="h2" className="min-w-0 max-sm:text-base">
               <Tooltip>
                 <TooltipTrigger asChild>
                   <button

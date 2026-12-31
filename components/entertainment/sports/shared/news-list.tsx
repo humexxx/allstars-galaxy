@@ -12,6 +12,7 @@ import type { NewsStory, Team } from "@/types/sports";
 import { ShowMoreRows, useShownRows } from "./show-more";
 import { StoryFoot, StoryImage, StoryLink } from "./story-parts";
 import { useSavedTeamFilter } from "./team-filter-context";
+import { SectionHeading } from "./tile-section";
 import { useMatchTime } from "./time-zone-context";
 
 const CARD =
@@ -109,11 +110,7 @@ export function NewsList({
 
       {rows.total > 0 && (
         <section aria-labelledby={moreId} className="flex flex-col gap-2">
-          <Eyebrow size="sm" asChild>
-            <h2 id={moreId} className="py-1">
-              More stories
-            </h2>
-          </Eyebrow>
+          <SectionHeading id={moreId}>More stories</SectionHeading>
           {/* Rules between the rows rather than a card each: the list is
               for scanning, and forty borders made it read as one grey block. */}
           <ul role="list" className="grid gap-x-8 @3xl:grid-cols-2">

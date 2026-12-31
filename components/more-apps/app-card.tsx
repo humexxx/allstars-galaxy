@@ -36,6 +36,7 @@ import type { AppListing } from "@/types/apps";
 const GRADIENT_BY_SLUG: Record<string, string> = {
   "cv-galaxy": "from-chart-1 to-chart-3",
   "padel-galaxy": "from-chart-2 to-chart-4",
+  "lending-galaxy": "from-chart-4 to-chart-1",
   "trim-success": "from-chart-3 to-chart-5",
   lixcore: "from-chart-4 to-chart-1",
 };
@@ -93,7 +94,8 @@ export function AppCard({
         // `pt-0`: the cover is the card's top edge. Card only drops its top
         // padding for an <img> first child, so the gradient placeholder sat
         // under a 24px band of white.
-        "flex flex-col pt-0 transition-shadow",
+        // The hairline holds the edge of a cover as white as the page.
+        "flex flex-col pt-0 ring-1 ring-foreground/10 transition-shadow",
         isLive && "hover:ring-foreground/25",
         (!isLive || onShow) && "opacity-60"
       )}
@@ -106,7 +108,7 @@ export function AppCard({
         <img
           src={screenshotUrl}
           alt={`${app.name} preview`}
-          className="aspect-5/2 w-full object-cover sm:aspect-video"
+          className="aspect-5/2 w-full object-cover object-top sm:aspect-video"
           loading="lazy"
         />
       ) : (

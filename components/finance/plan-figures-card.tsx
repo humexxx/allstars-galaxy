@@ -15,7 +15,7 @@ import {
   DialogTrigger,
 } from "@/components/ui/dialog";
 import { EmptyState } from "@/components/ui/empty-state";
-import { Eyebrow, Mono, Text } from "@/components/ui/typography";
+import { Eyebrow, Heading, Mono, Text } from "@/components/ui/typography";
 import { usePrefersReducedMotion } from "@/hooks/use-prefers-reduced-motion";
 import type {
   BreakdownItem,
@@ -236,9 +236,9 @@ function PlanSetupPrompt({ onSetUp }: { onSetUp: () => void }): React.ReactEleme
   return (
     <div className="flex flex-col gap-4">
       <div className="flex flex-col gap-1">
-        <Eyebrow size="sm" asChild>
-          <h2>Set up this plan</h2>
-        </Eyebrow>
+        <Heading level="h6" as="h2">
+          Set up this plan
+        </Heading>
         <Text variant="small">
           So far it only knows what you hold today. Tell it what comes in and what goes out, and
           the chart shows where that takes you.
@@ -319,7 +319,7 @@ function StatRow({
       {/* A line of its own: beside the figure it set the column's width, and
           "Total debt" broke in two to make room for "Debt-free in 4 mo". */}
       {hint && (
-        <Text variant="small" as="span" className="basis-full text-right text-2xs">
+        <Text variant="small" as="span" className="basis-full text-right">
           {hint}
         </Text>
       )}

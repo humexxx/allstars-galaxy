@@ -12,6 +12,7 @@ import { Text } from "@/components/ui/typography";
 import { FinanceSettings } from "@/components/settings/milestones-form";
 import type { AiSettings, AiUsageSummary } from "@/types/ai";
 import type { UserPreferences } from "@/types/preferences";
+import { useReaderRole } from "@/components/portal/reader-role";
 import { useIsBelowLg } from "@/hooks/use-mobile";
 import { cn } from "@/lib/utils";
 
@@ -31,7 +32,7 @@ type Category = {
   icon: LucideIcon;
   /** Tint for the icon chip. Apple leans on per-category colour here. */
   tint: string;
-  render: (preferences: UserPreferences) => ReactNode;
+  render?: (preferences: UserPreferences) => ReactNode;
   /** Fetches a pane whose code is not in the page, as its tab is approached. */
   preload?: () => void;
 };
@@ -46,6 +47,15 @@ const CATEGORIES: Category[] = [
     render: (p) => <FinanceSettings milestones={p.financeMilestones} />,
   },
 ];
+
+/** Admins only. Its pane needs what the page loads, so the shell adds it. */
+const AI_CATEGORY: Category = {
+  id: "ai",
+  label: "AI",
+  blurb: "The assistants' model and effort, their spend and the API key. Admins only.",
+  icon: Sparkles,
+  tint: "bg-warning/10 text-warning",
+};
 
 /** What the AI pane shows; only an admin's page loads it. */
 export type AiPaneData = {
@@ -130,11 +140,7 @@ export function SettingsShell({
     ? [
         ...CATEGORIES,
         {
-          id: "ai",
-          label: "AI",
-          blurb: "The assistants' model and effort, their spend and the API key. Admins only.",
-          icon: Sparkles,
-          tint: "bg-warning/10 text-warning",
+          ...AI_CATEGORY,
           render: () => <AiSettingsPane {...ai} />,
           preload: preloadAiPane,
         },
@@ -146,20 +152,21 @@ export function SettingsShell({
       categories={categories}
       activeId={activeId}
       onSelect={setActiveId}
-      pane={(c) => c.render(preferences)}
+      pane={(c) => c.render?.(preferences)}
     />
   );
 }
 
 /**
- * The page while it loads: the rail and the first pane's heading are the same
- * for everyone, so they are drawn for real and only the pane's content waits.
- * The AI category joins the rail for an admin once the page knows who reads.
+ * The page while it loads: the rail and the first pane's heading are drawn for
+ * real and only the pane's content waits. An admin's rail is there from the
+ * start, or the pane would move aside once the page arrived.
  */
 export function SettingsLoadingShell({ children }: { children: ReactNode }): ReactElement {
+  const isAdmin = useReaderRole() === "admin";
   return (
     <SettingsFrame
-      categories={CATEGORIES}
+      categories={isAdmin ? [...CATEGORIES, AI_CATEGORY] : CATEGORIES}
       activeId={CATEGORIES[0].id}
       pane={(c) => (c.id === CATEGORIES[0].id ? children : null)}
     />
@@ -178,6 +185,8 @@ function SettingsFrame({
   pane: (category: Category) => ReactNode;
 }): ReactElement {
   const isBelowLg = useIsBelowLg();
+  // One category has nothing to switch to: no rail, only its pane.
+  if (categories.length === 1) return <CategoryCard category={categories[0]}>{pane(categories[0])}</CategoryCard>;
   return (
     // Real tabs: the rail switches a panel in place, it does not navigate, so
     // `aria-current="page"` was the wrong thing to say. A vertical rail from
@@ -223,16 +232,22 @@ function SettingsFrame({
 
       {categories.map((c) => (
         <TabsContent key={c.id} value={c.id} className="w-full min-w-0 lg:flex-1">
-          <Card>
-            <CardHeader>
-              <CardTitle as="h2">{c.label}</CardTitle>
-              <CardDescription>{c.blurb}</CardDescription>
-            </CardHeader>
-            <CardContent className="flex flex-col gap-4">{pane(c)}</CardContent>
-          </Card>
+          <CategoryCard category={c}>{pane(c)}</CategoryCard>
         </TabsContent>
       ))}
     </Tabs>
+  );
+}
+
+function CategoryCard({ category, children }: { category: Category; children: ReactNode }): ReactElement {
+  return (
+    <Card>
+      <CardHeader>
+        <CardTitle as="h2">{category.label}</CardTitle>
+        <CardDescription>{category.blurb}</CardDescription>
+      </CardHeader>
+      <CardContent className="flex flex-col gap-4">{children}</CardContent>
+    </Card>
   );
 }
 

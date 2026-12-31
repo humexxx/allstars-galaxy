@@ -6,7 +6,7 @@ import { ArrowRight, GitBranch } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
-import { Eyebrow, Mono, Text } from "@/components/ui/typography";
+import { Heading, Mono, Text } from "@/components/ui/typography";
 import { describeDebtFree, formatDebtFree } from "@/lib/finance/chart-series";
 import { horizonMonthsLabel } from "@/lib/finance/plan-period-figures";
 import { compareScenario } from "@/lib/finance/scenario";
@@ -96,12 +96,10 @@ export function PortfolioCard({
   return (
     <Card className="gap-3">
       <CardHeader className="flex items-center justify-between gap-2">
-        <Eyebrow asChild>
-          <h2 className="flex items-center gap-1.5">
-            <SeriesSwatch series={dashboardSeries("investments")} />
-            Portfolio
-          </h2>
-        </Eyebrow>
+        <Heading level="h6" as="h2" className="flex items-center gap-1.5">
+          <SeriesSwatch series={dashboardSeries("investments")} />
+          Portfolio
+        </Heading>
         <Button variant="ghost" size="xs" asChild>
           <Link href="/portal/finance/portfolio">
             Open
@@ -164,12 +162,10 @@ export function TradingCard({
   return (
     <Card className="gap-3">
       <CardHeader className="flex items-center justify-between gap-2">
-        <Eyebrow asChild>
-          <h2 className="flex items-center gap-1.5">
-            <SeriesSwatch series={dashboardSeries("trading")} />
-            Trading
-          </h2>
-        </Eyebrow>
+        <Heading level="h6" as="h2" className="flex items-center gap-1.5">
+          <SeriesSwatch series={dashboardSeries("trading")} />
+          Trading
+        </Heading>
         <Button variant="ghost" size="xs" asChild>
           <Link href="/portal/finance/trading">
             Journal
@@ -222,9 +218,9 @@ export function ScenarioDeltaCard({
   return (
     <Card>
       <CardHeader>
-        <Eyebrow asChild>
-          <h2>Scenario vs base</h2>
-        </Eyebrow>
+        <Heading level="h6" as="h2">
+          Scenario vs base
+        </Heading>
       </CardHeader>
       <CardContent className="flex flex-col gap-1">
         <Text variant="small" as="p" className="flex items-center gap-1.5 pb-1">

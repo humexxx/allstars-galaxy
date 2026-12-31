@@ -201,9 +201,10 @@ export function BoardView({
   const nextColumnOrder = columns.length > 0 ? Math.max(...columns.map((c) => c.order)) + 1 : 0;
   const isDraggingTask = activeTask !== null;
   const isPast = day < today;
-  const addColumnButton = (
+  const addColumnButton = (className?: string): React.ReactElement => (
     <Button
       variant="outline"
+      className={className}
       aria-haspopup="dialog"
       aria-expanded={columnForm?.open === true}
       {...preloadOn(loadCreateColumnDialog)}
@@ -274,7 +275,7 @@ export function BoardView({
                     Add task
                   </Button>
                 </ThumbBar>
-                {addColumnButton}
+                {addColumnButton("hidden md:inline-flex")}
               </>
             ) : null}
           </>
@@ -308,7 +309,7 @@ export function BoardView({
           icon={Columns3}
           title="No columns yet"
           description="Create your first column to start."
-          action={addColumnButton}
+          action={addColumnButton()}
         />
       ) : (
         <DndContext
@@ -341,8 +342,9 @@ export function BoardView({
               // nearest positioned ancestor), escape this scroller's clip and
               // stretch the document to the rail's full scroll width — the whole
               // page scrolls sideways on phones. `min-w-0` does not fix it.
-              "relative -mx-1 flex min-h-0 flex-1 gap-3 overflow-x-auto px-1 pb-2 max-sm:snap-x max-sm:snap-mandatory max-sm:scroll-px-1",
-              isExpanded && "mx-0 px-4 sm:px-8 lg:px-12"
+              "relative flex min-h-0 flex-1 gap-3 overflow-x-auto pb-2 max-sm:snap-x max-sm:snap-mandatory max-sm:scroll-px-4",
+              // On a phone the rail runs to both edges of the screen.
+              isExpanded ? "px-4 sm:px-8 lg:px-12" : "-mx-1 px-1 max-sm:-mx-4 max-sm:px-4"
             )}
           >
             <SortableContext items={columns.map((c) => c.id)} strategy={horizontalListSortingStrategy}>
@@ -369,6 +371,9 @@ export function BoardView({
                 />
               ))}
             </SortableContext>
+            {/* Its own snap point: without one the rail springs back to the
+                last column and leaves the button cut. */}
+            {addColumnButton("self-start max-sm:snap-end md:hidden")}
           </div>
 
           <DragOverlay>

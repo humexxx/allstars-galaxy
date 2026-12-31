@@ -21,6 +21,7 @@
     "db:migrate": "tsx --env-file=.env scripts/db-migrate.ts",
     "db:push": "drizzle-kit push",
     "db:studio": "drizzle-kit studio",
+    "apps:capture": "tsx scripts/capture-apps.ts",
     "db:seed": "tsx --env-file=.env db/seed.ts",
     "prepare": "husky"
   },

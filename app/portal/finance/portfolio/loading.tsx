@@ -6,7 +6,7 @@ import { PortalPageContainer } from "@/components/portal/page-container"
 
 /**
  * Mirrors the real Portfolio silhouette: compact title + three header actions
- * (hide values, Export, Add transaction), the tab strip, then the KPI row and
+ * (hide values, Export, Add transaction; a phone has them in its bars), the tab strip, then the KPI row and
  * the chart card in that order: its large figure over a note, the range
  * switch, the plot (taller from `sm`), and the legend line beside the price
  * status.
@@ -22,7 +22,7 @@ export default function PortfolioLoading() {
   return (
     <PortalPageContainer>
       <section data-skeleton-wave className="flex flex-col gap-6" aria-hidden="true">
-        <PageHeaderSkeleton size="compact" actions={3} description={false} />
+        <PageHeaderSkeleton size="compact" actions={3} description={false} actionsInThumbBar />
 
         {/* Tab strip */}
         <Skeleton className="h-10 w-72 rounded-lg" />
@@ -30,7 +30,7 @@ export default function PortfolioLoading() {
         {/* KPI cards — the first two of a row of four */}
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
           {Array.from({ length: 2 }).map((_, i) => (
-            <Skeleton key={i} className="h-28 w-full rounded-xl sm:h-29" />
+            <Skeleton key={i} className="h-27 w-full rounded-xl" />
           ))}
         </div>
 

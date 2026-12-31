@@ -56,6 +56,7 @@ pnpm db:generate    # Generate migration from schema changes
 pnpm db:migrate     # Apply pending migrations
 pnpm db:studio      # Drizzle Studio (http://localhost:4983)
 pnpm db:seed        # Seed database
+pnpm apps:capture   # Retake the More apps covers (public/apps) from the live sites
 ```
 
 ### Testing

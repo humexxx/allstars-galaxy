@@ -111,6 +111,20 @@ describe("BoardView forms", () => {
     await waitFor(() => expect(header).toHaveFocus());
   });
 
+  it("keeps Add column out of a phone's header and offers it after the last column", async () => {
+    renderBoard();
+    const [header, rail, ...rest] = screen.getAllByRole("button", { name: "Add column" });
+    expect(rest).toHaveLength(0);
+    expect(header).toHaveClass("hidden", "md:inline-flex");
+    expect(rail).toHaveClass("md:hidden");
+    expect(rail.previousElementSibling).toHaveTextContent("Working");
+
+    fireEvent.click(rail);
+    const dialog = await screen.findByRole("dialog", { name: "Create new column" });
+    fireEvent.keyDown(dialog, { key: "Escape" });
+    await waitFor(() => expect(rail).toHaveFocus());
+  });
+
   it("offers the column form on a board with no columns", async () => {
     renderBoard(NONE, NONE);
     fireEvent.click(screen.getByRole("button", { name: "Add column" }));

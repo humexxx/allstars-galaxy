@@ -18,7 +18,7 @@ import { Card, CardAction, CardContent, CardDescription, CardHeader, CardTitle }
 import { ConfirmAction } from "@/components/ui/confirm-action";
 import { Input } from "@/components/ui/input";
 import { Spinner } from "@/components/ui/spinner";
-import { Eyebrow, Text } from "@/components/ui/typography";
+import { Eyebrow, Heading, Text } from "@/components/ui/typography";
 import { useReaderTimeZone } from "@/components/reader-time-zone";
 import { runAction } from "@/lib/actions/run";
 import { formatShortDay } from "@/lib/utils/date";
@@ -75,9 +75,9 @@ export function VideoPacks({ packs, discover }: Props): React.ReactElement {
 function PackSection({ title, children }: { title: string; children: React.ReactNode }): React.ReactElement {
   return (
     <section className="flex flex-col gap-3">
-      <Eyebrow asChild>
-        <h2>{title}</h2>
-      </Eyebrow>
+      <Heading level="h5" as="h2">
+        {title}
+      </Heading>
       <ul className={GRID}>{children}</ul>
     </section>
   );
@@ -374,7 +374,7 @@ function SharedPack({ pack }: { pack: VideoPack }): React.ReactElement {
           By {pack.ownerName} · {contentsLabel(pack)}
         </CardDescription>
         <CardAction>
-          <Button variant={subscribed ? "outline" : "default"} size="sm" disabled={busy} onClick={toggle}>
+          <Button variant={subscribed ? "outline" : "secondary"} size="sm" disabled={busy} onClick={toggle}>
             {busy && <Spinner />}
             {subscribed ? "Unsubscribe" : "Subscribe"}
           </Button>

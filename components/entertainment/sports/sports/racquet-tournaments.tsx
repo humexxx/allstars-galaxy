@@ -327,7 +327,7 @@ function TournamentTile({ tournament: t, href }: { tournament: RacquetTournament
  * tournament's own page.
  *
  * Its own container, so the tiles follow the column's width. Each part opens
- * on a heading set like a day heading, which puts the first card level with
+ * on a heading as tall as a day heading, which puts the first card level with
  * the rankings card beside it (`OverviewSplit`).
  */
 export function RacquetOverview({

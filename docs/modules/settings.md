@@ -1,7 +1,7 @@
 # Settings
 
 > **Status:** Active
-> **Last reviewed:** 2026-12-28
+> **Last reviewed:** 2026-12-30
 
 ## Overview
 Personal portal preferences: the Finance category's net-worth milestones, and
@@ -11,7 +11,10 @@ for admins the AI category.
 - `/portal/settings` — preferences page; the section rail
   is `Tabs orientation="vertical"` with real panels, vertical from `lg` (a
   horizontal scroll rail below — beside the app sidebar a second rail left the
-  pane 220px wide). `settings/loading.tsx` draws the rail and the Finance card, its milestones skeleton shaped like the editor. An
+  pane 220px wide). `settings/loading.tsx` draws the same frame, its milestones skeleton shaped like the editor. An
+  account with one category gets no rail, only its card; the loading page knows an admin
+  from `useReaderRole` (`components/portal/reader-role.tsx`, set by the portal layout) and
+  draws the rail for them from the start. An
   admin (by real role) also gets an **AI** category: the travel assistant's
   model, the month's spend against the plan's API credit, and the API key's
   expiry

@@ -77,7 +77,7 @@ export default function PlanDetailLoading() {
                     <Skeleton className="h-4 w-16" />
                     {i === 2 && (
                       <div className="flex basis-full justify-end">
-                        <Skeleton className="h-3.5 w-28 max-sm:h-4" />
+                        <Skeleton className="h-4 w-28" />
                       </div>
                     )}
                   </div>
@@ -89,7 +89,7 @@ export default function PlanDetailLoading() {
           {Array.from({ length: 2 }).map((_, card) => (
             <Card key={card} className="gap-3">
               <CardHeader className="flex h-6 items-center justify-between gap-2">
-                <Skeleton className="h-3 w-20" />
+                <Skeleton className="h-4 w-20 sm:h-5" />
                 <Skeleton className="h-3 w-12" />
               </CardHeader>
               <CardContent className="flex flex-col gap-1">

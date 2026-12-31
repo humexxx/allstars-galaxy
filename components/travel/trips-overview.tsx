@@ -21,7 +21,7 @@ import { EmptyState } from "@/components/ui/empty-state";
 import { Progress } from "@/components/ui/progress";
 import { STAGGER_MS } from "@/components/ui/motion-clock";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { Eyebrow, Heading, Mono, Text } from "@/components/ui/typography";
+import { Heading, Mono, Text } from "@/components/ui/typography";
 import { daysBetween } from "@/lib/travel/calendar";
 import { deferred, preloadOn, useReturnFocus, useWarm } from "@/components/ui/deferred";
 import { cn } from "@/lib/utils";
@@ -391,9 +391,9 @@ export function TripsOverview({ trips, visitCount = 0, today, progress }: TripsO
 
       <TabsContent value="list" className="flex flex-col gap-6">
         <section className="flex flex-col gap-3">
-          <Eyebrow asChild>
-            <h2>Upcoming</h2>
-          </Eyebrow>
+          <Heading level="h5" as="h2">
+            Upcoming
+          </Heading>
           <TripGrid
             trips={upcoming}
             today={today}
@@ -407,9 +407,9 @@ export function TripsOverview({ trips, visitCount = 0, today, progress }: TripsO
         </section>
         {past.length > 0 && (
           <section className="flex flex-col gap-3">
-            <Eyebrow asChild>
-              <h2>Past</h2>
-            </Eyebrow>
+            <Heading level="h5" as="h2">
+              Past
+            </Heading>
             <TripGrid trips={past} today={today} dimmed picked={selecting ? picked : null}
             leaving={hasPicked && !selecting}
             proposedId={freshId} onPick={togglePick} />

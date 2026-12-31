@@ -142,7 +142,8 @@ export function BoardTaskCard({
         {...listeners}
         aria-label={`Drag ${task.title}`}
         className={cn(
-          "relative mt-0.5 h-5 shrink-0 cursor-grab touch-none self-start rounded-sm pointer-coarse:after:absolute pointer-coarse:after:-inset-x-2.5 pointer-coarse:after:-inset-y-2 text-muted-foreground/60 opacity-60 transition hover:text-foreground focus-visible:opacity-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50 active:cursor-grabbing sm:pointer-fine:opacity-0 sm:pointer-fine:group-hover:opacity-100",
+          // The coarse margin keeps its touch area clear of the check's.
+          "relative mt-0.5 h-5 shrink-0 pointer-coarse:mr-3.5 cursor-grab touch-none self-start rounded-sm pointer-coarse:after:absolute pointer-coarse:after:-inset-x-2.5 pointer-coarse:after:-inset-y-2 text-muted-foreground/60 opacity-60 transition hover:text-foreground focus-visible:opacity-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50 active:cursor-grabbing sm:pointer-fine:opacity-0 sm:pointer-fine:group-hover:opacity-100",
           isOverlay && "cursor-grabbing opacity-100 sm:pointer-fine:opacity-100"
         )}
       >

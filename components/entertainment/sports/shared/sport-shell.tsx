@@ -323,7 +323,12 @@ export function SportShell({
               on the border instead of being clipped by the scroller. */}
           <div
             ref={scrollerRef}
-            className="relative -mb-0.5 flex min-w-0 flex-1 overflow-x-auto overflow-y-hidden pb-0.5"
+            className={cn(
+              "relative -mb-0.5 flex min-w-0 flex-1 overflow-x-auto overflow-y-hidden pb-0.5",
+              // The first tab's own 16px of padding hangs in the page's gutter, so
+              // its word starts on the page's edge — unless the small name is there.
+              titleGone ? parent && "max-md:-ml-4" : "-ml-4"
+            )}
           >
             {tabs}
           </div>

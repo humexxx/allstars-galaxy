@@ -36,6 +36,7 @@ import type { AppListing } from "@/types/apps";
 const GRADIENT_BY_SLUG: Record<string, string> = {
   "cv-galaxy": "from-chart-1 to-chart-3",
   "padel-galaxy": "from-chart-2 to-chart-4",
+  "lending-galaxy": "from-chart-4 to-chart-1",
   "trim-success": "from-chart-3 to-chart-5",
   lixcore: "from-chart-4 to-chart-1",
 };
